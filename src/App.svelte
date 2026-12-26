@@ -1,3 +1,7 @@
+<script lang="ts">
+  import Staging from "./map/Staging.svelte";
+</script>
+
 <main>
-  <h1>Sprite Adventures</h1>
+  <Staging />
 </main>
