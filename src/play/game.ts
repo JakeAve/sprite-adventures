@@ -190,6 +190,8 @@ export class Game {
       },
     );
     this.motion = null;
+    // A direction still held from walking must not move the cursor.
+    this.repeatAt = Infinity;
     this.screens.push(screen);
   }
 

@@ -1,6 +1,6 @@
 import { beforeEach, expect, test } from "vite-plus/test";
-import { keyOf, tileAt, type Dir } from "../map/rules";
-import { SPOTS, type ZoneId } from "../map/staging";
+import { ahead, DIRS, keyOf, move, tileAt, type Dir } from "../map/rules";
+import { SPOTS, WAYS, type ZoneId } from "../map/staging";
 import { Game, LINES } from "./game";
 import { canWrite, measure } from "./lettering";
 import { camera } from "./view";
@@ -130,4 +130,45 @@ test("the camera stops at the edges and centres a small map", () => {
   expect(camera(0, 448, 160)).toBe(0);
   expect(camera(440, 448, 160)).toBe(288);
   expect(camera(64, 128, 144)).toBe(-8);
+});
+
+test("every door, stair, hole, panel and edge leads where it should", () => {
+  for (const [key, to] of Object.entries(WAYS)) {
+    const [zone, x, y] = key.split(",");
+    const way = { zone: zone as ZoneId, x: Number(x), y: Number(y) };
+    const tries = (Object.keys(DIRS) as Dir[]).flatMap((dir) =>
+      [way, ...(Object.keys(DIRS) as Dir[]).map((side) => ahead(way, side))].map((from) => ({
+        from,
+        dir,
+      })),
+    );
+    const found = tries.find(({ from, dir }) => {
+      if (tileAt(game.world, from) === undefined) return false;
+      const step = move(game.world, from, dir, game.can);
+      return (step.how === "way" || step.how === "edge") && keyOf(step.to) === keyOf(to);
+    });
+    expect(found, key).toBeDefined();
+    put(found!.from.zone, found!.from.x, found!.from.y, found!.dir);
+    walk(found!.dir, 50);
+    expect(where(), key).toBe(keyOf(to));
+  }
+});
+
+test("boulders go back when the player leaves by the edge", () => {
+  put("valley", 17, 17, "right");
+  walk("right", 100);
+  put("valley", 26, 9, "right");
+  walk("right", 50);
+  expect(where()).toBe("valley,16,22");
+  expect(tileAt(game.world, { zone: "valley", x: 18, y: 17 })).toBe("O");
+});
+
+test("a direction held while the menu opens does not move the cursor", () => {
+  put("valley", 8, 9, "down");
+  game.hold("down");
+  wait(20);
+  game.motion = null;
+  game.pressMenu();
+  wait(1000);
+  expect(game.top?.kind === "menu" && game.top.at()).toBe(0);
 });

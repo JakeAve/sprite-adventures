@@ -113,7 +113,8 @@
     const across = mode === "portrait" ? 0 : pad("left", "right");
     const w = innerWidth - across - (mode === "landscape" ? LANDSCAPE_ROOM * rem : 0);
     const taken = { keys: KEYS_ROOM, portrait: PORTRAIT_ROOM, landscape: 0 }[mode] * rem;
-    const h = frame.clientHeight - pad("top", "bottom") - taken;
+    // Sideways, the picture may use the full height; the buttons keep clear of the edges.
+    const h = frame.clientHeight - (mode === "landscape" ? 0 : pad("top", "bottom")) - taken;
     const k = Math.max(1, Math.floor(Math.min((w * dpr) / VIEW_W, (h * dpr) / VIEW_H) + 1e-6));
     size = { w: (VIEW_W * k) / dpr, h: (VIEW_H * k) / dpr, dpr };
   }
@@ -209,8 +210,12 @@
     onpointerdown={(e) => {
       if (e.button) return;
       e.preventDefault();
-      press(id);
+      e.currentTarget.setPointerCapture(e.pointerId);
+      PRESS[id]();
+      lit = id;
     }}
+    onpointerup={() => (lit = null)}
+    onpointercancel={() => (lit = null)}
     onclick={(e) => {
       // Only clicks from a keyboard or screen reader; pointers were handled above.
       if (!e.detail) press(id);
@@ -336,8 +341,9 @@
   }
   .spoken {
     position: absolute;
-    width: 1px;
-    height: 1px;
+    top: 0;
+    width: var(--hairline);
+    height: var(--hairline);
     margin: 0;
     overflow: hidden;
     clip-path: inset(50%);
@@ -366,11 +372,11 @@
     box-shadow: none;
   }
   button[aria-disabled="true"] {
-    opacity: 0.38;
+    opacity: var(--faded);
   }
   button:focus-visible {
-    outline: 3px solid var(--color-focus);
-    outline-offset: 2px;
+    outline: var(--ring) solid var(--color-focus);
+    outline-offset: var(--ring);
   }
 
   .pad {
@@ -425,7 +431,7 @@
     width: var(--round);
     height: var(--round);
     padding: 0;
-    border-radius: 50%;
+    border-radius: var(--circle);
   }
   .touch .ab button:last-child {
     margin: calc(var(--space-4) * -1) 0 var(--space-4);
@@ -463,7 +469,11 @@
   .landscape {
     grid-template: "slots view menu" auto "pad view ab" 1fr / 1fr auto 1fr;
     gap: var(--space-1);
-    padding-top: max(var(--space-2), env(safe-area-inset-top));
+    padding-block: 0;
+  }
+  .landscape .slots,
+  .landscape .menu {
+    margin-top: max(var(--space-2), env(safe-area-inset-top));
   }
   .landscape .slots {
     flex-direction: column;

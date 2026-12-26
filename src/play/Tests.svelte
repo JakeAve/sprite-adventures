@@ -82,7 +82,7 @@
 
 <style>
   dialog {
-    max-width: 24rem;
+    max-width: var(--dialog);
     border: 0;
     border-left: var(--drop) solid var(--color-accent);
     background: var(--color-surface);

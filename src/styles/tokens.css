@@ -15,6 +15,11 @@
   --space-4: 1rem;
   --space-6: 1.5rem;
   --drop: 3px;
+  --ring: 3px;
+  --hairline: 1px;
+  --circle: 50%;
+  --faded: 0.38;
+  --dialog: 24rem;
   --target: 2.75rem;
   --pad: 9.5rem;
   --pad-small: 8.5rem;
