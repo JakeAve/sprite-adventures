@@ -416,6 +416,15 @@
   .keys .pad {
     display: none;
   }
+  @media (width < 32rem) {
+    .keys {
+      grid-template: "view view" 1fr "slots menu" auto "ab ab" auto / auto auto;
+      justify-content: center;
+    }
+    .keys .ab {
+      justify-content: center;
+    }
+  }
   .keys .ab {
     flex-direction: row-reverse;
   }
