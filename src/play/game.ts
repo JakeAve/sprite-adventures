@@ -1,0 +1,380 @@
+import type { When } from "../map/draw";
+import {
+  act,
+  ahead,
+  clear,
+  isSlope,
+  isSurfing,
+  keyOf,
+  move,
+  newWorld,
+  reset,
+  tileAt,
+  watched,
+  type Ability,
+  type Act,
+  type Dir,
+} from "../map/rules";
+import { isDark, SPOTS, START, ZONES, type Place } from "../map/staging";
+import { menu, say, type Screen } from "./screens";
+
+export const ABILITIES: Ability[] = ["surf", "cut", "smash", "push", "climb", "whirl", "light"];
+export const QUICK = ["Bike", "Lamp"] as const;
+
+/** Milliseconds a tile. Starting guesses, to tune by feel. */
+const WALK = 267;
+const RUN = 133;
+const BIKE = 67;
+const SLIDE = 67;
+const HOP = 533;
+const TURN = 80;
+const FADE = 160;
+/** How long a direction is held before a menu repeats, then how often. */
+const REPEAT_AFTER = 350;
+const REPEAT = 120;
+
+export const LINES: Record<string, string[][]> = {
+  "valley,10,8": [
+    ["Cave to the west.", "Lake to the east."],
+    ["The edges of this map", "lead to each other."],
+  ],
+  "valley,7,7": [["Boulders go back when", "you leave and return."]],
+  "valley,10,11": [["I meant to go for a walk,", "but I can’t move yet."]],
+  "valley,8,13": [["I look east all day.", "Nobody gets past me."]],
+  "room,7,1": [["Good, you can hear me", "across the counter."]],
+  "room,3,5": [["The stairs go down to", "the cave. Mind the ice."]],
+  "room,1,1": [["Books about bridges."]],
+  "room,2,1": [["Books about boulders."]],
+  "room,3,1": [["A map with nothing on it", "yet."]],
+  table: [["A plain table."]],
+};
+
+type Motion = {
+  how: "walk" | "hop" | "slide" | "bump" | "turn";
+  from: Place;
+  to: Place;
+  spent: number;
+  ms: number;
+  after?: () => void;
+};
+
+const steps = (a: Place, b: Place) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+
+/** Everything on screen except the drawing. Time only passes through `tick`. */
+export class Game {
+  world = newWorld();
+  at = START;
+  dir: Dir = "down";
+  abilities = new Set<Ability>(ABILITIES);
+  when: When = "day";
+  running = false;
+  biking = false;
+  lamp = false;
+  motion: Motion | null = null;
+  fade: { spent: number; to: Place | null } | null = null;
+  screens: Screen[] = [];
+  clock = 0;
+  foot = 0;
+  /** Goes up when the map looks different, so the drawing knows to repaint. */
+  changes = 0;
+
+  private held: Dir | null = null;
+  private repeatAt = 0;
+  private still = true;
+  private menuAt = 0;
+
+  constructor(
+    /** For people who prefer less motion: text appears at once and nothing fades. */
+    readonly calm = false,
+    readonly openTests = () => {},
+  ) {}
+
+  can = (ability: Ability) => this.abilities.has(ability);
+  get top() {
+    return this.screens.at(-1);
+  }
+  get surfing() {
+    return isSurfing(this.world, this.at);
+  }
+  /** Turning and walking on the spot can be interrupted; a real step cannot. */
+  private get busy() {
+    return (
+      this.fade !== null ||
+      (this.motion !== null && this.motion.how !== "bump" && this.motion.how !== "turn")
+    );
+  }
+  private get offer(): Act | null {
+    return this.busy ? null : act(this.world, this.at, this.dir, this.can);
+  }
+
+  get a() {
+    if (this.top) return this.top.a;
+    const offer = this.offer;
+    if (!offer) return "";
+    return offer.does === "whirl" ? "Calm" : offer.does[0].toUpperCase() + offer.does.slice(1);
+  }
+  get b() {
+    return this.top?.b ?? (this.running ? "Walk" : "Run");
+  }
+  get free() {
+    return !this.top && !this.busy;
+  }
+
+  hold(dir: Dir | null) {
+    if (dir === this.held) return;
+    this.held = dir;
+    this.repeatAt = this.clock + REPEAT_AFTER;
+    if (dir) this.top?.move?.(dir);
+  }
+  pressA() {
+    if (this.top) this.top.ok();
+    else if (this.offer) this.perform(this.offer);
+  }
+  pressB() {
+    if (this.top) this.top.back();
+    else this.running = !this.running;
+  }
+  pressMenu() {
+    if (this.top?.kind === "menu") this.top.back();
+    else if (this.free) this.openMenu();
+  }
+  pressQuick(slot: number) {
+    if (!this.free) return;
+    if (QUICK[slot] === "Bike") {
+      if (this.at.zone === "room") this.say([["No bikes indoors."]]);
+      else if (this.surfing) this.say([["Not on the water."]]);
+      else this.biking = !this.biking;
+    } else if (this.at.zone !== "cave") this.say([["It’s bright enough here."]]);
+    else if (!this.can("light")) this.say([["You can’t light it yet."]]);
+    else this.lamp = !this.lamp;
+  }
+  tap(x: number, y: number) {
+    this.top
+      ?.taps()
+      .find(([[l, t, w, h]]) => x >= l && x < l + w && y >= t && y < t + h)?.[1]();
+  }
+
+  say(pages: string[][]) {
+    this.motion = null;
+    const screen = say(
+      pages,
+      () => this.clock,
+      () => this.close(screen),
+      this.calm,
+    );
+    this.screens.push(screen);
+  }
+  private close(screen: Screen) {
+    this.screens = this.screens.filter((s) => s !== screen);
+  }
+  private openMenu() {
+    const later = (label: string, help: string) => ({
+      label,
+      help,
+      go: () => this.say([["Not built yet."]]),
+    });
+    const screen = menu(
+      [
+        later("Team", "Your creatures."),
+        later("Bag", "Items and quick slots."),
+        later("Index", "Creatures you have seen."),
+        later("Map", "Where you are."),
+        later("Player", "Badges, money and time."),
+        later("Save", "Keep your progress."),
+        { label: "Testing", help: "Tools for this map.", go: this.openTests },
+      ],
+      this.menuAt,
+      (at) => {
+        this.menuAt = at;
+        this.close(screen);
+      },
+    );
+    this.motion = null;
+    this.screens.push(screen);
+  }
+
+  private perform(offer: Act) {
+    this.motion = null;
+    if (offer.does === "talk" || offer.does === "read")
+      this.say(LINES[keyOf(offer.at)] ?? LINES.table);
+    else if ("to" in offer) {
+      this.biking = false;
+      this.travel(offer.does === "surf" ? "walk" : "slide", offer.to, WALK);
+    } else {
+      clear(this.world, offer);
+      this.changes++;
+      if (offer.does === "take") this.say([["You found a parcel."]]);
+    }
+  }
+
+  private travel(how: Motion["how"], to: Place, ms: number, after?: () => void) {
+    this.motion = {
+      how,
+      from: this.at,
+      to,
+      spent: 0,
+      ms: ms * Math.max(1, steps(this.at, to)),
+      after,
+    };
+    this.foot ^= 1;
+  }
+
+  private pace(dir: Dir) {
+    if (this.surfing) return WALK;
+    if (!this.biking) return this.running ? RUN : WALK;
+    return isSlope(this.world, this.at) && dir !== "down" ? WALK : BIKE;
+  }
+
+  /** Start the next step, if there is one to take. */
+  private begin(): boolean {
+    const rolling = this.biking && isSlope(this.world, this.at);
+    const dir = this.held ?? (rolling ? "down" : null);
+    if (!dir) {
+      this.still = true;
+      return false;
+    }
+    const turned = dir !== this.dir;
+    this.dir = dir;
+    if (turned && this.still && this.held) {
+      this.still = false;
+      this.motion = { how: "turn", from: this.at, to: this.at, spent: 0, ms: TURN };
+      return true;
+    }
+    this.still = false;
+
+    const step = move(this.world, this.at, dir, this.can);
+    if (step.how === "bump") {
+      // Rolling into something with no key held should not walk on the spot.
+      if (!this.held) return false;
+      this.travel("bump", this.at, RUN);
+    } else if (step.how === "push") {
+      this.changes++;
+      this.travel("bump", this.at, WALK);
+    } else if (step.how === "hop") this.travel("hop", step.to, HOP / 2);
+    else if (step.how === "slide") this.travel("slide", step.to, SLIDE);
+    else if (step.how === "walk") this.travel("walk", step.to, this.pace(dir));
+    else if (tileAt(this.world, this.at) === "m") this.leave(step.to);
+    else {
+      const { to, how } = step;
+      this.travel("walk", ahead(this.at, dir), this.pace(dir), () =>
+        how === "edge" ? this.arrive(to, true) : this.leave(to),
+      );
+    }
+    return true;
+  }
+
+  private leave(to: Place) {
+    this.motion = null;
+    if (this.calm) this.arrive(to);
+    else this.fade = { spent: 0, to };
+  }
+  private arrive(to: Place, edge = false) {
+    if (edge || to.zone !== this.at.zone) {
+      reset(this.world, this.at.zone);
+      this.changes++;
+    }
+    this.at = to;
+    if (to.zone === "room") this.biking = false;
+    if (to.zone !== "cave") this.lamp = false;
+  }
+
+  private finish(motion: Motion) {
+    const before = this.at;
+    this.motion = null;
+    this.at = motion.to;
+    if (motion.after) motion.after();
+    else if (keyOf(before) !== keyOf(this.at) && this.isWatched(this.at) && !this.isWatched(before))
+      this.say([["Hey! I saw you there."], ["We would battle now, but", "that part isn’t built."]]);
+  }
+  private isWatched(at: Place) {
+    const x = ZONES[at.zone][at.y]?.indexOf("L") ?? -1;
+    return x >= 0 && watched(this.world, { ...at, x }).some((p) => p.x === at.x);
+  }
+
+  tick(ms: number) {
+    this.clock += ms;
+    if (this.fade) {
+      this.fade.spent += ms;
+      if (this.fade.to && this.fade.spent >= FADE) {
+        this.arrive(this.fade.to);
+        this.fade.to = null;
+      }
+      if (this.fade.spent >= FADE * 2) this.fade = null;
+      return;
+    }
+    if (this.top) {
+      if (this.held && this.top.move && this.clock >= this.repeatAt) {
+        this.repeatAt = this.clock + REPEAT;
+        this.top.move(this.held);
+      }
+      return;
+    }
+    // Spare time carries into the next step, so speed does not depend on the frame rate.
+    for (let left = ms; left > 0 && !this.top && !this.fade;) {
+      if (!this.motion && !this.begin()) return;
+      const motion = this.motion as Motion | null;
+      if (!motion) return;
+      const used = Math.min(left, motion.ms - motion.spent);
+      motion.spent += used;
+      left -= used;
+      if (motion.spent >= motion.ms) this.finish(motion);
+    }
+  }
+
+  /** Where the hero is, in tiles, with `lift` in pixels for a hop. */
+  get spot() {
+    const m = this.motion;
+    if (!m) return { x: this.at.x, y: this.at.y, lift: 0, frame: 0 };
+    const t = m.spent / m.ms;
+    const strides = m.how === "slide" || m.how === "turn" || m.how === "hop";
+    return {
+      x: m.from.x + (m.to.x - m.from.x) * t,
+      y: m.from.y + (m.to.y - m.from.y) * t,
+      lift: m.how === "hop" ? Math.sin(t * Math.PI) * 10 : 0,
+      frame: strides || t >= 0.6 ? 0 : 1 + this.foot,
+    };
+  }
+  /** 0 is clear, 1 is black. */
+  get darkness() {
+    if (!this.fade) return 0;
+    return 1 - Math.abs(this.fade.spent - FADE) / FADE;
+  }
+  get unlit() {
+    return isDark(this.at) && !this.lamp;
+  }
+
+  /** Test tool: stand next to a numbered spot, facing it. */
+  jump(spot: number) {
+    const [, zone, x, y] = SPOTS[spot];
+    const places = ZONES[zone].flatMap((row, j) =>
+      row.split("").flatMap((_, i) => {
+        const place = { zone, x: i, y: j };
+        const tile = tileAt(this.world, place);
+        const far = Math.hypot(i - x, j - y) + (tile === "~" ? 1.5 : 0);
+        return ".fpwEsm=~".includes(tile) ? [{ place, far }] : [];
+      }),
+    );
+    const { place } = places.reduce((best, next) => (next.far < best.far ? next : best));
+    this.stop();
+    if (place.zone !== this.at.zone) this.arrive(place);
+    this.at = place;
+    if (this.surfing) this.biking = false;
+    const [dx, dy] = [x - place.x, y - place.y];
+    if (Math.abs(dx) > Math.abs(dy)) this.dir = dx > 0 ? "right" : "left";
+    else if (dy) this.dir = dy > 0 ? "down" : "up";
+  }
+  /** Test tool: put everything back, items included. */
+  restart() {
+    this.stop();
+    this.world = newWorld();
+    this.at = START;
+    this.dir = "down";
+    this.biking = this.lamp = this.running = false;
+    this.changes++;
+  }
+  private stop() {
+    this.motion = this.fade = null;
+    this.screens = [];
+    this.held = null;
+  }
+}

@@ -42,83 +42,74 @@
   };
 </script>
 
-<h1>Staging map</h1>
-<p>
-  Every obstacle in one small place, for building the controls. Terrain and people are stand-ins.
-</p>
+<div class="page">
+  <h1>Staging map</h1>
+  <p>
+    Every obstacle in one small place, for building the controls. Terrain and people are stand-ins.
+    <a href="#play">Play it</a>
+  </p>
 
-<form>
-  <fieldset>
-    <legend>Time of day</legend>
-    {#each TIMES as [value, name] (value)}
-      <label>
-        <input type="radio" name="when" {value} bind:group={when} disabled={kinds} /> {name}
-      </label>
-    {/each}
-  </fieldset>
-  <label><input type="checkbox" bind:checked={kinds} /> Show what each tile does</label>
-  <label><input type="checkbox" bind:checked={numbers} /> Show numbers</label>
-</form>
-
-{#if kinds}
-  <ul class="key">
-    {#each Object.values(KINDS) as [colour, name] (name)}
-      <li><span style:background={colour}></span>{name}</li>
-    {/each}
-  </ul>
-{/if}
-
-{#each PLACES as { zone, name, width, height } (zone)}
-  <section>
-    <h2>{name}</h2>
-    <div class="map" style:width="{(width * TILE * SCALE) / 16}rem">
-      <canvas
-        width={width * TILE * SCALE}
-        height={height * TILE * SCALE}
-        aria-label="{name}, {width} by {height} tiles"
-        {@attach draw(zone)}
-      ></canvas>
-      {#if numbers}
-        {#each SPOTS as [spot, where, x, y], i (spot)}
-          {#if where === zone}
-            <span
-              class="spot"
-              title={spot}
-              style:left="{((x + 1) / width) * 100}%"
-              style:top="{(y / height) * 100}%"
-            >
-              {i + 1}
-            </span>
-          {/if}
-        {/each}
-      {/if}
-    </div>
-    <ol>
-      {#each SPOTS as [spot, where], i (spot)}
-        {#if where === zone}<li value={i + 1}>{spot}</li>{/if}
+  <form>
+    <fieldset>
+      <legend>Time of day</legend>
+      {#each TIMES as [value, name] (value)}
+        <label>
+          <input type="radio" name="when" {value} bind:group={when} disabled={kinds} /> {name}
+        </label>
       {/each}
-    </ol>
-  </section>
-{/each}
+    </fieldset>
+    <label><input type="checkbox" bind:checked={kinds} /> Show what each tile does</label>
+    <label><input type="checkbox" bind:checked={numbers} /> Show numbers</label>
+  </form>
+
+  {#if kinds}
+    <ul class="key">
+      {#each Object.values(KINDS) as [colour, name] (name)}
+        <li><span style:background={colour}></span>{name}</li>
+      {/each}
+    </ul>
+  {/if}
+
+  {#each PLACES as { zone, name, width, height } (zone)}
+    <section>
+      <h2>{name}</h2>
+      <div class="map" style:width="{(width * TILE * SCALE) / 16}rem">
+        <canvas
+          width={width * TILE * SCALE}
+          height={height * TILE * SCALE}
+          aria-label="{name}, {width} by {height} tiles"
+          {@attach draw(zone)}
+        ></canvas>
+        {#if numbers}
+          {#each SPOTS as [spot, where, x, y], i (spot)}
+            {#if where === zone}
+              <span
+                class="spot"
+                title={spot}
+                style:left="{((x + 1) / width) * 100}%"
+                style:top="{(y / height) * 100}%"
+              >
+                {i + 1}
+              </span>
+            {/if}
+          {/each}
+        {/if}
+      </div>
+      <ol>
+        {#each SPOTS as [spot, where], i (spot)}
+          {#if where === zone}<li value={i + 1}>{spot}</li>{/if}
+        {/each}
+      </ol>
+    </section>
+  {/each}
+</div>
 
 <style>
-  :global(:root) {
-    --color-bg: #22304c;
-    --color-text: #fff6e4;
-    --color-accent: #ffdc78;
-    --font-body: system-ui, sans-serif;
-    --space-1: 0.25rem;
-    --space-2: 0.5rem;
-    --space-4: 1rem;
-    --space-6: 1.5rem;
-    --text-small: 0.75rem;
+  a {
+    color: var(--color-focus);
   }
-  :global(body) {
-    margin: 0;
+  .page {
     padding: var(--space-4);
-    background: var(--color-bg);
-    color: var(--color-text);
-    font-family: var(--font-body);
   }
   form,
   fieldset,
@@ -164,9 +155,9 @@
     min-width: 1.5em;
     border-radius: 1em;
     background: var(--color-bg);
-    color: var(--color-accent);
-    font-size: var(--text-small);
-    font-weight: 700;
+    color: var(--color-focus);
+    font-size: var(--text-xs);
+    font-weight: var(--weight-bold);
     line-height: 1.5;
     text-align: center;
   }

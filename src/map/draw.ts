@@ -12,7 +12,7 @@ export const TILE = 16;
 type Sprite = { w: number; h: number; p: (string | null)[] };
 type Pair = [shade: string, base: string];
 
-const INK = "#22304c";
+export const INK = "#22304c";
 const LIT = "#ffdc78";
 const WHITE = "#ffffff";
 const GRASS = ["#3c8c50", "#6cba5c", "#a4dc7c", "#c8ec9c"];
@@ -57,6 +57,9 @@ function grade(c: string, when: When) {
         ];
   return hex(rgb(c).map((n, i) => n * scale[i] + lift[i]));
 }
+
+/** People take only part of the time-of-day shift, so they stay easy to see. */
+export const partGrade = (c: string, when: When) => mix(c, grade(c, when), 0.4);
 
 function set(b: Sprite, x: number, y: number, c: string) {
   if (x >= 0 && y >= 0 && x < b.w && y < b.h) b.p[y * b.w + x] = c;
@@ -430,12 +433,15 @@ const LOOK = {
   cave: { ground: CAVE_FLOOR[0], tiles: { ...anywhere, ...underground } },
 };
 
-function tree(b: Sprite, x: number, y: number) {
+function treeSprite() {
   const s = sprite(20, 28);
   rect(s, 8, 20, 4, 7, WOOD[1]);
   ball(s, 10, 14, 8.5, 9, [TREE[1], TREE[2]]);
+  return s;
+}
+function tree(b: Sprite, x: number, y: number) {
   rect(b, x + 2, y + 13, 15, 3, GRASS[1]);
-  stamp(b, s, x - 2, y - 11);
+  stamp(b, treeSprite(), x - 2, y - 11);
 }
 
 /** Four tiles wide, three tall, with the door in the second. The roof hangs over the top. */
@@ -533,7 +539,6 @@ const PEOPLE: Record<string, { rows: string; colours: Record<string, string> }> 
   },
 };
 
-/** People take only part of the time-of-day shift, so they stay easy to see. */
 function person(b: Sprite, who: string, x: number, y: number, when: When, ground: string) {
   const { rows, colours } = PEOPLE[who];
   const grid = rows.split(" ");
@@ -544,7 +549,25 @@ function person(b: Sprite, who: string, x: number, y: number, when: When, ground
     );
   const shade = grade(mix(ground, INK, 0.3), when);
   each((i, j) => set(b, i + 2, j + 1, shade));
-  each((i, j, c) => set(b, i, j, mix(c, grade(c, when), 0.4)));
+  each((i, j, c) => set(b, i, j, partGrade(c, when)));
+}
+
+function toImage(b: Sprite): ImageData {
+  const image = new ImageData(b.w, b.h);
+  const pixels = new Map<string, number[]>();
+  b.p.forEach((c, i) => {
+    if (!c) return;
+    if (!pixels.has(c)) pixels.set(c, [...rgb(c), 255]);
+    image.data.set(pixels.get(c)!, i * 4);
+  });
+  return image;
+}
+
+/** One tree on its own, to draw over someone standing behind it. Goes at the tile's -2, -11. */
+export function drawTree(when: When): ImageData {
+  const s = treeSprite();
+  s.p = s.p.map((c) => c && grade(c, when));
+  return toImage(s);
 }
 
 /** A picture of a whole zone. Rooms and caves have their own light, so time only shows outside. */
@@ -580,9 +603,7 @@ export function drawZone(world: World, zone: ZoneId, time: When): ImageData {
     if (c in PEOPLE) person(b, c, x * TILE, y * TILE, when, ground);
   });
 
-  const image = new ImageData(b.w, b.h);
-  b.p.forEach((c, i) => image.data.set([...rgb(c ?? INK), 255], i * 4));
-  return image;
+  return toImage(b);
 }
 
 /** What each tile does, for the test view. */
