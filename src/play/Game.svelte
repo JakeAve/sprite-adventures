@@ -34,6 +34,9 @@
   };
   /** Room the controls need around the screen, in rem. */
   const KEYS_ROOM = 3.75;
+  /** The key hints take two rows below this width. Matches the media query. */
+  const NARROW = 32;
+  const NARROW_KEYS_ROOM = 7;
   const PORTRAIT_ROOM = 14;
   const LANDSCAPE_ROOM = 20;
 
@@ -78,6 +81,8 @@
 
   const nameOf = (e: KeyboardEvent) => (e.key.length === 1 ? e.key.toLowerCase() : e.key);
   function keydown(e: KeyboardEvent) {
+    // A Mac never reports a key let go while Cmd is down, so let go of everything now.
+    if (e.metaKey) letGo();
     if (testing || e.metaKey || e.ctrlKey || e.altKey) return;
     const key = nameOf(e);
     const dir = DIRS[key];
@@ -112,7 +117,12 @@
       sides.reduce((sum, side) => sum + parseFloat(style.getPropertyValue(`padding-${side}`)), 0);
     const across = mode === "portrait" ? 0 : pad("left", "right");
     const w = innerWidth - across - (mode === "landscape" ? LANDSCAPE_ROOM * rem : 0);
-    const taken = { keys: KEYS_ROOM, portrait: PORTRAIT_ROOM, landscape: 0 }[mode] * rem;
+    const taken =
+      {
+        keys: innerWidth < NARROW * rem ? NARROW_KEYS_ROOM : KEYS_ROOM,
+        portrait: PORTRAIT_ROOM,
+        landscape: 0,
+      }[mode] * rem;
     // Sideways, the picture may use the full height; the buttons keep clear of the edges.
     const h = frame.clientHeight - (mode === "landscape" ? 0 : pad("top", "bottom")) - taken;
     const k = Math.max(1, Math.floor(Math.min((w * dpr) / VIEW_W, (h * dpr) / VIEW_H) + 1e-6));
