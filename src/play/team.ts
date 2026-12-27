@@ -12,7 +12,7 @@ import { HELP, list, type Row } from "./screens";
 
 /** Rows tall enough for a thumb. All six creatures fit. */
 const ROW = 18;
-const WIDE: ListFrame = {
+export const WIDE: ListFrame = {
   panel: [2, 1, 156, 114],
   // Wider than other lists, for a long name, a tag, the level and the health.
   area: [7, 4, 147, 6 * ROW],
@@ -21,7 +21,7 @@ const WIDE: ListFrame = {
 };
 const DETAILS: ListFrame = { panel: [2, 1, 156, 141], area: [8, 5, 144, 130], rowH: 13 };
 /** At the bottom right, so the cursor in the list behind it still shows. */
-const optionsFrame = (count: number): ListFrame => ({
+export const optionsFrame = (count: number): ListFrame => ({
   panel: [80, 107 - count * ROW, 78, count * ROW + 8],
   area: [86, 111 - count * ROW, 66, count * ROW],
   rowH: ROW,
@@ -29,8 +29,53 @@ const optionsFrame = (count: number): ListFrame => ({
 });
 
 const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
-const typesOf = ({ species }: Creature) => capital(SPECIES[species].types.join(" and "));
+export const typesOf = ({ species }: Creature) => capital(SPECIES[species].types.join(" and "));
 const healthOf = (creature: Creature) => `${creature.hp}/${statsOf(creature).hp}`;
+
+/** A list to read, where a press on a row does nothing. */
+function openFacts(game: Game, frame: ListFrame, rows: Omit<Row, "go">[]) {
+  const screen = list(
+    frame,
+    rows.map((row) => ({ ...row, go: () => {} })),
+    () => game.close(screen),
+  );
+  screen.a = "";
+  game.open(screen);
+}
+export const openMoves = (game: Game, { moves }: Creature) =>
+  openFacts(
+    game,
+    WIDE,
+    moves.map(({ id, uses }) => ({
+      label: MOVES[id].name,
+      value: () => `${uses}/${MOVES[id].uses}`,
+      help: MOVES[id].text,
+    })),
+  );
+export function openDetails(game: Game, creature: Creature) {
+  const { species, gender, level, exp } = creature;
+  const { name, curve } = SPECIES[species];
+  const { attack, defense, spAttack, spDefense, speed } = statsOf(creature);
+  const facts: [string, string | number][] = [
+    ["Species", name],
+    ["Type", typesOf(creature)],
+    ["Gender", capital(gender)],
+    ["Health", healthOf(creature)],
+    ["Attack", attack],
+    ["Defense", defense],
+    ["Special attack", spAttack],
+    ["Special defense", spDefense],
+    ["Speed", speed],
+    level === MAX_LEVEL
+      ? ["Level 100", "The highest"]
+      : [`To level ${level + 1}`, `${expAt(curve, level + 1) - exp} exp`],
+  ];
+  openFacts(
+    game,
+    DETAILS,
+    facts.map(([label, value]) => ({ label, value: () => `${value}`, help: "" })),
+  );
+}
 
 /** The party, to look through and put in order. In a battle, to send one in instead. */
 export function openTeam(
@@ -83,8 +128,8 @@ export function openTeam(
       const creature = team[at];
       const name = nameOf(creature);
       const rows: Row[] = [
-        { label: "Moves", help: `What ${name} can do.`, go: () => openMoves(creature) },
-        { label: "Details", help: `More about ${name}.`, go: () => openDetails(creature) },
+        { label: "Moves", help: `What ${name} can do.`, go: () => openMoves(game, creature) },
+        { label: "Details", help: `More about ${name}.`, go: () => openDetails(game, creature) },
       ];
       const leave = () => {
         game.close(options);
@@ -114,49 +159,6 @@ export function openTeam(
       const options = list(optionsFrame(rows.length), rows, () => game.close(options));
       game.open(options);
     }
-  }
-
-  /** A list to read, where a press on a row does nothing. */
-  function openFacts(frame: ListFrame, rows: Omit<Row, "go">[]) {
-    const screen = list(
-      frame,
-      rows.map((row) => ({ ...row, go: () => {} })),
-      () => game.close(screen),
-    );
-    screen.a = "";
-    game.open(screen);
-  }
-  const openMoves = ({ moves }: Creature) =>
-    openFacts(
-      WIDE,
-      moves.map(({ id, uses }) => ({
-        label: MOVES[id].name,
-        value: () => `${uses}/${MOVES[id].uses}`,
-        help: MOVES[id].text,
-      })),
-    );
-  function openDetails(creature: Creature) {
-    const { species, gender, level, exp } = creature;
-    const { name, curve } = SPECIES[species];
-    const { attack, defense, spAttack, spDefense, speed } = statsOf(creature);
-    const facts: [string, string | number][] = [
-      ["Species", name],
-      ["Type", typesOf(creature)],
-      ["Gender", capital(gender)],
-      ["Health", healthOf(creature)],
-      ["Attack", attack],
-      ["Defense", defense],
-      ["Special attack", spAttack],
-      ["Special defense", spDefense],
-      ["Speed", speed],
-      level === MAX_LEVEL
-        ? ["Level 100", "The highest"]
-        : [`To level ${level + 1}`, `${expAt(curve, level + 1) - exp} exp`],
-    ];
-    openFacts(
-      DETAILS,
-      facts.map(([label, value]) => ({ label, value: () => `${value}`, help: "" })),
-    );
   }
 
   openList(0);

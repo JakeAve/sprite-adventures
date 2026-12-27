@@ -61,7 +61,12 @@ export type Person = {
  */
 export type Stander = { id: string; at: Spot; from?: Spot; dir: Dir; moved?: true };
 /** What an `S`, `b`, `V` or `t` says. */
-export type Sign = { at: Spot; says: string[][] };
+export type Sign = {
+  at: Spot;
+  says: string[][];
+  /** What a screen opens once it is read. */
+  opens?: "boxes";
+};
 export type BattlePlace = "field" | "forest" | "water" | "cave" | "indoors";
 
 export type ZoneFile = {
@@ -224,9 +229,11 @@ export function personAt(
   return undefined;
 }
 
+export const signAt = (at: Place): Sign | undefined =>
+  ZONES[at.zone].signs.find((sign) => isAt(sign.at, at));
+
 /** What a sign, shelf, screen or table says. */
-export const wordsAt = (at: Place): string[][] =>
-  ZONES[at.zone].signs.find((sign) => isAt(sign.at, at))?.says ?? [["A plain table."]];
+export const wordsAt = (at: Place): string[][] => signAt(at)?.says ?? [["A plain table."]];
 
 export const isDark = ({ zone, x, y }: Place): boolean =>
   ZONES[zone].dark.some(([l, t, w, h]) => x >= l && x < l + w && y >= t && y < t + h);

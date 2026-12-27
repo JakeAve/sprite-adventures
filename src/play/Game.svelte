@@ -328,7 +328,9 @@
               : top?.kind === "name"
                 ? top.spoken()
                 : top
-                  ? describe(top.rows[top.at()])
+                  ? (top.kind === "list" && top.page
+                      ? `${top.page.facts.join(", ")}. ${top.page.about} `
+                      : "") + describe(top.rows[top.at()])
                   : "";
       if (spoken !== line) spoken = line;
       request = requestAnimationFrame(loop);
@@ -385,7 +387,11 @@
     if (e.pointerId !== finger?.id) return;
     const { slide, at } = finger;
     finger = mark = null;
-    if (!slide) return;
+    if (!slide) {
+      // A list that scrolls can't tell a tap until the finger lifts.
+      if (e.type === "pointerup" && game.top?.scrolled?.() === false) game.tap(...point(e));
+      return;
+    }
     if (slide.dir) aim(null);
     else if (e.type === "pointerup" && e.timeStamp - at < TAP) {
       // A tap on nothing in particular is A, but it must not pick from an open menu.

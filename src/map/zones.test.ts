@@ -455,6 +455,10 @@ const BROKEN: Record<string, [files: Record<string, ZoneFile>, problem: string]>
     field({ people: { al: person(2, 1) } }),
     "al stands on a,2,1, where a way, a ledge or a waterfall puts you.",
   ],
+  "boxes that open from a table": [
+    { a: outside("###\n#t#\n###", { signs: [{ at: [1, 1], says: [["Hi."]], opens: "boxes" }] }) },
+    "The boxes at a,1,1 open from “t”, not a screen.",
+  ],
   "a person where the game starts": [
     {
       [START.zone]: outside(`${"T........T\n".repeat(9)}T........T`, {

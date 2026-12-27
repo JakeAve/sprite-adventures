@@ -22,5 +22,10 @@ export default {
     // The healer stands in front of this one.
     { at: [8, 2], says: [["Jars of dried leaves."]] },
     { at: [9, 2], says: [["Jars of berries and seeds."]] },
+    {
+      at: [10, 2],
+      says: [["A computer. It looks after", "creatures you leave here."]],
+      opens: "boxes",
+    },
   ],
 } satisfies ZoneFile;

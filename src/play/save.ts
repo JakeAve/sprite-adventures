@@ -17,6 +17,8 @@ import { gaveUp, newSearch, wayOut } from "../map/roam";
 import { FLAGS, type Flag } from "../map/story";
 import { isTrainerId } from "../map/trainers";
 import { ITEMS, START, ZONES, type Place, type Spot } from "../map/zones";
+import { readBoxes } from "./boxes";
+import { foundBy, readFound } from "./found";
 import { ABILITIES, Game, HEROES, type Hero } from "./game";
 import { readParty, whole } from "./party";
 
@@ -52,6 +54,11 @@ export type Save = {
   money: number;
   /** Where losing takes you. */
   safe: Place;
+  /** Names of the boxes `kept` is shown in, "" for none. */
+  boxes: string[];
+  /** Species ids. What is in `party` and `kept` is always in both. */
+  seen: string[];
+  caught: string[];
 };
 
 /** What a save sets in the game. */
@@ -70,6 +77,9 @@ export type State = Pick<
   | "kept"
   | "money"
   | "safe"
+  | "boxes"
+  | "seen"
+  | "caught"
 >;
 
 type Raw = Record<string, unknown>;
@@ -105,6 +115,7 @@ const cellsOf = (zone: Place["zone"]) =>
 export function toSave(game: State): Save {
   const { at, dir, hero, when, abilities, running, biking, lamp, world, party, kept, money, safe } =
     game;
+  const { seen, caught } = foundBy(game);
   return {
     version: UPGRADES.length + 1,
     at: { ...at },
@@ -127,6 +138,9 @@ export function toSave(game: State): Save {
     kept: structuredClone(kept),
     money,
     safe: { ...safe },
+    boxes: [...game.boxes],
+    seen: [...seen],
+    caught: [...caught],
   };
 }
 
@@ -160,6 +174,10 @@ const CHECKS: Record<keyof Save, (v: unknown) => boolean> = {
   // `read` puts right anything that isn't an amount.
   money: () => true,
   safe: isPlace,
+  // `read` puts these right.
+  boxes: () => true,
+  seen: () => true,
+  caught: () => true,
 };
 
 /** True if play could have left the zone's bushes, rocks, whirlpools, holes and boulders like this. */
@@ -257,6 +275,11 @@ export function read(raw: unknown, now?: When): { state: State; repairs: string[
 
   const { party, kept, repairs: healing } = readParty(save.party, save.kept);
   repairs.push(...healing);
+  // From the file, not `save`: a fresh game has found its starter.
+  const { boxes, repairs: naming } = readBoxes(given.boxes);
+  const found = readFound(given.seen, given.caught);
+  repairs.push(...naming, ...found.repairs);
+  const { seen, caught } = foundBy({ ...found, party, kept });
 
   const money = whole(save.money, 0, MONEY.most, MONEY.start);
   if (money !== save.money) repairs.push(`money set to ${money}`);
@@ -286,6 +309,9 @@ export function read(raw: unknown, now?: When): { state: State; repairs: string[
       kept,
       money,
       safe,
+      boxes,
+      seen,
+      caught,
     },
     repairs,
   };
