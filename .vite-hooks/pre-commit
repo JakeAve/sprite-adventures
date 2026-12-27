@@ -1,2 +1,3 @@
 [ "$(git branch --show-current)" = main ] && { echo "no commits on main"; exit 1; }
+git diff --cached --quiet --diff-filter=d -- art/reference || { echo "art/reference is third-party art: never commit it"; exit 1; }
 vp staged
