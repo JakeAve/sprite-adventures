@@ -1,3 +1,5 @@
+import { withMore } from "../items/bag";
+import { itemName, type ItemId } from "../items/items";
 import { DIRS, nearest, same, tileAt, WALK, type Dir } from "../map/rules";
 import { holds, type Facts, type Scene, type Step } from "../map/story";
 import {
@@ -10,6 +12,7 @@ import {
   type ZoneId,
 } from "../map/zones";
 import type { Game } from "./game";
+import { wrap } from "./lettering";
 
 /** What someone says or does when you talk to them. `id` is their key in the zone's `people`. */
 export function talkTo({ talks = [], says, trainer }: Person, facts: Facts, id: string): Step[] {
@@ -34,7 +37,7 @@ export const sceneAt = ({ zone, x, y }: Place, facts: Facts, ran: ReadonlySet<Sc
   );
 
 /** What a gift says. */
-export const gift = (what: string) => [[`You got ${what}.`]];
+export const gift = (item: ItemId): string[][] => [wrap(`You got a ${itemName(item)}.`, 139)];
 
 /** Which way to look from one tile to another, or undefined if they are the same. */
 export function facing(from: Place, to: Place): Dir | undefined {
@@ -112,10 +115,12 @@ export class Cutscene {
     else if (step.do === "set") flags.add(step.flag);
     else if (step.do === "wait") this.wait = step.ms;
     else if (step.do === "battle") game.fightTrainer(this.zone, step.who);
+    else if (step.do === "heal") game.rest(this.placeOf(step.at));
     else if (!flags.has(step.flag)) {
       flags.add(step.flag);
+      game.bag = withMore(game.bag, step.item, 1);
       game.jingle("found");
-      game.say(gift(step.what));
+      game.say(gift(step.item));
     }
     yield;
   }

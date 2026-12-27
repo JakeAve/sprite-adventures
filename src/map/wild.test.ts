@@ -1,4 +1,6 @@
 import { afterEach, expect, test } from "vite-plus/test";
+import type { When } from "./draw";
+import { place, type Pool } from "./outdoors";
 import { act, clear, DIRS, move, newWorld, type Dir } from "./rules";
 import { flowing, placeWild, type Land, type WildStamp } from "./wild";
 import { WILDS } from "./wild-maps";
@@ -89,6 +91,81 @@ test("standing things go from the top row down, a tree with the row of its trunk
   expect(names(["#M#", "sE#"])).toEqual(["cliff", "passage", "cliff", "passage", "cliff"]);
 });
 
+/** By tile from the top left. Only the layers of one tile overlap, so their order is what shows. */
+const byTile = <T extends { x: number; y: number }>(stamps: T[]) =>
+  [...stamps].sort((a, b) => a.y - b.y || a.x - b.x);
+
+test.each(["morning", "day", "night"] as When[])(
+  "a town comes out as in outdoors.ts, %s",
+  (when) => {
+    const { rows } = ZONES.flyleaf;
+    const [town, wild] = [place(rows, when, [64, -6]), placeWild(rows, when, "grass", [64, -6])];
+    expect(byTile(wild.ground)).toEqual(byTile(town.ground));
+    expect(wild.pools).toEqual(town.pools);
+    expect(wild.standing).toEqual(town.standing);
+    if (when === "night") expect(wild.pools.length).toBeGreaterThan(0);
+  },
+);
+
+/** What reaches the tiles of a part that starts at `left`, `top`, from the rows with a margin of 3. */
+function inside(rows: string[], left: number, top: number, size: number) {
+  const part = Array.from({ length: size + 6 }, (_, j) =>
+    Array.from({ length: size + 6 }, (__, i) => rows[top + j - 3]?.[left + i - 3] ?? "").join(""),
+  );
+  const { ground, pools, standing } = placeWild(part, "night", "grass", [left - 3, top - 3]);
+  const move = <T extends { x: number; y: number }>(one: T): T => ({
+    ...one,
+    x: one.x + (left - 3) * 16,
+    y: one.y + (top - 3) * 16,
+  });
+  return cut({ ground: ground.map(move), pools: pools.map(move), standing: standing.map(move) });
+  function cut(all: { ground: WildStamp[]; pools: Pool[]; standing: WildStamp[] }) {
+    // A shadow falls up to 2 pixels to the right and 1 down.
+    const shows = ({ x, y }: WildStamp) =>
+      x + 18 > left * 16 && x < (left + size) * 16 && y + 17 > top * 16 && y < (top + size) * 16;
+    const lit = ({ x, y, outer }: Pool) =>
+      x + outer > left * 16 &&
+      x - outer < (left + size) * 16 &&
+      y + outer > top * 16 &&
+      y - outer < (top + size) * 16;
+    return {
+      ground: all.ground.filter(shows).filter(({ x, y }) => x >= left * 16 && y >= top * 16),
+      pools: all.pools.filter(lit),
+      standing: all.standing.filter(shows),
+      cut,
+    };
+  }
+}
+
+test("a part of a map with sand and lamps looks as it does in the whole map", () => {
+  const rows = [
+    "..............",
+    "..,,,,....L...",
+    "..,,C,,..T....",
+    ".,,~~~,,...#..",
+    ".,~~~~~,,L.#..",
+    ".,,~~r~~,...i.",
+    "..,,~~~,,T....",
+    "...,,,,,.p=~~.",
+    "..T..,.R..~~~.",
+    "....L.....Y...",
+    "...,,....~~...",
+    "..............",
+    "..............",
+    "..............",
+  ];
+  const whole = placeWild(rows, "night", "grass", [0, 0]);
+  let pools = 0;
+  for (let top = 3; top <= 7; top++)
+    for (let left = 3; left <= 7; left++) {
+      const { cut, ...part } = inside(rows, left, top, 4);
+      const { cut: _, ...same } = cut(whole);
+      expect(part).toEqual(same);
+      pools += part.pools.length;
+    }
+  expect(pools).toBeGreaterThan(5);
+});
+
 test("a waterfall has a lip, a body and a foot, with flecks only on open water", () => {
   expect(flowing(["Y"], 0).map(show)).toEqual(["0,0: 0,2"]);
   expect(flowing(["Y", "Y", "Y", "~"], 0).map(show)).toEqual([
@@ -151,7 +228,12 @@ test.each(Object.entries(WILDS))("every part of the %s can be reached", (_, { ro
     name: "Wild",
     kind: "cave" as const,
     grid: rows.join("\n").replaceAll("i", "."),
-    items: Object.fromEntries(find("i").map((at) => [`item-${at.join("-")}`, at])),
+    items: Object.fromEntries(
+      find("i").map(([x, y]) => [
+        `item-${x}-${y}`,
+        [x, y, "bandage"] as [number, number, "bandage"],
+      ]),
+    ),
     ways: Object.fromEntries(
       find("DMXmudq%0").map((at) => {
         const id = `way-${at.join("-")}`;

@@ -1,9 +1,9 @@
 import { expect, test } from "vite-plus/test";
-import { create, healed } from "../creatures/creature";
+import { create, healed, type Creature } from "../creatures/creature";
 import { link } from "../link";
 import type { When } from "../map/draw";
 import { wayOut } from "../map/roam";
-import { keyOf, nearest, newWorld, tileAt } from "../map/rules";
+import { canStand, keyOf, nearest, newWorld, tileAt } from "../map/rules";
 import {
   build,
   ITEMS,
@@ -14,7 +14,7 @@ import {
   type Person,
   type ZoneFile,
 } from "../map/zones";
-import { Game } from "./game";
+import { ABILITIES, Game } from "./game";
 import { starter } from "./party";
 import { BadSave, read, SAVES, toSave, upgrade } from "./save";
 
@@ -251,6 +251,56 @@ test("kept creatures and names are saved, and a save from before them needs no r
   expect(before.state.kept).toEqual([]);
 });
 
+test("a save from before boxes and the index fills them in without a repair", () => {
+  const raw = SAVES.get("seven-creatures") as { party: Creature[]; kept: Creature[] };
+  const { state, repairs } = read(raw);
+  expect(repairs).toEqual([]);
+  expect([state.party, state.kept]).toEqual([raw.party, raw.kept]);
+  const species = [...raw.party, ...raw.kept].map((creature) => creature.species);
+  expect(species).toHaveLength(7);
+  expect([...state.seen].sort()).toEqual([...new Set(species)].sort());
+  expect(state.caught).toEqual(state.seen);
+  expect(state.boxes).toEqual([]);
+
+  // Not the starter of the fresh game that fills in what is missing.
+  const other = read({ version: 1, party: [create("minnet", 5, () => 0.5)] });
+  expect(other.repairs).toEqual([]);
+  expect([[...other.state.seen], [...other.state.caught]]).toEqual([["minnet"], ["minnet"]]);
+});
+
+test("box names and what was found are saved, and starting again clears them", () => {
+  const game = new Game();
+  game.boxes = ["", "Pals"];
+  game.seen.add("minnet");
+  game.caught.add("cobblet");
+  const saved = file(game);
+  const { state, repairs } = read(saved);
+  expect(repairs).toEqual([]);
+  const next = new Game();
+  next.load(state);
+  expect(toSave(next)).toEqual(saved);
+  expect(next.boxes).toEqual(["", "Pals"]);
+  expect([...next.seen].sort()).toEqual(["cobblet", "minnet", "oakub"]);
+  expect([...next.caught].sort()).toEqual(["cobblet", "oakub"]);
+  next.restart();
+  expect([next.boxes, next.seen, next.caught]).toEqual([[], new Set(), new Set()]);
+});
+
+test.each(
+  (["boxes", "seen", "caught"] as const).flatMap((field) =>
+    [null, 5, "x", {}, [1, null]].map((value) => [field, value] as const),
+  ),
+)("damaged %s, %j, are put right once, and every creature stays", (field, value) => {
+  const kept = [create("minnet", 5, () => 0.5)];
+  const { state, repairs } = read({ ...fresh(), kept, [field]: value });
+  expect(repairs.length).toBeGreaterThan(0);
+  expect([state.party, state.kept]).toEqual([[starter()], kept]);
+  const saved: unknown = JSON.parse(JSON.stringify(toSave(state)));
+  const again = read(saved);
+  expect(again.repairs).toEqual([]);
+  expect(toSave(again.state)).toEqual(saved);
+});
+
 test("money is saved, and a save from before it has the starting amount and no repair", () => {
   const game = new Game();
   game.money = 123;
@@ -428,7 +478,7 @@ test.each<[string, Parameters<typeof open>, string]>([
   ],
   ["a zone that shrank", [{ grid: SHUT }, 60, 40], "3,1"],
   ["a spot before the first tile", [{ grid: SHUT }, -5, -1], "1,1"],
-  ["an item not taken", [{ grid: SHUT, items: { shell: [3, 1] } }, 3, 1], "2,1"],
+  ["an item not taken", [{ grid: SHUT, items: { shell: [3, 1, "bandage"] } }, 3, 1], "2,1"],
   ["a ledge", [{ grid: "TTTTT\nX.>.T\nTTTTT" }, 2, 1], "1,1"],
   ["a pit behind a ledge", [{ grid: "TTTTT\nX.>.T\nTTTTT" }, 3, 1], "1,1"],
   ["a bush without cut", [{ grid: "TTTTT\nX.C.T\nTTTTT" }, 3, 1, { abilities: [] }], "1,1"],
@@ -641,6 +691,96 @@ test("you can save anywhere a door, stair, hole or panel puts you", () => {
     expect([keyOf(state.at), repairs]).toEqual([keyOf(at), []]);
   }
 });
+
+/** Zones as they were before they were redrawn. A save can be on any tile of these. */
+const REDRAWN: Record<string, string> = {
+  valley: `
+TTTTTTTTTTTTTTTTTT##########
+T........>.<...#TT##.~~.####
+T........>.<...#TT##.~~.####
+T........#.##E##TT###YY#####
+T#####vvE.......TT###YY#####
+T##M##....f........~~~~r~~~T
+T..p.......HHHH....~~~~r~.~T
+T..p.......HHHH....~~~~@~~~T
+T..p......SHDHH....~~~~rrrrT
+Tpppppppppppppppppp========X
+T.f.............p..~~~~~~~~T
+Twwwww..........p..~~~~~~~~T
+Twwwww..........p..~~~~~~~~T
+Twwwwww.........p...~~~~~~.T
+Twwwwww.........p..........T
+TTTCTTTBBBBBBBBBp.#####sss#T
+T.....TBppppppppp.#...#sss#T
+T.....TBpBBBBBBBp.O...#sss#T
+T.....TBpppppppBp.#...#sss#T
+TTRTTTTBBBBBBBpBp.#####sss#T
+T.....TBpppppppBp......sss.T
+T.....TBpBBBBBBBp..........T
+T.....TBppppppppp..........T
+TTTTTTTTTTTTTTTTXTTTTTTTTTTT`,
+  "flyleaf-home": `
+########
+#bV..tt#
+#....tt#
+#......#
+#t.....#
+#......#
+###m####`,
+  "flyleaf-lab": `
+########
+#Vbb.bV#
+#......#
+#.tttt.#
+#......#
+#t....t#
+####m###`,
+  "flyleaf-rival": `
+########
+#tt..bb#
+#......#
+#..tt..#
+#..tt..#
+#......#
+##m#####`,
+  "flyleaf-healing": `
+########
+#cccc.V#
+#......#
+#t....t#
+#......#
+#t....t#
+####m###`,
+};
+// Slow, since it reads a save on every tile.
+test.each(Object.entries(REDRAWN))(
+  "nobody saved in the old %s is stuck",
+  (zone, grid) => {
+    const tiles = grid
+      .trim()
+      .split("\n")
+      .flatMap((row, y) => row.split("").map((tile, x) => ({ tile, at: { zone, x, y } })));
+    const boulders = tiles.flatMap(({ tile, at: { x, y } }) => (tile === "O" ? [[x, y]] : []));
+    for (const abilities of [[], ABILITIES]) {
+      let moved = 0;
+      for (const { tile, at } of tiles) {
+        const { state, repairs } = read({ ...fresh(), abilities, boulders, at });
+        const here = keyOf(state.at);
+        expect(state.at.zone).toBe(zone);
+        expect(canStand(state.world, state.at), here).toBe(true);
+        expect(
+          wayOut(state.world, state.at, (ability) => state.abilities.has(ability)),
+          here,
+        ).toBe(true);
+        expect(repairs).toEqual(here === keyOf(at) ? [] : [`moved to ${here}`]);
+        if (".m".includes(tile) && repairs.length) moved++;
+      }
+      // Some of the old floor is furniture or wall now.
+      expect(moved).toBeGreaterThan(0);
+    }
+  },
+  20_000,
+);
 
 test("reads links", () => {
   expect(link("#save=night-lake")).toEqual({ kind: "save", name: "night-lake" });

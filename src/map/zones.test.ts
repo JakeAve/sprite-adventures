@@ -99,9 +99,9 @@ const pair = (west: string, east = EAST) => ({
 
 test("a sound pair of zones has no problems", () => {
   expect(check(pair(WEST))).toEqual([]);
-  // With a way round the ledge, which has no finished tile yet.
-  const { west, east } = pair("TTTTTT\nT.v...\nT.....\nT.....\nTTTTTT", `${EAST}\nTTTTTT\nTTTTTT`);
-  expect(check({ west: { ...west, standIn: true }, east })).toEqual([]);
+  // With a way round the ledge.
+  const files = pair("TTTTTT\nT.v...\nT.....\nT.....\nTTTTTT", `${EAST}\nTTTTTT\nTTTTTT`);
+  expect(check(files)).toEqual([]);
 });
 
 const person = (x: number, y: number, more: Partial<Person> = {}): Person => ({
@@ -161,7 +161,7 @@ test("sound zones with people, talks and scenes have no problems", () => {
           do: [
             { do: "turn", who: "walker", to: "hero" },
             { do: "walk", who: "walker", to: "hero" },
-            { do: "give", what: "Parcel", flag: "gentleman-parcel" },
+            { do: "give", item: "bandage", flag: "gentleman-parcel" },
           ],
         },
       ],
@@ -195,6 +195,34 @@ test("sound zones with people, talks and scenes have no problems", () => {
       pit: { ...hole, grid: hole.grid.replace("D", "T"), ways: { fall: hole.ways!.fall } },
     }).filter((one) => one.includes("no way out")),
   ).toEqual([]);
+});
+
+/** A house with an emblem over its door, which is at 2,3. */
+const emblem = (kind: "healing" | "shop", grid: string) => ({
+  a: outside(grid, { ways: { door: { at: [2, 3], to: "b/door", emblem: kind } } }),
+});
+const inside = (grid: string, more: Partial<ZoneFile> = {}): ZoneFile => ({
+  name: "",
+  kind: "inside",
+  room: "house",
+  grid,
+  ...more,
+});
+
+test("a sound room, and an emblem on a roof or a high wall, have no problems", () => {
+  const signs = [
+    { at: [1, 2], says: [["Books."]] },
+    { at: [2, 2], says: [["A screen."]] },
+  ] satisfies ZoneFile["signs"];
+  const room = inside("#oP#\n####\n#bV#\n#..#\n####", { signs });
+  expect(check({ a: room })).toEqual([]);
+  const healing = inside("#oa#\n####\n#..#\n####", { room: "healing" });
+  expect(check({ a: healing })).toEqual([]);
+  const found = [
+    check(emblem("healing", "T222T\nT222T\nTHHHT\nTHDHT\nT...T\nTTTTT")),
+    check(emblem("shop", "T111T\nTHHHT\nTHHHT\nTHDHT\nT...T\nTTTTT")),
+  ].flat();
+  expect(found.filter((one) => one.includes("emblem"))).toEqual([]);
 });
 
 /** Someone at 1,2 in `field`, who looks along the row below the landing. */
@@ -243,9 +271,68 @@ const BROKEN: Record<string, [files: Record<string, ZoneFile>, problem: string]>
     { a: outside("TTT\nTtT\nTTT") },
     'a cannot be drawn: No tile for "t" at column 1, row 1.',
   ],
+  "a finished inside zone with no room": [
+    { a: inside("###\n#.#\n###", { room: undefined }) },
+    "a is inside and finished, so it needs a `room`.",
+  ],
+  "a room with a tile that has no picture": [
+    { a: inside("###\n#.#\n#b#\n###") },
+    'a cannot be drawn: No wall above "b" at column 1, row 2.',
+  ],
+  "a window on the edge outside": [
+    { a: outside("ToT\nT.T\nTTT") },
+    'a,1,0 is "o" on an edge with no join (up).',
+  ],
+  "a shelf with no words": [
+    { a: inside("###\n#b#\n#.#\n###") },
+    "The shelf at a,1,1 has no words.",
+  ],
+  "a screen with no words": [
+    { a: inside("###\n#V#\n#.#\n###", { signs: [{ at: [1, 1], says: [[" "]] }] }) },
+    "The screen at a,1,1 has no words.",
+  ],
+  "an emblem that is not on a door": [
+    emblem("healing", "T222T\nT222T\nTHHHT\nTHXHT\nT...T\nTTTTT"),
+    'The healing emblem of a/door is on "X", not on a door.',
+  ],
+  "an emblem with no roof or wall behind it": [
+    emblem("healing", "TTTTT\nTT.TT\nTHHHT\nTHDHT\nT...T\nTTTTT"),
+    'The healing emblem of a/door is over ".", not on a wall or the last row of a roof.',
+  ],
+  "an emblem in the middle of a roof": [
+    emblem("healing", "T222T\nT222T\nT222T\nTHDHT\nT...T\nTTTTT"),
+    'The healing emblem of a/door is over "2", not on a wall or the last row of a roof.',
+  ],
+  "a healing house with a red roof": [
+    emblem("healing", "T111T\nT111T\nTHHHT\nTHDHT\nT...T\nTTTTT"),
+    "The healing emblem of a/door is under roof 1, which it never has.",
+  ],
+  "a tall shop with a blue roof": [
+    emblem("shop", "T222T\nTHHHT\nTHHHT\nTHDHT\nT...T\nTTTTT"),
+    "The shop emblem of a/door is under roof 2, which it never has.",
+  ],
   "a one-way join": [
     { west: outside(WEST, toEast), east: outside(EAST) },
     "west joins east (right, by 0), but east does not join back (left, by 0).",
+  ],
+  "a join between two lands": [
+    (() => {
+      const { west, east } = pair(WEST);
+      return { west: { ...west, land: "forest" as const }, east };
+    })(),
+    "west joins east (right, by 0), but west is forest and east is grass.",
+  ],
+  "a finished cave with a tile that has no picture": [
+    { a: outside("###\n#f#\n###", { kind: "cave" }) },
+    'a cannot be drawn: No tile for "f" at column 1, row 1.',
+  ],
+  "an item on a path": [
+    { a: outside("TTT\nTpT\nTTT", { items: { pebble: [1, 1, "bandage"] } }) },
+    'The item pebble at a,1,1 is on "p", but it can only lie on "." or ",".',
+  ],
+  "an item in a room": [
+    { a: inside("###\n###\n#.#\n###", { items: { pebble: [1, 2, "bandage"] } }) },
+    "The item pebble at a,1,2 is in a room, where items are not drawn yet.",
   ],
   "a join to nowhere": [
     { west: outside(WEST, toEast) },
@@ -309,7 +396,7 @@ const BROKEN: Record<string, [files: Record<string, ZoneFile>, problem: string]>
   ],
   "a sign with no words": [{ a: outside("TTT\nTST\nT.T\nTTT") }, "The sign at a,1,1 has no words."],
   "an item id used twice": [
-    { a: outside("TTT\nT.T\nTTT", { items: { "valley-lake": [1, 1] } }) },
+    { a: outside("TTT\nT.T\nTTT", { items: { "valley-lake": [1, 1, "bandage"] } }) },
     "The item valley-lake at a,1,1 has the same id as one in valley.",
   ],
   "a pit behind a one-way ledge": [
@@ -336,6 +423,10 @@ const BROKEN: Record<string, [files: Record<string, ZoneFile>, problem: string]>
       }),
     },
     "a,2,1 has no way out without a push, with boulders at a,1,1.",
+  ],
+  "healing that puts you in a wall": [
+    withScene({ do: "heal", at: [0, 1] }),
+    "The scene a/meet puts hero on a,0,1, which nobody can stop on.",
   ],
   "a person who shuts a corridor at night": [
     (() => {
@@ -367,6 +458,10 @@ const BROKEN: Record<string, [files: Record<string, ZoneFile>, problem: string]>
   "a person below a door": [
     field({ people: { al: person(2, 1) } }),
     "al stands on a,2,1, where a way, a ledge or a waterfall puts you.",
+  ],
+  "boxes that open from a table": [
+    { a: outside("###\n#t#\n###", { signs: [{ at: [1, 1], says: [["Hi."]], opens: "boxes" }] }) },
+    "The boxes at a,1,1 open from “t”, not a screen.",
   ],
   "a person where the game starts": [
     {
@@ -515,12 +610,12 @@ test("a zone that does not exist is reported", () => {
 test("a way out is a real route to another zone", () => {
   const { west, east } = pair("TTTTTT\nT.C...\nTTTTTT");
   const files = {
-    west: { ...west, items: { shell: [16, 1] } } satisfies ZoneFile,
+    west: { ...west, items: { shell: [16, 1, "bandage"] } } satisfies ZoneFile,
     east,
     // The landing is taken up, and only reached by the hop.
     hop: outside(".>..", {
       joins: [{ side: "right", to: "east", by: -1 }],
-      items: { pebble: [2, 0] },
+      items: { pebble: [2, 0, "bandage"] },
     }),
     // Both edges lead back into the zone.
     loop: outside("X.X", {

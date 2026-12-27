@@ -4,17 +4,16 @@ import type { ZoneFile } from "../zones";
 export default {
   name: "Staging map",
   kind: "outside",
-  standIn: true,
   grid: `
 TTTTTTTTTTTTTTTTTT##########
 T........>.<...#TT##.~~.####
 T........>.<...#TT##.~~.####
 T........#.##E##TT###YY#####
 T#####vvE.......TT###YY#####
-T##M##....f........~~~~r~~~T
-T..p.......HHHH....~~~~r~.~T
+T##M##....f1111....~~~~r~~~T
+T..p.......1111....~~~~r~.~T
 T..p.......HHHH....~~~~@~~~T
-T..p......SHDHH....~~~~rrrrT
+T..p......SHDoH....~~~~rrrrT
 Tpppppppppppppppppp========X
 T.f.............p..~~~~~~~~T
 Twwwww..........p..~~~~~~~~T
@@ -126,7 +125,7 @@ TTTTTTTTTTTTTTTTXTTTTTTTTTTT`,
         { do: "turn", who: "gentleman", to: "hero" },
         { do: "turn", who: "hero", to: "gentleman" },
         { do: "say", says: [["This parcel is for you."]] },
-        { do: "give", what: "a parcel", flag: "gentleman-parcel" },
+        { do: "give", item: "big-bandage", flag: "gentleman-parcel" },
         { do: "wait", ms: 300 },
         { do: "say", says: [["Take good care of it."]] },
         { do: "walk", who: "gentleman", to: [6, 6] },
@@ -135,12 +134,12 @@ TTTTTTTTTTTTTTTTXTTTTTTTTTTT`,
     },
   },
   items: {
-    "valley-above-waterfall": [20, 1],
-    "valley-lake": [25, 6],
-    "valley-by-path": [13, 14],
-    "valley-behind-boulder": [20, 16],
-    "valley-behind-bush": [2, 17],
-    "valley-behind-rock": [3, 21],
+    "valley-above-waterfall": [20, 1, "grand-capsule"],
+    "valley-lake": [25, 6, "fine-capsule"],
+    "valley-by-path": [13, 14, "bandage"],
+    "valley-behind-boulder": [20, 16, "wake-up-bell"],
+    "valley-behind-bush": [2, 17, "tea-bag"],
+    "valley-behind-rock": [3, 21, "big-bandage"],
   },
   signs: [
     {

@@ -1,7 +1,7 @@
 import { expect, test } from "vite-plus/test";
 import type { SpeciesId } from "../creatures/species";
 import { problems } from "./check";
-import { groundAt, meet, type Ground, type Wild } from "./encounters";
+import { groundAt, homesOf, meet, type Ground, type Wild } from "./encounters";
 import { newWorld } from "./rules";
 import { build, ZONES, type Place, type ZoneFile } from "./zones";
 
@@ -81,6 +81,25 @@ test("each ground has its own rate, and ground with no table draws nothing", () 
   expect(meet(newWorld(), inValley(8, 9), "day", from().random)).toBeNull();
   withZone({}, () =>
     expect(meet(newWorld(), { zone: "field", x: 1, y: 1 }, "day", from().random)).toBeNull(),
+  );
+});
+
+test("a species lives where the tables have it, with its times joined", () => {
+  expect(homesOf("cobblet")).toEqual([
+    { zone: "cave", ground: "cave", when: ["morning", "day", "night"] },
+  ]);
+  const pomlet = homesOf("pomlet");
+  expect(pomlet.map(({ zone }) => zone).sort()).toEqual(["fold1", "valley"]);
+  for (const { ground, when } of pomlet) expect([ground, when]).toEqual(["grass", ["morning"]]);
+  expect(homesOf("oakub")).toEqual([]);
+  withZone({ wild: { grass: [wild({ who: "oakub" })], water: [wild({ who: "oakub" })] } }, () =>
+    expect(homesOf("oakub")).toEqual(
+      ["grass", "water"].map((ground) => ({
+        zone: "field",
+        ground,
+        when: ["morning", "day", "night"],
+      })),
+    ),
   );
 });
 

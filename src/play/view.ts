@@ -1,9 +1,10 @@
 import { CELLS, FACING, type Kind } from "../../sprites/contract";
-import { drawBoulder, drawTree, INK, TILE, type When } from "../map/draw";
+import { INK, TILE, type When } from "../map/draw";
+import { SHADE } from "../map/outdoors";
 import { drawPerson } from "../map/people";
 import { floorAt } from "../map/rules";
 import { around, look, onGrid, ZONES } from "../map/zones";
-import { drawFrame, loadSheet, picture as sheetPicture, type Sheet } from "../sheets";
+import { drawFrame, loadSheet, picture, type Sheet } from "../sheets";
 import { makeBackdrop, type Area } from "./backdrop";
 import { drawBackdrop } from "./backdrops";
 import { arrange, type BattleState, type Room } from "./battle";
@@ -24,14 +25,6 @@ export const VIEW_W = 160;
 export const VIEW_H = 144;
 
 const VOID = "#141d30";
-
-function picture(image: ImageData) {
-  const canvas = document.createElement("canvas");
-  canvas.width = image.width;
-  canvas.height = image.height;
-  canvas.getContext("2d")!.putImageData(image, 0, 0);
-  return canvas;
-}
 
 /**
  * Keep the hero in the middle, stop at the edges, and centre a map smaller than the screen.
@@ -63,23 +56,11 @@ function makeSheets(kind: Kind) {
   };
 }
 
-/** The pictures of the map in one light, kept between frames. */
-type Kept = {
-  backdrop: ReturnType<typeof makeBackdrop>;
-  light?: When;
-  /** What the stand-in tree and boulder were painted for. */
-  painted: string;
-  tree?: HTMLCanvasElement;
-  boulder?: HTMLCanvasElement;
-};
+/** The map in one light, kept between frames. */
+type Kept = { backdrop: ReturnType<typeof makeBackdrop>; light?: When };
 
-/** What stands in front of people: the still map, lamps, and a tree with where it goes from its tile. */
-type Front = {
-  backdrop: Kept["backdrop"];
-  light: When;
-  tree?: { image: HTMLCanvasElement; dx: number; dy: number };
-  lamp?: Sheet;
-};
+/** What stands in front of people: the still map, and trees and lamps from its sheets. */
+type Front = { backdrop: Kept["backdrop"]; light: When; tree?: Sheet; lamp?: Sheet };
 
 /**
  * Draws the game, filling the canvas. `corner` is where the frame for menus and dialog goes.
@@ -91,7 +72,7 @@ export function makeView(
   corner: () => [x: number, y: number],
   touch: () => boolean = () => false,
 ) {
-  const keep = (): Kept => ({ backdrop: makeBackdrop(), painted: "" });
+  const keep = (): Kept => ({ backdrop: makeBackdrop() });
   /** The light that shows, and the one that is coming or has gone. */
   let [kept, other] = [keep(), keep()];
   const dusk = makeDusk();
@@ -100,8 +81,8 @@ export function makeView(
   const over = document.createElement("canvas").getContext("2d")!;
   const figures = makeSheets("people");
   HEROES.forEach(figures);
-  const tiles = makeSheets("tiles");
-  const drawFight = makeBattleView(ctx);
+  const stamp = makeStamp(ctx);
+  const drawFight = makeBattleView(ctx, stamp);
 
   /** The map and all that stands on it. Says whether there was a square to paint. */
   function drawMap(
@@ -112,24 +93,11 @@ export function makeView(
     ring: boolean,
   ) {
     const { at } = game;
-    const { standIn } = ZONES[at.zone];
-    const key = `${at.zone} ${light}`;
-    if (key !== kept.painted) {
-      kept.boulder = picture(drawBoulder(at.zone, light));
-      kept.tree = picture(drawTree(light));
-      kept.painted = key;
-    }
     kept.light = light;
-    const { tree, boulder, backdrop } = kept;
-    const finished = standIn ? undefined : tiles("tree");
-    const front: Front = {
-      backdrop,
-      light,
-      tree: standIn
-        ? { image: tree!, dx: -2, dy: -11 }
-        : finished && { image: sheetPicture(finished, light), dx: -8, dy: -16 },
-      lamp: standIn ? undefined : tiles("lamp"),
-    };
+    const { backdrop } = kept;
+    const sheets = backdrop.sheets();
+    const tree = ZONES[at.zone].land === "forest" ? "pale-tree" : "tree";
+    const front: Front = { backdrop, light, tree: sheets?.[tree], lamp: sheets?.lamp };
     const { x, y, lift, lean, frame } = game.spot;
     const [hx, hy] = [Math.round(x * TILE), Math.round(y * TILE)];
     const [cx, cy, width, height] = area;
@@ -138,19 +106,24 @@ export function makeView(
     ctx.fillRect(0, 0, width, height);
     ctx.save();
     ctx.translate(-cx, -cy);
-    const busy = kept.backdrop.draw(ctx, game, light, area, ring);
-    drawWater(ctx, game, light, area);
+    const busy = backdrop.draw(ctx, game, light, area, ring);
+    if (sheets) drawWater(ctx, sheets, game, light, area);
     const land = around(at.zone);
     for (const effect of game.effects) {
       const near = land.find(({ zone }) => zone === effect.at.zone);
-      if (!near) continue;
+      if (!near || !sheets) continue;
       const shown = { ...effect, at: { ...at, x: effect.at.x + near.x, y: effect.at.y + near.y } };
-      (effect.kind === "whirl" ? drawCalming : drawSmash)(ctx, shown, light);
+      if (effect.kind !== "whirl") drawSmash(ctx, sheets, shown, light);
+      else if (!game.calm) drawCalming(ctx, sheets, shown, light, game.clock);
     }
     const { rolling } = game;
-    if (rolling) {
+    if (rolling && sheets) {
       const [bx, by] = [Math.round(rolling.x * TILE), Math.round(rolling.y * TILE)];
-      ctx.drawImage(boulder!, bx, by);
+      // As it stands in the still map, so nothing jumps when it stops.
+      ctx.globalAlpha = SHADE;
+      drawFrame(ctx, sheets.boulder, 0, 0, bx + 2, by + 1, light, true);
+      ctx.globalAlpha = 1;
+      drawFrame(ctx, sheets.boulder, 0, 0, bx, by, light);
       treesInFront(ctx, game, front, bx, by);
     }
     const { boarding } = game;
@@ -214,7 +187,7 @@ export function makeView(
       const state = screen.state();
       // The moves are taller than a message on short screens, and would show above it.
       drawFight(above.length ? { ...state, ask: null } : state, room);
-      drawScreens(ctx, game, above, [room.x, room.y], arrange(room).bottom);
+      drawScreens(ctx, game, above, [room.x, room.y], arrange(room).bottom, stamp);
       dim(ctx, game.darkness);
       return;
     }
@@ -248,7 +221,7 @@ export function makeView(
       if (other.backdrop.ready(game, next, area)) ready = next;
     }
 
-    drawScreens(ctx, game, game.screens, corner(), [2, 104, 156, 38]);
+    drawScreens(ctx, game, game.screens, corner(), [2, 104, 156, 38], stamp);
     dim(ctx, game.darkness);
   };
 }
@@ -260,6 +233,7 @@ function drawScreens(
   screens: Screen[],
   corner: [x: number, y: number],
   talk: Box,
+  stamp: Stamp,
 ) {
   ctx.save();
   ctx.translate(...corner);
@@ -283,15 +257,22 @@ function drawScreens(
     else if (screen.kind !== "title" && screen.kind !== "battle") {
       drawList(ctx, screen.frame, screen.rows, screen.at());
       help(ctx, screen);
+      if (screen.page) {
+        const { species, facts, about } = screen.page;
+        stamp(species, "front", 8, 5);
+        drawText(ctx, facts, 74, 10);
+        drawText(ctx, wrap(about, 140), 10, 66);
+        drawText(ctx, wrap(screen.rows[screen.at()]?.help ?? "", 140), 10, 90);
+      }
     }
   }
   ctx.restore();
 }
 
-/** Draws battles. It keeps the background, which takes thousands of rectangles at night. */
-function makeBattleView(ctx: CanvasRenderingContext2D) {
+/** Draws creatures, for battles and pages. */
+function makeStamp(ctx: CanvasRenderingContext2D): Stamp {
   const creatures = makeSheets("creatures");
-  const stamp: Stamp = (species, view, x, y, dark) => {
+  return (species, view, x, y, dark) => {
     const sheet = creatures(species);
     if (!sheet) return;
     const [col, top] = view === "front" ? [0, y] : [1, y - 6];
@@ -300,6 +281,10 @@ function makeBattleView(ctx: CanvasRenderingContext2D) {
     ctx.globalAlpha = 1;
     drawFrame(ctx, sheet, col, 0, x, top, "day", dark);
   };
+}
+
+/** Draws battles. It keeps the background, which takes thousands of rectangles at night. */
+function makeBattleView(ctx: CanvasRenderingContext2D, stamp: Stamp) {
   const tiles = makeSheets("tiles");
   // Always by day, like the creatures. Each mark above it is a shake, for less motion.
   const drawCapsule = ({ frame, x, y, marks }: Spot) => {
@@ -467,7 +452,8 @@ function treesInFront(
     for (const x of [tx - 1, tx, tx + 1, tx + 2]) {
       if (y * TILE <= py) continue;
       const tall = letter(game, x, y);
-      if (tall === "T" && tree) ctx.drawImage(tree.image, x * TILE + tree.dx, y * TILE + tree.dy);
+      if (tall === "T" && tree)
+        ctx.drawImage(picture(tree, light), x * TILE - TILE / 2, (y - 1) * TILE);
       if (tall === "L" && lamp)
         drawFrame(ctx, lamp, light === "night" ? 1 : 0, 0, x * TILE, (y - 1) * TILE, light);
     }
