@@ -13,7 +13,7 @@ const KEY = "sprite-adventures settings";
 export const visible = (percent: number) =>
   Math.max(FAINTEST, Math.min(100, Math.round(percent / STEP) * STEP));
 
-export const newSettings = (): Settings => ({ full: false, buttons: 100 });
+export const newSettings = (): Settings => ({ full: true, buttons: 100 });
 
 export function loadSettings(): Settings {
   const settings = newSettings();

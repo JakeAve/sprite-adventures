@@ -28,6 +28,7 @@ test("a near diagonal keeps the direction already held", () => {
 
 test("the options change the settings and stay in range", () => {
   const game = new Game();
+  expect(game.settings.full).toBe(true);
   game.pressMenu();
   for (let i = 0; i < 6; i++) {
     game.hold("down");
@@ -36,11 +37,11 @@ test("the options change the settings and stay in range", () => {
   game.pressA();
   expect(game.top?.kind).toBe("options");
   game.pressA();
-  expect(game.settings.full).toBe(true);
+  expect(game.settings.full).toBe(false);
   game.hold("right");
   for (let i = 0; i < 100; i++) game.tick(10);
   game.hold(null);
-  expect(game.settings.full).toBe(true);
+  expect(game.settings.full).toBe(false);
 
   const [x, y, w] = SLIDER;
   expect(game.drag(x + w / 2, y + 2, true)).toBe(true);
