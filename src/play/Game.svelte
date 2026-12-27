@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Dir } from "../map/rules";
   import { Game, QUICK } from "./game";
+  import { play as playSound, unlock } from "./sounds";
   import Tests from "./Tests.svelte";
   import { makeView, VIEW_H, VIEW_W } from "./view";
   import Word from "./Word.svelte";
@@ -50,10 +51,14 @@
   let spoken = $state("");
   let frame: HTMLElement;
 
-  const game = new Game(matchMedia("(prefers-reduced-motion: reduce)").matches, () => {
-    letGo();
-    testing = true;
-  });
+  const game = new Game(
+    matchMedia("(prefers-reduced-motion: reduce)").matches,
+    () => {
+      letGo();
+      testing = true;
+    },
+    playSound,
+  );
 
   const PRESS: Record<Press, () => void> = {
     a: () => game.pressA(),
@@ -81,6 +86,7 @@
 
   const nameOf = (e: KeyboardEvent) => (e.key.length === 1 ? e.key.toLowerCase() : e.key);
   function keydown(e: KeyboardEvent) {
+    unlock();
     // A Mac never reports a key let go while Cmd is down, so let go of everything now.
     if (e.metaKey) letGo();
     if (testing || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -205,7 +211,9 @@
   onkeyup={keyup}
   onblur={letGo}
   onresize={fit}
+  onpointerupcapture={unlock}
   onpointerdowncapture={(e) => {
+    unlock();
     if (e.pointerType === "touch") touch = true;
   }}
 />

@@ -3,6 +3,7 @@
   import type { Ability } from "../map/rules";
   import { SPOTS } from "../map/staging";
   import { ABILITIES, type Game } from "./game";
+  import { play, SOUNDS, type Sound } from "./sounds";
 
   let { game, close }: { game: Game; close: () => void } = $props();
 
@@ -50,6 +51,14 @@
           />
           {time[0].toUpperCase() + time.slice(1)}
         </label>
+      {/each}
+    </fieldset>
+    <fieldset>
+      <legend>Sound effects</legend>
+      {#each Object.keys(SOUNDS) as name (name)}
+        <button type="button" onclick={() => play(name as Sound)}>
+          {name[0].toUpperCase() + name.slice(1)}
+        </button>
       {/each}
     </fieldset>
     <label>
