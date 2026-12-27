@@ -1,5 +1,6 @@
 <script lang="ts">
   import { drawKinds, drawZone, KINDS, TILE, type When } from "./draw";
+  import { drawPeople, loadPeople, type Cast } from "./people";
   import { newWorld } from "./rules";
   import { SPOTS, ZONES, type ZoneId } from "./staging";
 
@@ -25,6 +26,8 @@
   let when = $state<When>("day");
   let kinds = $state(false);
   let numbers = $state(true);
+  let cast = $state.raw<Cast>(new Map());
+  void loadPeople().then((people) => (cast = people));
 
   const draw = (zone: ZoneId) => (canvas: HTMLCanvasElement) => {
     const x = canvas.getContext("2d")!;
@@ -34,6 +37,7 @@
     } else {
       // putImageData cannot scale, so draw it onto itself.
       x.putImageData(drawZone(world, zone, when), 0, 0);
+      drawPeople(x, world, zone, when, cast);
       x.imageSmoothingEnabled = false;
       x.globalCompositeOperation = "copy";
       x.drawImage(canvas, 0, 0, canvas.width * SCALE, canvas.height * SCALE);
@@ -45,7 +49,7 @@
 <div class="page">
   <h1>Staging map</h1>
   <p>
-    Every obstacle in one small place, for building the controls. Terrain and people are stand-ins.
+    Every obstacle in one small place, for building the controls. The terrain is a stand-in.
     <a href="#play">Play it</a>
   </p>
 

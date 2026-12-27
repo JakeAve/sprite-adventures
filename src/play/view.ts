@@ -1,8 +1,10 @@
+import { CELLS, FACING } from "../../sprites/contract";
 import { drawBoulder, drawTree, drawZone, INK, TILE } from "../map/draw";
+import { drawPeople, loadPeople, PEOPLE, type Cast } from "../map/people";
 import { isTallGrass, keyOf, tileAt, type World } from "../map/rules";
 import { ZONES } from "../map/staging";
-import type { Game } from "./game";
-import { HERO_H, heroPicture } from "./hero";
+import { drawFrame, loadSheet, type Sheet } from "../sheets";
+import { HEROES, type Game, type Hero } from "./game";
 import { measure, write } from "./lettering";
 import {
   MENU,
@@ -70,6 +72,24 @@ export function makeView(
   let tree: HTMLCanvasElement;
   let boulder: HTMLCanvasElement;
   let painted = "";
+  const heroes: Partial<Record<Hero, Sheet>> = {};
+  const askFor = (hero: Hero) => {
+    loadSheet("people", hero).then(
+      (sheet) => (heroes[hero] = sheet),
+      (error: unknown) => {
+        console.error(error);
+        setTimeout(askFor, 5000, hero);
+      },
+    );
+  };
+  HEROES.forEach(askFor);
+  let cast: Cast = new Map();
+  const askForPeople = async () => {
+    cast = await loadPeople();
+    painted = "";
+    if (cast.size < Object.keys(PEOPLE).length) setTimeout(askForPeople, 5000);
+  };
+  void askForPeople();
 
   return () => {
     const { width, height } = ctx.canvas;
@@ -104,6 +124,7 @@ export function makeView(
     if (key !== painted) {
       const world = game.rolling ? without(game.world, game.rolling) : game.world;
       zone = picture(drawZone(world, at.zone, when));
+      drawPeople(zone.getContext("2d")!, world, at.zone, when, cast);
       boulder = picture(drawBoulder(at.zone, when));
       tree = picture(drawTree(light));
       painted = key;
@@ -132,7 +153,7 @@ export function makeView(
     // The raft gives a little as he lands on it.
     const dip = game.surfing && game.effects.some((e) => e.kind === "splash" && e.spent < 100);
     const [px, py] = [hx + Math.round(lean[0]), hy + Math.round(lean[1]) + (dip ? 1 : 0)];
-    drawHero(ctx, game, px, py, Math.round(lift), frame, light);
+    drawHero(ctx, heroes[game.hero], game, px, py, Math.round(lift), frame, light);
     if (!lift) cover(ctx, game, zone, tree, px, py);
     ctx.restore();
     if (game.unlit) darken(ctx, hx + TILE / 2 - cx, hy + TILE / 2 - cy);
@@ -192,8 +213,10 @@ function darken(ctx: CanvasRenderingContext2D, x: number, y: number) {
   }
 }
 
+/** The hero and their ride. Until the hero's sheet arrives, only the ride. */
 function drawHero(
   ctx: CanvasRenderingContext2D,
+  sheet: Sheet | undefined,
   game: Game,
   hx: number,
   hy: number,
@@ -203,17 +226,18 @@ function drawHero(
 ) {
   const { dir, biking, surfing } = game;
   const pose = biking || surfing ? 0 : frame;
+  const facing = FACING.indexOf(dir);
   const left = hx + 2;
-  const top = hy + 14 - HERO_H - lift - (biking ? 2 : surfing ? 3 : 0);
+  const top = hy + 14 - CELLS.people.h - lift - (biking ? 2 : surfing ? 3 : 0);
   // The shadow stays on the ground.
   ctx.globalAlpha = 0.3;
   if (lift) {
     ctx.fillStyle = INK;
     ctx.fillRect(hx + 4, hy + 11, 9, 3);
     ctx.fillRect(hx + 3, hy + 12, 11, 1);
-  } else if (!surfing) ctx.drawImage(heroPicture(dir, pose, light, true), left + 2, top + 1);
+  } else if (sheet && !surfing) drawFrame(ctx, sheet, pose, facing, left + 2, top + 1, light, true);
   ctx.globalAlpha = 1;
-  ctx.drawImage(heroPicture(dir, pose, light), left, top);
+  if (sheet) drawFrame(ctx, sheet, pose, facing, left, top, light);
   const side = dir === "left" || dir === "right";
   if (surfing) raft(ctx, hx, hy, dir);
   else if (biking && side) sideBike(ctx, hx, hy - lift, dir === "right");

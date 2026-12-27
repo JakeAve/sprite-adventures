@@ -3,8 +3,8 @@ import { isDark, ZONES, type Place, type ZoneId } from "./staging";
 
 /*
  * Draws a zone, one pixel per game pixel, in the Paper Cartridge style: no outlines, two tones per
- * colour, light from the upper left, hard shadows down and right. The terrain and people are
- * stand-ins until their own art is approved.
+ * colour, light from the upper left, hard shadows down and right. The terrain is a stand-in until its
+ * own art is approved. `people.ts` adds the people.
  */
 export type When = "morning" | "day" | "night";
 export const TILE = 16;
@@ -478,80 +478,6 @@ function house(b: Sprite, x: number, y: number, when: When) {
   stamp(b, s, x - 4, y - 8);
 }
 
-const HEAD = ".hHssssssHh. .HsessssesH. ..sesssses.. ..ssssssss..";
-const BODY = "...yyyyyy... ..jjyyyyjj.. .sjjjyyjjjs. ..jjjjjjjj.. ..JJJJJJJJ..";
-const LEGS = "...pp..pp... ...bb..bb...";
-const PEOPLE: Record<string, { rows: string; colours: Record<string, string> }> = {
-  N: {
-    rows: `...hhhhhh... ..hhhhhhhh.. .hhhhshhhhh. .hhhsshhhhH. ${HEAD} ${BODY} ${LEGS}`,
-    colours: {
-      h: "#341c28",
-      H: "#22182c",
-      s: "#a86850",
-      j: "#3470c4",
-      J: "#2858a8",
-      y: "#a8d4f4",
-      p: "#7c5044",
-      b: INK,
-    },
-  },
-  W: {
-    rows: `...hhhhhh... ..hhhhhhhh.. .hhhhhhhhhh. .hhhhhhhhhh. ${HEAD} ${BODY} ${LEGS}`,
-    colours: {
-      h: "#e8e4ec",
-      H: "#b8b4c8",
-      s: "#f4bc90",
-      j: "#7a4c94",
-      J: "#5c3878",
-      y: "#fff0d4",
-      p: "#5c3c3c",
-      b: "#5c3c3c",
-    },
-  },
-  K: {
-    rows: `....ssss.... ..ssssssss.. .ssssssssss. .hssssssssh. .hHssssssHh. .HsessssesH. ..shhhhhhs.. ..hhssssHh.. ...yyyyyy... ..jjwjjwjj.. .sjjwwwwjjs. ..jjwwwwjj.. ..JJwwwwJJ.. ${LEGS}`,
-    colours: {
-      h: "#683428",
-      H: "#4c2c34",
-      s: "#f4bc90",
-      j: "#4c90dc",
-      J: "#3470c4",
-      y: "#4c90dc",
-      w: "#fff0d4",
-      p: INK,
-      b: "#5c3c3c",
-    },
-  },
-  // Faces right, the way the trainer watches.
-  L: {
-    rows: "...cccccc... ...Cccccc... cyyyyyyyyyyc .CCCCCCCCCC. .HhhhhHssses ..HhHsssss.. ...sssssss.. ...yyyyyy... ...jjJjjj... ...jjsjjj... ...JJJJJJ... ....ssss.... ....bbbb....",
-    colours: {
-      h: "#8a4a34",
-      H: "#683428",
-      s: "#f4bc90",
-      c: "#d09c70",
-      C: "#a87050",
-      j: "#fffaf0",
-      J: "#3c8c50",
-      y: "#ee6444",
-      b: "#5c3c3c",
-    },
-  },
-};
-
-function person(b: Sprite, who: string, x: number, y: number, when: When, ground: string) {
-  const { rows, colours } = PEOPLE[who];
-  const grid = rows.split(" ");
-  const top = y + 14 - grid.length;
-  const each = (paint: (i: number, j: number, c: string) => void) =>
-    grid.forEach((row, j) =>
-      row.split("").forEach((k, i) => k !== "." && paint(x + 2 + i, top + j, colours[k] ?? INK)),
-    );
-  const shade = grade(mix(ground, INK, 0.3), when);
-  each((i, j) => set(b, i + 2, j + 1, shade));
-  each((i, j, c) => set(b, i, j, partGrade(c, when)));
-}
-
 function toImage(b: Sprite): ImageData {
   const image = new ImageData(b.w, b.h);
   const pixels = new Map<string, number[]>();
@@ -607,9 +533,6 @@ export function drawZone(world: World, zone: ZoneId, time: When): ImageData {
     if (!c) return INK;
     if (!shifted.has(c)) shifted.set(c, grade(c, when));
     return shifted.get(c)!;
-  });
-  each((c, x, y) => {
-    if (c in PEOPLE) person(b, c, x * TILE, y * TILE, when, ground);
   });
 
   return toImage(b);
