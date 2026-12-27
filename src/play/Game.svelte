@@ -63,7 +63,7 @@
   let size = $state.raw({ w: VIEW_W, h: VIEW_H, dpr: 1, across: VIEW_W, down: VIEW_H, x: 0, y: 0 });
   let lit = $state<Press | null>(null);
   let pushed = $state<Dir | null>(null);
-  let words = $state({ a: "", b: "Run", free: true, menu: false, titled: true });
+  let words = $state({ a: "", b: "Run", free: true, menu: false, titled: true, naming: false });
   // The title fills every screen.
   const mode = $derived(
     words.titled || (touch && options.full)
@@ -160,13 +160,20 @@
     // A Mac never reports a key let go while Cmd is down, so let go of everything now.
     if (e.metaKey) letGo();
     if (panel || e.metaKey || e.ctrlKey || e.altKey) return;
+    // Let a button that was reached with Tab do its own thing.
+    const onButton = document.activeElement?.matches("button:focus-visible");
+    if ((e.key === "Enter" || e.key === " ") && onButton) return;
+    // A key still held from before must not type, but Backspace repeats.
+    const typing = game.top?.kind === "name" && (!e.repeat || e.key === "Backspace");
+    if (typing && game.top.type(e.key)) {
+      e.preventDefault();
+      touch = false;
+      return;
+    }
     const key = nameOf(e);
     const dir = DIRS[key];
     const id = key === "Escape" ? (game.top ? "b" : "menu") : KEYS[key];
     if (key !== "`" && !dir && !id) return;
-    // Let a button that was reached with Tab do its own thing.
-    const onButton = document.activeElement?.matches("button:focus-visible");
-    if ((key === "Enter" || key === " ") && onButton) return;
     e.preventDefault();
     if (e.repeat) return;
     touch = false;
@@ -289,6 +296,7 @@
       if (words.free !== !top) words.free = !top;
       if (words.menu !== (top?.kind === "menu")) words.menu = top?.kind === "menu";
       if (words.titled !== (top?.kind === "title")) words.titled = top?.kind === "title";
+      if (words.naming !== (top?.kind === "name")) words.naming = top?.kind === "name";
       const line =
         top?.kind === "say"
           ? top.full()
@@ -298,9 +306,11 @@
             ? `Sprite Adventures. ${touch ? "Tap" : "Press Enter"} to start.`
             : top?.kind === "battle"
               ? (top.spoken() ?? spoken)
-              : top
-                ? describe(top.rows[top.at()])
-                : "";
+              : top?.kind === "name"
+                ? top.spoken()
+                : top
+                  ? describe(top.rows[top.at()])
+                  : "";
       if (spoken !== line) spoken = line;
       request = requestAnimationFrame(loop);
     });
@@ -310,6 +320,14 @@
     };
   }
 
+  /** The keys to show on A and B. Z and X are letters while a name is typed. */
+  const hints = $derived(
+    touch
+      ? { a: "A", b: "B" }
+      : words.naming
+        ? { a: "Enter", b: words.b === "Skip" ? "Esc" : "Backspace" }
+        : { a: "Z", b: "X" },
+  );
   const describe = (row?: Row) =>
     row ? `${row.label}${row.value ? `, ${row.value()}` : ""}. ${row.help}` : "Nothing here.";
 
@@ -498,10 +516,10 @@
     </svg>
   </div>
   <div class="ab" bind:this={round}>
-    {@render button("b", touch ? "B" : "X", words.b, `B: ${words.b}`, false)}
+    {@render button("b", hints.b, words.b, `B: ${words.b}`, false)}
     {@render button(
       "a",
-      touch ? "A" : "Z",
+      hints.a,
       words.a || (touch ? "" : "Talk"),
       `A: ${words.a || "nothing here"}`,
       !words.a,

@@ -3,9 +3,22 @@ import { MOVES, type MoveId } from "../creatures/moves";
 import { expAt, HIDDEN_MAX, MAX_LEVEL, train, TRAINING_MAX } from "../creatures/rules";
 import { SPECIES, type SpeciesId } from "../creatures/species";
 import { STATS, STATUSES, type Stats, type Status } from "../creatures/types";
+import { isName } from "./lettering";
 import { BadSave } from "./save";
 
 type Raw = Record<string, unknown>;
+
+const PARTY_MAX = 6;
+
+/** A place in the party, or a safe one once it is full. */
+export function addCaught(
+  { party, kept }: { party: Creature[]; kept: Creature[] },
+  creature: Creature,
+): "party" | "kept" {
+  const to = party.length < PARTY_MAX ? "party" : "kept";
+  (to === "party" ? party : kept).push(creature);
+  return to;
+}
 
 /** The same every time, because `read` compares a save with a fresh game. */
 export const starter = (): Creature => create("oakub", 5, () => 0.5);
@@ -89,6 +102,7 @@ const FIELDS: {
     return whole(value, 0, full, full);
   },
   status: readStatus,
+  name: (value) => (isName(value) ? value : undefined),
 };
 
 /** Only as deep as `made`, so nothing in a file can be too deep for it. */
@@ -110,17 +124,33 @@ function readCreature(raw: unknown, repairs: string[]): Creature {
   if (!Object.hasOwn(SPECIES, species)) throw new BadSave(`no creature called ${species}`, true);
   const made = create(species as SpeciesId, 1, () => 0);
   for (const key of Object.keys(FIELDS) as (keyof Creature)[]) {
-    Object.assign(made, { [key]: FIELDS[key](raw[key], made, raw) });
+    const value = FIELDS[key](raw[key], made, raw);
+    // No name is no field at all: one holding undefined would not match its own save.
+    if (value !== undefined) Object.assign(made, { [key]: value });
     // Saves from before statuses have none, which is healthy and not damage.
-    if (!same(made[key], raw[key] ?? null)) repairs.push(`${key} of ${species}`);
+    if (value !== raw[key] && !same(value, raw[key] ?? null)) repairs.push(`${key} of ${species}`);
   }
   return made;
 }
 
 /** Puts right what is damaged, or throws `BadSave`. Never leaves a creature out. */
-export function readParty(raw: unknown[]): { party: Creature[]; repairs: string[] } {
+export function readParty(
+  rawParty: unknown[],
+  rawKept: unknown[] = [],
+): { party: Creature[]; kept: Creature[]; repairs: string[] } {
   const repairs: string[] = [];
-  let party = raw.map((creature) => readCreature(creature, repairs));
+  const readAll = (raw: unknown[]) => raw.map((creature) => readCreature(creature, repairs));
+  let party = readAll(rawParty);
+  const kept = readAll(rawKept);
+  if (party.length > PARTY_MAX) {
+    kept.push(...party.splice(PARTY_MAX));
+    repairs.push("kept those past the sixth in the party");
+  }
+  if (!party.length && kept.length) {
+    party = kept.splice(0, 1);
+    repairs.push("a kept creature for an empty party");
+  }
+  // After the moves above, so reading the result again finds nothing to heal.
   if (!party.length) {
     party = [starter()];
     repairs.push("a starter for an empty party");
@@ -128,5 +158,5 @@ export function readParty(raw: unknown[]): { party: Creature[]; repairs: string[
     party = party.map(healed);
     repairs.push("healed the party");
   }
-  return { party, repairs };
+  return { party, kept, repairs };
 }

@@ -1,16 +1,20 @@
 import { LAST_RESORT, LAST_STRAW } from "../battle/move";
-import type { Event, SideId } from "../battle/state";
+import { other, type Event, type SideId } from "../battle/state";
+import { nameOf } from "../creatures/creature";
 import { MOVES } from "../creatures/moves";
 import { SPECIES } from "../creatures/species";
 import type { StageStat, Status } from "../creatures/types";
-import { show } from "./battle";
+import { arrange, FRAME, show } from "./battle";
+import { capsuleAt } from "./capsule-view";
 import type { Fight } from "./fight";
 import { learn } from "./learn";
 import { wrap } from "./lettering";
+import { lasts, lookOf } from "./move-looks";
 
 /** Gets time until it says true. The next event waits for it. */
 export type Step = (ms: number) => boolean;
-export type Play<E> = (fight: Fight, event: E) => Step | void;
+/** `next` is the event after it, if any. */
+export type Play<E> = (fight: Fight, event: E, next?: Event) => Step | void;
 
 /** How long a whole bar takes to drain or fill, and the least a small change takes. */
 const DRAIN = 800;
@@ -53,6 +57,9 @@ const HURT: Record<(Event & { kind: "hurt" })["by"], string> = {
   recoil: "was hurt by its own attack!",
 };
 
+/** After one of these, the move did nothing, so it shows nothing. */
+const FAILS: Event["kind"][] = ["missed", "noEffect", "blocked", "nothing"];
+
 /** Text that needs two lines breaks between its parts, if it has two. */
 export const tell = ({ game }: Pick<Fight, "game">, ...parts: string[]) => {
   const lines = wrap(parts.join(" "), 139);
@@ -60,17 +67,36 @@ export const tell = ({ game }: Pick<Fight, "game">, ...parts: string[]) => {
 };
 
 const shownOn = ({ shown }: Fight, side: SideId) => (side === "you" ? shown.mate : shown.foe)!;
-const who = (fight: Fight, side: SideId) => {
-  const { name } = SPECIES[shownOn(fight, side).species];
-  return side === "you" ? name : `the wild ${name}`;
+const who = (fight: Fight, side: SideId, the = "the") => {
+  const { name } = shownOn(fight, side);
+  return side === "you" ? name : `${the} wild ${name}`;
 };
-const Who = (fight: Fight, side: SideId) => who(fight, side).replace(/^t/, "T");
+const Who = (fight: Fight, side: SideId) => who(fight, side, "The");
+
+/** What is said after this many shakes, if it got out. */
+const ESCAPES = [
+  ["It slipped straight out."],
+  ["It wriggled free."],
+  ["It nearly stayed put."],
+  ["So close!", "It got out at the last moment."],
+];
 
 /** How each event of a turn plays on screen. It may only use what the event says. */
 export const PLAY: { [K in Event["kind"]]: Play<Event & { kind: K }> } = {
-  used: (fight, { side, move }) => {
-    const { name } = move === LAST_RESORT ? LAST_STRAW : MOVES[move];
-    tell(fight, `${Who(fight, side)} used`, `${name}!`);
+  used: (fight, { side, move }, next) => {
+    const used = move === LAST_RESORT ? LAST_STRAW : MOVES[move];
+    tell(fight, `${Who(fight, side)} used`, `${used.name}!`);
+    if (next && FAILS.includes(next.kind)) return;
+    const { shown, game } = fight;
+    const { calm } = game;
+    const look = lookOf(used);
+    let spent = 0;
+    return (ms) => {
+      spent += ms;
+      const over = spent >= lasts(look, calm);
+      shown.look = over ? undefined : { look, by: side, spent, calm };
+      return over;
+    };
   },
   missed: (fight, { side }) => tell(fight, `It missed ${who(fight, side)}.`),
   noEffect: (fight, { side }) => tell(fight, `It has no effect on ${who(fight, side)}.`),
@@ -139,12 +165,12 @@ export const PLAY: { [K in Event["kind"]]: Play<Event & { kind: K }> } = {
           : "You can’t run from this battle.",
     ),
   gained: (fight, { creature, amount }) =>
-    tell(fight, `${SPECIES[creature.species].name} gained`, `${amount} experience!`),
+    tell(fight, `${nameOf(creature)} gained`, `${amount} experience!`),
   restGained: (fight) => tell(fight, "The rest of your team", "gained some too!"),
   exp: (fight, { creature, out, up }) => {
     const levelled = () => {
       fight.game.jingle("levelUp");
-      tell(fight, `${SPECIES[creature.species].name} grew`, `to level ${creature.level}!`);
+      tell(fight, `${nameOf(creature)} grew`, `to level ${creature.level}!`);
     };
     if (!out) return levelled();
     const mate = fight.shown.mate!;
@@ -156,9 +182,9 @@ export const PLAY: { [K in Event["kind"]]: Play<Event & { kind: K }> } = {
       1,
       (exp) => (mate.exp = exp),
       () => {
-        if (!up) return;
+        // Also without a level, since training can raise health.
         Object.assign(mate, now);
-        levelled();
+        if (up) levelled();
       },
     );
   },
@@ -166,7 +192,42 @@ export const PLAY: { [K in Event["kind"]]: Play<Event & { kind: K }> } = {
     const creature = fight.state.sides.you.team[at];
     learn(fight.game, creature, move, (moves) => (creature.moves = moves));
   },
+  capsule: (fight, { side, shakes, caught }) => {
+    tell(fight, "You threw a capsule!");
+    const capsule = { spent: 0, shakes, caught, calm: fight.game.calm };
+    return (ms) => {
+      fight.shown.capsule = capsule;
+      capsule.spent += ms;
+      // When it is done doesn't depend on the layout.
+      if (!capsuleAt(capsule, arrange(FRAME)).done) return false;
+      const target = other(side);
+      if (caught) {
+        tell(fight, `${shownOn(fight, target).name} is caught!`);
+        fight.music = null;
+        fight.game.jingle("caught");
+        fight.shown[target === "you" ? "mate" : "foe"] = null;
+      } else {
+        // A caught one stays where it lies.
+        fight.shown.capsule = undefined;
+        tell(fight, ...ESCAPES[shakes]);
+      }
+      return true;
+    };
+  },
+  sent: (fight, { side, creature }) => {
+    const name = nameOf(creature);
+    if (side === "foe") {
+      fight.shown.foe = show(creature);
+      return tell(fight, `The wild ${name} appeared!`);
+    }
+    const { mate } = fight.shown;
+    fight.shown.mate = show(creature);
+    const back = mate ? [`${mate.name}, come back!`] : [];
+    tell(fight, ...back, `${name}, you’re up!`);
+  },
   over: (fight, { how }) => {
+    // A catch has been told already.
+    if (how === "caught") return;
     tell(fight, { won: "You won!", lost: "You lost the battle.", ran: "You got away." }[how]);
     if (how !== "won") return;
     fight.music = null;

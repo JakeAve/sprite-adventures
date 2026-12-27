@@ -1,0 +1,263 @@
+{
+  "version": 1,
+  "party": [
+    {
+      "species": "oakub",
+      "level": 5,
+      "exp": 135,
+      "gender": "male",
+      "hidden": {
+        "hp": 16,
+        "attack": 16,
+        "defense": 16,
+        "spAttack": 16,
+        "spDefense": 16,
+        "speed": 16
+      },
+      "training": {
+        "hp": 0,
+        "attack": 0,
+        "defense": 0,
+        "spAttack": 0,
+        "spDefense": 0,
+        "speed": 0
+      },
+      "moves": [
+        {
+          "id": "button-bop",
+          "uses": 35
+        },
+        {
+          "id": "sleeves-up",
+          "uses": 30
+        }
+      ],
+      "hp": 21,
+      "status": null
+    },
+    {
+      "species": "wickling",
+      "level": 6,
+      "exp": 179,
+      "gender": "male",
+      "hidden": {
+        "hp": 16,
+        "attack": 16,
+        "defense": 16,
+        "spAttack": 16,
+        "spDefense": 16,
+        "speed": 16
+      },
+      "training": {
+        "hp": 0,
+        "attack": 0,
+        "defense": 0,
+        "spAttack": 0,
+        "spDefense": 0,
+        "speed": 0
+      },
+      "moves": [
+        {
+          "id": "wick-flick",
+          "uses": 35
+        },
+        {
+          "id": "tied-laces",
+          "uses": 30
+        },
+        {
+          "id": "storm-shutters",
+          "uses": 10
+        }
+      ],
+      "hp": 22,
+      "status": null,
+      "name": "Moss"
+    },
+    {
+      "species": "stillet",
+      "level": 7,
+      "exp": 236,
+      "gender": "male",
+      "hidden": {
+        "hp": 16,
+        "attack": 16,
+        "defense": 16,
+        "spAttack": 16,
+        "spDefense": 16,
+        "speed": 16
+      },
+      "training": {
+        "hp": 0,
+        "attack": 0,
+        "defense": 0,
+        "spAttack": 0,
+        "spDefense": 0,
+        "speed": 0
+      },
+      "moves": [
+        {
+          "id": "spigot-spit",
+          "uses": 35
+        },
+        {
+          "id": "tucked-hem",
+          "uses": 20
+        }
+      ],
+      "hp": 24,
+      "status": null
+    },
+    {
+      "species": "minnet",
+      "level": 8,
+      "exp": 640,
+      "gender": "male",
+      "hidden": {
+        "hp": 16,
+        "attack": 16,
+        "defense": 16,
+        "spAttack": 16,
+        "spDefense": 16,
+        "speed": 16
+      },
+      "training": {
+        "hp": 0,
+        "attack": 0,
+        "defense": 0,
+        "spAttack": 0,
+        "spDefense": 0,
+        "speed": 0
+      },
+      "moves": [
+        {
+          "id": "spigot-spit",
+          "uses": 35
+        },
+        {
+          "id": "rain-slicker",
+          "uses": 20
+        }
+      ],
+      "hp": 24,
+      "status": null
+    },
+    {
+      "species": "cobblet",
+      "level": 9,
+      "exp": 419,
+      "gender": "male",
+      "hidden": {
+        "hp": 16,
+        "attack": 16,
+        "defense": 16,
+        "spAttack": 16,
+        "spDefense": 16,
+        "speed": 16
+      },
+      "training": {
+        "hp": 0,
+        "attack": 0,
+        "defense": 0,
+        "spAttack": 0,
+        "spDefense": 0,
+        "speed": 0
+      },
+      "moves": [
+        {
+          "id": "skipped-stone",
+          "uses": 30
+        },
+        {
+          "id": "sift-dust",
+          "uses": 20
+        },
+        {
+          "id": "molehill-kick",
+          "uses": 35
+        }
+      ],
+      "hp": 29,
+      "status": null
+    },
+    {
+      "species": "nibbin",
+      "level": 10,
+      "exp": 1000,
+      "gender": "male",
+      "hidden": {
+        "hp": 16,
+        "attack": 16,
+        "defense": 16,
+        "spAttack": 16,
+        "spDefense": 16,
+        "speed": 16
+      },
+      "training": {
+        "hp": 0,
+        "attack": 0,
+        "defense": 0,
+        "spAttack": 0,
+        "spDefense": 0,
+        "speed": 0
+      },
+      "moves": [
+        {
+          "id": "button-bop",
+          "uses": 35
+        },
+        {
+          "id": "tied-laces",
+          "uses": 30
+        },
+        {
+          "id": "nibble-holes",
+          "uses": 35
+        }
+      ],
+      "hp": 31,
+      "status": null
+    }
+  ],
+  "kept": [
+    {
+      "species": "pomlet",
+      "level": 11,
+      "exp": 1331,
+      "gender": "male",
+      "hidden": {
+        "hp": 16,
+        "attack": 16,
+        "defense": 16,
+        "spAttack": 16,
+        "spDefense": 16,
+        "speed": 16
+      },
+      "training": {
+        "hp": 0,
+        "attack": 0,
+        "defense": 0,
+        "spAttack": 0,
+        "spDefense": 0,
+        "speed": 0
+      },
+      "moves": [
+        {
+          "id": "first-dibs",
+          "uses": 30
+        },
+        {
+          "id": "loose-thread",
+          "uses": 30
+        },
+        {
+          "id": "feather-flick",
+          "uses": 40
+        }
+      ],
+      "hp": 32,
+      "status": null,
+      "name": "Tess"
+    }
+  ]
+}

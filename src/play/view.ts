@@ -8,8 +8,10 @@ import { makeBackdrop, type Area } from "./backdrop";
 import { drawBackdrop } from "./backdrops";
 import { arrange, type BattleState, type Room } from "./battle";
 import { drawBattle, type Stamp } from "./battle-view";
+import type { Spot } from "./capsule-view";
 import { HEROES, type Game } from "./game";
 import { measure, wrap, write } from "./lettering";
+import { drawNaming } from "./naming";
 import { drawList, drawMore, drawPanel, drawText, PICK, type Box } from "./panel";
 import { sliderBox, type Screen } from "./screens";
 import { drawSmash } from "./smash";
@@ -221,7 +223,8 @@ function drawScreens(
       for (const { row, least, value } of screen.sliders)
         slider(ctx, sliderBox(row), value(), least);
       help(ctx, screen);
-    } else if (screen.kind !== "title" && screen.kind !== "battle") {
+    } else if (screen.kind === "name") drawNaming(ctx, screen);
+    else if (screen.kind !== "title" && screen.kind !== "battle") {
       drawList(ctx, screen.frame, screen.rows, screen.at());
       help(ctx, screen);
     }
@@ -241,9 +244,30 @@ function makeBattleView(ctx: CanvasRenderingContext2D) {
     ctx.globalAlpha = 1;
     drawFrame(ctx, sheet, col, 0, x, top, "day");
   };
+  const tiles = makeSheets("tiles");
+  // Always by day, like the creatures. Each mark above it is a shake, for less motion.
+  const drawCapsule = ({ frame, x, y, marks }: Spot) => {
+    const sheet = tiles("capsule");
+    if (!sheet) return;
+    ctx.globalAlpha = 0.3;
+    drawFrame(ctx, sheet, frame, 0, x + 3, y + 2, "day", true);
+    ctx.globalAlpha = 1;
+    drawFrame(ctx, sheet, frame, 0, x, y, "day");
+    for (let i = 0; i < marks; i++) {
+      const left = x - 1 + i * 6;
+      ctx.fillStyle = INK;
+      ctx.globalAlpha = 0.3;
+      ctx.fillRect(left + 1, y - 5, 4, 4);
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = "#f0b840";
+      ctx.fillRect(left, y - 6, 4, 4);
+    }
+  };
   const ground = document.createElement("canvas");
   let painted = "";
   return (state: BattleState, room: Room) => {
+    // Asked for as the battle opens, so it is here before a throw.
+    tiles("capsule");
     const { place, when } = state;
     const key = JSON.stringify([place, when, room]);
     if (key !== painted) {
@@ -256,7 +280,7 @@ function makeBattleView(ctx: CanvasRenderingContext2D) {
     }
     ctx.save();
     ctx.translate(room.x, room.y);
-    drawBattle(ctx, state, room, stamp, () => ctx.drawImage(ground, -room.x, -room.y));
+    drawBattle(ctx, state, room, stamp, () => ctx.drawImage(ground, -room.x, -room.y), drawCapsule);
     ctx.restore();
   };
 }
@@ -392,7 +416,10 @@ function treesInFront(
 }
 
 /** What the picked row does, in the middle of its own panel. */
-function help(ctx: CanvasRenderingContext2D, screen: Exclude<Screen, { kind: "say" | "battle" }>) {
+function help(
+  ctx: CanvasRenderingContext2D,
+  screen: Exclude<Screen, { kind: "say" | "battle" | "name" }>,
+) {
   const box = screen.frame.help;
   if (!box) return;
   const [x, y, w, h] = box;

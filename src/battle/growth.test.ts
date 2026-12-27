@@ -45,6 +45,25 @@ test("the fighter gets all of it, a healthy one half, and a fainted one nothing"
   ]);
 });
 
+test("a catch gives what a win gives", () => {
+  const you = [
+    { ...knows("button-bop", 9), hp: 0 },
+    knows("button-bop", 9),
+    knows("button-bop", 9),
+  ];
+  const start = newBattle(you, [weak(20)]);
+  const won = play(start);
+  const capsule: Choice = { kind: "capsule", capsule: "capsule" };
+  const caught = turn(start, { you: capsule, foe: FIRST }, () => 0);
+  expect([won.state.over, caught.state.over]).toEqual(["won", "caught"]);
+  expect(grown(caught.events).length).toBeGreaterThan(3);
+  expect(grown(caught.events).map(({ kind }) => kind)).toEqual(
+    grown(won.events).map(({ kind }) => kind),
+  );
+  expect(gains(start, caught.state)).toEqual(gains(start, won.state));
+  expect(gains(start, won.state)[0]).toBe(0);
+});
+
 test("everyone who fought this foe gets all of it, and the next foe starts again", () => {
   const you = [knows("button-bop", 30), knows("button-bop", 30), knows("button-bop", 30)];
   const start = newBattle(you, [weak(20), weak(20)]);

@@ -3,6 +3,7 @@ import {
   create,
   healed,
   movesAt,
+  nameOf,
   statsOf,
   type Ailment,
   type Creature,
@@ -35,7 +36,7 @@ test("every creature comes back as it was, new or worn", () => {
       worn.training = { ...worn.training, speed: 252, hp: 252, attack: 6 };
       if (level < 100) worn.exp = expAt(SPECIES[species].curve, level + 1) - 1;
       const raw: unknown[] = JSON.parse(JSON.stringify([made, worn]));
-      expect(readParty(raw)).toStrictEqual({ party: [made, worn], repairs: [] });
+      expect(readParty(raw)).toStrictEqual({ party: [made, worn], kept: [], repairs: [] });
     }
 });
 
@@ -67,7 +68,7 @@ test("the order of a creature’s fields means nothing", () => {
   const turned = (v: object) => Object.fromEntries(Object.entries(v).reverse());
   const made = oakub();
   const raw = turned({ ...made, hidden: turned(made.hidden), moves: made.moves.map(turned) });
-  expect(readParty([raw])).toEqual({ party: [made], repairs: [] });
+  expect(readParty([raw])).toEqual({ party: [made], kept: [], repairs: [] });
 });
 
 test.each<[string, object, Partial<Creature>]>([
@@ -165,7 +166,7 @@ test("nobody, or nobody standing", () => {
   expect(party).toEqual([healed(down), healed(down)]);
   expect(repairs).toHaveLength(1);
   // One still standing is enough.
-  expect(readParty([down, oakub()])).toEqual({ party: [down, oakub()], repairs: [] });
+  expect(readParty([down, oakub()])).toEqual({ party: [down, oakub()], kept: [], repairs: [] });
 });
 
 test("no status, or any status, is no repair", () => {
@@ -175,7 +176,7 @@ test("no status, or any status, is no repair", () => {
   for (const status of [null, ...ailments])
     expect(one({ status })).toMatchObject({ status, repairs: [] });
   const old: unknown[] = JSON.parse(JSON.stringify([{ ...oakub(), status: undefined }]));
-  expect(readParty(old)).toStrictEqual({ party: [oakub()], repairs: [] });
+  expect(readParty(old)).toStrictEqual({ party: [oakub()], kept: [], repairs: [] });
 });
 
 test.each<[string, unknown, Creature["status"]]>([
@@ -203,7 +204,94 @@ test("a fainted creature keeps no status", () => {
 
 test("more than six are kept", () => {
   const many = Array.from({ length: 9 }, (_, i) => oakub(i + 1));
-  expect(readParty(many)).toEqual({ party: many, repairs: [] });
+  const first = oakub(50);
+  const read = readParty(many, [first]);
+  const rest = [first, ...many.slice(6)];
+  expect(read).toStrictEqual({
+    party: many.slice(0, 6),
+    kept: rest,
+    repairs: ["kept those past the sixth in the party"],
+  });
+  again(read);
+  expect(readParty(many.slice(0, 6), rest).repairs).toEqual([]);
+});
+
+const down = (level: number) => ({ ...oakub(level), hp: 0 });
+/** Reading what was put right changes nothing more. */
+const again = ({ party, kept }: ReturnType<typeof readParty>) =>
+  expect(readParty(party, kept)).toStrictEqual({ party, kept, repairs: [] });
+
+test("kept creatures come back as they were, with no limit", () => {
+  const many = Array.from({ length: 40 }, (_, i) => ({ ...oakub(i + 1), name: `No. ${i}` }));
+  const read = readParty([oakub()], JSON.parse(JSON.stringify(many)));
+  expect(read).toStrictEqual({ party: [oakub()], kept: many, repairs: [] });
+});
+
+test("nobody kept, or nobody kept standing, is left as it is", () => {
+  expect(readParty([oakub()], [])).toStrictEqual({ party: [oakub()], kept: [], repairs: [] });
+  const kept = [down(3), down(4)];
+  expect(readParty([oakub()], kept)).toStrictEqual({ party: [oakub()], kept, repairs: [] });
+});
+
+test("a damaged kept creature is put right like one in the party", () => {
+  const read = readParty([oakub()], [{ ...oakub(), hp: 5000, name: "" }]);
+  expect(read).toStrictEqual({
+    party: [oakub()],
+    kept: [oakub()],
+    repairs: ["hp of oakub", "name of oakub"],
+  });
+  again(read);
+});
+
+test("an empty party takes the first kept creature, not a starter", () => {
+  const read = readParty([], [oakub(20), oakub(30)]);
+  expect(read).toStrictEqual({
+    party: [oakub(20)],
+    kept: [oakub(30)],
+    repairs: ["a kept creature for an empty party"],
+  });
+  again(read);
+
+  const fainted = readParty([], [down(20), down(30)]);
+  expect([fainted.party, fainted.kept]).toStrictEqual([[healed(down(20))], [down(30)]]);
+  again(fainted);
+});
+
+test("a fainted party is healed, and the kept are not touched", () => {
+  const hurt = { ...oakub(30), hp: 1 };
+  const read = readParty([down(10)], [hurt, down(20)]);
+  expect(read).toStrictEqual({
+    party: [healed(down(10))],
+    kept: [hurt, down(20)],
+    repairs: ["healed the party"],
+  });
+  again(read);
+
+  // The healthy seventh goes to the kept, so the six left still need healing.
+  const six = Array.from({ length: 6 }, (_, i) => down(i + 1));
+  const seven = readParty([...six, oakub()]);
+  expect([seven.party, seven.kept]).toStrictEqual([six.map(healed), [oakub()]]);
+  again(seven);
+});
+
+test("a name is kept, and none is no repair", () => {
+  const moss = { ...oakub(), name: "Moss" };
+  for (const creature of [moss, oakub()])
+    expect(readParty([creature])).toStrictEqual({ party: [creature], kept: [], repairs: [] });
+  expect([moss, oakub(), healed(moss)].map(nameOf)).toEqual(["Moss", "Oakub", "Moss"]);
+});
+
+test.each<[string, unknown]>([
+  ["null", null],
+  ["a number", 5],
+  ["blank", " "],
+  ["a letter the font lacks", "Zoé"],
+  ["too long", "Orchardrake"],
+  ["too wide", "MMMMMMMMMM"],
+])("a name that is %s is removed", (_, name) => {
+  const read = readParty([{ ...oakub(), name }]);
+  expect(read).toStrictEqual({ party: [oakub()], kept: [], repairs: ["name of oakub"] });
+  again(read);
 });
 
 /** As JSON, where `__proto__` can be a field like any other. */
@@ -237,14 +325,19 @@ test.each<[string, unknown, newer: boolean]>([
   // Past the four that are kept.
   ["a fifth move nobody knows", { ...oakub(), moves: [...oakub().moves, { id: "new" }] }, true],
 ])("refuses %s", (_, raw, newer) => {
-  let error: unknown;
-  try {
-    readParty([oakub(), raw]);
-  } catch (e) {
-    error = e;
+  for (const [party, kept] of [
+    [[oakub(), raw], []],
+    [[oakub()], [oakub(), raw]],
+  ]) {
+    let error: unknown;
+    try {
+      readParty(party, kept);
+    } catch (e) {
+      error = e;
+    }
+    expect(error).toBeInstanceOf(BadSave);
+    expect(error).toMatchObject({ newer });
   }
-  expect(error).toBeInstanceOf(BadSave);
-  expect(error).toMatchObject({ newer });
 });
 
 test("anything in any field is put right for good, or refused", () => {
@@ -263,12 +356,12 @@ test("anything in any field is put right for good, or refused", () => {
     }
     kept++;
     expect(read.party).toHaveLength(2);
-    expect(readParty(read.party)).toEqual({ party: read.party, repairs: [] });
+    expect(readParty(read.party)).toEqual({ party: read.party, kept: [], repairs: [] });
     expect(JSON.parse(JSON.stringify(read.party))).toEqual(read.party);
   };
   for (const value of values) {
     go(value);
-    for (const key of Object.keys(oakub())) go({ ...oakub(), [key]: value });
+    for (const key of [...Object.keys(oakub()), "name"]) go({ ...oakub(), [key]: value });
     for (const key of ["hidden", "training"]) go({ ...oakub(), [key]: { ...all(1), hp: value } });
     go({ ...oakub(), moves: [{ ...move, uses: value }] });
     go({ ...oakub(), moves: [{ ...move, id: value }] });

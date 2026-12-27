@@ -1,12 +1,10 @@
-import type { Creature } from "../creatures/creature";
+import { nameOf, type Creature } from "../creatures/creature";
 import { MOVES, type MoveId } from "../creatures/moves";
-import { SPECIES } from "../creatures/species";
 import type { Game } from "./game";
 import { wrap } from "./lettering";
-import type { Box, ListFrame } from "./panel";
-import { list, type Row } from "./screens";
+import type { ListFrame } from "./panel";
+import { HELP, list, type Row } from "./screens";
 
-const HELP: Box = [2, 118, 156, 24];
 const FIVE: ListFrame = { panel: [2, 1, 156, 73], area: [8, 5, 144, 65], rowH: 13, help: HELP };
 /** Below the moves, so a second tap on one of them can't land on an answer. */
 const SURE: ListFrame = { panel: [2, 74, 156, 43], area: [8, 78, 144, 36], rowH: 18, help: HELP };
@@ -22,7 +20,7 @@ export function learn(
   done: (moves: Creature["moves"]) => void,
 ): void {
   const { moves } = creature;
-  const { name } = SPECIES[creature.species];
+  const name = nameOf(creature);
   const learned = { id: move, uses: MOVES[move].uses };
   const says = {
     can: `${name} can learn ${MOVES[move].name}.`,

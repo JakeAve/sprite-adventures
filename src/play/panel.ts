@@ -36,7 +36,7 @@ export function drawMore(pen: Pen, x: number, y: number, up = false) {
   [7, 5, 3, 1].forEach((w, i) => pen.fillRect(x + i, y + (up ? 3 - i : i), w, 1));
 }
 
-function drawCursor(pen: Pen, x: number, y: number) {
+export function drawCursor(pen: Pen, x: number, y: number) {
   pen.fillStyle = PICK;
   [1, 2, 3, 4, 3, 2, 1].forEach((w, i) => pen.fillRect(x, y + i, w, 1));
 }

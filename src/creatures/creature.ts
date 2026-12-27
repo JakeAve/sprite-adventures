@@ -17,6 +17,8 @@ export type Creature = {
   moves: { id: MoveId; uses: number }[];
   hp: number;
   status: Ailment | null;
+  /** Given by the player, and left out if they gave none. Show `nameOf`. */
+  name?: string;
 };
 
 const NONE: Stats = { hp: 0, attack: 0, defense: 0, spAttack: 0, spDefense: 0, speed: 0 };
@@ -45,6 +47,8 @@ export function create(species: SpeciesId, level: number, random: Random): Creat
   creature.hp = statsOf(creature).hp;
   return creature;
 }
+
+export const nameOf = ({ name, species }: Creature): string => name ?? SPECIES[species].name;
 
 export const statsOf = ({ species, level, hidden, training }: Creature): Stats =>
   statsAt(SPECIES[species].base, level, hidden, training);

@@ -31,6 +31,16 @@ export type Screen = {
       /** null while a turn plays: keep what was said last. */
       spoken: () => string | null;
     }
+  | {
+      kind: "name";
+      ask: string;
+      name: () => string;
+      caps: () => boolean;
+      at: () => number;
+      /** A key from a keyboard, as `e.key`. True if it was meant for the name. */
+      type: (key: string) => boolean;
+      spoken: () => string;
+    }
   | ({ kind: "title"; age: () => number; open: () => boolean } & Listed)
   | ({ kind: "list" | "menu" } & Listed)
   | ({ kind: "options"; sliders: Slider[] } & Listed)
@@ -39,7 +49,8 @@ export type Screen = {
 const LETTERS_A_SECOND = 45;
 
 const ROW = 13;
-const HELP: Box = [2, 118, 156, 24];
+/** The panel under a list, for a line about the picked row. */
+export const HELP: Box = [2, 118, 156, 24];
 const MENU: ListFrame = { panel: [92, 1, 66, 110], area: [98, 5, 56, 104], rowH: ROW, help: HELP };
 const OPTIONS: ListFrame = {
   panel: [2, 1, 156, 110],

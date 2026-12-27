@@ -2,6 +2,7 @@ import { statsOf, type Creature } from "../creatures/creature";
 import type { MoveId } from "../creatures/moves";
 import type { SpeciesId } from "../creatures/species";
 import type { Random, StageStat, Status } from "../creatures/types";
+import type { CapsuleId } from "./capsule";
 import type { LAST_RESORT } from "./move";
 
 export type SideId = "you" | "foe";
@@ -24,7 +25,7 @@ export type Side = {
   stages: Record<StageStat, number>;
   marks: Marks;
 };
-export type Ending = "won" | "lost" | "ran";
+export type Ending = "won" | "lost" | "ran" | "caught";
 
 export type State = {
   sides: Record<SideId, Side>;
@@ -33,7 +34,11 @@ export type State = {
   over: Ending | null;
 };
 
-export type Choice = { kind: "move"; at: number } | { kind: "run" };
+export type Choice =
+  | { kind: "move"; at: number }
+  | { kind: "run" }
+  | { kind: "capsule"; capsule: CapsuleId }
+  | { kind: "switch"; to: number };
 
 export type Event =
   | { kind: "used"; side: SideId; move: MoveId | typeof LAST_RESORT; uses: number }
@@ -57,6 +62,10 @@ export type Event =
   | { kind: "nothing"; side: SideId }
   | { kind: "fainted"; side: SideId }
   | { kind: "stuck"; side: SideId }
+  /** `side` threw it. */
+  | { kind: "capsule"; side: SideId; shakes: number; caught: boolean }
+  /** `creature` is a copy, as it was on entering. */
+  | { kind: "sent"; side: SideId; creature: Creature }
   // Each `creature` is a copy, as it is at that moment. `out` means it is the one in battle.
   | { kind: "gained"; creature: Creature; amount: number }
   | { kind: "restGained" }
@@ -78,13 +87,14 @@ const NO_STAGES: Side["stages"] = {
 
 const NO_MARKS: Marks = { confused: 0, flinched: 0, protect: 0, recharge: 0, copy: null };
 
-const sideOf = (team: Creature[]): Side => ({
-  team,
-  active: 0,
-  fought: [0],
-  stages: { ...NO_STAGES },
-  marks: { ...NO_MARKS },
-});
+/** Starts with the first creature that has health. */
+function sideOf(team: Creature[]): Side {
+  const active = Math.max(
+    0,
+    team.findIndex(({ hp }) => hp > 0),
+  );
+  return { team, active, fought: [active], stages: { ...NO_STAGES }, marks: { ...NO_MARKS } };
+}
 
 export const newBattle = (you: Creature[], foe: Creature[], canRun = true): State => ({
   sides: { you: sideOf(you), foe: sideOf(foe) },

@@ -230,7 +230,7 @@ test("every choice, value and help line can be written and fits", () => {
   const seen: string[] = [];
   const check = () => {
     const { top } = game;
-    if (!top || top.kind === "say" || top.kind === "battle") throw new Error("no rows");
+    if (!top || !("rows" in top)) throw new Error("no rows");
     seen.push(top.kind);
     const [, , w] = top.frame.area;
     const right = top.kind === "options" ? sliderBox(0)[0] - top.frame.area[0] : w;
@@ -953,7 +953,7 @@ test("a step over a joined edge can start a battle, but not one into a trainerâ€
 test.each([
   ["move", "You won!", ["wonWild"]],
   ["run", "You got away.", []],
-] as const)("a wild battle: %s, and only who fought changes", (what, last, jingles) => {
+] as const)("a wild battle: %s, and who can grow changes", (what, last, jingles) => {
   const heard: string[] = [];
   game = newGame(false, undefined, (name) => heard.push(name));
   const party = [{ ...strong(), hp: 0 }, { ...strong(), hp: 40 }, doomed()];
@@ -977,7 +977,9 @@ test.each([
   wait(400);
   expect([game.free, game.scene.music, where()]).toEqual([true, undefined, "valley,2,12"]);
   const [first, fought, third] = game.party;
-  expect([first, third]).toEqual([party[0], party[2]]);
+  expect(first).toEqual(party[0]);
+  expect(third).toEqual({ ...party[2], exp: third.exp, training: third.training });
+  expect(third.exp > party[2].exp).toBe(what === "move");
   const used = what === "move" ? 1 : 0;
   expect(fought.moves[0].uses).toBe(party[1].moves[0].uses - used);
   const { exp, training } = fought;
@@ -1020,6 +1022,151 @@ test.each([
   game.pressA();
   walk("up", 700);
   expect(where()).not.toBe("valley,17,17");
+});
+
+test("a win after a switch is saved: all of it for two, half for the third", () => {
+  game.party = ["Ash", "Bo", "Cy"].map((name) => ({ ...create("oakub", 14, () => 0.5), name }));
+  const before = game.party;
+  put("valley", 1, 12, "right");
+  stepInto("right");
+  listen();
+  // Team, the second one, then Send in.
+  game.hold("right");
+  game.hold(null);
+  game.pressA();
+  wait(400);
+  game.hold("down");
+  game.hold(null);
+  game.pressA();
+  wait(400);
+  game.pressA();
+  listen();
+  expect(before).toEqual(game.party);
+  for (let i = 0; i < 5 && ask(); i++) {
+    game.pressA();
+    if (ask()?.kind === "moves") game.pressA();
+    listen("You won!");
+  }
+  game.pressA();
+  wait(600);
+  const { party } = read(JSON.parse(JSON.stringify(toSave(game)))).state;
+  expect(party).toEqual(game.party);
+  const [ash, bo, cy] = party.map(({ exp }, at) => exp - before[at].exp);
+  expect(ash).toBeGreaterThan(cy);
+  expect([bo, cy > 0]).toEqual([ash, true]);
+  expect(party.map(({ name }) => name)).toEqual(["Ash", "Bo", "Cy"]);
+});
+
+test("the whole team fights, and comes back in its own order", () => {
+  const party = [{ ...strong(), hp: 0 }, doomed(), { ...strong(), name: "Moss" }];
+  game.party = [...party];
+  put("valley", 1, 12, "right");
+  stepInto("right");
+  choose("move");
+  // The last resort knocks out the second one, so the third is sent in.
+  wait(5000);
+  while (game.top?.kind === "say" || game.top?.kind === "battle") {
+    if (ask()) break;
+    game.pressA();
+    wait(3000);
+  }
+  if (game.top?.kind === "list") {
+    game.hold("down");
+    game.hold(null);
+    game.hold("down");
+    game.hold(null);
+    game.pressA();
+    game.pressA();
+  }
+  choose("move");
+  listen("You won!");
+  game.pressA();
+  wait(600);
+  expect(game.free).toBe(true);
+  expect(game.party.map(({ hp, name }) => [hp > 0, name])).toEqual([
+    [false, undefined],
+    [false, undefined],
+    [true, "Moss"],
+  ]);
+  expect(game.party[2].moves[0].uses).toBe(party[2].moves[0].uses - 1);
+});
+
+/** Walks into something wild and catches it, up to just before the battle fades. */
+const catchOne = () => {
+  put("valley", 1, 12, "right");
+  stepInto("right");
+  listen();
+  game.hold("down");
+  game.hold(null);
+  game.pressA();
+  wait(400);
+  roll = 0;
+  const before = toSave(game);
+  game.pressA();
+  listen("Nibbin is caught!");
+  expect(toSave(game)).toEqual(before);
+  game.pressA();
+  // Then who grew.
+  while (!game.darkness && game.top?.kind !== "name") {
+    game.tick(10);
+    if (game.top?.kind === "say") game.pressA();
+  }
+};
+const counts = () => [game.party.length, game.kept.length];
+const newest = () => (game.kept.length ? game.kept : game.party).at(-1)!;
+
+test.each([
+  [1, 0, [2, 0]],
+  [5, 0, [6, 0]],
+  [6, 0, [6, 1]],
+  [6, 3, [6, 4]],
+])("a catch is never lost, with %d in the team and %d kept", (team, kept, after) => {
+  for (const [calm, end] of [
+    [false, "skip"],
+    [false, "name"],
+    [false, "jump"],
+    [true, "name"],
+  ] as const) {
+    game = newGame(calm);
+    game.party = Array.from({ length: team }, strong);
+    game.kept = Array.from({ length: kept }, () => create("minnet", 9, () => 0.5));
+    catchOne();
+    if (!calm) {
+      // Not before black, which is at 160.
+      wait(140);
+      expect(counts()).toEqual([team, kept]);
+    }
+    wait(400);
+    expect([game.top?.kind, counts()]).toEqual(["name", after]);
+    const safe = () => {
+      const { state, repairs } = read(JSON.parse(JSON.stringify(toSave(game))));
+      expect(repairs).toEqual([]);
+      expect([state.party, state.kept]).toEqual([game.party, game.kept]);
+      expect([counts(), newest().species]).toEqual([after, "nibbin"]);
+    };
+    safe();
+    if (end === "jump") {
+      // As the Testing panel does.
+      game.screens = [];
+      safe();
+      continue;
+    }
+    const { top } = game;
+    if (top?.kind !== "name") throw new Error("not asked for a name");
+    top.type(end === "skip" ? "Escape" : "M");
+    if (end === "name") top.type("Enter");
+    if (end === "name") game.pressA();
+    expect(newest().name).toBe(end === "name" ? "M" : undefined);
+    safe();
+    if (after[1]) {
+      listen("Your team is full.");
+      game.pressA();
+      listen(`${end === "name" ? "M" : "Nibbin"} will wait somewhere safe.`);
+      game.pressA();
+    }
+    expect(game.free).toBe(true);
+    safe();
+  }
 });
 
 test("a status outlasts a battle, a save and a load, and losing clears it", () => {

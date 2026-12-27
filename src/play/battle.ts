@@ -1,4 +1,5 @@
-import { create, statsOf, type Creature } from "../creatures/creature";
+import type { SideId } from "../battle/state";
+import { create, nameOf, statsOf, type Creature } from "../creatures/creature";
 import { MOVES } from "../creatures/moves";
 import { expAt, MAX_LEVEL } from "../creatures/rules";
 import { SPECIES, type SpeciesId } from "../creatures/species";
@@ -8,6 +9,7 @@ import type { Dir } from "../map/rules";
 import { ZONES, type ZoneId } from "../map/zones";
 import { NAMES } from "../sheets";
 import type { Hero } from "./game";
+import type { Look } from "./move-looks";
 import { BATTLE_TUNES } from "./music";
 import type { Box, ListFrame } from "./panel";
 import { rowTaps, step, type Screen } from "./screens";
@@ -88,6 +90,8 @@ export function backdropAt(zone: ZoneId, surfing: boolean): Backdrop {
  */
 export type Shown = {
   species: SpeciesId;
+  /** Its own, even while it looks like another. */
+  name: string;
   /** What it has turned into. */
   looks?: SpeciesId;
   level: number;
@@ -115,6 +119,10 @@ export type BattleState = {
   foe: Shown | null;
   /** null leaves the bottom panel empty. */
   ask: Ask | null;
+  /** One in play, after `spent` milliseconds. `calm` is for less motion. */
+  capsule?: { spent: number; shakes: number; caught: boolean; calm: boolean };
+  /** The move being used now, and how long it has shown. */
+  look?: { look: Look; by: SideId; spent: number; calm: boolean };
 };
 
 export function show(creature: Creature): Mate {
@@ -123,7 +131,8 @@ export function show(creature: Creature): Mate {
   const from = expAt(curve, level);
   const exp = level === MAX_LEVEL ? 1 : (creature.exp - from) / (expAt(curve, level + 1) - from);
   const status = creature.status?.kind;
-  return { species, level, gender, hp, max: statsOf(creature).hp, exp, status };
+  const name = nameOf(creature);
+  return { species, name, level, gender, hp, max: statsOf(creature).hp, exp, status };
 }
 
 export const TAGS: Record<Status, string> = {
@@ -231,7 +240,8 @@ export function battle(driver: Driver, room: () => Room, clock: () => number): S
   };
 }
 
-const SAID: Record<Status, string> = {
+/** How each is said in a sentence. */
+export const SAID: Record<Status, string> = {
   burn: "burned",
   poison: "poisoned",
   paralysis: "numb",
@@ -239,10 +249,10 @@ const SAID: Record<Status, string> = {
   freeze: "frozen",
 };
 
-const health = ({ species, level, hp, max, status, confused }: Shown) => {
+const health = ({ name, level, hp, max, status, confused }: Shown) => {
   const ails = [status && SAID[status], confused && "confused"].filter(Boolean);
   const said = [`level ${level}`, `${Math.ceil(hp)} of ${max} health`, ...ails];
-  return `${SPECIES[species].name}, ${said.join(", ")}.`;
+  return `${name}, ${said.join(", ")}.`;
 };
 
 export const STARTERS: SpeciesId[] = ["oakub", "wickling", "stillet"];
