@@ -153,7 +153,16 @@ test.each(WAYS)("$how west at row $y without a creature brings you back", ({ y, 
   expect(game.surfing).toBe(how === "surfing");
   go(game, "left", () => game.cutscene !== null);
   expect(keyOf(game.at)).toBe(`flyleaf,0,${y}`);
-  go(game, null, () => game.cutscene === null);
+  // Every tile on the way, so being put at the end doesn't pass for walking there.
+  const trail = [game.at];
+  go(game, null, () => {
+    if (keyOf(game.at) !== keyOf(trail.at(-1)!)) trail.push(game.at);
+    return game.cutscene === null;
+  });
+  trail.slice(1).forEach((at, i) => {
+    expect(Math.abs(at.x - trail[i].x) + Math.abs(at.y - trail[i].y)).toBe(1);
+  });
+  if (how === "surfing") expect(trail.map(keyOf).join(" ")).toContain("flyleaf,2,22 flyleaf,2,21");
   expect([keyOf(game.at), game.surfing, game.free]).toEqual(["flyleaf,2,15", false, true]);
   go(game, "right", () => game.at.x === 3);
   expect(keyOf(game.at)).toBe("flyleaf,3,15");
