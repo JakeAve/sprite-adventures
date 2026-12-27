@@ -1,8 +1,8 @@
 import { beforeEach, expect, test } from "vite-plus/test";
 import { Game } from "./game";
-import { measure, wrap } from "./lettering";
+import { LINE_HEIGHT, measure, wrap } from "./lettering";
 import { drawList, rowBox, type ListFrame } from "./panel";
-import { list } from "./screens";
+import { list, SAVE_TEXT, saveFrame } from "./screens";
 
 const FRAME: ListFrame = { panel: [2, 1, 156, 110], area: [8, 6, 144, 100], rowH: 13 };
 const [LEFT, TOP, WIDTH, HEIGHT] = FRAME.area;
@@ -106,4 +106,17 @@ test("an empty list survives everything", () => {
   expect([screen.at(), picked, closed]).toEqual([0, [], [0]]);
   // Only the panel itself.
   expect(painted(0, 0).length).toBe(3);
+});
+
+test("the save panel has room for its rows, with any message below them", () => {
+  for (const count of [2, 3]) {
+    const frame = saveFrame(count);
+    for (let i = 0; i < count; i++) {
+      const [, y, , h] = rowBox(frame, count, 0, i)!;
+      expect(y + h).toBeLessThanOrEqual(78);
+    }
+  }
+  const [, top, , height] = saveFrame(3).panel;
+  for (const text of Object.values(SAVE_TEXT))
+    expect(78 + (wrap(text, 140).length - 1) * 11 + LINE_HEIGHT).toBeLessThanOrEqual(top + height);
 });

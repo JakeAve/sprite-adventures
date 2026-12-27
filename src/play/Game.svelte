@@ -73,6 +73,7 @@
   let spoken = $state("");
   let frame: HTMLElement;
   let round: HTMLElement;
+  let view = $state.raw<HTMLCanvasElement>();
   /** Where the thumb is while it slides over the picture. */
   let mark = $state.raw<{ x: number; y: number } | null>(null);
 
@@ -419,6 +420,7 @@
     onpointerup={leaveScreen}
     onpointercancel={leaveScreen}
     onlostpointercapture={leaveScreen}
+    bind:this={view}
     {@attach play}
   ></canvas>
   <div class="slots">
@@ -493,8 +495,8 @@
 
 {#if panel === "tests"}
   <Tests {game} {openSave} close={() => (panel = null)} />
-{:else if panel}
-  <Saves {game} loading={panel === "loading"} close={() => (panel = null)} />
+{:else if panel && view}
+  <Saves {game} {view} {size} loading={panel === "loading"} close={() => (panel = null)} />
 {/if}
 
 <style>

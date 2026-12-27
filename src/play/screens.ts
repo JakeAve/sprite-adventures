@@ -37,6 +37,19 @@ const OPTIONS: ListFrame = {
 /** The slider's track, inside the second row. */
 export const SLIDER: Box = [82, 42, 64, 7];
 
+/** The save panel. It has the whole frame, so it hides the menu it was opened from. */
+export const saveFrame = (count: number): ListFrame => ({
+  panel: [2, 1, 156, 141],
+  area: [8, 6, 144, 22 * count],
+  rowH: 22,
+});
+export const SAVE_TEXT = {
+  replace: "Opening a save replaces the game you’re playing now.",
+  pick: "Pick a save file you made earlier.",
+  newer: "This save is from a newer version of the game. Reload the page, then try again.",
+  broken: "This file can’t be opened. It isn’t a save, or it’s damaged. Your game hasn’t changed.",
+};
+
 /** Up and down go round from one end to the other. */
 function step(at: number, dir: Dir, count: number) {
   const by = dir === "up" ? -1 : dir === "down" ? 1 : 0;
