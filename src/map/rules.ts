@@ -348,13 +348,16 @@ export function clear(world: World, act: Act) {
     world.cleared.add(keyOf(act.at));
 }
 
-/** Tiles a trainer watches: up to four ahead, until something is in the way. */
+const lit: Can = (ability) => ability === "light";
+/** Tiles a trainer watches: up to four ahead in their zone, as far as they could walk. */
 export function watched(world: World, trainer: Place, dir: Dir): Place[] {
   const seen: Place[] = [];
-  let at = ahead(trainer, dir);
-  while (seen.length < 4 && WALK.includes(tileAt(world, at))) {
-    seen.push(at);
-    at = ahead(at, dir);
+  while (seen.length < 4) {
+    // Never a push, which would move the boulder.
+    const step = move(world, seen.at(-1) ?? trainer, dir, lit);
+    if (step.how !== "walk" || step.to.zone !== trainer.zone) break;
+    if (!WALK.includes(tileAt(world, step.to))) break;
+    seen.push(step.to);
   }
   return seen;
 }

@@ -686,7 +686,7 @@ export class Game {
     return around(at.zone).some(({ zone }) =>
       this.world.people[zone].some(
         ({ id, at: [x, y], dir }) =>
-          ZONES[zone].people[id].watches &&
+          ZONES[zone].people[id].trainer &&
           watched(this.world, { zone, x, y }, dir).some((p) => keyOf(p) === keyOf(at)),
       ),
     );

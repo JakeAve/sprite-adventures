@@ -12,10 +12,12 @@ import {
   newWorld,
   reset,
   same,
+  watched,
   type Can,
   type Dir,
   type World,
 } from "./rules";
+import type { Trainer } from "./trainers";
 import { build, personAt, ZONES, type Person, type Place, type ZoneFile } from "./zones";
 
 const dirs = Object.keys(DIRS) as Dir[];
@@ -27,6 +29,13 @@ const person = (x: number, y: number, more: Partial<Person> = {}): Person => ({
   says: [],
   ...more,
 });
+const trainer: Trainer = {
+  id: "street-al",
+  name: "Al",
+  skill: "new",
+  says: [["Stop."]],
+  team: [{ who: "nibbin", level: 5 }],
+};
 const street = (x: number, y = 0): Place => ({ zone: "street", x, y });
 const wander = { moves: { wander: 2 } };
 
@@ -275,7 +284,7 @@ test("someone over a joined edge makes way in their own zone", () => {
 });
 
 test("people who stand still are never moved, or left at home to shut the hero in", () => {
-  const watcher = person(1, 0, { dir: "right", watches: true, moves: { turn: ["right"] } });
+  const watcher = person(1, 0, { dir: "right", trainer, moves: { turn: ["right"] } });
   inStreet({ grid: "...", people: { a: watcher } }, (world) => {
     expect(pass(world, street(0), "right").made).toBe(false);
     // Back home after a swap, where someone solid would shut the hero in at the end.
@@ -344,4 +353,24 @@ test("the hero can cross any crowd, whatever they are standing on", () => {
       expect(ahead(hero, "left")).toEqual(street(8));
     });
   }
+});
+
+test("someone can walk to everything they watch", () => {
+  const crowd = new Crowd();
+  const world = newWorld();
+  let count = 0;
+  for (const zone of ["valley", "cave"])
+    ZONES[zone].rows.forEach((row, y) =>
+      row.split("").forEach((_, x) => {
+        const from = { zone, x, y };
+        if (!".,xfpwEs=".includes(floorAt(world, from))) return;
+        for (const dir of dirs)
+          for (const to of watched(world, from, dir)) {
+            count++;
+            const path = crowd.wayTo(world, from, [], (at) => same(at, to));
+            expect(path?.way, `${keyOf(from)} to ${keyOf(to)}`).toBeDefined();
+          }
+      }),
+    );
+  expect(count).toBeGreaterThan(1000);
 });

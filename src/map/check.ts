@@ -20,6 +20,7 @@ import {
   type World,
 } from "./rules";
 import { holds, type Cond, type Facts, type Step } from "./story";
+import { trainerProblems } from "./trainers";
 import {
   around,
   corner,
@@ -73,6 +74,10 @@ export function problems(ids: ZoneId[]): string[] {
       ...movers(zone, walked),
       ...scenes(zone, walked, cleared),
       ...wildProblems(zone),
+      ...trainerProblems(
+        zone,
+        () => new Set(explore(entries(zone, cleared), all, id).map(({ at }) => keyOf(at))),
+      ),
       ...(STAGING.includes(id)
         ? []
         : [

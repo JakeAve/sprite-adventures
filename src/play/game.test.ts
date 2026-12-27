@@ -6,6 +6,7 @@ import { SPECIES, type SpeciesId } from "../creatures/species";
 import { ahead, DIRS, keyOf, move, tileAt, type Dir } from "../map/rules";
 import { SPOTS } from "../map/staging";
 import type { Moves, Step } from "../map/story";
+import type { Trainer } from "../map/trainers";
 import {
   around,
   build,
@@ -206,6 +207,7 @@ test("every line can be written and fits its panel", () => {
   const inZones = (zones: typeof ZONES) =>
     Object.values(zones).flatMap(({ people, signs, scenes }) => [
       ...[...Object.values(people), ...signs].map(({ says }) => says),
+      ...Object.values(people).flatMap(({ trainer: one }) => (one ? [one.says] : [])),
       ...Object.values(people).flatMap(({ talks = [] }) =>
         talks.flatMap((talk) => ("do" in talk ? inSteps(talk.do) : [talk.says])),
       ),
@@ -217,9 +219,15 @@ test("every line can be written and fits its panel", () => {
   const talks: Person["talks"] = [{ says: [["b"]] }, { do: [{ do: "say", says: [["c"]] }] }];
   const scenes = { all: { if: {}, do: [give] } };
   const made = build({
-    made: { name: "", kind: "inside", grid: ".", people: { one: { ...one, talks } }, scenes },
+    made: {
+      name: "",
+      kind: "inside",
+      grid: ".",
+      people: { one: { ...one, talks, trainer } },
+      scenes,
+    },
   });
-  expect(inZones(made).flat(2)).toEqual(["a", "b", "c", "You got it."]);
+  expect(inZones(made).flat(2)).toEqual(["a", "Stop.", "b", "c", "You got it."]);
   const words = inZones(ZONES);
   words.push(wordsAt({ zone: "room", x: 2, y: 3 }));
   for (const line of [...words, ...Object.values(BAD_LINKS), said].flat(2)) {
@@ -408,6 +416,13 @@ test("a double tap on the title only opens the choices", () => {
   expect(game.top).toBeUndefined();
 });
 
+const trainer: Trainer = {
+  id: "east-guard",
+  name: "Al",
+  skill: "new",
+  says: [["Stop."]],
+  team: [{ who: "nibbin", level: 5 }],
+};
 /** West's row y is east's row y - 1. */
 function withPair(run: () => void) {
   Object.assign(
@@ -437,7 +452,7 @@ __..#
 ~~~~#
 ....#`,
         joins: [{ side: "left", to: "west", by: -1 }],
-        people: { guard: { at: [3, 5], who: "netter", dir: "left", says: [], watches: true } },
+        people: { guard: { at: [3, 5], who: "netter", dir: "left", says: [], trainer } },
       },
     }),
   );
@@ -536,11 +551,13 @@ test("crossing an edge is leaving: a cut bush is back", () => {
   });
 });
 
-test("a trainer sees you from over the edge", () => {
+test("a trainer doesnâ€™t see you from over the edge", () => {
   withPair(() => {
     put("west", 3, 6, "right");
     walk("right", 100);
-    expect([where(), game.top?.kind]).toEqual(["west,4,6", "say"]);
+    expect([where(), game.top]).toEqual(["west,4,6", undefined]);
+    walk("right", 100);
+    expect([where(), game.top?.kind]).toEqual(["east,0,5", "say"]);
   });
 });
 
@@ -943,13 +960,13 @@ test("a step over a joined edge can start a battle, but not one into a trainerâ€
     expect([where(), fighting()]).toEqual(["east,0,0", true]);
 
     game.restart();
-    put("west", 3, 6, "right");
+    put("west", 4, 6, "right");
     stepInto("right");
-    expect([where(), game.screens.map(({ kind }) => kind)]).toEqual(["west,4,6", ["say"]]);
+    expect([where(), game.screens.map(({ kind }) => kind)]).toEqual(["east,0,5", ["say"]]);
     game.pressA();
     game.screens = [];
     stepInto("right");
-    expect([where(), game.screens]).toEqual(["east,0,5", []]);
+    expect([where(), game.screens]).toEqual(["east,1,5", []]);
   });
 });
 

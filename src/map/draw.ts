@@ -591,7 +591,7 @@ const MARKS: Record<string, string> = {
 export function drawKinds(x: CanvasRenderingContext2D, world: World, zone: ZoneId, size: number) {
   const seen = new Set<string>();
   for (const { id, at, dir } of world.people[zone])
-    if (ZONES[zone].people[id].watches)
+    if (ZONES[zone].people[id].trainer)
       for (const p of watched(world, { zone, x: at[0], y: at[1] }, dir)) seen.add(keyOf(p));
   x.textAlign = "center";
   x.textBaseline = "middle";

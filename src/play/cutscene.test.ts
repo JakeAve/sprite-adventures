@@ -1,6 +1,7 @@
 import { afterEach, expect, test } from "vite-plus/test";
 import { DIRS, isLoose, keyOf, type Dir } from "../map/rules";
 import type { Facts, Scene, Step } from "../map/story";
+import type { Trainer } from "../map/trainers";
 import { build, ZONES, type Person, type ZoneFile } from "../map/zones";
 import { talkTo } from "./cutscene";
 import { Game } from "./game";
@@ -14,6 +15,13 @@ const person = (x: number, y: number, more: Partial<Person> = {}): Person => ({
   says: [["Hello."]],
   ...more,
 });
+const trainer: Trainer = {
+  id: "street-al",
+  name: "Al",
+  skill: "new",
+  says: [["Stop."]],
+  team: [{ who: "nibbin", level: 5 }],
+};
 const say = (text: string): Step => ({ do: "say", says: [[text]] });
 
 afterEach(() => {
@@ -156,7 +164,7 @@ TTTTTTTTT`,
   people: {
     a: person(1, 1),
     guest: person(1, 3, { if: { time: ["night"] } }),
-    trainer: person(7, 1, { dir: "left", watches: true }),
+    trainer: person(7, 1, { dir: "left", trainer }),
   },
   scenes: { all: { if: { not: ["gentleman-parcel"] }, at: [[3, 2]], do: EVERYTHING } },
 } satisfies Partial<ZoneFile> & { grid: string };
