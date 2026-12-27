@@ -271,6 +271,18 @@ test("the hero stays put when a save brings people the map didn't have yet", () 
   expect(met.state.world.people.edited.map((who) => who.at)).toEqual([[2, 1]]);
 });
 
+test("only people who are there at the save's time and flags can be in the way", () => {
+  // The person stands between the hero and the way out.
+  const by = (cond: Person["if"], more: object) =>
+    open({ grid: SHUT, people: someone([2, 1], { if: cond }) }, 3, 1, more);
+  const time: Person["if"] = { time: ["morning", "day"] };
+  const flag: Person["if"] = { not: ["neighbour-met"] };
+  for (const gone of [by(time, { when: "night" }), by(flag, { flags: ["neighbour-met"] })])
+    expect([gone.at, gone.repairs]).toEqual(["edited,3,1", []]);
+  for (const here of [by(time, { when: "day" }), by(flag, {})])
+    expect([here.at, here.out]).toEqual(["edited,1,1", true]);
+});
+
 test("a boulder pushed onto someone's home stays there", () => {
   const people = someone([3, 1]);
   const { at, repairs, state } = open({ grid: "TTTTTT\nX.O..T\nT....T\nTTTTTT", people }, 4, 1, {
