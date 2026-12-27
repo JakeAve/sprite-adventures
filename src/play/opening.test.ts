@@ -470,6 +470,15 @@ test.each(STAGES)("the professor’s errand: %s", (_, flags, first) => {
   expect(opens([])).toBe(first);
   expect(opens(["packet-got"])).toBe(waiting ? first : "My paper, {name}! And it’s not even bent.");
   expect(opens(["packet-got", "packet-given"])).toBe(waiting ? first : NEXT);
+  // A badge changes nothing until the errand is done. Then nobody is sent to a gym they have beaten.
+  const badges: Flag[][] = [["badge-1"], ["badge-1", "badge-2"]];
+  for (const had of badges) {
+    for (const errand of [[], ["packet-got"]] as Flag[][])
+      expect(opens([...errand, ...had])).toBe(opens(errand));
+    expect(opens(["packet-got", "packet-given", ...had])).toBe(
+      waiting ? first : "A badge looks good on you. I tell everyone we’ve met.",
+    );
+  }
 });
 
 const EDITED: [string, Place][] = [

@@ -140,6 +140,11 @@ export default {
             ["Her hut is on Fold 2, north", "of Jotterby. Go west first."],
           ],
         },
+        {
+          // Last, so the errand still comes first. True however many badges there are.
+          if: { has: ["badge-1"] },
+          says: [["A badge looks good on you.", "I tell everyone we’ve met."]],
+        },
       ],
     },
     rival: {
