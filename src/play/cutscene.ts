@@ -30,11 +30,20 @@ export function talkTo({ talks = [], says, trainer }: Person, facts: Facts, id: 
   return [...sets, { do: "say", says: talk?.says ?? says }];
 }
 
-/** The scene to start with the hero here, if there is one. `ran` are those they have seen here. */
-export const sceneAt = ({ zone, x, y }: Place, facts: Facts, ran: ReadonlySet<Scene>) =>
+/**
+ * The scene to start with the hero here, if there is one. `ran` are those they have seen here. One with
+ * a battle waits until somebody in the party `canFight`.
+ */
+export const sceneAt = (
+  { zone, x, y }: Place,
+  facts: Facts,
+  ran: ReadonlySet<Scene>,
+  canFight: boolean,
+) =>
   Object.values(ZONES[zone].scenes).find(
     (scene) =>
       !ran.has(scene) &&
+      (canFight || !scene.do.some((step) => step.do === "battle")) &&
       holds(scene.if, facts) &&
       (!scene.at || scene.at.some((spot) => spot[0] === x && spot[1] === y)),
   );

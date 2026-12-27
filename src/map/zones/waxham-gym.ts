@@ -1,6 +1,6 @@
 import type { Trainer } from "../trainers";
-import type { Step } from "../story";
-import type { Spot, ZoneFile } from "../zones";
+import type { Cond, Scene, Step } from "../story";
+import type { Person, Spot, ZoneFile } from "../zones";
 
 /** The only tile Skep sees, and the only one to talk from. */
 const FRONT: Spot = [8, 3];
@@ -22,6 +22,78 @@ const BADGE: Step[] = [
   { do: "badge", flag: "badge-2" },
   { do: "heal", at: FRONT },
 ];
+
+/** Beside a hive, out of everyone's way. */
+const BY_HIVE: Spot = [10, 30];
+const FRIENDS = [["This bee and I are friends", "now. It hasn’t said so yet."]];
+
+/** Tam, with the team that beats yours. He is `tam` once `rival-2-fought` is set, won or lost. */
+const rival = (yours: string, only: Cond, team: Trainer["team"]) =>
+  ({
+    at: [12, 31],
+    who: "rival",
+    dir: "left",
+    if: { has: ["mill-clear", ...(only.has ?? [])], not: ["rival-2-fought", ...(only.not ?? [])] },
+    // Only for someone with nobody who can battle. The scene waits until they have.
+    says: [["Your team can’t battle now?", "Then I’ll keep my place."]],
+    talks: [{ if: { has: ["rival-2-won"] }, says: FRIENDS }],
+    trainer: {
+      id: `rival-2-${yours}`,
+      name: "Tam",
+      skill: "able",
+      says: [
+        ["{name}! I was first in line.", "I’ve been here since lunch."],
+        ["The bees keep choosing other", "people. Battle me instead!"],
+      ],
+      team,
+      wins: [
+        { do: "set", flag: "rival-2-won" },
+        {
+          do: "say",
+          says: [
+            ["Again? I’m starting to think", "it isn’t luck."],
+            ["You go first. I’ll stay here", "and make friends with a bee."],
+          ],
+        },
+        { do: "heal", at: [9, 33] },
+        { do: "walk", who: `rival-${yours}`, to: BY_HIVE },
+        { do: "turn", who: `rival-${yours}`, to: "up" },
+      ],
+    },
+  }) satisfies Person;
+const RIVALS = {
+  // Also for saves from before there was a choice.
+  oakub: rival("oakub", { not: ["chose-wickling", "chose-stillet"] }, [
+    { who: "nibbin", level: 8 },
+    { who: "wickling", level: 9 },
+  ]),
+  wickling: rival("wickling", { has: ["chose-wickling"] }, [
+    { who: "nibbin", level: 9 },
+    { who: "stillet", level: 9 },
+  ]),
+  stillet: rival("stillet", { has: ["chose-stillet"] }, [
+    { who: "nibbin", level: 8 },
+    { who: "oakub", level: 8 },
+  ]),
+};
+/** Once, won or lost. What a win brings is in `wins`, so nothing is won without a battle. */
+function secondBattle(yours: keyof typeof RIVALS): Scene {
+  const who = `rival-${yours}`;
+  const { if: due, trainer } = RIVALS[yours];
+  return {
+    if: due,
+    do: [
+      // Off the mat, which is under the message.
+      { do: "walk", who: "hero", to: [8, 31] },
+      { do: "walk", who, to: "hero" },
+      { do: "turn", who, to: "hero" },
+      { do: "turn", who: "hero", to: who },
+      { do: "say", says: trainer.says },
+      { do: "set", flag: "rival-2-fought" },
+      { do: "battle", who },
+    ],
+  };
+}
 
 /**
  * The hive hall. From the bottom: the lobby, three chambers with three stairs each, then Skep. Only
@@ -76,7 +148,7 @@ export default {
   ways: {
     out: { at: [8, 35], to: "waxham/gym" },
     out2: { at: [9, 35], to: "waxham/gym" },
-    start: { at: [8, 32] },
+    start: { at: [8, 33] },
     left1: { at: [3, 23], to: "waxham-gym/down2", front: [3, 24] },
     middle1: { at: [8, 23], to: "waxham-gym/start", front: [8, 24] },
     right1: { at: [13, 23], to: "waxham-gym/start", front: [13, 24] },
@@ -91,6 +163,16 @@ export default {
     down4: { at: [2, 2], to: "waxham-gym/start", front: [2, 3] },
   },
   people: {
+    "rival-oakub": RIVALS.oakub,
+    "rival-wickling": RIVALS.wickling,
+    "rival-stillet": RIVALS.stillet,
+    tam: {
+      at: BY_HIVE,
+      who: "rival",
+      dir: "up",
+      if: { has: ["rival-2-fought"] },
+      says: FRIENDS,
+    },
     ivy: {
       at: [12, 26],
       who: "schoolgirl",
@@ -151,6 +233,11 @@ export default {
         wins: BADGE,
       },
     },
+  },
+  scenes: {
+    oakub: secondBattle("oakub"),
+    wickling: secondBattle("wickling"),
+    stillet: secondBattle("stillet"),
   },
   signs: [
     { at: [5, 29], says: [["The bees dance: left, then", "right, then right again."]] },

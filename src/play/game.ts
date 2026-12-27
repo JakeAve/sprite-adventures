@@ -258,7 +258,7 @@ export class Game {
   private get staged() {
     return (
       this.cutscene !== null ||
-      sceneAt(this.at, this.facts, this.ran) !== undefined ||
+      sceneAt(this.at, this.facts, this.ran, this.canFight) !== undefined ||
       this.spotter !== undefined
     );
   }
@@ -766,7 +766,7 @@ export class Game {
 
   /** Start the next step, if there is one to take. */
   private begin(): boolean {
-    const scene = sceneAt(this.at, this.facts, this.ran);
+    const scene = sceneAt(this.at, this.facts, this.ran, this.canFight);
     if (scene) {
       this.ran.add(scene);
       this.play(scene.do);

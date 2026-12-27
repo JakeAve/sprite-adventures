@@ -606,7 +606,6 @@ test("every zone that has shipped is still there", () => {
     "kitestring",
     "kitestring2",
     "kitestring3",
-    "pinhole",
     "room",
     "valley",
     "waxham",

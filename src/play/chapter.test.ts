@@ -62,7 +62,7 @@ const FELT: Spot = { at: place("waxham-mill", 6, 5), dir: "left" };
 const HALL = place("waxham", 23, 9);
 const LOBBY = place("waxham-gym", 8, 35);
 /** Where every wrong stair in the hive hall comes out. */
-const AGAIN = place("waxham-gym", 8, 32);
+const AGAIN = place("waxham-gym", 8, 33);
 const SKEP: Spot = { at: place("waxham-gym", 8, 3), dir: "up" };
 
 /** In order. What has happened, and where to go next. The last one that holds is where a game is. */
@@ -144,7 +144,7 @@ const EDGES: { zone: ZoneId; side: Dir; to: ZoneId[]; hows: string[] }[] = [
 const WON: Flag[] = ["new-game", "chose-oakub", "rival-1-fought", "rival-1-won"];
 const LOST = WON.slice(0, 3);
 /** The hive hall is open. */
-const OPEN: Flag[] = ["mill-felt", "mill-clear"];
+const OPEN: Flag[] = ["mill-felt", "mill-clear", "rival-2-fought"];
 /** Talks and scenes that change something. Each ends with one of `done`. */
 const SCENES: { name: string; flags: Flag[]; from: Spot; done: Flag[] }[] = [
   {
@@ -416,9 +416,9 @@ function trainerOf(id: string) {
   return { at, moves, seen: [...seen], beside };
 }
 
-// The first battle is fought once, won or lost, as `opening.test.ts` shows.
-test("every trainer but the first rival has a row here", () => {
-  const ids = everyTrainer.map(({ id }) => id).filter((id) => !id.startsWith("rival-1-"));
+// The rival is fought once each time, won or lost: see `opening.test.ts`, and the end of this file.
+test("every trainer but the rival has a row here", () => {
+  const ids = everyTrainer.map(({ id }) => id).filter((id) => !id.startsWith("rival-"));
   expect(TRAINERS.map(({ id }) => id).sort()).toEqual(ids.sort());
 });
 
@@ -1102,3 +1102,196 @@ test("someone with nobody who can battle walks through the hall and gets nothing
   walk(one, HALL);
   expect(keyOf(one.at)).toBe(keyOf(HALL));
 });
+
+// 9. The second battle with the rival.
+
+const CHOICES: { yours: string; chose: Flag[]; team: [string, number][] }[] = [
+  {
+    yours: "oakub",
+    chose: ["new-game", "chose-oakub"],
+    team: [
+      ["nibbin", 8],
+      ["wickling", 9],
+    ],
+  },
+  {
+    yours: "wickling",
+    chose: ["new-game", "chose-wickling"],
+    team: [
+      ["nibbin", 9],
+      ["stillet", 9],
+    ],
+  },
+  {
+    yours: "stillet",
+    chose: ["new-game", "chose-stillet"],
+    team: [
+      ["nibbin", 8],
+      ["oakub", 8],
+    ],
+  },
+  // From before there was a choice.
+  {
+    yours: "oakub",
+    chose: [],
+    team: [
+      ["nibbin", 8],
+      ["wickling", 9],
+    ],
+  },
+];
+const FOUGHT = CHOICES.flatMap((one) =>
+  EGGS.flatMap(([name, eggs]) =>
+    [true, false].map((win) => ({ ...one, name, eggs, win, first: one.chose[1] ?? "no choice" })),
+  ),
+);
+const tamsIn = (one: Game) =>
+  one.world.people["waxham-gym"].map(({ id }) => id).filter((id) => /^(rival-|tam)/.test(id));
+const LEVER_OPEN: Flag[] = ["mill-felt", "mill-clear"];
+
+test.each(FOUGHT)(
+  "the rival in the hive hall, $first, $name, won: $win: once, and any save leads on",
+  ({ yours, chose, team, eggs, win }) => {
+    const { trainer } = ZONES["waxham-gym"].people[`rival-${yours}`];
+    const id = `rival-2-${yours}`;
+    expect(trainer).toMatchObject({ id, name: "Tam", skill: "able" });
+    expect(trainer!.team.map(({ who, level }) => [who, level])).toEqual(team);
+
+    const one = game([...chose, "badge-1", ...LEVER_OPEN], { at: HALL, dir: "up" }, false);
+    one.party = [...eggs, win ? FIGHTER : { ...FIGHTER, hp: 1 }];
+    one.safe = LEVER;
+    stepOn(one, "up");
+    // The door fades to black first.
+    for (let t = 0; t < 3000 && !same(one.at, LOBBY); t += 10) one.tick(10);
+    expect([keyOf(one.at), tamsIn(one)]).toEqual([keyOf(LOBBY), [`rival-${yours}`]]);
+    let battles = 0;
+    let fighting = false;
+    const saves = new Set<string>();
+    const keep = () => {
+      const now = one.top?.kind === "battle";
+      if (now && !fighting) battles++;
+      // Its messages open over it.
+      if (now || one.free) fighting = now;
+      saves.add(JSON.stringify(toSave(one)));
+    };
+    keep();
+    // It starts by itself.
+    for (let t = 0; t < 3000 && !one.cutscene; t += 10) one.tick(10);
+    expect(one.cutscene).not.toBeNull();
+    play(one, win, keep);
+    expect(battles).toBe(1);
+
+    const { flags } = one.world;
+    expect([...flags].filter((flag) => flag.startsWith("rival-2-")).sort()).toEqual(
+      win ? ["rival-2-fought", id, "rival-2-won"].sort() : ["rival-2-fought"],
+    );
+    expect([keyOf(one.at), keyOf(one.safe)]).toEqual(
+      win ? [inHall(8, 31), inHall(9, 33)].map(keyOf) : [LEVER, LEVER].map(keyOf),
+    );
+    expect(one.money).toBe(win ? 3000 + 16 * team[1][1] : 2700);
+    expect(steady(one.party)).toEqual(
+      steady([...eggs, win ? healed(one.party.at(-1)!) : healed(FIGHTER)]),
+    );
+
+    /** On to Ivy without another battle first. */
+    const goOn = (later: Game) => {
+      later.tick(400);
+      walk(later, HALL);
+      expect(later.cutscene).toBeNull();
+      stepOn(later, "up");
+      later.tick(2000);
+      expect([later.cutscene, tamsIn(later)]).toEqual([null, ["tam"]]);
+      const met = trainerOf("waxham-gym-ivy").seen[0];
+      walk(later, met);
+      later.tick(20);
+      expect(later.cutscene).not.toBeNull();
+      play(later, true);
+      expect(later.world.flags).toContain("waxham-gym-ivy");
+    };
+
+    const kinds = new Set<string>();
+    for (const save of saves) {
+      const { state, repairs } = read(JSON.parse(save));
+      expect(repairs).toEqual([]);
+      const had = state.world.flags.has("rival-2-fought");
+      const key = JSON.stringify([[...state.world.flags], keyOf(state.at), keyOf(state.safe)]);
+      if (kinds.has(key)) continue;
+      kinds.add(key);
+      const later = game([], { at: LOBBY, dir: "up" });
+      later.load(state);
+      later.tick(20);
+      // Again only if it was never begun.
+      expect(later.cutscene !== null, save).toBe(!had);
+      if (!had) {
+        later.party = later.party.map(healed);
+        play(later, true);
+        expect(later.world.flags).toContain("rival-2-won");
+      }
+      goOn(later);
+    }
+    expect(kinds.size).toBeGreaterThan(1);
+    goOn(one);
+  },
+  SLOW,
+);
+
+test.each(CHOICES)(
+  "with nobody who can battle, the rival waits, wins nothing, and battles you later: $chose",
+  ({ yours, chose }) => {
+    const flags = [...chose, "badge-1", ...LEVER_OPEN];
+    const one = game(flags, { at: HALL, dir: "up" });
+    one.party = [EGG, { ...FIGHTER, hp: 0 }];
+    stepOn(one, "up");
+    one.tick(1000);
+    expect([one.cutscene, tamsIn(one)]).toEqual([null, [`rival-${yours}`]]);
+    // In front of him, and beside him.
+    for (const [at, dir] of [
+      [inHall(11, 31), "right"],
+      [inHall(12, 32), "up"],
+    ] as const) {
+      walk(one, at);
+      one.dir = dir;
+      one.pressA();
+      play(one, true);
+      one.tick(400);
+    }
+    // Past him as well.
+    walk(one, SKEP.at);
+    expect([keyOf(one.at), [...one.world.flags]]).toEqual([keyOf(SKEP.at), flags]);
+    walk(one, HALL);
+    one.party = one.party.map(healed);
+    stepOn(one, "up");
+    one.tick(20);
+    play(one, true);
+    expect([...one.world.flags]).toEqual([
+      ...flags,
+      "rival-2-fought",
+      `rival-2-${yours}`,
+      "rival-2-won",
+    ]);
+  },
+  SLOW,
+);
+
+test(
+  "the hive hall after losing to everyone in it once, from the door to the badge",
+  () => {
+    const one = game([...WON, "badge-1", ...LEVER_OPEN], { at: HALL, dir: "up" });
+    one.safe = LEVER;
+    const ids = ["rival-2-oakub", ...HALL_TRAINERS];
+    const safe = [LEVER, LEVER, inHall(4, 25), inHall(6, 16)];
+    for (const [i, id] of ids.entries())
+      for (const win of i ? [false, true] : [false]) {
+        one.tick(400);
+        walk(one, SKEP.at);
+        if (!one.cutscene) one.tick(20);
+        if (!win) one.party = one.party.map((hurt) => ({ ...hurt, hp: 1 }));
+        play(one, win);
+        expect([id, one.world.flags.has(id)]).toEqual([id, win]);
+        if (!win) expect(keyOf(one.at)).toBe(keyOf(safe[i]));
+      }
+    expect([one.gyms, one.can("cut")]).toEqual([2, true]);
+    expect(one.world.flags).not.toContain("rival-2-won");
+  },
+  SLOW,
+);
