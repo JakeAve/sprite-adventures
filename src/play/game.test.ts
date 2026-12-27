@@ -369,6 +369,8 @@ test("the camera stops at the edges and centres a small map", () => {
 });
 
 test("every door, stair, hole, panel and edge leads where it should", () => {
+  // Or a scene stops you at the hive hall's door.
+  game.world.flags.add("mill-clear");
   const ways = Object.entries(ZONES).flatMap(([zone, z]) =>
     Object.values(z.ways).map(({ at: [x, y] }) => ({ zone, x, y })),
   );
