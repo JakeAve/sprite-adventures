@@ -3,7 +3,7 @@ import type { Random } from "../creatures/types";
 import { NAMES } from "../sheets";
 import type { When } from "./draw";
 import { isSurfing, isTallGrass, newWorld, tileAt, WALK, type World } from "./rules";
-import { ZONES, type Place, type Zone } from "./zones";
+import { ZONES, type Place, type Zone, type ZoneId } from "./zones";
 
 export type Ground = "grass" | "cave" | "water";
 export type Wild = {
@@ -44,6 +44,15 @@ export function meet(
   const [low, high] = found.levels;
   return { who: found.who, level: low + Math.floor(random() * (high - low + 1)) };
 }
+
+/** Where a species lives in the wild, and at what times. */
+export const homesOf = (who: SpeciesId): { zone: ZoneId; ground: Ground; when: When[] }[] =>
+  Object.values(ZONES).flatMap(({ id, wild }) =>
+    (Object.entries(wild) as [Ground, Wild[]][]).flatMap(([ground, table]) => {
+      const when = TIMES.filter((time) => out(table, time).some((found) => found.who === who));
+      return when.length ? [{ zone: id, ground, when }] : [];
+    }),
+  );
 
 /** What is wrong with a zone's tables, in a sentence each. */
 export function wildProblems(zone: Zone): string[] {
