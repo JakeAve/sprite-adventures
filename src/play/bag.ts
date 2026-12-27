@@ -1,8 +1,8 @@
 import type { CapsuleId } from "../battle/capsule";
 import { nameOf, type Creature } from "../creatures/creature";
 import { withMore, without, type Bag } from "../items/bag";
-import { GOODS, type ItemId, type Kind } from "../items/items";
-import { useOn } from "../items/use";
+import { GOODS, itemName, type ItemId, type Kind } from "../items/items";
+import { hold, useOn } from "../items/use";
 import type { Fight } from "./fight";
 import { tell } from "./fight-events";
 import type { Game } from "./game";
@@ -10,7 +10,7 @@ import { openSlow } from "./learn";
 import { wrap } from "./lettering";
 import type { ListFrame } from "./panel";
 import { HELP, list } from "./screens";
-import { pickOne, WIDE } from "./team";
+import { noRoom, pickOne, WIDE } from "./team";
 
 /** Low, so the battle still shows above it. */
 const FRAME: ListFrame = {
@@ -24,6 +24,7 @@ const FRAME: ListFrame = {
 const KINDS: Record<Kind, { label: string; help: string }> = {
   capsule: { label: "Capsules", help: "For catching wild creatures." },
   healing: { label: "Healing", help: "For looking after your team." },
+  held: { label: "To hold", help: "For a creature to hold in battle." },
 };
 const ALL = Object.keys(KINDS) as Kind[];
 
@@ -62,6 +63,34 @@ function askWho(
   );
 }
 
+/** Asks who is to hold it, and gives it. `done` gets what to say, a page each. */
+function askHolder(game: Game, item: ItemId, done: (...said: string[]) => void) {
+  const { name } = GOODS[item];
+  const hasOne = (creature: Creature) => `${nameOf(creature)} already holds one.`;
+  const close = pickOne(
+    game,
+    game.party,
+    (creature) => {
+      const { held } = creature;
+      if (held === item) return hasOne(creature);
+      if (held !== undefined) return `Swap ${itemName(held)} for ${name}.`;
+      return `Give ${name} to ${nameOf(creature)}.`;
+    },
+    (at) => {
+      const creature = game.party[at];
+      const { held } = creature;
+      if (held === item) return tell({ game }, hasOne(creature));
+      const given = hold(game.bag, creature, item);
+      if (!given) return tell({ game }, noRoom(held!));
+      close();
+      game.party = game.party.with(at, given.creature);
+      game.bag = given.bag;
+      const back = held === undefined ? [] : [`You took back ${itemName(held)}.`];
+      done(`You gave ${name} to ${nameOf(creature)}.`, ...back);
+    },
+  );
+}
+
 /** The bag from the menu: a kind, then an item, then who gets it. */
 export function openBag(game: Game): void {
   const openKinds = (start = 0) => {
@@ -85,15 +114,20 @@ export function openBag(game: Game): void {
     if (!ids.length) return openKinds(from);
     const rows = rowsOf(game.bag, ids, (item, row) => {
       if (kind === "capsule") return tell({ game }, "It only works in a wild battle.");
+      const done = (...said: string[]) => {
+        game.close(screen);
+        game.say(
+          said.map((text) => wrap(text, 139)),
+          () => openItems(kind, from, row),
+        );
+      };
+      if (kind === "held") return askHolder(game, item, done);
       const team = () => game.party;
       askWho(game, item, team, (at, changed) => {
         const bag = withMore(game.bag, item, -1);
         game.party = game.party.with(at, changed);
         game.bag = bag;
-        game.close(screen);
-        game.say([wrap(`You used ${GOODS[item].name} on ${nameOf(changed)}.`, 139)], () =>
-          openItems(kind, from, row),
-        );
+        done(`You used ${GOODS[item].name} on ${nameOf(changed)}.`);
       });
     });
     const back = () => {

@@ -19,6 +19,8 @@ export type Creature = {
   status: Ailment | null;
   /** Given by the player, and left out if they gave none. Show `nameOf`. */
   name?: string;
+  /** An item's id, and left out if it holds nothing. This version may not know it. */
+  held?: string;
 };
 
 const NONE: Stats = { hp: 0, attack: 0, defense: 0, spAttack: 0, spDefense: 0, speed: 0 };

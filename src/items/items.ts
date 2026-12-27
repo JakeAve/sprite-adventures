@@ -1,7 +1,15 @@
 import { CAPSULES, type CapsuleId } from "../battle/capsule";
 
-export type ItemId = CapsuleId | "bandage" | "big-bandage" | "tea-bag" | "wake-up-bell";
-export type Kind = "capsule" | "healing";
+export type ItemId =
+  | CapsuleId
+  | "bandage"
+  | "big-bandage"
+  | "tea-bag"
+  | "wake-up-bell"
+  | "dried-plum"
+  | "whetstone"
+  | "crumb-tin";
+export type Kind = "capsule" | "healing" | "held";
 
 export type Item = {
   name: string;
@@ -47,6 +55,25 @@ export const GOODS: Record<ItemId, Item> = {
     kind: "healing",
     price: 800,
     wakes: true,
+  },
+  // What these do is in battle/held.ts.
+  "dried-plum": {
+    name: "Dried Plum",
+    text: "Eaten at half health or less. Heals a quarter, once.",
+    kind: "held",
+    price: 100,
+  },
+  whetstone: {
+    name: "Whetstone",
+    text: "Moves that use attack do a tenth more damage.",
+    kind: "held",
+    price: 1500,
+  },
+  "crumb-tin": {
+    name: "Crumb Tin",
+    text: "Heals a little health each turn.",
+    kind: "held",
+    price: 2500,
   },
 };
 

@@ -294,6 +294,29 @@ test.each<[string, unknown]>([
   again(read);
 });
 
+test("what it holds is kept, known or not, and none is no repair", () => {
+  const holds = (held?: string) => readParty([{ ...oakub(), name: "Moss", held }]);
+  const moss = { ...oakub(), name: "Moss" };
+  expect(holds()).toStrictEqual({ party: [moss], kept: [], repairs: [] });
+  const plum = { ...moss, held: "dried-plum" };
+  expect(holds("dried-plum")).toStrictEqual({ party: [plum], kept: [], repairs: [] });
+  for (const held of ["new-thing", "__proto__", "toString", ""])
+    expect(holds(held)).toStrictEqual({
+      party: [{ ...moss, held }],
+      kept: [],
+      repairs: [`no item called ${held}`],
+    });
+});
+
+test.each([[null], [5], [true], [["whetstone"]], [{ id: "whetstone" }]])(
+  "holding %j is dropped, once",
+  (held) => {
+    const read = readParty([{ ...oakub(), held }]);
+    expect(read).toStrictEqual({ party: [oakub()], kept: [], repairs: ["held of oakub"] });
+    again(read);
+  },
+);
+
 /** As JSON, where `__proto__` can be a field like any other. */
 const withField = (key: string, base: object) =>
   JSON.parse(JSON.stringify({ ...base, extra: 1 }).replace('"extra"', `"${key}"`)) as unknown;

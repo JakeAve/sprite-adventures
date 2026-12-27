@@ -954,6 +954,8 @@ test.each([
       for (const by of ["burn", "poison", "recoil"] as const)
         play(species, { kind: "hurt", side, by });
       for (const by of ["drain", "heal"] as const) play(species, { kind: "healed", side, by });
+      for (const item of ["dried-plum", "crumb-tin"] as const)
+        play(species, { kind: "eats", side, item });
       for (const kind of ["protected", "blocked"] as const) play(species, { kind, side });
       play(species, { kind: "hits", side, count: 5 });
       for (const copied of Object.keys(SPECIES) as SpeciesId[])
@@ -981,6 +983,8 @@ test.each([
     for (const item of Object.keys(GOODS) as ItemId[])
       play("oakub", { kind: "item", side, item, creature });
     play("oakub", { kind: "fainted", side }, true, name);
+    for (const item of ["dried-plum", "crumb-tin"] as const)
+      play("oakub", { kind: "eats", side, item }, true, name);
     play("oakub", { kind: "copied", side, species: "orchardrake" }, true, name);
   }
 

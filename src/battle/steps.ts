@@ -12,6 +12,7 @@ import {
   weakened,
 } from "./conditions";
 import { reward } from "./growth";
+import { eatPlum, honed, nibble } from "./held";
 import type { Battle, SideId } from "./state";
 
 /**
@@ -35,7 +36,7 @@ export const STEPS: {
 } = {
   beforeMove: [resting, asleep, frozen, flinching, dazed, numb],
   speed: [slowed],
-  damage: [weakened],
+  damage: [weakened, honed],
   afterFaint: [(battle, side) => side === "foe" && reward(battle)],
-  endOfTurn: [ache, countDown],
+  endOfTurn: [ache, eatPlum, nibble, countDown],
 };

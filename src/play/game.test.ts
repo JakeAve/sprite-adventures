@@ -1218,6 +1218,8 @@ test.each(
 )("%s, calm %s: what was used and who was healed are saved together", (how, calm) => {
   game = newGame(calm);
   game.party = how === "lost" ? [{ ...doomed(), level: 1, exp: 0 }] : [{ ...strong(), hp: 40 }];
+  // Eaten at the end of the first turn.
+  game.party[0].held = "dried-plum";
   game.bag = new Map([
     ["capsule", 3],
     ["bandage", 1],
@@ -1261,6 +1263,7 @@ test.each(
   expect(before.bag).toEqual({ capsule: 3, bandage: 1 });
   expect(after.bag).toEqual({ capsule: how === "caught" ? 1 : 2 });
   expect(after.party.length).toBe(how === "caught" ? 2 : 1);
+  expect([before.party[0].held, "held" in after.party[0]]).toEqual(["dried-plum", false]);
   expect(after.money < before.money).toBe(how === "lost");
   if (how !== "lost") expect(after.party[0].hp).toBeGreaterThan(before.party[0].hp);
 });

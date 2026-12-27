@@ -152,6 +152,63 @@ test("a save opened over a list, or over what was said, is left alone", () => {
   }
 });
 
+test("giving takes one from the bag, and a swap puts the old one back", () => {
+  give({ whetstone: 1, "crumb-tin": 2 });
+  const [moss, bo] = game.party;
+  openFromMenu();
+  expect(labels()).toEqual(["To hold"]);
+  pick("To hold", "Whetstone");
+  expect(top().rows[0].help).toBe("Give Whetstone to Moss.");
+  pick("Moss");
+  expect(said()).toBe("You gave Whetstone to Moss.");
+  expect([game.party, counts()]).toEqual([
+    [{ ...moss, held: "whetstone" }, bo],
+    { "crumb-tin": 2 },
+  ]);
+  game.pressA();
+  expect(labels()).toEqual(["Crumb Tin"]);
+  pick("Crumb Tin");
+  expect(top().rows[0].help).toBe("Swap Whetstone for Crumb Tin.");
+  pick("Moss");
+  expect(said()).toBe("You gave Crumb Tin to Moss.");
+  expect([game.party[0].held, counts()]).toEqual(["crumb-tin", { whetstone: 1, "crumb-tin": 1 }]);
+  const { state, repairs } = read(toSave(game));
+  expect([state.party, state.bag, repairs]).toEqual([game.party, game.bag, []]);
+  game.pressA();
+  expect(said()).toBe("You took back Whetstone.");
+  game.pressA();
+
+  const before = toSave(game);
+  pick("Crumb Tin", "Moss");
+  expect([said(), toSave(game)]).toEqual(["Moss already holds one.", before]);
+});
+
+test("an unknown item comes back in a swap, unless the bag is full of them", () => {
+  game.party[0].held = "new-thing";
+  give({ whetstone: 1, "new-thing": 999 });
+  const before = toSave(game);
+  openFromMenu();
+  pick("To hold", "Whetstone", "Moss");
+  expect([said(), toSave(game)]).toEqual(["Your bag has no room for something new.", before]);
+  game.pressA();
+  give({ whetstone: 1, "new-thing": 998 });
+  pick("Moss");
+  game.pressA();
+  expect(said()).toBe("You took back something new.");
+  expect([game.party[0].held, counts()]).toEqual(["whetstone", { "new-thing": 999 }]);
+});
+
+test("in a battle, what is only for holding isn't listed", () => {
+  give({ whetstone: 1, bandage: 1 });
+  const state = newBattle(game.party, [create("nibbin", 3, () => 0.5)]);
+  openBattleBag({ game, state } as Fight);
+  expect(labels()).toEqual(["Bandage"]);
+  game.screens = [];
+  give({ whetstone: 1 });
+  openBattleBag({ game, state } as Fight);
+  expect(said()).toBe("Your bag is empty.");
+});
+
 const NAME = "Mmmaaaaaaa";
 /** Every row and help line of the open list. */
 function fits() {
@@ -183,7 +240,8 @@ test("everything in GOODS works or is refused, and fits, on the map and in battl
   const whole = { ...create("oakub", 100, () => 0.999), training, name: NAME };
   whole.hp = statsOf(whole).hp;
   const ill = { ...whole, hp: whole.hp - 100, status: { kind } as Creature["status"] };
-  const team = [whole, ill, { ...whole, hp: 0 }];
+  const swaps = { ...whole, held: "new-thing" };
+  const team = [whole, ill, { ...whole, hp: 0 }, swaps];
 
   const found = new Set<string>();
   game.party = team;
@@ -212,7 +270,8 @@ test("everything in GOODS works or is refused, and fits, on the map and in battl
         }
         game.pressA();
         saidFits();
-        const used = useOn(id, creature);
+        if (said()) saidFits();
+        const used = GOODS[id].kind === "held" || useOn(id, creature);
         expect(game.bag.get(id), `${id} on ${at}`).toBe(used ? 998 : 999);
         if (!used) game.pressB();
         game.party = team;

@@ -4,6 +4,8 @@ import { nameOf, statsOf, type Creature } from "../creatures/creature";
 import { MOVES } from "../creatures/moves";
 import { expAt, MAX_LEVEL } from "../creatures/rules";
 import { SPECIES } from "../creatures/species";
+import { itemName } from "../items/items";
+import { hold } from "../items/use";
 import { SAID, TAGS } from "./battle";
 import type { Game } from "./game";
 import { openSlow } from "./learn";
@@ -39,6 +41,9 @@ const rowOf = (creature: Creature) => {
   const tag = status ? `${TAGS[status.kind]} ` : "";
   return { label: nameOf(creature), value: () => `${tag}L${level} ${healthOf(creature)}` };
 };
+
+/** Why what it holds can't go back in the bag. */
+export const noRoom = (held: string) => `Your bag has no room for ${itemName(held)}.`;
 
 /** Asks for one of them, and stays open. Returns what closes it. */
 export function pickOne(
@@ -130,6 +135,22 @@ export function openTeam(
           go: () => {
             leave();
             openList(at, at);
+          },
+        });
+      const { held } = creature;
+      if (!battle && held !== undefined)
+        rows.push({
+          label: "Take item",
+          help: `Take back ${itemName(held)}.`,
+          go: () => {
+            const taken = hold(game.bag, creature);
+            if (!taken) return tell(noRoom(held));
+            leave();
+            // In place, like a swap: this list and the game share one array.
+            team[at] = taken.creature;
+            game.bag = taken.bag;
+            openList(at);
+            tell(`You took back ${itemName(held)} from ${name}.`);
           },
         });
       const options = list(optionsFrame(rows.length), rows, () => game.close(options));

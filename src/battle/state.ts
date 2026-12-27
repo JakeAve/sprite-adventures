@@ -59,6 +59,7 @@ export type Event =
   | { kind: "confusion"; side: SideId; now: "starts" | "goesOn" | "hitsSelf" | "ends" }
   | { kind: "hurt"; side: SideId; by: "burn" | "poison" | "recoil" }
   | { kind: "healed"; side: SideId; by: "drain" | "heal" }
+  | { kind: "eats"; side: SideId; item: "crumb-tin" | "dried-plum" }
   | { kind: "hits"; side: SideId; count: number }
   | { kind: "protected"; side: SideId }
   | { kind: "blocked"; side: SideId }

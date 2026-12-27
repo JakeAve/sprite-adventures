@@ -97,8 +97,10 @@ test.each<[string, ItemId, number]>([
   ["nobody", "bandage", 2],
   ["nobody, before the first", "bandage", -1],
   ["a capsule", "capsule", 0],
+  ["something to hold", "dried-plum", 3],
 ])("%s: throws and spends nothing", (_, item, at) => {
   const state = newBattle([knows(IDLE), knows(IDLE, 30, { hp: 0 })], [knows(IDLE, 20)]);
+  state.sides.you.team[3] = knows(IDLE, 30, { hp: 1 });
   const before = structuredClone(state);
   expect(() => use(state, item, at)).toThrow(RangeError);
   // Straight at the state, since a turn changes a copy.

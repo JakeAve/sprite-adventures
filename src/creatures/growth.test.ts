@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { create, statsOf, type Creature } from "./creature";
+import { create, healed, statsOf, type Creature } from "./creature";
 import {
   evolutionOf,
   evolved,
@@ -103,6 +103,8 @@ test("every level evolution keeps what is the creature's own", () => {
     const creature: Creature = {
       ...make(id, evolves.level),
       status: { kind: "burn" },
+      name: "Moss",
+      held: "whetstone",
       training: { hp: 10, attack: 20, defense: 0, spAttack: 0, spDefense: 0, speed: 0 },
     };
     expect(evolutionOf({ ...creature, level: evolves.level - 1 }, 8)).toBe(null);
@@ -116,4 +118,10 @@ test("every level evolution keeps what is the creature's own", () => {
     expect(evolved({ ...creature, hp: 1 }, to).hp).toBeGreaterThan(0);
     expect(evolved({ ...creature, hp: 0 }, to).hp).toBe(0);
   }
+});
+
+test("what it holds stays as it grows and heals", () => {
+  const held = "new-thing";
+  const creature: Creature = { ...make("oakub", 5), hp: 1, held };
+  expect([grow(creature, 5000, {}).held, healed(creature).held]).toEqual([held, held]);
 });
