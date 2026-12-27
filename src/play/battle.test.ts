@@ -176,6 +176,7 @@ function open(room = FRAME) {
   const screen = battle(
     { state, pick: (at) => heard.push(at), back: () => heard.push("back") },
     () => room,
+    () => 0,
   );
   const askMoves = (count: number) => {
     const move = { id: create("oakub", 5, () => 0.5).moves[0].id, uses: 3 };
@@ -218,6 +219,34 @@ test.each(ROOMS)("a tap in each box picks that one in %o", (room) => {
   tapAll(CHOICES.map((_, i) => choiceBox(layout, i)));
   askMoves(4);
   tapAll([0, 1, 2, 3].map((i) => rowBox(layout.moves, 4, 0, i)!));
+});
+
+test("a double tap on Fight doesn’t pick a move, but the A button can", () => {
+  let now = 0;
+  const { state, askMoves } = open();
+  const picked: string[] = [];
+  const screen = battle(
+    {
+      state,
+      pick: (at) => {
+        picked.push(`${state.ask!.kind} ${at}`);
+        if (state.ask!.kind === "choices") askMoves(4);
+      },
+      back: () => {},
+    },
+    () => FRAME,
+    () => now,
+  );
+  const tap = () => screen.taps()[0][1]();
+  tap();
+  now = 299;
+  tap();
+  expect(picked).toEqual(["choices 0"]);
+  screen.ok();
+  expect(picked).toEqual(["choices 0", "moves 0"]);
+  now = 300;
+  tap();
+  expect(picked).toEqual(["choices 0", "moves 0", "moves 0"]);
 });
 
 test("back works from the moves only, and nothing does while a turn plays", () => {

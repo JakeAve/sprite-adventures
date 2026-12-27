@@ -311,7 +311,13 @@ export class Game {
   openBattle(driver: Driver) {
     this.motion = null;
     this.repeatAt = Infinity;
-    this.screens.push(battle(driver, () => this.room));
+    this.screens.push(
+      battle(
+        driver,
+        () => this.room,
+        () => this.clock,
+      ),
+    );
   }
   /** Test tool: a battle to look at. Nothing in it can be won or lost. */
   openSample(state: BattleState) {

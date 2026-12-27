@@ -134,11 +134,19 @@ export type Driver = {
   back: () => void;
 };
 
-export function battle(driver: Driver, room: () => Room): Screen {
+export function battle(driver: Driver, room: () => Room, clock: () => number): Screen {
   const ask = () => driver.state.ask;
-  const pickAt = (at: number) => {
-    ask()!.at = at;
+  let opened = -Infinity;
+  const pick = (at: number) => {
+    const before = ask()?.kind;
     driver.pick(at);
+    if (before === "choices" && ask()?.kind === "moves") opened = clock();
+  };
+  const pickAt = (at: number) => {
+    // The second of a double tap on Fight lands before the moves can be read.
+    if (ask()!.kind === "moves" && clock() - opened < 300) return;
+    ask()!.at = at;
+    pick(at);
   };
   const move = (dir: Dir) => {
     const now = ask();
@@ -156,7 +164,7 @@ export function battle(driver: Driver, room: () => Room): Screen {
     },
     ok: () => {
       const now = ask();
-      if (now) driver.pick(now.at);
+      if (now) pick(now.at);
     },
     back: () => {
       if (ask()?.kind === "moves") driver.back();
