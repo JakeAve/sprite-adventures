@@ -40,6 +40,19 @@ test("every move has a look, and they use every type and every way", () => {
   expect(new Set(LOOKS.map(({ way }) => way)).size).toBe(6);
 });
 
+test.each([
+  ["button-bop", "hit"],
+  ["squeezebox", "send"],
+  ["soft-blanket", "settle"],
+  ["candle-drip", "settle"],
+  ["tucked-hem", "rise"],
+  ["borrowed-shape", "rise"],
+  ["storm-shutters", "shield"],
+  ["broth-bowl", "heal"],
+] as const)("%s: %s", (move, way) => {
+  expect(lookOf(MOVES[move]).way).toBe(way);
+});
+
 test.each(NAMED)("%s plays both ways, ends and never flashes", (_, look) => {
   for (const room of [FRAME, PHONE])
     for (const atFoe of [true, false]) {
@@ -48,14 +61,15 @@ test.each(NAMED)("%s plays both ways, ends and never flashes", (_, look) => {
       expect(paint(look, room, atFoe, ends / 2, false).size).toBeGreaterThan(100);
       expect(paint(look, room, atFoe, ends, false).size).toBe(0);
 
-      // A change of a twentieth of the frame counts. Back and forth more than twice is a flash.
-      const least = (160 * 144) / 20;
+      // A change of a third of its largest size counts. Back and forth more than twice is a flash.
+      const sizes: number[] = [];
+      for (let ms = 0; ms <= ends; ms += 10) sizes.push(paint(look, room, atFoe, ms, false).size);
+      const most = Math.max(...sizes);
+      expect(most).toBeLessThan((160 * 144) / 4);
       let [turns, up, edge] = [0, true, 0];
-      for (let ms = 0; ms <= ends; ms += 10) {
-        const { size } = paint(look, room, atFoe, ms, false);
-        expect(size).toBeLessThan((160 * 144) / 4);
+      for (const size of sizes) {
         if (up ? size > edge : size < edge) edge = size;
-        else if (Math.abs(size - edge) > least) [turns, up, edge] = [turns + 1, !up, size];
+        else if (Math.abs(size - edge) > most / 3) [turns, up, edge] = [turns + 1, !up, size];
       }
       expect(turns).toBeLessThanOrEqual(2);
     }

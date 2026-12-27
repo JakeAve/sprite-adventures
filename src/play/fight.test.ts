@@ -158,6 +158,18 @@ test("calm: a bar moves at once", () => {
   expect([game.top?.kind, shown.foe]).toEqual(["say", null]);
 });
 
+test("a move that does nothing shows no look", () => {
+  const shown = open(knows("button-bop", 30), knows("raise-bunting", 3, "boo-let"));
+  rest();
+  keys();
+  keys();
+  expect(said()).toBe("Oakub used Button Bop!");
+  game.pressA();
+  game.tick(10);
+  expect(shown.look).toBeUndefined();
+  expect(said()).toMatch(/^It has no effect on/);
+});
+
 test.each(["missed", "noEffect", "blocked", "nothing"] as const)("no look before %s", (kind) => {
   const shown = open(knows("button-bop", 30), knows("button-bop", 30));
   const now = { game, shown } as Fight;
