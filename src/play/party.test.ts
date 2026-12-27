@@ -7,6 +7,7 @@ import {
   type Ailment,
   type Creature,
 } from "../creatures/creature";
+import { evolutionOf, evolved, grow } from "../creatures/growth";
 import { MOVES } from "../creatures/moves";
 import { expAt } from "../creatures/rules";
 import { SPECIES, type SpeciesId } from "../creatures/species";
@@ -36,6 +37,30 @@ test("every creature comes back as it was, new or worn", () => {
       const raw: unknown[] = JSON.parse(JSON.stringify([made, worn]));
       expect(readParty(raw)).toStrictEqual({ party: [made, worn], repairs: [] });
     }
+});
+
+test("a creature that has grown or evolved needs no repair", () => {
+  // One of each curve.
+  for (const species of ["pomlet", "dewmite", "oakub", "minnet"] as const) {
+    const { curve } = SPECIES[species];
+    const at = (level: number) => create(species, level, () => 0.5);
+    for (const [from, exp, level] of [
+      [1, 0, 1],
+      [1, expAt(curve, 2), 2],
+      [99, 1e9, 100],
+      [100, 1e9, 100],
+      [5, expAt(curve, 40) - expAt(curve, 5), 40],
+    ]) {
+      const grown = grow(at(from), exp, { speed: 3 });
+      expect(grown.level).toBe(level);
+      expect(grown.exp).toBeGreaterThanOrEqual(expAt(curve, level));
+      if (level < 100) expect(grown.exp).toBeLessThan(expAt(curve, level + 1));
+      else expect(grown.exp).toBe(expAt(curve, 100));
+      expect(readParty([grown]).repairs).toEqual([]);
+      const to = evolutionOf(grown, 8);
+      if (to) expect(readParty([evolved(grown, to)]).repairs).toEqual([]);
+    }
+  }
 });
 
 test("the order of a creature’s fields means nothing", () => {
