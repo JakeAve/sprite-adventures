@@ -1,6 +1,6 @@
 import { expect, test } from "vite-plus/test";
 import { canWrite } from "../play/lettering";
-import { MOVES } from "./moves";
+import { MOVES, type MoveId } from "./moves";
 import { MOVES_A } from "./moves-a";
 import { MOVES_B } from "./moves-b";
 import { TYPES, type BattleMove, type Type } from "./types";
@@ -13,6 +13,12 @@ test("120 moves, none lost in the join", () => {
   expect(Object.keys(MOVES)).toEqual(halves);
   expect(halves).toHaveLength(120);
   expect(new Set(moves.map(([, move]) => move.name)).size).toBe(120);
+});
+
+test("a move's extras can be read by its id", () => {
+  const ids = Object.keys(MOVES) as MoveId[];
+  const first = ids.filter((id) => MOVES[id].first).map((id) => MOVES[id].type);
+  expect(first.sort()).toEqual(["dark", "electric", "fighting", "normal"]);
 });
 
 test("each type has its share", () => {

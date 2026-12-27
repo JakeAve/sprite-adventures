@@ -49,7 +49,7 @@ export const MOVES_A = {
   },
   "tucked-hem": {
     name: "Tucked Hem",
-    text: "Tucks up your hem to greatly raise your speed.",
+    text: "Tucks up its hem and greatly raises its speed.",
     type: "normal",
     kind: "support",
     power: null,
@@ -98,7 +98,7 @@ export const MOVES_A = {
   },
   "sleeves-up": {
     name: "Sleeves Up",
-    text: "Rolls up your sleeves to raise your attack.",
+    text: "Rolls up its sleeves and raises its attack.",
     type: "normal",
     kind: "support",
     power: null,
@@ -128,7 +128,7 @@ export const MOVES_A = {
   },
   "broth-bowl": {
     name: "Broth Bowl",
-    text: "Heals half of your full HP with a bowl of hot broth.",
+    text: "Heals half of its full HP with a bowl of hot broth.",
     type: "normal",
     kind: "support",
     power: null,
@@ -242,7 +242,7 @@ export const MOVES_A = {
   },
   "rain-slicker": {
     name: "Rain Slicker",
-    text: "Buttons up a raincoat to raise your defense.",
+    text: "Buttons up a raincoat and raises its defense.",
     type: "water",
     kind: "support",
     power: null,
@@ -490,7 +490,7 @@ export const MOVES_A = {
   },
   "chalked-hands": {
     name: "Chalked Hands",
-    text: "Chalks up your hands to greatly raise your attack.",
+    text: "Chalks up its hands and greatly raises its attack.",
     type: "fighting",
     kind: "support",
     power: null,
