@@ -1,5 +1,6 @@
 import type { Dir } from "../map/rules";
 import { FAINTEST, visible, type Settings } from "./settings";
+import { INTRO } from "./title";
 
 /** Something on top of the map that takes the input. The game keeps a stack of them. */
 export type Box = [x: number, y: number, w: number, h: number];
@@ -17,10 +18,37 @@ export type Screen = {
   drag?: (x: number, y: number, start: boolean) => boolean;
 } & (
   | { kind: "say"; lines: () => string[]; full: () => boolean }
+  | { kind: "title"; age: () => number }
   | { kind: "menu" | "options"; rows: Row[]; at: () => number }
 );
 
 const LETTERS_A_SECOND = 45;
+
+/** The first thing seen. A press skips the intro, the next one starts the game. */
+export function title(
+  clock: () => number,
+  start: () => void,
+  /** For less motion: no intro to sit through. */
+  instant: boolean,
+): Screen {
+  // A finite start, or everything that moves afterwards stops.
+  let since = clock() - (instant ? INTRO : 0);
+  const age = () => clock() - since;
+  const ok = () => {
+    if (age() < INTRO) since = clock() - INTRO;
+    else start();
+  };
+  return {
+    kind: "title",
+    a: "Start",
+    b: "",
+    age,
+    ok,
+    back: ok,
+    // Anywhere, including the edges of a full phone screen.
+    taps: () => [[[-1000, -1000, 3000, 3000], ok]],
+  };
+}
 
 /** Dialog: pages of one or two lines that type out. `clock` is in milliseconds. */
 export function say(

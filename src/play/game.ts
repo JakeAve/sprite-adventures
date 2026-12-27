@@ -19,7 +19,7 @@ import {
 } from "../map/rules";
 import { isDark, SPOTS, START, ZONES, type Place } from "../map/staging";
 import type { State } from "./save";
-import { menu, options, say, type Screen } from "./screens";
+import { menu, options, say, title, type Screen } from "./screens";
 import { newSettings } from "./settings";
 import type { Sound } from "./sounds";
 
@@ -106,7 +106,8 @@ export class Game {
   biking = false;
   lamp = false;
   motion: Motion | null = null;
-  fade: { spent: number; to: Place | null } | null = null;
+  /** A dip to black. The map changes, or `done` runs, while it is darkest. */
+  fade: { spent: number; to: Place | null; done?: () => void } | null = null;
   screens: Screen[] = [];
   clock = 0;
   effects: Effect[] = [];
@@ -220,6 +221,19 @@ export class Game {
   /** True while a finger has hold of something on the open screen. */
   drag(x: number, y: number, start: boolean) {
     return this.top?.drag?.(x, y, start) ?? false;
+  }
+
+  openTitle() {
+    const screen = title(
+      () => this.clock,
+      () => {
+        if (this.fade) return;
+        if (this.calm) this.close(screen);
+        else this.fade = { spent: 0, to: null, done: () => this.close(screen) };
+      },
+      this.calm,
+    );
+    this.screens.push(screen);
   }
 
   say(pages: string[][]) {
@@ -414,6 +428,10 @@ export class Game {
       if (this.fade.to && this.fade.spent >= FADE) {
         this.arrive(this.fade.to);
         this.fade.to = null;
+      }
+      if (this.fade.done && this.fade.spent >= FADE) {
+        this.fade.done();
+        this.fade.done = undefined;
       }
       if (this.fade.spent >= FADE * 2) this.fade = null;
       return;
