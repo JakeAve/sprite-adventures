@@ -1,11 +1,13 @@
 import { afterEach, expect, test } from "vite-plus/test";
 import { create } from "../creatures/creature";
+import { GOODS, type ItemId } from "../items/items";
 import { DIRS, isLoose, keyOf, type Dir } from "../map/rules";
 import type { Facts, Scene, Step } from "../map/story";
 import type { Trainer } from "../map/trainers";
 import { build, ZONES, type Person, type ZoneFile } from "../map/zones";
 import { talkTo } from "./cutscene";
 import { Game } from "./game";
+import { canWrite, measure } from "./lettering";
 import { read, toSave } from "./save";
 
 const dirs = Object.keys(DIRS) as Dir[];
@@ -79,6 +81,7 @@ const end = (game: Game) => ({
   people: spots(game),
   flags: [...game.world.flags],
   taken: [...game.world.taken],
+  bag: Object.fromEntries(game.bag),
 });
 
 test("the first talk that holds wins, and `says` is the fallback", () => {
@@ -144,8 +147,8 @@ const EVERYTHING: Step[] = [
   { do: "turn", who: "hero", to: "guest" },
   { do: "walk", who: "guest", to: "hero" },
   { do: "say", says: [["One."], ["Two.", "Three."]] },
-  { do: "give", what: "a parcel", flag: "gentleman-parcel" },
-  { do: "give", what: "a parcel", flag: "gentleman-parcel" },
+  { do: "give", item: "big-bandage", flag: "gentleman-parcel" },
+  { do: "give", item: "big-bandage", flag: "gentleman-parcel" },
   { do: "walk", who: "hero", to: [5, 1] },
   { do: "wait", ms: 300 },
   { do: "turn", who: "hero", to: "left" },
@@ -202,7 +205,7 @@ test("no press, hold or tap changes how a scene with every kind of step ends", (
       wait(game, 10);
       expect(game.cutscene).not.toBeNull();
       const said = finish(game, press);
-      if (!seed) expect(said).toEqual(["One.", "You got a parcel.", "Bye."]);
+      if (!seed) expect(said).toEqual(["One.", "You got a Big Bandage.", "Bye."]);
       ends.add(JSON.stringify(end(game)));
       expect(heard).not.toContain("spotted");
       expect(heard).not.toContain("grass");
@@ -217,8 +220,30 @@ test("no press, hold or tap changes how a scene with every kind of step ends", (
       people: { a: [2, 3, "right"], trainer: [7, 1, "left"] },
       flags: ["gentleman-parcel", "neighbour-met"],
       taken: [],
+      bag: { capsule: 5, "big-bandage": 1 },
     },
   ]);
+});
+
+test.each(Object.keys(GOODS) as ItemId[])("%s fits when it is found or given", (item) => {
+  const game = start({ grid: "..", items: { shell: [1, 0, item] } }, [0, 0]);
+  game.dir = "right";
+  const { name } = GOODS[item];
+  const give: Step = { do: "give", item, flag: "gentleman-parcel" };
+  for (const [act, words] of [
+    [() => game.pressA(), `You found a ${name}.`],
+    [() => game.play([give]), `You got a ${name}.`],
+  ] as const) {
+    act();
+    game.tick(10);
+    const { top } = game;
+    expect(keyed(top!)).toBe(words);
+    const lines = top?.kind === "say" ? top.lines() : [];
+    expect(lines.length).toBeLessThanOrEqual(2);
+    for (const line of lines) expect([canWrite(line), measure(line) <= 139]).toEqual([true, true]);
+    game.pressA();
+    game.tick(10);
+  }
 });
 
 test("a walk with no way through ends all the same", () => {
@@ -382,7 +407,7 @@ test("a flag set in a scene starts the next one when it ends, never inside it", 
     }),
     second: scene({
       if: { has: ["neighbour-met"], not: ["gentleman-parcel"] },
-      do: [{ do: "give", what: "a parcel", flag: "gentleman-parcel" }],
+      do: [{ do: "give", item: "big-bandage", flag: "gentleman-parcel" }],
     }),
   };
   const game = start({ grid: "...", scenes }, [0, 0]);
@@ -395,7 +420,7 @@ test("a flag set in a scene starts the next one when it ends, never inside it", 
   expect(finish(game)).toEqual(["One.", "Two."]);
   expect(game.free).toBe(false);
   game.tick(10);
-  expect(finish(game)).toEqual(["You got a parcel."]);
+  expect(finish(game)).toEqual(["You got a Big Bandage."]);
   wait(game, 100);
   expect([game.cutscene, game.free]).toEqual([null, true]);
 });

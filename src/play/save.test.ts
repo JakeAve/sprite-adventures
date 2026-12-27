@@ -428,7 +428,7 @@ test.each<[string, Parameters<typeof open>, string]>([
   ],
   ["a zone that shrank", [{ grid: SHUT }, 60, 40], "3,1"],
   ["a spot before the first tile", [{ grid: SHUT }, -5, -1], "1,1"],
-  ["an item not taken", [{ grid: SHUT, items: { shell: [3, 1] } }, 3, 1], "2,1"],
+  ["an item not taken", [{ grid: SHUT, items: { shell: [3, 1, "bandage"] } }, 3, 1], "2,1"],
   ["a ledge", [{ grid: "TTTTT\nX.>.T\nTTTTT" }, 2, 1], "1,1"],
   ["a pit behind a ledge", [{ grid: "TTTTT\nX.>.T\nTTTTT" }, 3, 1], "1,1"],
   ["a bush without cut", [{ grid: "TTTTT\nX.C.T\nTTTTT" }, 3, 1, { abilities: [] }], "1,1"],

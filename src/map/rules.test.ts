@@ -123,7 +123,7 @@ test("sand and rugs can be walked on, and sand stays when what is on it goes", (
 ######`;
   Object.assign(
     ZONES,
-    build({ beach: { name: "", kind: "outside", grid, items: { shell: [2, 1] } } }),
+    build({ beach: { name: "", kind: "outside", grid, items: { shell: [2, 1, "bandage"] } } }),
   );
   try {
     const w = newWorld();
@@ -269,7 +269,7 @@ test("a trainer sees four tiles, and only as far as they could walk", () => {
     bush: outside("..C.."),
     mat: outside("..m.."),
     boulder: outside("..O.."),
-    item: outside(".....", { items: { shell: [2, 0] } }),
+    item: outside(".....", { items: { shell: [2, 0, "bandage"] } }),
     person: outside(".....", {
       people: { al: { at: [2, 0], who: "elder", dir: "down", says: [] } },
     }),

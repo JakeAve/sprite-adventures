@@ -1,3 +1,4 @@
+import type { ItemId } from "../items/items";
 import type { When } from "./draw";
 import type { Dir } from "./rules";
 import type { Spot } from "./zones";
@@ -30,7 +31,7 @@ export type Step =
   | { do: "leave"; who: string }
   | { do: "set"; flag: Flag }
   /** Does nothing if the flag is already set, so nothing is given twice. */
-  | { do: "give"; what: string; flag: Flag }
+  | { do: "give"; item: ItemId; flag: Flag }
   | { do: "wait"; ms: number }
   /** Does nothing if they are beaten, or if nobody in the party has health. */
   | { do: "battle"; who: string };

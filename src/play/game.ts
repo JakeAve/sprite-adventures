@@ -3,7 +3,8 @@ import { create, healed, nameOf, type Creature } from "../creatures/creature";
 import { evolutionOf } from "../creatures/growth";
 import { SPECIES } from "../creatures/species";
 import type { Random } from "../creatures/types";
-import { BAG, without, type Bag } from "../items/bag";
+import { BAG, withMore, without, type Bag } from "../items/bag";
+import { itemName } from "../items/items";
 import { Crowd } from "../map/crowd";
 import type { When } from "../map/draw";
 import { meet } from "../map/encounters";
@@ -584,16 +585,21 @@ export class Game {
       this.sound(offer.does === "surf" ? "splash" : "waterfall");
       this.biking = false;
       this.travel(offer.does === "surf" ? "walk" : "slide", offer.to, WALK);
+    } else if (offer.does === "take") {
+      const { zone, x, y } = offer.at;
+      const [, , item] = Object.values(ZONES[zone].items).find(([i, j]) => i === x && j === y)!;
+      clear(this.world, offer);
+      this.bag = withMore(this.bag, item, 1);
+      this.changes++;
+      this.jingle("found");
+      this.say([wrap(`You found a ${itemName(item)}.`, 139)]);
     } else {
       clear(this.world, offer);
       this.changes++;
       const breaks = offer.does === "cut" || offer.does === "smash";
       if ((breaks && !this.calm) || offer.does === "whirl")
         this.effects.push({ kind: offer.does, at: offer.at, spent: 0 });
-      if (offer.does === "take") {
-        this.jingle("found");
-        this.say([["You found a parcel."]]);
-      } else this.sound(offer.does);
+      this.sound(offer.does);
     }
   }
 

@@ -3,7 +3,9 @@ import { create, healed, type Creature } from "../creatures/creature";
 import { MOVES } from "../creatures/moves";
 import { expAt } from "../creatures/rules";
 import { SPECIES, type SpeciesId } from "../creatures/species";
-import { ahead, DIRS, keyOf, move, tileAt, type Dir } from "../map/rules";
+import { BAG } from "../items/bag";
+import type { ItemId } from "../items/items";
+import { ahead, DIRS, keyOf, move, nearest, tileAt, type Dir } from "../map/rules";
 import { SPOTS } from "../map/staging";
 import type { Moves, Step } from "../map/story";
 import { TRAINER_KINDS, type Trainer } from "../map/trainers";
@@ -18,7 +20,7 @@ import {
   type ZoneId,
 } from "../map/zones";
 import { arrange, FRAME, sample, type Driver } from "./battle";
-import { gift } from "./cutscene";
+import { facing, gift } from "./cutscene";
 import { BAD_LINKS, Game } from "./game";
 import source from "./game.ts?raw";
 import { canWrite, LINE_HEIGHT, measure, wrap } from "./lettering";
@@ -196,7 +198,7 @@ test("every line can be written and fits its panel", () => {
   expect(said).toContain("without a light.");
   const inSteps = (steps: Step[]) =>
     steps.flatMap((step) =>
-      step.do === "say" ? [step.says] : step.do === "give" ? [gift(step.what)] : [],
+      step.do === "say" ? [step.says] : step.do === "give" ? [gift(step.item)] : [],
     );
   const inZones = (zones: typeof ZONES) =>
     Object.values(zones).flatMap(({ people, signs, scenes }) => [
@@ -208,7 +210,7 @@ test("every line can be written and fits its panel", () => {
       ...Object.values(scenes).flatMap((scene) => inSteps(scene.do)),
     ]);
   // No zone has every kind yet, so look for each in one made up.
-  const give: Step = { do: "give", what: "it", flag: "gentleman-parcel" };
+  const give: Step = { do: "give", item: "bandage", flag: "gentleman-parcel" };
   const one = { at: [0, 0], who: "elder", dir: "down", says: [["a"]] } satisfies Person;
   const talks: Person["talks"] = [{ says: [["b"]] }, { do: [{ do: "say", says: [["c"]] }] }];
   const scenes = { all: { if: {}, do: [give] } };
@@ -221,7 +223,7 @@ test("every line can be written and fits its panel", () => {
       scenes,
     },
   });
-  expect(inZones(made).flat(2)).toEqual(["a", "Stop.", "b", "c", "You got it."]);
+  expect(inZones(made).flat(2)).toEqual(["a", "Stop.", "b", "c", "You got a Bandage."]);
   const words = inZones(ZONES);
   words.push(wordsAt({ zone: "room", x: 2, y: 3 }));
   for (const line of [...words, ...Object.values(BAD_LINKS), said].flat(2)) {
@@ -1734,4 +1736,92 @@ test("money stops at the most, and the prize is said in full", () => {
   });
   const most = Math.max(...Object.values(TRAINER_KINDS).map(({ pay }) => pay)) * 100;
   expect(measure(`You got ¤${most.toLocaleString("en")} for winning.`)).toBeLessThanOrEqual(139);
+});
+
+/** Beside an item on the ground, facing it. */
+const besideItem = (zone: ZoneId, id: string) => {
+  const [x, y] = ZONES[zone].items[id];
+  const at = nearest(game.world, { zone, x, y })!;
+  put(zone, at.x, at.y, facing(at, { zone, x, y })!);
+};
+const reload = () => {
+  const { state, repairs } = read(JSON.parse(JSON.stringify(toSave(game))));
+  expect(repairs).toEqual([]);
+  game.load(state);
+};
+
+test.each<[ZoneId, string, ItemId]>([
+  ["valley", "valley-above-waterfall", "grand-capsule"],
+  ["valley", "valley-lake", "fine-capsule"],
+  ["valley", "valley-by-path", "bandage"],
+  ["valley", "valley-behind-boulder", "wake-up-bell"],
+  ["valley", "valley-behind-bush", "tea-bag"],
+  ["valley", "valley-behind-rock", "big-bandage"],
+  ["cave", "cave-behind-hole", "grand-capsule"],
+])("in the %s, %s gives one %s, once", (zone, id, item) => {
+  game.bag = new Map();
+  besideItem(zone, id);
+  expect(game.a).toBe("Take");
+  game.pressA();
+  // Both are there while the words still show.
+  const saved = toSave(game);
+  expect([game.top?.kind, saved.taken, saved.bag]).toEqual(["say", [id], { [item]: 1 }]);
+  listen();
+
+  const { at, dir } = game;
+  const again = () => {
+    put(zone, at.x, at.y, dir);
+    game.pressA();
+    listen();
+    wait(1000);
+    expect([toSave(game).taken, Object.fromEntries(game.bag)]).toEqual([[id], { [item]: 1 }]);
+  };
+  again();
+  game.jump(SPOTS.findIndex(([, other]) => other !== zone));
+  again();
+  reload();
+  again();
+});
+
+test("the seven on the ground are all there are", () => {
+  expect(Object.values(ZONES).flatMap(({ items }) => Object.keys(items))).toHaveLength(7);
+});
+
+test.each([
+  [99, 101],
+  [BAG.most, BAG.most],
+])("with %d held, one found and one given make %d, and the scene ends", (count, after) => {
+  game.bag = new Map([["big-bandage", count]]);
+  besideItem("valley", "valley-behind-rock");
+  game.pressA();
+  listen("You found a Big Bandage.");
+  listen();
+  const found = game.bag.get("big-bandage");
+
+  put("valley", 4, 8, "left");
+  walk("left", 100);
+  expect([where(), game.cutscene === null]).toEqual(["valley,3,8", false]);
+  const { said, held } = rows();
+  expect(said).toContain("You got a Big Bandage.");
+  // The flag and the item, with nothing in between.
+  const [before, given] = held;
+  expect(held).toHaveLength(2);
+  expect(before).toMatchObject({ flags: [], bag: { "big-bandage": found } });
+  expect(given).toEqual({
+    ...before,
+    flags: ["gentleman-parcel"],
+    dir: given.dir,
+    bag: { "big-bandage": after },
+  });
+  reload();
+  expect(toSave(game).bag).toEqual({ "big-bandage": after });
+
+  put("valley", 4, 8, "left");
+  walk("left", 100);
+  wait(1000);
+  expect([where(), game.free, toSave(game).bag]).toEqual([
+    "valley,3,8",
+    true,
+    { "big-bandage": after },
+  ]);
 });

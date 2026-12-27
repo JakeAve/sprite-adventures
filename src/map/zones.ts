@@ -1,3 +1,4 @@
+import type { ItemId } from "../items/items";
 import type { Ground, Wild } from "./encounters";
 import type { Emblem, RoomKind } from "./rooms";
 import type { Dir } from "./rules";
@@ -82,7 +83,7 @@ export type ZoneFile = {
    * By an id that save files use. An item can move, but never rename its id or give it to another
    * item, or a player who picked it up loses track of it.
    */
-  items?: Record<string, Spot>;
+  items?: Record<string, [x: number, y: number, item: ItemId]>;
   signs?: Sign[];
   /** The parts you cannot see until you light them. */
   dark?: [x: number, y: number, w: number, h: number][];

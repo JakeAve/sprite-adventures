@@ -273,8 +273,8 @@ function things(zone: Zone, world: World): string[] {
         ? []
         : [`The ${READ[tile]} at ${keyOf(at)} has no words.`],
     ),
-    ...Object.entries(zone.items).flatMap(([item, spot]) => {
-      const at = placeIn(zone, spot);
+    ...Object.entries(zone.items).flatMap(([item, [x, y]]) => {
+      const at = placeIn(zone, [x, y]);
       const says = `The item ${item} at ${keyOf(at)}`;
       if (zone.room) return [`${says} is in a room, where items are not drawn yet.`];
       const tile = zone.rows[at.y]?.[at.x] ?? "";
@@ -282,12 +282,12 @@ function things(zone: Zone, world: World): string[] {
         ? []
         : [`${says} is on "${tile}", but it can only lie on "." or ",".`];
     }),
-    ...Object.entries(zone.items).flatMap(([item, spot]) =>
+    ...Object.entries(zone.items).flatMap(([item, [x, y]]) =>
       Object.values(ZONES)
         .filter((other) => other !== zone && Object.hasOwn(other.items, item))
         .map(
           (other) =>
-            `The item ${item} at ${keyOf(placeIn(zone, spot))} has the same id as one in ${other.id}.`,
+            `The item ${item} at ${keyOf(placeIn(zone, [x, y]))} has the same id as one in ${other.id}.`,
         ),
     ),
   ];
