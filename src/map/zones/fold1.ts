@@ -50,7 +50,7 @@ TT................................B...........................TT
         id: "fold1-pip",
         name: "Pip",
         skill: "new",
-        says: [["I’ve only got one", "creature, but it’s the best!"]],
+        says: [["I’ve got one creature,", "and it’s the best one."]],
         team: [{ who: "nibbin", level: 3 }],
       },
     },
