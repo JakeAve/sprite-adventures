@@ -22,7 +22,7 @@ import type { Land } from "./wild";
  * Cleared  C bush  R cracked rock  O boulder  g hole a boulder fills
  * Ways     D door  M cave mouth  X map edge  m exit mat  u stairs  d stairs down  q ladder  % hole
  *          0 warp panel
- * Answers  S sign  b shelf  V screen  t table
+ * Answers  S sign  b shelf  V screen  t table  j lever, in a `room` only
  */
 export type ZoneId = string;
 export type Place = { zone: ZoneId; x: number; y: number };
@@ -62,13 +62,13 @@ export type Person = {
  * `moved` is set once they have left their first tile.
  */
 export type Stander = { id: string; at: Spot; from?: Spot; dir: Dir; moved?: true };
-/** What an `S`, `b`, `V` or `t` says. */
+/** What an `S`, `b`, `V`, `t` or `j` says. */
 export type Sign = {
   at: Spot;
   says: string[][];
   /** What a screen opens once it is read. */
   opens?: "boxes";
-  /** What it says instead, once this holds. */
+  /** What it says instead, once this holds. A lever is then drawn pulled. */
   later?: { if: Cond; says: string[][] };
 };
 export type BattlePlace = "field" | "forest" | "water" | "cave" | "indoors";

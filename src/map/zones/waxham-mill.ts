@@ -39,7 +39,7 @@ export default {
   grid: `
 ##o##P####P##o##
 ################
-#yyb.yyyVyyybyy#
+#yyb.yyyjyyybyy#
 #..............#
 #nnkknn..nnkknn#
 #..............#
@@ -169,12 +169,13 @@ export default {
         { do: "turn", who: "hero", to: "up" },
         {
           do: "say",
-          says: [
-            ["A big lever. The label says", "“Do not pull. Loud.”"],
-            ["You pulled it. The machine", "coughs, burps and stops."],
-          ],
+          says: [["A big lever. The label says", "“Do not pull. Loud.”"]],
         },
         { do: "set", flag: "mill-clear" },
+        {
+          do: "say",
+          says: [["You pulled it. The machine", "coughs, burps and stops."]],
+        },
         { do: "walk", who: "beekeeper", to: "hero" },
         { do: "turn", who: "beekeeper", to: "hero" },
         { do: "turn", who: "hero", to: "beekeeper" },

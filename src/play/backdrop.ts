@@ -3,7 +3,8 @@ import { DIRS, keyOf, tileAt, type World } from "../map/rules";
 import { drawEmblem, drawRoom, loadRooms, type RoomTiles } from "../map/room-scene";
 import type { RoomKind } from "../map/rooms";
 import { drawWild, loadWild, type WildTiles } from "../map/wild-scene";
-import { around, look, ZONES, type Spot, type ZoneId } from "../map/zones";
+import { holds, type Facts } from "../map/story";
+import { around, look, signAt, ZONES, type Spot, type ZoneId } from "../map/zones";
 import type { Game } from "./game";
 
 /** In pixels of the hero's zone. */
@@ -41,6 +42,15 @@ export function squareRows(world: World, zone: ZoneId, x: number, y: number): st
   const across = Array.from({ length: SQUARE + 2 * MARGIN }, (_, i) => i - MARGIN);
   return across.map((dy) => across.map((dx) => tileAt(still, look(zone, x + dx, y + dy))).join(""));
 }
+
+/** The letters of a room, with each lever that has been pulled as a J. */
+export const roomRows = (zone: ZoneId, facts: Facts): string[] =>
+  ZONES[zone].rows.map((row, y) =>
+    row.replace(/j/g, (up, x: number) => {
+      const later = signAt({ zone, x, y })?.later;
+      return later && holds(later.if, facts) ? "J" : up;
+    }),
+  );
 
 type Square = {
   pen: CanvasRenderingContext2D;
@@ -245,14 +255,15 @@ export function makeBackdrop(): Backdrop {
   }
 
   /** Paint a room, all in one go. Says whether it had to. */
-  function prepareWhole(zone: ZoneId, room: RoomKind) {
-    // Nothing in a room changes how it looks.
-    if (zone === painted) return false;
-    const { rows } = ZONES[zone];
+  function prepareWhole({ at: { zone }, facts }: Game, room: RoomKind) {
+    // Only a lever changes how a room looks.
+    const rows = roomRows(zone, facts);
+    const now = [zone, ...rows].join();
+    if (now === painted) return false;
     const pen = blank(rows[0].length * TILE, rows.length * TILE);
     drawRoom(pen, tiles!, rows, room);
     whole = pen.canvas;
-    painted = zone;
+    painted = now;
     return true;
   }
 
@@ -269,7 +280,7 @@ export function makeBackdrop(): Backdrop {
     const { room } = ZONES[game.at.zone];
     if (!tiles) return false;
     if (room) {
-      const busy = prepareWhole(game.at.zone, room);
+      const busy = prepareWhole(game, room);
       copy(whole, 0, 0);
       return busy;
     }
@@ -284,7 +295,7 @@ export function makeBackdrop(): Backdrop {
     follow(game);
     const { room } = ZONES[game.at.zone];
     if (!tiles) return false;
-    if (room) return !prepareWhole(game.at.zone, room);
+    if (room) return !prepareWhole(game, room);
     return !prepare(game, light, inside(game, area), "one");
   }
 

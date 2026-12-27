@@ -222,7 +222,7 @@ export class Game {
   get surfing() {
     return isSurfing(this.world, this.at);
   }
-  private get facts(): Facts {
+  get facts(): Facts {
     return { flags: this.world.flags, when: this.when };
   }
   private get badges() {

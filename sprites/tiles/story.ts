@@ -5,6 +5,7 @@
  * beehive    1x2  a straw hive on a stand
  * paper-roll 1x2  a mill's roll of paper, on a pallet
  * hushboard  1x2  a stack of thick, soft slabs, tied up
+ * lever      2x1  a mill’s big lever: up, pulled
  * badge      2x1  Kitetail, Beeswax: the order of `BADGES` in src/map/story.ts
  */
 import { buf, fromRows, INK, path, poly, rect, set, sheet, type Pt, type Sprite } from "../lib.ts";
@@ -14,6 +15,7 @@ const GOLD = ["#a0683c", "#c88828", "#f0b430"];
 const FELT = ["#806c90", "#a890b0", "#ccb8d0", "#e8dce8"];
 const PLUM = ["#48204c", "#6c3470"];
 const LIME = "#d0ec48";
+const IRON = ["#3c4458", "#5c667c", "#8c98ac"];
 
 /** Side by side, all as tall as the first. */
 function beside(...parts: Sprite[]): Sprite {
@@ -199,10 +201,34 @@ const beeswax = () =>
     { g: GOLD[2], s: GOLD[1], k: GOLD[0], w: WALL[1], c: WALL[0] },
   );
 
+/** The knob’s corner is `kx`, `ky`. The light is on while the machine runs. */
+function lever([kx, ky]: Pt, light: string) {
+  const b = buf(16, 16);
+  // The arm, two wide, from the slot to the knob.
+  for (let t = 0; t <= 10; t++) {
+    const x = Math.round(7 + ((kx - 6) * t) / 10);
+    const y = Math.round(11 + ((ky - 10) * t) / 10);
+    rect(b, x, y, 1, 2, IRON[2]);
+    rect(b, x + 1, y, 1, 2, IRON[1]);
+  }
+  rect(b, kx, ky - 1, 3, 5, ROOF[1]);
+  rect(b, kx - 1, ky, 5, 3, ROOF[1]);
+  set(b, kx, ky, ROOF[3]);
+  set(b, kx + 2, ky + 2, ROOF[0]);
+  // The stand.
+  rect(b, 2, 11, 12, 2, IRON[2]);
+  rect(b, 5, 11, 6, 1, INK);
+  rect(b, 2, 13, 12, 3, IRON[1]);
+  rect(b, 2, 15, 12, 1, IRON[0]);
+  rect(b, 11, 13, 2, 1, light);
+  return b;
+}
+
 export const SHEETS = {
   kite: () => beside(kite(0), kite(1)),
   beehive,
   "paper-roll": paperRoll,
   hushboard,
+  lever: () => sheet("tiles", [[lever([4, 1], GOLD[2]), lever([11, 7], IRON[0])]]),
   badge: () => sheet("tiles", [[kitetail(), beeswax()]]),
 };

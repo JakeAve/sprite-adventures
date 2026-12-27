@@ -9,6 +9,7 @@ import { STACKS, type Stack } from "./outdoors";
  * Wall      # wall  o window  P picture  a this kind's emblem
  * Standing  c counter  t table  e bed
  * Stacks    h beehive  n paper roll  k hushboard, two tiles tall like these, but away from a wall too
+ * Lever     j up  J pulled. Zones write only j: `roomRows` in src/play/backdrop.ts makes it J
  * Tall      b shelf  V screen  l plant  z stove  y pennant, or a machine in a lab
  *
  * A back wall is two rows, with o, P and a on the upper one. A tall piece stands against a wall.
@@ -29,6 +30,7 @@ export type RoomSheet =
   | "bed"
   | "furniture"
   | "emblem"
+  | "lever"
   | Stack;
 /** One 16x16 cell of a sheet, and where it goes in map pixels. */
 export type RoomStamp = { sheet: RoomSheet; col: number; row: number; x: number; y: number };
@@ -86,7 +88,8 @@ export function placeRoom(
       const right = near(1, 0, letter);
       const col = near(-1, 0, letter) ? (right ? 1 : 2) : right ? 0 : 3;
       stand(letter === "c" ? "counter" : "table", col, near(0, 1, letter) ? 0 : 1);
-    } else if (letter === "e") stand("bed", 0, near(0, -1, "e") ? 1 : 0);
+    } else if (letter === "j" || letter === "J") stand("lever", letter === "J" ? 1 : 0, 0);
+    else if (letter === "e") stand("bed", 0, near(0, -1, "e") ? 1 : 0);
     else if (letter === "b" || TALL.includes(letter)) {
       if (!near(0, -1, WALLS)) throw fail(`No wall above "${letter}"`);
       const col =
