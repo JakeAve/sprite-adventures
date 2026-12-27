@@ -1,10 +1,8 @@
 import type { ZoneFile } from "../zones";
 
 /**
- * A hill town of kites and washing lines, on two levels. The path at the bottom goes down to Fold 2.
- *
- * Closed for now: the trees at the top of the path, row 0, columns 17 and 18, open to Fold 3. To open
- * them, edit both files. The top sign says the way is closed, so change that too.
+ * A hill town of kites and washing lines, on two levels. The path goes down to Fold 2 at the bottom, and
+ * up to Fold 3 at the top, where a guard asks for the first badge.
  *
  * The ledge in row 12 hops south. The steps are the way round for walking back.
  */
@@ -12,7 +10,7 @@ export default {
   name: "Gusset",
   kind: "outside",
   grid: `
-TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+TTTTTTTTTTTTTTTTTppTTTTTTTTTTT
 TTTTTTTTTTTTTTTTTppTTTTTTTTTTT
 TT...........f..Spp.........TT
 TT..333..........pp.2222222.TT
@@ -40,7 +38,10 @@ TT.BBBBBB...Sppp...BBBBBB.T.TT
 TT............pp............TT
 TTTTTTTTTTTTTTppTTTTTTTTTTTTTT
 TTTTTTTTTTTTTTppTTTTTTTTTTTTTT`,
-  joins: [{ side: "down", to: "fold2", by: 3 }],
+  joins: [
+    { side: "down", to: "fold2", by: 3 },
+    { side: "up", to: "fold3", by: 6 },
+  ],
   ways: {
     tower: { at: [5, 9], to: "kitestring/out" },
     healing: { at: [6, 19], to: "gusset-healing/out", emblem: "healing" },
@@ -90,13 +91,7 @@ TTTTTTTTTTTTTTppTTTTTTTTTTTTTT`,
     },
   },
   signs: [
-    {
-      at: [16, 2],
-      says: [
-        ["Gusset", "North: Fold 3"],
-        ["The way to Fold 3 is closed", "for now."],
-      ],
-    },
+    { at: [16, 2], says: [["Gusset", "North: Fold 3"]] },
     { at: [12, 24], says: [["Gusset", "South: Fold 2"]] },
     { at: [9, 19], says: [["Healing house", "Tired teams, come in."]] },
     { at: [20, 19], says: [["Shop", "Nothing here will blow away."]] },

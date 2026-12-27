@@ -594,6 +594,7 @@ test("every zone that has shipped is still there", () => {
     "fold1",
     "fold2",
     "fold2-papermaker",
+    "fold3",
     "gusset",
     "gusset-gym",
     "gusset-healing",

@@ -45,6 +45,8 @@ export const ROUTE: Stop[] = [
     gives: { move: "rolling-pin", badges: 1 },
     level: { oakub: 8.1, wickling: 8.1, stillet: 8.1 },
   },
+  { id: "fold3-ned", rest: true, level: { oakub: 9, wickling: 9, stillet: 9 } },
+  { id: "fold3-iris", rest: true, level: { oakub: 10, wickling: 10, stillet: 10 } },
 ];
 
 const SEEDS = 100;

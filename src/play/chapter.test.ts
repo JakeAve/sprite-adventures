@@ -41,7 +41,7 @@ const PROFESSOR: Spot = { at: place("flyleaf-lab", 6, 3), dir: "up" };
 const ANGLER: Spot = { at: place("jotterby-angler", 5, 5), dir: "up" };
 const KEEPER: Spot = { at: place("kitestring3", 5, 6), dir: "left" };
 const TOP = place("fold2", 11, 2);
-const GUSSET = place("gusset", 17, 1);
+const ROAD_END = place("fold3", 11, 4);
 const GYM_DOOR = place("gusset-gym", 7, 13);
 const STAIRS = place("gusset-gym", 5, 3);
 const TWILL: Spot = { at: place("gusset-loft", 7, 3), dir: "up" };
@@ -55,7 +55,7 @@ const STAGES: { name: string; flags: Flag[]; goal: Place }[] = [
   {
     name: "with the first badge",
     flags: ["packet-got", "packet-given", "badge-1"],
-    goal: GUSSET,
+    goal: ROAD_END,
   },
 ];
 
@@ -75,14 +75,18 @@ const TRAINERS: { id: string; forced: boolean; to: Place }[] = [
   { id: "gusset-gym-jude", forced: true, to: STAIRS },
   // Nothing is past Twill, so this is only the way back.
   { id: "gusset-twill", forced: false, to: STAIRS },
+  { id: "fold3-ned", forced: true, to: ROAD_END },
+  { id: "fold3-kit", forced: false, to: ROAD_END },
+  { id: "fold3-iris", forced: true, to: ROAD_END },
+  { id: "fold3-vera", forced: false, to: ROAD_END },
 ];
 
 /** A side of a zone that is shut for now, and the only zones you can go to from there. */
 const EDGES: { zone: ZoneId; side: Dir; to: ZoneId[]; hows: string[] }[] = [
   {
-    zone: "gusset",
+    zone: "fold3",
     side: "up",
-    to: ["fold2", "gusset-gym", "gusset-healing", "gusset-shop", "kitestring"],
+    to: ["gusset"],
     hows: ["biking", "walking"],
   },
 ];
@@ -370,9 +374,12 @@ test.each(
   "$id by $by, $name: a loss is healed, and winning later ends the same",
   ({ id, eggs, by }) => {
     const { seen, moves, beside } = trainerOf(id);
-    const others = TRAINERS.map((one) => one.id).filter((one) => one !== id);
+    const ids = TRAINERS.map((one) => one.id);
+    const others = ids.filter((one) => one !== id);
+    // Or the guard stops you on the way to those after Twill.
+    const badge = ids.indexOf(id) > ids.indexOf("gusset-twill") ? ["badge-1"] : [];
     const start = () => {
-      const one = game([...WON, ...others], { at: JOTTERBY, dir: "down" });
+      const one = game([...WON, ...others, ...badge], { at: JOTTERBY, dir: "down" });
       // Eggs first, so the battle has to skip them.
       one.party = [...eggs, FIGHTER];
       return one;
@@ -660,4 +667,24 @@ test("Twill gives nothing to someone who can’t battle", () => {
   play(one, true);
   expect([one.gyms, one.bag.get("rolling-pin-disc") ?? 0]).toEqual([0, 0]);
   expect([...one.world.flags]).toEqual(WON);
+});
+
+// 7. The road north.
+
+test("the camper on Fold 3 heals you before Iris, and a loss to her brings you back to him", () => {
+  const camper: Spot = { at: place("fold3", 7, 20), dir: "right" };
+  const one = game([...WON, "badge-1", "fold3-ned"], camper);
+  one.party = [{ ...FIGHTER, hp: 1 }];
+  one.pressA();
+  play(one, true);
+  expect([one.party, keyOf(one.safe)]).toEqual([[healed(FIGHTER)], keyOf(camper.at)]);
+  one.tick(400);
+  one.party = [{ ...FIGHTER, hp: 1 }];
+  walk(one, ROAD_END);
+  play(one, false);
+  expect([keyOf(one.at), one.world.flags.has("fold3-iris")]).toEqual([keyOf(camper.at), false]);
+  one.tick(400);
+  walk(one, ROAD_END);
+  play(one, true);
+  expect(one.world.flags).toContain("fold3-iris");
 });
