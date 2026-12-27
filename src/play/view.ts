@@ -5,17 +5,9 @@ import { isTallGrass, keyOf, tileAt, type World } from "../map/rules";
 import { ZONES } from "../map/staging";
 import { drawFrame, loadSheet, type Sheet } from "../sheets";
 import { HEROES, type Game, type Hero } from "./game";
-import { measure, write } from "./lettering";
-import {
-  MENU,
-  menuRow,
-  OPTIONS,
-  optionRow,
-  SLIDER,
-  titleMenu,
-  titleRow,
-  type Box,
-} from "./screens";
+import { measure, wrap, write } from "./lettering";
+import { drawList, drawMore, drawPanel, drawText, PICK } from "./panel";
+import { SLIDER, type Screen } from "./screens";
 import { FAINTEST } from "./settings";
 import { drawSmash } from "./smash";
 import { drawTitle } from "./title";
@@ -25,10 +17,6 @@ import { drawCalming, drawWater } from "./water";
 export const VIEW_W = 160;
 export const VIEW_H = 144;
 
-const PAPER = "#fff6e4";
-const EDGE = "#ee6444";
-const PICK = "#cc4030";
-const DROP = "#25447a";
 const VOID = "#141d30";
 
 function picture(image: ImageData) {
@@ -96,7 +84,7 @@ export function makeView(
     const { top } = game;
     if (top?.kind === "title") {
       // On a wide screen the choices reach down to the heroes' hats.
-      const [, y, , tall] = titleMenu(top.rows.length);
+      const [, y, , tall] = top.frame.panel;
       const hats = height - 50;
       drawTitle(ctx, width, height, {
         duck: top.open() ? Math.max(0, corner()[1] + y + tall - hats) : 0,
@@ -107,12 +95,7 @@ export function makeView(
       if (top.open()) {
         ctx.save();
         ctx.translate(...corner());
-        panel(ctx, titleMenu(top.rows.length));
-        top.rows.forEach(({ label }, i) => {
-          const [left, row] = titleRow(i);
-          if (i === top.at()) cursor(ctx, left, row + 3);
-          write(ctx, label, left + 9, row + 3, INK);
-        });
+        drawList(ctx, top.frame, top.rows, top.at());
         ctx.restore();
       }
       dim(ctx, game.darkness);
@@ -162,29 +145,19 @@ export function makeView(
     ctx.translate(...corner());
     for (const screen of game.screens) {
       if (screen.kind === "say") {
-        panel(ctx, [2, 104, 156, 38]);
-        screen.lines().forEach((line, i) => write(ctx, line, 12, 111 + i * 14, INK));
-        if (screen.full() && (game.calm || game.clock % 900 < 600)) nextMark(ctx, 144, 132);
+        drawPanel(ctx, [2, 104, 156, 38]);
+        drawText(ctx, screen.lines(), 12, 111, 14);
+        if (screen.full() && (game.calm || game.clock % 900 < 600)) drawMore(ctx, 144, 132);
       } else if (screen.kind === "options") {
-        panel(ctx, OPTIONS);
-        screen.rows.forEach(({ label }, i) => {
-          const [left, top] = optionRow(i);
-          if (i === screen.at()) cursor(ctx, left, top + 6);
-          write(ctx, label, left + 9, top + 6, INK);
-        });
-        write(ctx, screen.rows[0].value!(), SLIDER[0], optionRow(0)[1] + 6, INK);
+        // Its values line up with the slider, not the right edge.
+        const labels = screen.rows.map(({ label }) => ({ label }));
+        drawList(ctx, screen.frame, labels, screen.at());
+        drawText(ctx, [screen.rows[0].value!()], SLIDER[0], SLIDER[1] - screen.frame.rowH);
         slider(ctx, game.settings.buttons);
-        panel(ctx, [2, 118, 156, 24]);
-        write(ctx, screen.rows[screen.at()].help, 12, 125, INK);
-      } else if (screen.kind === "menu") {
-        panel(ctx, MENU);
-        screen.rows.forEach(({ label }, i) => {
-          const [left, top] = menuRow(i);
-          if (i === screen.at()) cursor(ctx, left, top + 3);
-          write(ctx, label, left + 9, top + 3, INK);
-        });
-        panel(ctx, [2, 118, 156, 24]);
-        write(ctx, screen.rows[screen.at()].help, 12, 125, INK);
+        help(ctx, screen);
+      } else if (screen.kind !== "title") {
+        drawList(ctx, screen.frame, screen.rows, screen.at());
+        help(ctx, screen);
       }
     }
     ctx.restore();
@@ -327,17 +300,14 @@ function treesInFront(
   ctx.restore();
 }
 
-function panel(ctx: CanvasRenderingContext2D, [x, y, w, h]: Box) {
-  ctx.fillStyle = DROP;
-  ctx.fillRect(x + 2, y + 2, w - 2, h - 2);
-  ctx.fillStyle = PAPER;
-  ctx.fillRect(x, y, w - 2, h - 2);
-  ctx.fillStyle = EDGE;
-  ctx.fillRect(x, y, 3, h - 2);
-}
-function cursor(ctx: CanvasRenderingContext2D, x: number, y: number) {
-  ctx.fillStyle = PICK;
-  [1, 2, 3, 4, 3, 2, 1].forEach((w, i) => ctx.fillRect(x, y + i, w, 1));
+/** What the picked row does, in the middle of its own panel. */
+function help(ctx: CanvasRenderingContext2D, screen: Exclude<Screen, { kind: "say" }>) {
+  const box = screen.frame.help;
+  if (!box) return;
+  const [x, y, w, h] = box;
+  drawPanel(ctx, box);
+  const lines = wrap(screen.rows[screen.at()]?.help ?? "", w - 20);
+  drawText(ctx, lines, x + 10, y + Math.floor((h + 2 - lines.length * 11) / 2));
 }
 function slider(ctx: CanvasRenderingContext2D, percent: number) {
   const [x, y, w, h] = SLIDER;
@@ -347,10 +317,6 @@ function slider(ctx: CanvasRenderingContext2D, percent: number) {
   ctx.fillStyle = PICK;
   ctx.fillRect(x, y + 2, at, 3);
   ctx.fillRect(x + at - 2, y - 1, 5, h + 2);
-}
-function nextMark(ctx: CanvasRenderingContext2D, x: number, y: number) {
-  ctx.fillStyle = PICK;
-  [7, 5, 3, 1].forEach((w, i) => ctx.fillRect(x + i, y + i, w, 1));
 }
 
 /** A word in the game's lettering, for the buttons around the screen. */
