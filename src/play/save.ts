@@ -1,6 +1,7 @@
 import type { When } from "../map/draw";
 import {
   DIRS,
+  gather,
   isSurfing,
   keyOf,
   nearest,
@@ -12,6 +13,7 @@ import {
   type World,
 } from "../map/rules";
 import { gaveUp, newSearch, wayOut } from "../map/roam";
+import { FLAGS, type Flag } from "../map/story";
 import { ITEMS, START, ZONES, type Place, type Spot } from "../map/zones";
 import { ABILITIES, Game, HEROES, type Hero } from "./game";
 
@@ -35,6 +37,8 @@ export type Save = {
   lamp: boolean;
   /** Ids from `ITEMS`. */
   taken: string[];
+  /** Ids from `FLAGS`. Where people are is worked out from these and the time. */
+  flags: string[];
   /** What has moved in the zone the player is in. Every other zone is as it started. */
   cleared: Spot[];
   boulders: Spot[];
@@ -93,6 +97,7 @@ export function toSave(game: State): Save {
       // Ids this version doesn't know, kept by `read`.
       ...[...world.taken].filter((key) => !Object.values(ITEMS).includes(key)),
     ],
+    flags: [...world.flags],
     cleared: spots(cellsOf(at.zone).filter((place) => world.cleared.has(keyOf(place)))),
     boulders: spots(world.boulders.filter((b) => b.zone === at.zone)),
   };
@@ -119,6 +124,8 @@ const CHECKS: Record<keyof Save, (v: unknown) => boolean> = {
   biking: isFlag,
   lamp: isFlag,
   taken: (v) => listOf(v, (id) => typeof id === "string"),
+  // `read` drops what isn't text.
+  flags: Array.isArray,
   cleared: (v) => listOf(v, isSpot),
   boulders: (v) => listOf(v, isSpot),
 };
@@ -127,7 +134,7 @@ const CHECKS: Record<keyof Save, (v: unknown) => boolean> = {
 function fits(world: World, { zone }: Place, cleared: Place[], boulders: Place[]) {
   const count = (tiles: string, places: Place[]) =>
     places.filter(({ x, y }) => tiles.includes(ZONES[zone].rows[y]?.[x] || "?")).length;
-  const bare = { ...world, boulders: [] };
+  const bare = { ...world, boulders: [], people: {} };
   return (
     count("CR@g", cleared) === cleared.length &&
     count("O", cellsOf(zone)) === boulders.length + count("g", cleared) &&
@@ -165,6 +172,15 @@ export function read(raw: unknown): { state: State; repairs: string[] } {
       world.taken.add(id);
       repairs.push(`no item called ${id}`);
     }
+  for (const id of save.flags as unknown[]) {
+    if (typeof id !== "string") {
+      repairs.push("a flag that isn't text");
+      continue;
+    }
+    // Kept even if unknown, as with items.
+    world.flags.add(id);
+    if (!FLAGS.includes(id as Flag)) repairs.push(`no flag called ${id}`);
+  }
 
   const place = ([x, y]: Spot): Place => ({ zone, x, y });
   const cleared = save.cleared.map(place);
@@ -183,6 +199,8 @@ export function read(raw: unknown): { state: State; repairs: string[] } {
   const abilities = new Set(save.abilities);
   const search = newSearch();
   let at: Place | undefined = { zone, x: save.at.x, y: save.at.y };
+  // Whoever lives on the hero's tile steps aside, so the hero can stay.
+  gather(world, when, at);
   if (!wayOut(world, at, (ability) => abilities.has(ability), search) || gaveUp(search)) {
     // With no pushing the search is small, and sure.
     const calm = newSearch();
@@ -193,6 +211,8 @@ export function read(raw: unknown): { state: State; repairs: string[] } {
     at = { ...START };
     reset(world, zone);
   }
+  // Again, in case the hero was moved or the zone put back.
+  gather(world, when, at);
   if (keyOf(at) !== keyOf(save.at)) repairs.push(`moved to ${keyOf(at)}`);
 
   const biking = save.biking && ZONES[at.zone].kind !== "inside" && !isSurfing(world, at);

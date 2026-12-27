@@ -2,7 +2,16 @@ import { expect, test } from "vite-plus/test";
 import { link } from "../link";
 import { wayOut } from "../map/roam";
 import { keyOf, nearest, newWorld, tileAt } from "../map/rules";
-import { build, ITEMS, START, wayFrom, ZONES, type ZoneFile } from "../map/zones";
+import {
+  build,
+  ITEMS,
+  personAt,
+  START,
+  wayFrom,
+  ZONES,
+  type Person,
+  type ZoneFile,
+} from "../map/zones";
 import { Game } from "./game";
 import { BadSave, read, SAVES, toSave, upgrade } from "./save";
 
@@ -49,6 +58,20 @@ test("a game carries on from its save, boulders and all", () => {
   expect(tileAt(next.world, { zone: "cave", x: 7, y: 8 })).toBe("O");
 });
 
+test("flags last through a save, and a damaged list loses only what isn't text", () => {
+  const game = new Game();
+  game.world.flags.add("neighbour-met");
+  const { state, repairs } = read(file(game));
+  expect([[...state.world.flags], repairs]).toEqual([["neighbour-met"], []]);
+  expect(toSave(state)).toEqual({ ...fresh(), flags: ["neighbour-met"] });
+
+  // An unknown flag may be from a newer version, so saving again keeps it.
+  const odd = read({ ...fresh(), flags: [1, "x", null, "neighbour-met", ["y"], "toString", "x"] });
+  expect(odd.repairs.filter((why) => why.includes("text"))).toHaveLength(3);
+  expect(odd.repairs).toContain("no flag called x");
+  expect(toSave(odd.state)).toEqual({ ...fresh(), flags: ["x", "neighbour-met", "toString"] });
+});
+
 test("every item on the map has one id, and every id has an item", () => {
   const world = newWorld();
   const items = Object.entries(ZONES).flatMap(([zone, { rows }]) =>
@@ -83,6 +106,7 @@ test.each<[string, unknown]>([
   ["a zone that isn't a name", { version: 1, at: { zone: ["valley"], x: 8, y: 9 } }],
   ["half a tile in an unknown zone", { version: 1, at: { zone: "moon", x: 1.5, y: 1 } }],
   ["half a tile", { version: 1, at: { zone: "valley", x: 1.5, y: 1 } }],
+  ["flags that aren't a list", { version: 1, flags: "x" }],
   ["a boulder that isn't a place", { version: 1, boulders: ["18,17"] }],
 ])("refuses %s", (_, raw) => {
   expect(() => read(raw)).toThrow(BadSave);
@@ -193,11 +217,6 @@ test.each<[string, Parameters<typeof open>, string]>([
   ],
   ["a zone that shrank", [{ grid: SHUT }, 60, 40], "3,1"],
   ["a spot before the first tile", [{ grid: SHUT }, -5, -1], "1,1"],
-  [
-    "a person",
-    [{ grid: SHUT, people: { one: { at: [2, 1], who: "elder", dir: "down", says: [] } } }, 2, 1],
-    "1,1",
-  ],
   ["an item not taken", [{ grid: SHUT, items: { shell: [3, 1] } }, 3, 1], "2,1"],
   ["a ledge", [{ grid: "TTTTT\nX.>.T\nTTTTT" }, 2, 1], "1,1"],
   ["a pit behind a ledge", [{ grid: "TTTTT\nX.>.T\nTTTTT" }, 3, 1], "1,1"],
@@ -214,6 +233,71 @@ test("a spot with a way out is kept, whatever is in the way", () => {
   expect(open({ grid: "TTTTT\nX.C.T\nTTTTT" }, 3, 1).repairs).toEqual([]);
   const pushed = open({ grid: "TTTTTT\nX.O..T\nT....T\nTTTTTT" }, 4, 1, { boulders: [[3, 1]] });
   expect(pushed).toMatchObject({ at: "edited,4,1", repairs: [] });
+});
+
+const someone = (at: Person["at"], more: Partial<Person> = {}) => ({
+  one: { at, who: "elder", dir: "down", says: [], ...more } satisfies Person,
+});
+
+test.each<[string, Partial<Person>]>([
+  ["stands still", {}],
+  ["looks about", { moves: { turn: ["left"] } }],
+  ["wanders", { moves: { wander: 2 } }],
+  ["walks a path", { moves: { path: [[3, 1]] } }],
+])("the hero stays on the home of someone who %s, who steps aside", (_, more) => {
+  const { at, out, repairs, state } = open({ grid: SHUT, people: someone([2, 1], more) }, 2, 1);
+  expect([at, out, repairs]).toEqual(["edited,2,1", true, []]);
+  expect(state.world.people.edited).toHaveLength(1);
+  expect(state.world.people.edited[0].at).not.toEqual([2, 1]);
+});
+
+test("the hero stays put when a save brings people the map didn't have yet", () => {
+  // By day nobody is here. The time changes while the hero is on their spot, and then they save.
+  const owl = { grid: SHUT, people: someone([2, 1], { if: { time: ["night"] } }) };
+  const day = open(owl, 2, 1, { when: "day" });
+  expect(day.state.world.people.edited).toEqual([]);
+  const night = open(owl, 2, 1, { ...day.saved, when: "night" });
+  expect([night.at, night.out, night.repairs]).toEqual(["edited,2,1", true, []]);
+  expect(night.state.world.people.edited).toHaveLength(1);
+  // Gone again by morning, and the hero is still there.
+  const morning = open(owl, 2, 1, { ...night.saved, when: "morning" });
+  expect([morning.at, morning.repairs]).toEqual(["edited,2,1", []]);
+  expect(morning.state.world.people.edited).toEqual([]);
+
+  const friend = { grid: SHUT, people: someone([2, 1], { if: { has: ["neighbour-met"] } }) };
+  expect(open(friend, 1, 1).state.world.people.edited).toEqual([]);
+  const met = open(friend, 1, 1, { flags: ["neighbour-met"] });
+  expect(met.repairs).toEqual([]);
+  expect(met.state.world.people.edited.map((who) => who.at)).toEqual([[2, 1]]);
+});
+
+test("a boulder pushed onto someone's home stays there", () => {
+  const people = someone([3, 1]);
+  const { at, repairs, state } = open({ grid: "TTTTTT\nX.O..T\nT....T\nTTTTTT", people }, 4, 1, {
+    boulders: [[3, 1]],
+  });
+  expect([at, repairs]).toEqual(["edited,4,1", []]);
+  expect(state.world.people.edited).toHaveLength(1);
+  expect(state.world.people.edited[0].at).not.toEqual([3, 1]);
+});
+
+test("when the hero has to move, nobody is under them and everyone else is home", () => {
+  // The pocket at the right is shut, and it is someone's home.
+  const { at, repairs, state } = open({ grid: SHUT, people: someone([5, 1]) }, 5, 1);
+  expect([at, repairs]).toEqual(["edited,3,1", ["moved to edited,3,1"]]);
+  expect(state.world.people.edited.map((who) => who.at)).toEqual([[5, 1]]);
+
+  // Sent to the start, where someone may live: put them there for the moment.
+  const { people } = ZONES[START.zone];
+  Object.assign(people, someone([START.x, START.y]));
+  try {
+    const lost = open({ grid: "TT\nTT", ways: {} }, 0, 0);
+    expect(lost.at).toBe(keyOf(START));
+    expect(personAt(lost.state.world, START)).toBeUndefined();
+    expect(lost.state.world.people[START.zone].map(({ id }) => id)).toContain("one");
+  } finally {
+    delete people.one;
+  }
 });
 
 test("an obstacle that is back under the player moves them off it", () => {
