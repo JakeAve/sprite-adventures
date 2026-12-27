@@ -31,6 +31,16 @@ export type Screen = {
       /** null while a turn plays: keep what was said last. */
       spoken: () => string | null;
     }
+  | {
+      kind: "name";
+      ask: string;
+      name: () => string;
+      caps: () => boolean;
+      at: () => number;
+      /** A key from a keyboard, as `e.key`. True if it was meant for the name. */
+      type: (key: string) => boolean;
+      spoken: () => string;
+    }
   | ({ kind: "title"; age: () => number; open: () => boolean } & Listed)
   | ({ kind: "list" | "menu" } & Listed)
   | ({ kind: "options"; sliders: Slider[] } & Listed)

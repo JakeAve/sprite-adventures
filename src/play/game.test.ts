@@ -200,7 +200,7 @@ test("every choice, value and help line can be written and fits", () => {
   const seen: string[] = [];
   const check = () => {
     const { top } = game;
-    if (!top || top.kind === "say" || top.kind === "battle") throw new Error("no rows");
+    if (!top || !("rows" in top)) throw new Error("no rows");
     seen.push(top.kind);
     const [, , w] = top.frame.area;
     const right = top.kind === "options" ? sliderBox(0)[0] - top.frame.area[0] : w;

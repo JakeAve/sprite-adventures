@@ -10,6 +10,7 @@ import { arrange, type BattleState, type Room } from "./battle";
 import { drawBattle, type Stamp } from "./battle-view";
 import { HEROES, type Game } from "./game";
 import { measure, wrap, write } from "./lettering";
+import { drawNaming } from "./naming";
 import { drawList, drawMore, drawPanel, drawText, PICK, type Box } from "./panel";
 import { sliderBox, type Screen } from "./screens";
 import { drawSmash } from "./smash";
@@ -222,7 +223,8 @@ function drawScreens(
       for (const { row, least, value } of screen.sliders)
         slider(ctx, sliderBox(row), value(), least);
       help(ctx, screen);
-    } else if (screen.kind !== "title" && screen.kind !== "battle") {
+    } else if (screen.kind === "name") drawNaming(ctx, screen);
+    else if (screen.kind !== "title" && screen.kind !== "battle") {
       drawList(ctx, screen.frame, screen.rows, screen.at());
       help(ctx, screen);
     }
@@ -393,7 +395,10 @@ function treesInFront(
 }
 
 /** What the picked row does, in the middle of its own panel. */
-function help(ctx: CanvasRenderingContext2D, screen: Exclude<Screen, { kind: "say" | "battle" }>) {
+function help(
+  ctx: CanvasRenderingContext2D,
+  screen: Exclude<Screen, { kind: "say" | "battle" | "name" }>,
+) {
   const box = screen.frame.help;
   if (!box) return;
   const [x, y, w, h] = box;
