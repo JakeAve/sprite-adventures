@@ -65,12 +65,18 @@ function pulse(context: BaseAudioContext) {
   return wave;
 }
 
+/** Leaves room for the loudest effect on top of the loudest tune. */
+const HEADROOM = 0.8;
+
 /** Where tracks connect, and the player's volume. That comes last, so it never changes the tone. */
 export function makeOutput(context: BaseAudioContext) {
   const input = context.createGain();
+  const level = context.createGain();
   const volume = context.createGain();
   input.gain.value = 0.6;
-  input.connect(context.createDynamicsCompressor()).connect(volume).connect(context.destination);
+  level.gain.value = HEADROOM;
+  input.connect(context.createDynamicsCompressor()).connect(level);
+  level.connect(volume).connect(context.destination);
   return { input, volume: volume.gain };
 }
 
