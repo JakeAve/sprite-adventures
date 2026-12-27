@@ -1,5 +1,6 @@
 import type { Ground, Wild } from "./encounters";
 import type { Dir } from "./rules";
+import type { Cond, Moves, Scene, Talk } from "./story";
 
 /*
  * The maps. Each file in `zones/` is one zone, and its file name is the zone's lasting id: saves use
@@ -34,7 +35,24 @@ export type Way = {
   front?: Spot;
 };
 /** `who` is a people sheet. */
-export type Person = { at: Spot; who: string; dir: Dir; says: string[][]; watches?: true };
+export type Person = {
+  at: Spot;
+  who: string;
+  dir: Dir;
+  /** What they say when none of `talks` holds. */
+  says: string[][];
+  /** Tried in order. The first that holds wins. */
+  talks?: Talk[];
+  /** Only here while this holds. */
+  if?: Cond;
+  moves?: Moves;
+  watches?: true;
+};
+/**
+ * Someone who is here now. `id` is their key in `people`, `from` the tile they are stepping off, and
+ * `moved` is set once they have left their first tile.
+ */
+export type Stander = { id: string; at: Spot; from?: Spot; dir: Dir; moved?: true };
 /** What an `S`, `b`, `V` or `t` says. */
 export type Sign = { at: Spot; says: string[][] };
 export type BattlePlace = "field" | "forest" | "water" | "cave" | "indoors";
@@ -48,6 +66,7 @@ export type ZoneFile = {
   joins?: Join[];
   ways?: Record<string, Way>;
   people?: Record<string, Person>;
+  scenes?: Record<string, Scene>;
   /**
    * By an id that save files use. An item can move, but never rename its id or give it to another
    * item, or a player who picked it up loses track of it.
@@ -74,6 +93,7 @@ export const build = (files: Record<ZoneId, ZoneFile>): Record<ZoneId, Zone> =>
         joins: [],
         ways: {},
         people: {},
+        scenes: {},
         items: {},
         signs: [],
         dark: [],
@@ -94,6 +114,9 @@ export const ZONES = build(
 );
 
 export const START: Place = { zone: "flyleaf", x: 6, y: 7 };
+
+/** How far the player can see, in tiles: just over half the tallest phone view. */
+export const SIGHT = 14;
 
 export const keyOf = ({ zone, x, y }: Place) => `${zone},${x},${y}`;
 
@@ -170,16 +193,21 @@ export function wayFrom(at: Place): Place | undefined {
   return { zone, x: fx, y: fy };
 }
 
-export function personAt(at: Place): Person | undefined {
-  const { people } = ZONES[at.zone];
-  for (const id in people) if (isAt(people[id].at, at)) return people[id];
+/** Who is on this tile. Someone halfway through a step is on both. */
+export function personAt(
+  world: { people: Record<ZoneId, Stander[]> },
+  at: Place,
+): (Stander & { person: Person }) | undefined {
+  // A plain loop: the searches ask this for every tile they look at.
+  for (const who of world.people[at.zone] ?? [])
+    if (isAt(who.at, at) || (who.from && isAt(who.from, at)))
+      return { ...who, person: ZONES[at.zone].people[who.id] };
   return undefined;
 }
 
+/** What a sign, shelf, screen or table says. */
 export const wordsAt = (at: Place): string[][] =>
-  (personAt(at) ?? ZONES[at.zone].signs.find((sign) => isAt(sign.at, at)))?.says ?? [
-    ["A plain table."],
-  ];
+  ZONES[at.zone].signs.find((sign) => isAt(sign.at, at))?.says ?? [["A plain table."]];
 
 export const isDark = ({ zone, x, y }: Place): boolean =>
   ZONES[zone].dark.some(([l, t, w, h]) => x >= l && x < l + w && y >= t && y < t + h);

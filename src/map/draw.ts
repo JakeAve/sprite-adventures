@@ -585,8 +585,8 @@ const MARKS: Record<string, string> = {
 /** Colours a zone by what each tile does. `size` is canvas pixels per tile. */
 export function drawKinds(x: CanvasRenderingContext2D, world: World, zone: ZoneId, size: number) {
   const seen = new Set<string>();
-  for (const { at, dir, watches } of Object.values(ZONES[zone].people))
-    if (watches)
+  for (const { id, at, dir } of world.people[zone])
+    if (ZONES[zone].people[id].watches)
       for (const p of watched(world, { zone, x: at[0], y: at[1] }, dir)) seen.add(keyOf(p));
   x.textAlign = "center";
   x.textBaseline = "middle";

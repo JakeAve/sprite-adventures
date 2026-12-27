@@ -18,6 +18,7 @@ import {
 } from "./battle";
 import { capsuleAt, type Spot } from "./capsule-view";
 import { measure, write, type Pen } from "./lettering";
+import { drawLook } from "./move-looks";
 import { drawList, drawPanel, drawText, PICK, type Box } from "./panel";
 
 /**
@@ -90,7 +91,7 @@ export function drawBattle(
   backdrop?: () => void,
   drawCapsule?: (spot: Spot) => void,
 ): void {
-  const { place, when, hero, mate, foe, ask } = state;
+  const { place, when, hero, mate, foe, ask, look } = state;
   const layout = arrange(room);
   if (backdrop) backdrop();
   else drawBackdrop(pen, place, when, room, layout);
@@ -103,7 +104,10 @@ export function drawBattle(
   else drawBack(pen, hero, x, y, (c) => partGrade(c, timeIn(place, when)), shadowOn(place, when));
 
   if (thrown) drawCapsule?.(thrown);
-  // Move effects go here (story 10): over the creatures, under the panels.
+  if (look) {
+    const [from, to] = look.by === "you" ? [layout.mate, layout.foe] : [layout.foe, layout.mate];
+    drawLook(pen, look.look, from, to, look.spent, look.calm);
+  }
 
   if (foe) drawStatus(pen, layout.foePanel, foe);
   if (mate) drawStatus(pen, layout.matePanel, mate, mate.exp);

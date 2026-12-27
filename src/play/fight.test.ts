@@ -130,7 +130,13 @@ test("a bar drains, and holds the next event until it is done", () => {
   keys();
   said();
   const full = shown.foe!.hp;
+  expect(shown.look).toBeUndefined();
   game.pressA();
+  wait(490);
+  expect(shown.look).toMatchObject({ look: { type: "normal", way: "hit" }, by: "you" });
+  expect(shown.foe!.hp).toBe(full);
+  wait(10);
+  expect(shown.look).toBeUndefined();
   wait(200);
   expect(game.top?.kind).toBe("battle");
   expect(shown.foe!.hp).toBeLessThan(full);
@@ -149,8 +155,32 @@ test("calm: a bar moves at once", () => {
   keys();
   game.tick(10);
   game.pressA();
-  game.tick(10);
+  wait(440);
+  expect(shown.look?.calm).toBe(true);
+  wait(10);
+  expect(shown.look).toBeUndefined();
   expect([game.top?.kind, shown.foe]).toEqual(["say", null]);
+});
+
+test("a move that does nothing shows no look", () => {
+  const shown = open(knows("button-bop", 30), knows("raise-bunting", 3, "boo-let"));
+  rest();
+  keys();
+  keys();
+  expect(said()).toBe("Oakub used Button Bop!");
+  game.pressA();
+  game.tick(10);
+  expect(shown.look).toBeUndefined();
+  expect(said()).toMatch(/^It has no effect on/);
+});
+
+test.each(["missed", "noEffect", "blocked", "nothing"] as const)("no look before %s", (kind) => {
+  const shown = open(knows("button-bop", 30), knows("button-bop", 30));
+  const now = { game, shown } as Fight;
+  const used = { kind: "used", side: "you", move: "button-bop", uses: 4 } as const;
+  rest();
+  expect(PLAY.used(now, used, { kind, side: "foe" })).toBeUndefined();
+  expect(PLAY.used(now, used, { kind: "health", side: "foe", hp: 1 })).toBeTypeOf("function");
 });
 
 test("a move with no uses says so and stays; with none at all the last resort is used", () => {
@@ -474,10 +504,15 @@ test("a direction held while a bar drains doesn’t move the cursor when the cho
 
 test("every message can be written and fits on two lines", () => {
   const seen = new Set<string>();
-  // Gathered, because an assertion for each of so many lines is slow.
-  const bad: string[][] = [];
-  const as = (species: SpeciesId, name?: string) =>
-    show({ ...create(species, 5, () => 0.5), name });
+  // Collected and checked once: there are too many messages for an `expect` each.
+  const wrong: string[] = [];
+  const made = new Map(
+    (Object.keys(SPECIES) as SpeciesId[]).map((id) => [id, show(create(id, 5, () => 0.5))]),
+  );
+  const as = (species: SpeciesId, name?: string) => {
+    const shown = made.get(species)!;
+    return { ...shown, name: name ?? shown.name };
+  };
   const stats: StageStat[] = [
     "attack",
     "defense",
@@ -494,7 +529,7 @@ test("every message can be written and fits on two lines", () => {
         say([lines]: string[][]) {
           seen.add(lines.join(" "));
           const fits = lines.every((line) => canWrite(line) && measure(line) < 140);
-          if (lines.length > 2 || !fits) bad.push(lines);
+          if (lines.length > 2 || !fits) wrong.push(lines.join(" / "));
         },
         jingle() {},
       },
@@ -542,7 +577,7 @@ test("every message can be written and fits on two lines", () => {
     play("oakub", { kind: "copied", side, species: "orchardrake" }, true, name);
   }
 
-  expect(bad).toEqual([]);
+  expect(wrong).toEqual([]);
 
   expect(seen).toContain(`The wild Oakub used ${LAST_STRAW.name}!`);
   expect(seen).toContain("Oakub’s special attack went up a lot.");

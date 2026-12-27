@@ -1,3 +1,4 @@
+import type { SideId } from "../battle/state";
 import { create, nameOf, statsOf, type Creature } from "../creatures/creature";
 import { MOVES } from "../creatures/moves";
 import { expAt, MAX_LEVEL } from "../creatures/rules";
@@ -8,6 +9,7 @@ import type { Dir } from "../map/rules";
 import { ZONES, type ZoneId } from "../map/zones";
 import { NAMES } from "../sheets";
 import type { Hero } from "./game";
+import type { Look } from "./move-looks";
 import { BATTLE_TUNES } from "./music";
 import type { Box, ListFrame } from "./panel";
 import { rowTaps, step, type Screen } from "./screens";
@@ -119,6 +121,8 @@ export type BattleState = {
   ask: Ask | null;
   /** One in play, after `spent` milliseconds. `calm` is for less motion. */
   capsule?: { spent: number; shakes: number; caught: boolean; calm: boolean };
+  /** The move being used now, and how long it has shown. */
+  look?: { look: Look; by: SideId; spent: number; calm: boolean };
 };
 
 export function show(creature: Creature): Mate {

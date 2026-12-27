@@ -1,8 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
-import { SIGHT } from "../map/check";
 import { newWorld, type Dir } from "../map/rules";
 import { drawOutdoors } from "../map/scene";
-import { ZONES } from "../map/zones";
+import { SIGHT, ZONES } from "../map/zones";
 import { makeBackdrop, squareRows } from "./backdrop";
 import { Game } from "./game";
 import { camera } from "./view";
