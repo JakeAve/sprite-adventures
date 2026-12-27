@@ -151,6 +151,8 @@ export const PLAY: { [K in Event["kind"]]: Play<Event & { kind: K }> } = {
       const target = other(side);
       if (caught) {
         tell(fight, `${SPECIES[shownOn(fight, target).species].name} is caught!`);
+        fight.music = null;
+        fight.game.jingle("caught");
         fight.shown[target === "you" ? "mate" : "foe"] = null;
       } else tell(fight, ...ESCAPES[shakes]);
       return true;
@@ -171,6 +173,9 @@ export const PLAY: { [K in Event["kind"]]: Play<Event & { kind: K }> } = {
     // A catch has been told already.
     if (how === "caught") return;
     tell(fight, { won: "You won!", lost: "You lost the battle.", ran: "You got away." }[how]);
+    if (how !== "won") return;
+    fight.music = null;
+    fight.game.jingle("wonWild");
   },
 };
 

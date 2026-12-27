@@ -287,6 +287,7 @@ test("every message can be written and fits on two lines", () => {
           const fits = lines.every((line) => canWrite(line) && measure(line) < 140);
           if (lines.length > 2 || !fits) bad.push(lines);
         },
+        jingle() {},
       },
       state: { canRun },
       shown: { mate: as(species), foe: as(species) },

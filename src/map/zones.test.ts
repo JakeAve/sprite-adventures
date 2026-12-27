@@ -93,10 +93,9 @@ const pair = (west: string, east = EAST) => ({
 
 test("a sound pair of zones has no problems", () => {
   expect(check(pair(WEST))).toEqual([]);
-  // With a way round the ledge.
-  expect(check(pair("TTTTTT\nT.v...\nT.....\nT.....\nTTTTTT", `${EAST}\nTTTTTT\nTTTTTT`))).toEqual(
-    [],
-  );
+  // With a way round the ledge, which has no finished tile yet.
+  const { west, east } = pair("TTTTTT\nT.v...\nT.....\nT.....\nTTTTTT", `${EAST}\nTTTTTT\nTTTTTT`);
+  expect(check({ west: { ...west, standIn: true }, east })).toEqual([]);
 });
 
 const door = (to: string): Partial<ZoneFile> => ({
@@ -105,6 +104,10 @@ const door = (to: string): Partial<ZoneFile> => ({
 const BROKEN: Record<string, [files: Record<string, ZoneFile>, problem: string]> = {
   "a ragged grid": [{ a: outside("TTTT\nT.T\nTTTT") }, "a,0,1 starts a row of 3 tiles, not 4."],
   "an unknown letter": [{ a: outside("TTT\nT?T\nTTT") }, 'a,1,1 has an unknown letter, "?".'],
+  "a finished zone with a tile that has no picture": [
+    { a: outside("TTT\nTtT\nTTT") },
+    'a cannot be drawn: No tile for "t" at column 1, row 1.',
+  ],
   "a one-way join": [
     { west: outside(WEST, toEast), east: outside(EAST) },
     "west joins east (right, by 0), but east does not join back (left, by 0).",

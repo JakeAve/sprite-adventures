@@ -12,6 +12,7 @@ export type Fight = {
   /** After the last turn. `shown` catches up as its events play. */
   state: State;
   shown: BattleState;
+  music?: Driver["music"];
   /** Plays a turn. */
   act: (choice: Choice) => void;
 };
@@ -75,6 +76,9 @@ export function fight(
 
   return {
     state: shown,
+    get music() {
+      return now.music;
+    },
     pick: (at) => {
       if (shown.ask?.kind === "choices") PICKS[CHOICES[at]](now);
       else if (shown.ask?.moves[at].uses) now.act({ kind: "move", at });

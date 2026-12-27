@@ -167,7 +167,9 @@ test("the background suits the place", () => {
   expect(backdropAt("valley", false)).toBe("field");
   expect(backdropAt("valley", true)).toBe("water");
   expect(backdropAt("cave", false)).toBe("cave");
+  expect(backdropAt("cave", true)).toBe("water");
   expect(backdropAt("room", false)).toBe("indoors");
+  expect(backdropAt("fold1", false)).toBe("field");
 });
 
 test("a creature as its panel shows it", () => {

@@ -4,15 +4,22 @@
   import { newWorld } from "./rules";
   import { drawOutdoors, loadTiles, type Tiles } from "./scene";
   import { SPOTS } from "./staging";
-  import { TOWN } from "./town";
   import Wild from "./Wild.svelte";
   import { ZONES, type ZoneId } from "./zones";
 
   const SCALE = 2;
-  const PLACES = [...new Set(SPOTS.map(([, zone]) => zone))].map((zone) => {
-    const { name, rows } = ZONES[zone];
-    return { zone, name, width: rows[0].length, height: rows.length };
-  });
+  // Finished zones first.
+  const PLACES = Object.values(ZONES)
+    .sort((a, b) => Number(!!a.standIn) - Number(!!b.standIn))
+    .map(({ id: zone, name, rows }) => ({
+      zone,
+      name,
+      width: rows[0].length,
+      height: rows.length,
+      spots: SPOTS.flatMap(([spot, where, x, y], i) =>
+        where === zone ? [{ spot, x, y, number: i + 1 }] : [],
+      ),
+    }));
   const TIMES: [When, string][] = [
     ["morning", "Morning"],
     ["day", "Day"],
@@ -26,21 +33,25 @@
   let cast = $state.raw<Cast>(new Map());
   void loadPeople().then((people) => (cast = people));
 
-  const town = { width: TOWN[0].length, height: TOWN.length };
-  const tiles = loadTiles();
-  const drawTown = (sheets: Tiles) => (canvas: HTMLCanvasElement) => {
-    const x = canvas.getContext("2d")!;
-    x.reset();
-    x.imageSmoothingEnabled = false;
-    x.scale(SCALE, SCALE);
-    drawOutdoors(x, sheets, TOWN, when);
-  };
+  let tiles = $state.raw<Tiles>();
+  let failed = $state(false);
+  loadTiles().then(
+    (sheets) => (tiles = sheets),
+    () => (failed = true),
+  );
 
   const draw = (zone: ZoneId) => (canvas: HTMLCanvasElement) => {
     const x = canvas.getContext("2d")!;
+    x.reset();
+    const { rows, standIn } = ZONES[zone];
     if (kinds) {
-      x.clearRect(0, 0, canvas.width, canvas.height);
       drawKinds(x, world, zone, TILE * SCALE);
+    } else if (!standIn) {
+      if (!tiles) return;
+      x.imageSmoothingEnabled = false;
+      x.scale(SCALE, SCALE);
+      drawOutdoors(x, tiles, rows, when);
+      drawPeople(x, zone, when, cast);
     } else {
       // putImageData cannot scale, so draw it onto itself.
       x.putImageData(drawZone(world, zone, when), 0, 0);
@@ -54,11 +65,11 @@
 </script>
 
 <div class="page">
-  <h1>Staging map</h1>
+  <h1>The whole map</h1>
   <p>
-    A sample home town, forest, shore and cave in the finished tiles, then every obstacle in one
-    small place, for building the controls. The obstacles there are stand-ins.
-    <a href="#play">Play it</a>
+    Every place in the game, finished ones first. The rest use stand-in tiles until their own are
+    ready. After them come a sample forest, shore and cave.
+    <a href="#play">Play the game</a>
   </p>
 
   <form>
@@ -82,57 +93,46 @@
     </ul>
   {/if}
 
-  {#if !kinds}
-    <section>
-      <h2>Home town</h2>
-      {#await tiles then sheets}
-        <div class="map" style:width="{(town.width * TILE * SCALE) / 16}rem">
-          <canvas
-            width={town.width * TILE * SCALE}
-            height={town.height * TILE * SCALE}
-            aria-label="Home town, {town.width} by {town.height} tiles"
-            {@attach drawTown(sheets)}
-          ></canvas>
-        </div>
-      {:catch}
-        <p>The home town didn't load. Reload the page to try again.</p>
-      {/await}
-    </section>
-    <Wild {when} />
+  {#if failed}
+    <p>The finished tiles didn’t load. Reload the page to try again.</p>
   {/if}
 
-  {#each PLACES as { zone, name, width, height } (zone)}
+  {#each PLACES as { zone, name, width, height, spots } (zone)}
     <section>
       <h2>{name}</h2>
-      <div class="map" style:width="{(width * TILE * SCALE) / 16}rem">
-        <canvas
-          width={width * TILE * SCALE}
-          height={height * TILE * SCALE}
-          aria-label="{name}, {width} by {height} tiles"
-          {@attach draw(zone)}
-        ></canvas>
-        {#if numbers}
-          {#each SPOTS as [spot, where, x, y], i (spot)}
-            {#if where === zone}
+      <div class="scroll">
+        <div class="map" style:width="{(width * TILE * SCALE) / 16}rem">
+          <canvas
+            width={width * TILE * SCALE}
+            height={height * TILE * SCALE}
+            aria-label="{name}, {width} by {height} tiles"
+            {@attach draw(zone)}
+          ></canvas>
+          {#if numbers}
+            {#each spots as { spot, x, y, number } (number)}
               <span
                 class="spot"
                 title={spot}
                 style:left="{((x + 1) / width) * 100}%"
                 style:top="{(y / height) * 100}%"
               >
-                {i + 1}
+                {number}
               </span>
-            {/if}
-          {/each}
-        {/if}
+            {/each}
+          {/if}
+        </div>
       </div>
-      <ol>
-        {#each SPOTS as [spot, where], i (spot)}
-          {#if where === zone}<li value={i + 1}>{spot}</li>{/if}
-        {/each}
-      </ol>
+      {#if spots.length}
+        <ol>
+          {#each spots as { spot, number } (number)}<li value={number}>{spot}</li>{/each}
+        </ol>
+      {/if}
     </section>
   {/each}
+
+  {#if !kinds}
+    <Wild {when} />
+  {/if}
 </div>
 
 <style>
@@ -171,9 +171,11 @@
   section {
     margin-top: var(--space-6);
   }
+  .scroll {
+    overflow-x: auto;
+  }
   .map {
     position: relative;
-    max-width: 100%;
   }
   canvas {
     display: block;

@@ -2,7 +2,7 @@ import type { ZoneFile } from "../zones";
 
 /** The staging map: every obstacle in one small place, for building the controls. */
 export default {
-  name: "Outside",
+  name: "Staging map",
   kind: "outside",
   standIn: true,
   grid: `
