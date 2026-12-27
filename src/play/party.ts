@@ -2,7 +2,7 @@ import { create, healed, movesAt, statsOf, type Creature } from "../creatures/cr
 import { MOVES, type MoveId } from "../creatures/moves";
 import { expAt, HIDDEN_MAX, MAX_LEVEL, train, TRAINING_MAX } from "../creatures/rules";
 import { SPECIES, type SpeciesId } from "../creatures/species";
-import { STATS, type Stats } from "../creatures/types";
+import { STATS, STATUSES, type Stats, type Status } from "../creatures/types";
 import { BadSave } from "./save";
 
 type Raw = Record<string, unknown>;
@@ -47,6 +47,15 @@ function readMoves(raw: unknown, { species, level }: Creature): Creature["moves"
   return Array.from(moves, ([id, uses]) => ({ id, uses })).slice(0, 4);
 }
 
+function readStatus(raw: unknown, { hp }: Creature): Creature["status"] {
+  onlyKnows(raw, { kind: 0, turns: 0 }, "field of a status");
+  if (!isObject(raw) || typeof raw.kind !== "string") return null;
+  const kind = raw.kind as Status;
+  if (!STATUSES.includes(kind)) throw new BadSave(`no status called ${kind}`, true);
+  if (hp === 0) return null;
+  return kind === "sleep" ? { kind, turns: whole(raw.turns, 0, 3, 0) } : { kind };
+}
+
 /**
  * What each field becomes, given what the file has. In this order: each can use the ones above it
  * in `made`.
@@ -79,6 +88,7 @@ const FIELDS: {
     const full = statsOf(made).hp;
     return whole(value, 0, full, full);
   },
+  status: readStatus,
 };
 
 /** Only as deep as `made`, so nothing in a file can be too deep for it. */
@@ -101,7 +111,8 @@ function readCreature(raw: unknown, repairs: string[]): Creature {
   const made = create(species as SpeciesId, 1, () => 0);
   for (const key of Object.keys(FIELDS) as (keyof Creature)[]) {
     Object.assign(made, { [key]: FIELDS[key](raw[key], made, raw) });
-    if (!same(made[key], raw[key])) repairs.push(`${key} of ${species}`);
+    // Saves from before statuses have none, which is healthy and not damage.
+    if (!same(made[key], raw[key] ?? null)) repairs.push(`${key} of ${species}`);
   }
   return made;
 }

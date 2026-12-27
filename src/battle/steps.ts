@@ -1,4 +1,16 @@
 import type { BattleMove } from "../creatures/types";
+import {
+  ache,
+  asleep,
+  countDown,
+  dazed,
+  flinching,
+  frozen,
+  numb,
+  resting,
+  slowed,
+  weakened,
+} from "./conditions";
 import type { Battle, SideId } from "./state";
 
 /**
@@ -20,9 +32,9 @@ export const STEPS: {
    */
   endOfTurn: ((battle: Battle, side: SideId) => void)[];
 } = {
-  beforeMove: [],
-  speed: [],
-  damage: [],
+  beforeMove: [resting, asleep, frozen, flinching, dazed, numb],
+  speed: [slowed],
+  damage: [weakened],
   afterFaint: [],
-  endOfTurn: [],
+  endOfTurn: [ache, countDown],
 };

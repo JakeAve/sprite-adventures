@@ -90,6 +90,28 @@ test("a check holds below the chance to the power 3/16", () => {
   expect(thrown(foe, [edge + 0.001]).events).toMatchObject([{ shakes: 0 }]);
 });
 
+test("a sleeping creature is easier to catch, and stays asleep", () => {
+  const foe = make("zapquill", 25);
+  // Between the edges for awake, (45 / 255) ** (3 / 16), and asleep, (112 / 255) ** (3 / 16).
+  const draws = [0.8, 0.8, 0.8, 0.8];
+  expect(thrown(foe, draws.slice(0, 1)).over).toBeNull();
+  foe.status = { kind: "sleep", turns: 2 };
+  expect(thrown(foe, draws).over).toBe("caught");
+});
+
+test("a creature that looks like another is caught as itself", () => {
+  const start = battle(make("leviafold", 50));
+  start.sides.foe.marks.copy = make("nibbin", 3);
+  const { state, events } = record(
+    start,
+    () => 0.5,
+    (now) => throwCapsule(now, "you", { kind: "capsule", capsule: "capsule" }),
+  );
+  // Nibbin's chance would hold every check here.
+  expect(events).toMatchObject([{ shakes: 0 }]);
+  expect(activeOf(state, "foe").species).toBe("leviafold");
+});
+
 test("a sure catch draws nothing", () => {
   const { over, events } = thrown(make("nibbin", 3, 1), [], "grand-capsule");
   expect(events).toEqual([{ kind: "capsule", side: "you", shakes: 3, caught: true }]);

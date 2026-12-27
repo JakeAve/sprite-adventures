@@ -45,8 +45,9 @@ export function throwCapsule(
 
   const target = activeOf(state, other(side));
   const { hp: max } = statsOf(target);
-  // Story 19: pass the target's status.
-  const odds = catchOdds(catchRate(target.species), target.hp, max, CAPSULES[capsule].times, null);
+  const status = target.status?.kind ?? null;
+  const { times } = CAPSULES[capsule];
+  const odds = catchOdds(catchRate(target.species), target.hp, max, times, status);
   let held = odds === 1 ? CHECKS : 0;
   while (held < CHECKS && random() < odds ** (1 / CHECKS)) held++;
 
