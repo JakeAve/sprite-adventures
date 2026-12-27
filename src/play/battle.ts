@@ -134,6 +134,8 @@ export type Driver = {
   pick: (at: number) => void;
   /** Out of the moves. */
   back: () => void;
+  /** Time in milliseconds, but none while a message or a fade is over the battle. */
+  tick?: (ms: number) => void;
   /** One of `BATTLE_TUNES`, by default `wild`. Can change mid-battle; `null` is silence after a win. */
   music?: TuneName | null;
 };
@@ -164,6 +166,7 @@ export function battle(driver: Driver, room: () => Room, clock: () => number): S
   return {
     kind: "battle",
     state: () => driver.state,
+    tick: (ms) => driver.tick?.(ms),
     get music() {
       return driver.music === undefined ? BATTLE_TUNES.wild : driver.music;
     },
@@ -193,11 +196,12 @@ export function battle(driver: Driver, room: () => Room, clock: () => number): S
     spoken: () => {
       const { mate, foe } = driver.state;
       const now = ask();
+      if (!now) return null;
       const said: string[] = [];
       if (mate) said.push(`Your ${health(mate)}`);
       if (foe) said.push(`Opposing ${health(foe)}`);
-      if (now?.kind === "choices") said.push(`${CHOICES[now.at]}.`);
-      else if (now) {
+      if (now.kind === "choices") said.push(`${CHOICES[now.at]}.`);
+      else {
         const { id, uses } = now.moves[now.at];
         const { name, type, uses: most } = MOVES[id];
         said.push(`${name}, ${type}, ${uses} of ${most} uses.`);
@@ -217,26 +221,25 @@ const isOne = <T extends string>(all: readonly T[], name: string): name is T =>
   (all as readonly string[]).includes(name);
 const hasSheet = (name: string): name is SpeciesId => NAMES.creatures.includes(name);
 
-/** A battle to look at, from `<yours>.<foe>.<place>.<time>`. Only the first part is needed. */
-export function sample(
-  name: string,
-  now: { hero: Hero; place: Backdrop; when: When },
-): BattleState | null {
-  const [yours, foe = nextStarter(yours), place = now.place, when = now.when] = name.split(".");
-  const isHero = yours === "boy" || yours === "girl";
-  if (!(isHero || hasSheet(yours)) || !hasSheet(foe)) return null;
+export type Sample = {
+  you: Creature;
+  foe: Creature;
+  look: Pick<BattleState, "place" | "when" | "hero">;
+};
+
+/** A battle to try, from `<yours>.<foe>.<place>.<time>`. Only the first part is needed. */
+export function sample(name: string, now: Sample["look"]): Sample | null {
+  const [first, ...rest] = name.split(".");
+  const isHero = first === "boy" || first === "girl";
+  const yours = isHero ? "oakub" : first;
+  const [foe = nextStarter(yours), place = now.place, when = now.when] = rest;
+  if (!hasSheet(yours) || !hasSheet(foe)) return null;
   if (!isOne(BACKDROPS, place) || !isOne(TIMES, when)) return null;
-  const at = (species: SpeciesId, part: number) => {
-    const shown = show(create(species, 5, () => 0.5));
-    return { ...shown, hp: Math.round(shown.max * part) };
-  };
+  const at5 = (species: SpeciesId) => create(species, 5, () => 0.5);
   return {
-    place,
-    when,
-    hero: isHero ? yours : now.hero,
-    mate: isHero ? null : at(yours, 0.8),
-    foe: at(foe, 0.45),
-    ask: { kind: "choices", at: 0 },
+    you: at5(yours),
+    foe: at5(foe),
+    look: { place, when, hero: isHero ? first : now.hero },
   };
 }
 

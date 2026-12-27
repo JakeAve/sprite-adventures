@@ -24,7 +24,13 @@ export type Screen = {
   readonly music?: TuneName | null;
 } & (
   | { kind: "say"; lines: () => string[]; full: () => boolean }
-  | { kind: "battle"; state: () => BattleState; spoken: () => string }
+  | {
+      kind: "battle";
+      state: () => BattleState;
+      tick: (ms: number) => void;
+      /** null while a turn plays: keep what was said last. */
+      spoken: () => string | null;
+    }
   | ({ kind: "title"; age: () => number; open: () => boolean } & Listed)
   | ({ kind: "list" | "menu" } & Listed)
   | ({ kind: "options"; sliders: Slider[] } & Listed)
