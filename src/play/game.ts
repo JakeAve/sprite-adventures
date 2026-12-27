@@ -287,7 +287,7 @@ export class Game {
         later("Map", "Where you are."),
         later("Player", "Badges, money and time."),
         { label: "Save", help: "Save or open a file.", go: this.openSaves },
-        { label: "Options", help: "Screen and buttons.", go: () => this.openOptions() },
+        { label: "Options", help: "Screen, buttons and sound.", go: () => this.openOptions() },
         { label: "Testing", help: "Tools for this map.", go: this.openTests },
       ],
       this.menuAt,

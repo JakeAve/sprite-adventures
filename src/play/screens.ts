@@ -6,6 +6,7 @@ import { INTRO } from "./title";
 
 export type Row = { label: string; help: string; go: () => void; value?: () => string };
 type Listed = { frame: ListFrame; rows: Row[]; at: () => number };
+type Slider = { row: number; least: number; value: () => number };
 /** Something on top of the map that takes the input. The game keeps a stack of them. */
 export type Screen = {
   /** What the A and B buttons do now. */
@@ -22,7 +23,8 @@ export type Screen = {
   | { kind: "say"; lines: () => string[]; full: () => boolean }
   | { kind: "battle"; state: () => BattleState; spoken: () => string }
   | ({ kind: "title"; age: () => number; open: () => boolean } & Listed)
-  | ({ kind: "list" | "menu" | "options" } & Listed)
+  | ({ kind: "list" | "menu" } & Listed)
+  | ({ kind: "options"; sliders: Slider[] } & Listed)
 );
 
 const LETTERS_A_SECOND = 45;
@@ -32,12 +34,17 @@ const HELP: Box = [2, 118, 156, 24];
 const MENU: ListFrame = { panel: [92, 1, 66, 110], area: [98, 5, 56, 104], rowH: ROW, help: HELP };
 const OPTIONS: ListFrame = {
   panel: [2, 1, 156, 110],
-  area: [8, 10, 144, 48],
+  area: [8, 6, 144, 96],
   rowH: 24,
   help: HELP,
 };
-/** The slider's track, inside the second row. */
-export const SLIDER: Box = [82, 42, 64, 7];
+/** A slider's track, inside its row. */
+export const sliderBox = (row: number): Box => [
+  82,
+  OPTIONS.area[1] + row * OPTIONS.rowH + 8,
+  64,
+  7,
+];
 
 /** The save panel. It has the whole frame, so it hides the menu it was opened from. */
 export const saveFrame = (count: number): ListFrame => ({
@@ -211,10 +218,18 @@ export const list = (
 export const menu = (rows: Row[], start: number, close: (at: number) => void): Screen =>
   listOf("menu", MENU, rows, close, start);
 
-/** The settings. Left and right move the slider; a held direction repeats, so they never flip the switch. */
+/** The settings. Left and right move a slider; a held direction repeats, so they never flip the switch. */
 export function options(settings: Settings, close: () => void): Screen {
   let at = 0;
+  /** The row whose slider a finger has hold of. */
+  let held: number | undefined;
   const flip = () => (settings.full = !settings.full);
+  /** The rows under the switch. */
+  const levels = [
+    { key: "buttons", label: "Buttons", help: "How clearly they show.", least: FAINTEST },
+    { key: "music", label: "Music", help: "How loud the music is.", least: 0 },
+    { key: "sound", label: "Sounds", help: "How loud the effects are.", least: 0 },
+  ] as const;
   const rows: Row[] = [
     {
       label: "Full screen",
@@ -222,13 +237,22 @@ export function options(settings: Settings, close: () => void): Screen {
       go: flip,
       value: () => (settings.full ? "On" : "Off"),
     },
-    {
-      label: "Buttons",
-      help: "How clearly they show.",
+    ...levels.map(({ key, label, help }) => ({
+      label,
+      help,
       go: () => {},
-      value: () => `${settings.buttons}%`,
-    },
+      value: () => `${settings[key]}%`,
+    })),
   ];
+  const sliders = levels.map(({ key, least }, i) => ({
+    row: i + 1,
+    least,
+    value: () => settings[key],
+  }));
+  const set = (row: number, percent: number) => {
+    const { key, least } = levels[row - 1];
+    settings[key] = stepped(percent, least);
+  };
   return {
     kind: "options",
     get a() {
@@ -237,13 +261,13 @@ export function options(settings: Settings, close: () => void): Screen {
     b: "Back",
     frame: OPTIONS,
     rows,
+    sliders,
     at: () => at,
     ok: () => rows[at].go(),
     back: close,
     move: (dir) => {
-      if (dir === "up" || dir === "down") at = 1 - at;
-      else if (at)
-        settings.buttons = stepped(settings.buttons + (dir === "left" ? -5 : 5), FAINTEST);
+      if (dir === "up" || dir === "down") at = step(at, dir, rows.length);
+      else if (at) set(at, sliders[at - 1].value() + (dir === "left" ? -5 : 5));
     },
     taps: () =>
       rowTaps(OPTIONS, 1, 0, () => {
@@ -251,12 +275,18 @@ export function options(settings: Settings, close: () => void): Screen {
         flip();
       }),
     drag: (x, y, start) => {
-      const [, top, , height] = rowBox(OPTIONS, rows.length, at, 1)!;
-      const [left, , width] = SLIDER;
-      if (start && (x < left - 8 || x > left + width + 8 || y < top || y >= top + height))
-        return false;
-      at = 1;
-      settings.buttons = stepped(FAINTEST + ((x - left) / width) * (100 - FAINTEST), FAINTEST);
+      if (start) {
+        const [left, , width] = sliderBox(0);
+        held = sliders.find(({ row }) => {
+          const [, top, , height] = rowBox(OPTIONS, rows.length, at, row)!;
+          return x >= left - 8 && x <= left + width + 8 && y >= top && y < top + height;
+        })?.row;
+      }
+      if (!held) return false;
+      at = held;
+      const [left, , width] = sliderBox(held);
+      const { least } = sliders[held - 1];
+      set(held, least + ((x - left) / width) * (100 - least));
       return true;
     },
   };

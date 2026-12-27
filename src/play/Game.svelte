@@ -255,9 +255,12 @@
     const { full } = now;
     if ((Object.keys(now) as (keyof Settings)[]).every((key) => now[key] === options[key])) return;
     const switched = full !== options.full;
+    const louder = now.sound !== options.sound;
     options = { ...now };
     saveSettings(options);
     setVolumes(options);
+    // So the new level can be judged.
+    if (louder) playSound("cursor");
     if (!switched) return;
     waiting = full;
     if (full) hideBars();

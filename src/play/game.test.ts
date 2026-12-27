@@ -7,7 +7,7 @@ import { BAD_LINKS, Game } from "./game";
 import source from "./game.ts?raw";
 import { canWrite, LINE_HEIGHT, measure, wrap } from "./lettering";
 import { read, toSave } from "./save";
-import { SAVE_TEXT, SLIDER } from "./screens";
+import { SAVE_TEXT, sliderBox } from "./screens";
 import { camera } from "./view";
 
 let game: Game;
@@ -191,11 +191,11 @@ test("every choice, value and help line can be written and fits", () => {
     if (!top || top.kind === "say" || top.kind === "battle") throw new Error("no rows");
     seen.push(top.kind);
     const [, , w] = top.frame.area;
-    const right = top.kind === "options" ? SLIDER[0] - top.frame.area[0] : w;
+    const right = top.kind === "options" ? sliderBox(0)[0] - top.frame.area[0] : w;
     for (const { label, help, value } of top.rows) {
       expect(canWrite(label + help + (value?.() ?? "")), label).toBe(true);
       expect(9 + measure(label), label).toBeLessThanOrEqual(right);
-      if (value) expect(measure(value()), label).toBeLessThanOrEqual(SLIDER[2]);
+      if (value) expect(measure(value()), label).toBeLessThanOrEqual(sliderBox(0)[2]);
       const box = top.frame.help;
       if (!box) continue;
       const lines = wrap(help, box[2] - 20).length;
