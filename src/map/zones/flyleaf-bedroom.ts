@@ -7,14 +7,14 @@ export default {
   grid: `
 ##P##o##P#
 ##########
-#ebbVl...#
-#e......d#
+#lbbV...e#
+#d......e#
 #..xxxx..#
-#..xxxx.t#
-#t.......#
+#t.xxxx..#
+#......t.#
 ##########`,
   ways: {
-    stairs: { at: [8, 3], to: "flyleaf-home/stairs", front: [7, 3] },
+    stairs: { at: [1, 3], to: "flyleaf-home/stairs", front: [2, 3] },
   },
   signs: [
     { at: [2, 2], says: [["A stack of creature cards.", "Your best one is a bit bent."]] },
@@ -23,7 +23,7 @@ export default {
       at: [4, 2],
       says: [["Your game is paused right", "before the last boss."], ["It has been for a month."]],
     },
-    { at: [8, 5], says: [["A model glider. One wing is", "on backwards."]] },
-    { at: [1, 6], says: [["A crayon drawing of you and", "a HUGE creature."]] },
+    { at: [1, 5], says: [["A model glider. One wing is", "on backwards."]] },
+    { at: [7, 6], says: [["A crayon drawing of you and", "a HUGE creature."]] },
   ],
 } satisfies ZoneFile;

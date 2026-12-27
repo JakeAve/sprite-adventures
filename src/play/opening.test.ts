@@ -119,8 +119,9 @@ test.each(WAYS)("by $way, calm: $calm: who you are, then home", ({ calm, pick, d
     expect(repairs).toEqual([]);
     expect(toSave(state)).toEqual(saved);
     // Down the stairs, where mom speaks up, once.
-    game.hold("right");
-    wait(2500);
+    // Held all the way, which must not carry them back up.
+    game.hold("left");
+    wait(6000);
     game.hold(null);
     expect(listen(next)).toEqual(momSays("Ash-Lee"));
     expect([game.free, game.at.zone]).toEqual([true, "flyleaf-home"]);

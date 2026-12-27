@@ -131,7 +131,7 @@ export const ZONES = build(
 
 export const START: Place = { zone: "flyleaf", x: 6, y: 7 };
 /** Where a new game starts, beside the bed. `START` is for saves with nowhere better. */
-export const HOME: Place = { zone: "flyleaf-bedroom", x: 2, y: 3 };
+export const HOME: Place = { zone: "flyleaf-bedroom", x: 7, y: 3 };
 
 /** How far the player can see, in tiles: just over half the tallest phone view. */
 export const SIGHT = 14;
