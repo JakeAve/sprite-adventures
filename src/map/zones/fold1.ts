@@ -3,9 +3,8 @@ import type { ZoneFile } from "../zones";
 /**
  * The shore path between Jotterby and Flyleaf.
  *
- * Closed for now: the trees at the west end, rows 8 and 9, open to Jotterby, and the stream at the
- * top, columns 44 to 47, comes from Lake Watermark. To open one, edit both files. The west sign says
- * the path is closed, so change that too.
+ * Closed for now: the stream at the top, columns 44 to 47, comes from Lake Watermark. To open it,
+ * edit both files.
  *
  * The ledges in columns 17, 34 and 50 hop east, towards home. Each has a way round for walking back.
  */
@@ -21,8 +20,8 @@ TT...wwwwwww..TT.>....wwwwww..wwwwwwww.....~~~~~~.>wwwwww..T..TT
 TT...wwwwwww..TT.>............wwwwwwww.....~~~~~~.>wwwwww.....TT
 TT...wwwwwww..TT.>............wwwwwwww............>.......f...TT
 TT..S............>.pppppppppppwwwwwwww...T.................S..TT
-TTppppppppppf......ppppppppppp......................pppppppppppp
-TTppppppppppp......pp.......pppppppppp....f..ppppppppppppppppppp
+ppppppppppppf......ppppppppppp......................pppppppppppp
+ppppppppppppp......pp.......pppppppppp....f..ppppppppppppppppppp
 TT.........pppppppppp..f....pppppppppp.......ppppppppp..........
 TT....f....pppppppppp...............ppppppppppp.......f.......TT
 TT..T........wwwwwwww...TTT.......>.ppppppppppp..f..........T.TT
@@ -33,13 +32,19 @@ TT................................>...........................TT
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~`,
-  joins: [{ side: "right", to: "flyleaf", by: -6 }],
+  joins: [
+    { side: "left", to: "jotterby", by: -4 },
+    { side: "right", to: "flyleaf", by: -6 },
+  ],
   people: {
     angler: {
       at: [42, 4],
       who: "angler",
       dir: "right",
-      says: [["This water comes down", "from Lake Watermark."], ["Nothing’s biting today."]],
+      says: [
+        ["This water comes down", "from Lake Watermark."],
+        ["Everything bites today. I", "only came for the quiet."],
+      ],
     },
     pip: {
       at: [56, 11],
@@ -73,13 +78,7 @@ TT................................>...........................TT
     },
   },
   signs: [
-    {
-      at: [4, 7],
-      says: [
-        ["Fold 1", "West: Jotterby"],
-        ["The path west is closed", "for now."],
-      ],
-    },
+    { at: [4, 7], says: [["Fold 1", "West: Jotterby"]] },
     { at: [59, 7], says: [["Fold 1", "East: Flyleaf"]] },
   ],
   wild: {

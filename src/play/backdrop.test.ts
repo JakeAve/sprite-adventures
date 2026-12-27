@@ -123,8 +123,10 @@ test("an emblem is over the same door from both sides of the edge", async () => 
   });
   const draw = await screen(game, [800, 360]);
   for (let i = 0; i < 160; i++) draw();
-  // Flyleaf's corner is at 64,-6, and its healing house has its door at 22,11.
-  expect(new Set(doors)).toEqual(new Set(["healing 86,5"]));
+  // Flyleaf's corner is at 64,-6, and its healing house has its door at 22,11. Jotterby's is at -28,-4,
+  // with doors at 21,10 and 14,7.
+  const all = new Set(["healing 86,5", "healing -7,6", "shop -14,3"]);
+  expect(new Set(doors)).toEqual(all);
 
   game.hold("right");
   for (let t = 0; t < 1500; t += 16) game.tick(16);
@@ -132,7 +134,7 @@ test("an emblem is over the same door from both sides of the edge", async () => 
   doors.length = 0;
   game.when = "night";
   for (let i = 0; i < 160; i++) draw();
-  expect(new Set(doors)).toEqual(new Set(["healing 86,5"]));
+  expect(new Set(doors)).toEqual(all);
 });
 
 test("a room is painted once, however the time and the world change", async () => {
