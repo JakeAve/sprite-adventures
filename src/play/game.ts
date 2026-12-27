@@ -55,7 +55,7 @@ import type { Scene as MusicScene } from "./music";
 import { wrap } from "./lettering";
 import { naming } from "./naming";
 import { addCaught, starter } from "./party";
-import { MONEY, type State } from "./save";
+import { amount, MONEY, type State } from "./save";
 import { menu, options, say, title, type Screen } from "./screens";
 import { newSettings } from "./settings";
 import type { Sound } from "./sounds";
@@ -520,9 +520,7 @@ export class Game {
       const prize = prizeOf(person);
       this.money = Math.min(MONEY.most, this.money + prize);
       this.world.flags.add(trainer.id);
-      this.say([[`You got ¤${prize.toLocaleString("en")} for winning.`]], () =>
-        this.evolve(places),
-      );
+      this.say([[`You got ${amount(prize)} for winning.`]], () => this.evolve(places));
     };
     this.startBattle(foes, won, { name: titleOf(person), skill: trainer.skill });
   }
@@ -580,7 +578,7 @@ export class Game {
     this.arrive(this.safe, "edge");
     this.biking = this.lamp = false;
     this.dir = "down";
-    const cost = lost ? [[`You lost ¤${lost.toLocaleString("en")}.`]] : [];
+    const cost = lost ? [[`You lost ${amount(lost)}.`]] : [];
     this.say([["You hurry back to safety."], ...cost]);
   }
 

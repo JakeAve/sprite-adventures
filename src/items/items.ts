@@ -77,6 +77,9 @@ export const GOODS: Record<ItemId, Item> = {
   },
 };
 
+/** What a shop can sell. */
+export const priced = () => (Object.keys(GOODS) as ItemId[]).filter((id) => GOODS[id].price > 0);
+
 export const isItem = (id: string): id is ItemId => Object.hasOwn(GOODS, id);
 
 /** A save from a newer version can hold items this one doesn't know. */

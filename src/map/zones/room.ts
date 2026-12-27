@@ -1,3 +1,4 @@
+import { priced } from "../../items/items";
 import type { ZoneFile } from "../zones";
 
 /** Shorter than the 10 by 9 screen on purpose. */
@@ -24,7 +25,16 @@ export default {
       at: [7, 1],
       who: "shopkeeper",
       dir: "down",
-      says: [["Good, you can hear me", "across the counter."]],
+      says: [],
+      talks: [
+        {
+          do: [
+            { do: "say", says: [["Good, you can hear me", "across the counter."]] },
+            { do: "shop", sells: priced() },
+            { do: "say", says: [["Come again!"]] },
+          ],
+        },
+      ],
     },
     visitor: {
       at: [3, 5],
