@@ -1,3 +1,4 @@
+import { create } from "../creatures/creature";
 import type { When } from "../map/draw";
 import {
   act,
@@ -20,6 +21,7 @@ import {
 } from "../map/rules";
 import { SPOTS } from "../map/staging";
 import { around, isDark, START, wordsAt, ZONES, type Place } from "../map/zones";
+import { battle, CHOICES, FRAME, type BattleState, type Driver, type Room } from "./battle";
 import type { State } from "./save";
 import { menu, options, say, title, type Screen } from "./screens";
 import { newSettings } from "./settings";
@@ -52,10 +54,11 @@ const BUMP_EVERY = 400;
 const REPEAT_AFTER = 350;
 const REPEAT = 120;
 
-/** What the game says when a link names a save it can't open. */
+/** What the game says when a link names something it can't open. */
 export const BAD_LINKS = {
   missing: [["There’s no save with", "that name."]],
   broken: [["That save can’t be", "opened."]],
+  battle: [["There’s no battle with", "that name."]],
 };
 
 /** Something that plays out on a tile after the world has already changed. */
@@ -99,7 +102,11 @@ export class Game {
   /** A dip to black. The map changes, or `done` runs, while it is darkest. */
   fade: { spent: number; to: Place | null; done?: () => void } | null = null;
   screens: Screen[] = [];
+  /** The canvas around the frame, for screens that use all of it. */
+  room: Room = FRAME;
   clock = 0;
+  /** Taps on a battle count from here on. */
+  private tapsFrom = 0;
   effects: Effect[] = [];
   foot = 0;
   /** Goes up when the map looks different, so the drawing knows to repaint. */
@@ -167,9 +174,13 @@ export class Game {
   }
   /** Move the cursor, if a menu is open. */
   private steer(dir: Dir) {
-    if (!this.top?.move) return;
-    if (dir === "up" || dir === "down") this.sound("cursor");
-    this.top.move(dir);
+    const { top } = this;
+    if (!top?.move) return;
+    const spot = () => (top.kind === "battle" ? top.state().ask?.at : null);
+    const was = spot();
+    top.move(dir);
+    if (top.kind === "battle" ? spot() !== was : dir === "up" || dir === "down")
+      this.sound("cursor");
   }
   pressA() {
     if (this.top) {
@@ -205,6 +216,7 @@ export class Game {
   }
   /** True if there was something there to tap. */
   tap(x: number, y: number) {
+    if (this.top?.kind === "battle" && this.clock < this.tapsFrom) return true;
     const hit = this.top
       ?.taps()
       .find(([[l, t, w, h]]) => x >= l && x < l + w && y >= t && y < t + h);
@@ -249,7 +261,11 @@ export class Game {
     const screen = say(
       pages,
       () => this.clock,
-      () => this.close(screen),
+      () => {
+        this.close(screen);
+        // The second of a double tap on a message must not pick what was under it.
+        this.tapsFrom = this.clock + 300;
+      },
       this.calm,
     );
     this.screens.push(screen);
@@ -291,6 +307,34 @@ export class Game {
     const screen = options(this.settings, () => this.close(screen));
     this.repeatAt = Infinity;
     this.screens.push(screen);
+  }
+
+  openBattle(driver: Driver) {
+    this.motion = null;
+    this.repeatAt = Infinity;
+    this.screens.push(
+      battle(
+        driver,
+        () => this.room,
+        () => this.clock,
+      ),
+    );
+  }
+  /** Test tool: a battle to look at. Nothing in it can be won or lost. */
+  openSample(state: BattleState) {
+    this.stop();
+    this.openBattle({
+      state,
+      pick: (at) => {
+        const choice = state.ask?.kind === "choices" && CHOICES[at];
+        if (choice === "Run") this.screens = [];
+        else if (choice === "Fight" && state.mate) {
+          const { species, level } = state.mate;
+          state.ask = { kind: "moves", moves: create(species, level, () => 0.5).moves, at: 0 };
+        } else this.say([["Not built yet."]]);
+      },
+      back: () => (state.ask = { kind: "choices", at: 0 }),
+    });
   }
 
   private perform(offer: Act) {

@@ -17,6 +17,7 @@ A sheet is a grid of equal cells with no gaps. Its folder says which kind it is.
 
 - No cell may be empty.
 - Something bigger than one tile gets its own sheet in `tiles/`, padded to whole cells.
+- A creature's sheet is named by its id in `src/creatures/`, such as `oakub`. The battle finds it by that.
 - A creature's back is 50 tall and sits on the bottom edge of its cell. `sheet()` puts it there.
 
 ## Outdoor tiles

@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Dir } from "../map/rules";
+  import { backdropAt, FRAME, sample } from "./battle";
   import { BAD_LINKS, Game, QUICK } from "./game";
   import { loadSettings, saveSettings } from "./settings";
   import type { Row } from "./screens";
@@ -89,12 +90,19 @@
     panel = name;
   }
 
-  /** Start from the save the address names, so a reload comes back to it. */
+  /** Start from the save or battle the address names, so a reload comes back to it. */
   async function follow() {
     const { hash } = location;
     const wanted = link(hash);
     // Plain links such as #play name nothing to open.
     if (!wanted.name) return;
+    if (wanted.kind === "battle") {
+      const { hero, when, at, surfing } = game;
+      const state = sample(wanted.name, { hero, when, place: backdropAt(at.zone, surfing) });
+      if (state) game.openSample(state);
+      else game.say(BAD_LINKS.battle);
+      return;
+    }
     try {
       const raw = await find(wanted);
       if (location.hash !== hash) return;
@@ -112,7 +120,7 @@
     if (location.hash === hash) void follow();
     else location.hash = hash;
   }
-  // A link to a save goes straight into it.
+  // A link to a save or a battle goes straight into it.
   if (!link(location.hash).name) game.openTitle(recent(), () => show("loading"));
   void follow();
 
@@ -181,21 +189,27 @@
       const [across, down] = [Math.ceil(w / k), Math.ceil(h / k)];
       // Upright, menus and dialog stay above the round buttons. Sideways, they go between them.
       const highest = round.lastElementChild as HTMLElement;
-      const floor = screen.w > screen.h ? down : Math.floor((highest.offsetTop * dpr) / k);
+      const sideways = screen.w > screen.h;
+      const floor = sideways ? down : Math.floor((highest.offsetTop * dpr) / k);
+      const x = Math.floor((across - VIEW_W) / 2);
+      // The title's choices sit in the middle; in play, menus stay above the buttons.
+      const y = words.titled
+        ? Math.floor((down - VIEW_H) / 2)
+        : Math.max(0, Math.min(down, floor) - VIEW_H);
+      const right = sideways ? across - Math.floor((round.offsetLeft * dpr) / k) : 0;
+      game.room = { w: across, h: down, x, y, right };
       size = {
         w: (across * k) / dpr,
         h: (down * k) / dpr,
         dpr,
         across,
         down,
-        x: Math.floor((across - VIEW_W) / 2),
-        // The title's choices sit in the middle; in play, menus stay above the buttons.
-        y: words.titled
-          ? Math.floor((down - VIEW_H) / 2)
-          : Math.max(0, Math.min(down, floor) - VIEW_H),
+        x,
+        y,
       };
       return;
     }
+    game.room = FRAME;
     const style = getComputedStyle(frame);
     const pad = (...sides: string[]) =>
       sides.reduce((sum, side) => sum + parseFloat(style.getPropertyValue(`padding-${side}`)), 0);
@@ -272,9 +286,11 @@
             : spoken
           : top?.kind === "title" && !top.open()
             ? `Sprite Adventures. ${touch ? "Tap" : "Press Enter"} to start.`
-            : top
-              ? describe(top.rows[top.at()])
-              : "";
+            : top?.kind === "battle"
+              ? top.spoken()
+              : top
+                ? describe(top.rows[top.at()])
+                : "";
       if (spoken !== line) spoken = line;
       request = requestAnimationFrame(loop);
     });
