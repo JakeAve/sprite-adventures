@@ -6,8 +6,8 @@ import type { ZoneFile } from "../zones";
  * Closed for now: the trees at the top of the path, row 0, columns 17 and 18, open to Fold 3. To open
  * them, edit both files. The top sign says the way is closed, so change that too.
  *
- * Two buildings have no door yet. Kitestring Tower’s goes at 5,9 and the kite loft’s at 23,7, both
- * now a plain wall. Keep the tile below each clear, and change the sign beside it.
+ * Kitestring Tower has no door yet. It goes at 5,9, now a plain wall. Keep the tile below clear, and
+ * change the sign beside it.
  *
  * The ledge in row 12 hops south. The steps are the way round for walking back.
  */
@@ -22,7 +22,7 @@ TT..333..........pp.2222222.TT
 TT..333...f......pp.2222222.TT
 TT..HoH..........pp.2222222.TT
 TT..HHH..BBBBB...pp.HoHHHoH.TT
-TT..HoH..fffff...pp.HoHHHoH.TT
+TT..HoH..fffff...pp.HoHDHoH.TT
 TT..HHH..BBBBB...pppppppp.S.TT
 TT..HHHS.......L.pppppppp...TT
 TT..ppppppppppppppp..f...L..TT
@@ -47,6 +47,7 @@ TTTTTTTTTTTTTTppTTTTTTTTTTTTTT`,
   ways: {
     healing: { at: [6, 19], to: "gusset-healing/out", emblem: "healing" },
     shop: { at: [23, 19], to: "gusset-shop/out", emblem: "shop" },
+    gym: { at: [23, 7], to: "gusset-gym/out", emblem: "gym" },
   },
   people: {
     washer: {
@@ -102,11 +103,11 @@ TTTTTTTTTTTTTTppTTTTTTTTTTTTTT`,
     { at: [9, 19], says: [["Healing house", "Tired teams, come in."]] },
     { at: [20, 19], says: [["Shop", "Nothing here will blow away."]] },
     { at: [7, 9], says: [["Kitestring Tower", "Closed until it stops moving."]] },
-    { at: [26, 8], says: [["Kite loft", "Closed. Gone to get it down."]] },
+    { at: [26, 8], says: [["Kite loft", "Gym leader: Twill. Look up."]] },
   ],
   kites: [
     [13, 2],
-    [22, 4],
+    [20, 3],
     [10, 4],
     [18, 9],
     [18, 15],

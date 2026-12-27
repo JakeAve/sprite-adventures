@@ -38,6 +38,8 @@ const PLACES: Record<string, TuneName | undefined> = {
   jotterby: "Dew Morning",
   fold2: "First Steps",
   gusset: "Dew Morning",
+  "gusset-gym": "Held Breath",
+  "gusset-loft": "Held Breath",
   kitestring: "Old Stones",
   fold3: "First Steps",
   pinhole: "Drip Hollow",
