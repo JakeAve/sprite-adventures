@@ -235,9 +235,9 @@ export default {
     },
   },
   scenes: {
-    oakub: secondBattle("oakub"),
-    wickling: secondBattle("wickling"),
-    stillet: secondBattle("stillet"),
+    "rival-2-oakub": secondBattle("oakub"),
+    "rival-2-wickling": secondBattle("wickling"),
+    "rival-2-stillet": secondBattle("stillet"),
   },
   signs: [
     { at: [5, 29], says: [["The bees dance: left, then", "right, then right again."]] },
