@@ -374,7 +374,7 @@ test.each(FIRSTS)("$yours, won: $win", ({ yours, i, from, win }) => {
   expect(talk(from.at, from.dir)[0]).toBe(
     win ? "Well battled, both of you." : "Everyone loses some. You two will grow together.",
   );
-  expect(talk({ ...HOME, x: 4, y: 6 }, "left")[0]).toBe(
+  expect(talk({ ...HOME, x: 6 }, "left")[0]).toBe(
     win
       ? "You and Tam battled already? That was quick."
       : "Tam won this one? You were brave to try, Ash.",

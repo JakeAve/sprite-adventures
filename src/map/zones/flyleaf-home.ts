@@ -13,7 +13,7 @@ export default {
   },
   people: {
     mom: {
-      at: [3, 6],
+      at: [5, 3],
       who: "mom",
       dir: "right",
       says: [["Take care, {name}."]],
