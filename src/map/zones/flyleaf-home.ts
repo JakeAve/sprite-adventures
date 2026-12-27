@@ -14,12 +14,12 @@ export default {
   grid: `
 ##o##P##o#
 ##########
-#zbbV....#
-#.......u#
-#.tt.....#
-#.tt.xxx.#
+#zbc..V..#
+#..c....u#
+#..c.....#
 #....xxx.#
-#........#
+#.tt.xxx.#
+#.tt.....#
 ####mm####`,
   ways: {
     out: { at: [4, 8], to: "flyleaf/home" },
@@ -28,9 +28,10 @@ export default {
   },
   people: {
     mom: {
-      at: [5, 3],
+      // At the stove.
+      at: [1, 3],
       who: "mom",
-      dir: "right",
+      dir: "up",
       says: [["Take care, {name}."]],
       talks: [
         { if: WAITING, says: ERRAND },
@@ -59,14 +60,15 @@ export default {
       if: { ...WAITING, not: [...WAITING.not!, "mom-errand"] },
       do: [
         { do: "set", flag: "mom-errand" },
+        { do: "walk", who: "mom", to: "hero" },
         { do: "turn", who: "mom", to: "hero" },
+        { do: "turn", who: "hero", to: "mom" },
         { do: "say", says: ERRAND },
       ],
     },
   },
   signs: [
-    { at: [2, 2], says: [["Picture books, read many", "times."]] },
-    { at: [3, 2], says: [["Cookbooks, with a few", "sticky pages."]] },
-    { at: [4, 2], says: [["The screen is off."]] },
+    { at: [2, 2], says: [["Cookbooks, with a few", "sticky pages."]] },
+    { at: [6, 2], says: [["The screen is off."]] },
   ],
 } satisfies ZoneFile;

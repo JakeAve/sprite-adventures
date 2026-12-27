@@ -2028,7 +2028,6 @@ const SAFE = { zone: "flyleaf-healing", x: 4, y: 5 };
 test.each(
   (
     [
-      ["beside", [3, 3, "right"]],
       ["below", [4, 5, "up"]],
       ["behind the counter", [5, 3, "left"]],
     ] as const

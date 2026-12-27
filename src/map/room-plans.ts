@@ -20,9 +20,9 @@ export const ROOMS: Record<RoomKind, string[]> = {
   healing: rows(`
 ##o#a##P#o##
 ############
-#l.bbV..e.e#
-#.......e.e#
-#..ccc.....#
+####bb..e.e#
+####....e.e#
+#lVccc.....#
 #..........#
 #...xx..e.e#
 #tt.xx..e.e#

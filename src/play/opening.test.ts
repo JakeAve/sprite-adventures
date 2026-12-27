@@ -386,7 +386,7 @@ test.each(FIRSTS)("$yours, won: $win", ({ yours, i, from, win }) => {
     win ? later : "Everyone loses some. You two will grow together.",
     later,
   ]);
-  const mom = () => talk({ zone: "flyleaf-home", x: 6, y: 3 }, "left")[0];
+  const mom = () => talk({ zone: "flyleaf-home", x: 2, y: 3 }, "left")[0];
   expect([mom(), mom()]).toEqual([
     win
       ? "You and Tam battled already? That was quick."

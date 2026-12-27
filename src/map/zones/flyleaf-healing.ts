@@ -37,9 +37,9 @@ export default {
   signs: [
     // The healer stands in front of this one.
     { at: [4, 2], says: [["Jars of dried leaves."]] },
-    { at: [3, 2], says: [["Jars of berries and seeds."]] },
+    { at: [5, 2], says: [["Jars of berries and seeds."]] },
     {
-      at: [5, 2],
+      at: [2, 4],
       says: [["A computer. It looks after", "creatures you leave here."]],
       opens: "boxes",
     },
