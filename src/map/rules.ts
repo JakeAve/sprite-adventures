@@ -33,7 +33,7 @@ export type World = {
   boulders: Place[];
 };
 
-const same = (a: Place, b: Place) => a.x === b.x && a.y === b.y && a.zone === b.zone;
+export const same = (a: Place, b: Place) => a.x === b.x && a.y === b.y && a.zone === b.zone;
 /** The next tile this way, in the joined zone if that is over the edge. With no join it is off the grid. */
 export function ahead({ zone, x, y }: Place, dir: Dir): Place {
   const next = { zone, x: x + DIRS[dir][0], y: y + DIRS[dir][1] };
@@ -72,8 +72,9 @@ const under = (place: Place) =>
 /** The tile at a place, with this world's changes applied. "N" is a person and "i" an item. */
 export function tileAt(world: World, place: Place): string {
   if (personAt(place)) return "N";
-  const { x, y } = place;
-  const item = Object.values(ZONES[place.zone].items).some((at) => at[0] === x && at[1] === y);
+  const { items } = ZONES[place.zone];
+  let item = false;
+  for (const id in items) item ||= items[id][0] === place.x && items[id][1] === place.y;
   return item && !world.taken.has(keyOf(place)) ? "i" : floorAt(world, place);
 }
 
@@ -87,7 +88,8 @@ export function floorAt(world: World, place: Place): string {
   return tile;
 }
 
-const WALK = ".,xfpwEs=_";
+/** What you can walk on. */
+export const WALK = ".,xfpwEs=_";
 const WATER = "~@Y";
 const LEDGE: Record<string, Dir> = { v: "down", "<": "left", ">": "right" };
 const isWater = (tile: string) => WATER.includes(tile);

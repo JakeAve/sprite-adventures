@@ -1,17 +1,6 @@
 import { expect, test } from "vite-plus/test";
-import {
-  act,
-  clear,
-  DIRS,
-  keyOf,
-  move,
-  newWorld,
-  reset,
-  tileAt,
-  type Can,
-  type Dir,
-  type World,
-} from "./rules";
+import { act, clear, keyOf, move, newWorld, reset, tileAt, type Can } from "./rules";
+import { roam } from "./roam";
 import { SPOTS } from "./staging";
 import { around, build, look, START, wayFrom, ZONES, type Place, type ZoneFile } from "./zones";
 
@@ -19,7 +8,6 @@ const all: Can = () => true;
 const none: Can = () => false;
 const valley = (x: number, y: number): Place => ({ zone: "valley", x, y });
 const cave = (x: number, y: number): Place => ({ zone: "cave", x, y });
-const dirs = Object.keys(DIRS) as Dir[];
 const everyTile = Object.entries(ZONES).flatMap(([zone, { rows }]) =>
   rows.flatMap((row, y) =>
     row.split("").map((_, x) => {
@@ -28,67 +16,6 @@ const everyTile = Object.entries(ZONES).flatMap(([zone, { rows }]) =>
     }),
   ),
 );
-
-/** Every state the player can get into, and those with no route back to the start. */
-function explore(can: Can) {
-  type State = { at: Place; world: World };
-  const copy = (w: World): World => ({
-    cleared: new Set(w.cleared),
-    taken: new Set(w.taken),
-    boulders: [...w.boulders],
-  });
-  // Clearing and taking only open things up, so only boulders make a state different.
-  const name = ({ at, world }: State) =>
-    `${keyOf(at)}|${world.boulders.map(keyOf).sort().join(" ")}`;
-  const open = newWorld();
-  for (const { tile, at } of everyTile) {
-    if (tile === "i") open.taken.add(keyOf(at));
-    if (
-      (tile === "C" && can("cut")) ||
-      (tile === "R" && can("smash")) ||
-      (tile === "@" && can("whirl"))
-    )
-      open.cleared.add(keyOf(at));
-  }
-  const start: State = { at: START, world: open };
-  const states = new Map([[name(start), start]]);
-  const cameFrom = new Map<string, string[]>();
-  const queue = [start];
-  for (const state of queue) {
-    for (const dir of dirs) {
-      const world = copy(state.world);
-      const step = move(world, state.at, dir, can);
-      const offer = act(world, state.at, dir, can);
-      const to =
-        step.how === "push"
-          ? step.from
-          : "to" in step
-            ? step.to
-            : offer && "to" in offer
-              ? offer.to
-              : null;
-      if (!to) continue;
-      if (to.zone !== state.at.zone || step.how === "edge") {
-        const cleared = new Set(open.cleared);
-        reset(world, state.at.zone);
-        world.cleared = cleared;
-      }
-      const next = { at: to, world };
-      const key = name(next);
-      cameFrom.set(key, [...(cameFrom.get(key) ?? []), name(state)]);
-      if (!states.has(key)) {
-        states.set(key, next);
-        queue.push(next);
-      }
-    }
-  }
-  const home = new Set([name(start)]);
-  for (const key of home) for (const from of cameFrom.get(key) ?? []) home.add(from);
-  return {
-    places: new Set([...states.values()].map((s) => keyOf(s.at))),
-    stuck: [...states.keys()].filter((key) => !home.has(key)),
-  };
-}
 
 test("rows are even, ways join real floor, and spots are on the map", () => {
   for (const { rows } of Object.values(ZONES))
@@ -102,17 +29,17 @@ test("rows are even, ways join real floor, and spots are on the map", () => {
 });
 
 test("with every ability you can reach everything and never get stuck", () => {
-  const { places, stuck } = explore(all);
+  const { places, stuck } = roam(START, all);
   expect(stuck).toEqual([]);
   const missed = everyTile
     .filter(({ tile, at }) => ".fpwE=s~iCR@".includes(tile) && !places.has(keyOf(at)))
     .map(({ at }) => keyOf(at));
   // Behind the shop counter.
   expect(missed).toEqual(["room,8,1", "room,7,2", "room,8,2"]);
-}, 60_000);
+}, 20_000);
 
 test("with no abilities you can still never get stuck, and stay off gated ground", () => {
-  const { places, stuck } = explore(none);
+  const { places, stuck } = roam(START, none);
   expect(stuck).toEqual([]);
   for (const gated of [valley(2, 17), valley(20, 16), valley(25, 6), valley(20, 1), cave(9, 11)])
     expect(places).not.toContain(keyOf(gated));

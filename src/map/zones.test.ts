@@ -1,0 +1,255 @@
+import { expect, test } from "vite-plus/test";
+import { problems } from "./check";
+import { explore, roam, steps, wayOut } from "./roam";
+import { keyOf, newWorld, type Ability, type Can, type World } from "./rules";
+import { build, START, ZONES, type Place, type ZoneFile } from "./zones";
+
+const all: Can = () => true;
+const none: Can = () => false;
+
+test("every zone keeps the map's rules", () => {
+  expect(problems(Object.keys(ZONES))).toEqual([]);
+});
+
+/** What the player has after each badge. Badges 5, 6 and 7 come in any order, and 5 gives nothing here. */
+const FOUR: Ability[] = ["light", "cut", "push", "surf"];
+const SETS: Ability[][] = [
+  ...[0, 1, 2, 3, 4].map((badges) => FOUR.slice(0, badges)),
+  [...FOUR, "smash"],
+  [...FOUR, "whirl"],
+  [...FOUR, "smash", "whirl"],
+  [...FOUR, "smash", "whirl", "climb"],
+];
+const STARTS = new Map(
+  [START, { zone: "valley", x: 8, y: 9 }].map((at): [string, Place] => [keyOf(at), at]),
+);
+
+// The time grows with the zones times these sets, and fastest with the boulders in one zone.
+test.each(SETS.map((set) => ({ set, name: set.join(", ") || "nothing" })))(
+  "nobody gets stuck, and every zone can be reached, with $name",
+  ({ set }) => {
+    const reached = new Set<string>();
+    for (const start of STARTS.values()) {
+      const { places, stuck } = roam(start, (ability) => set.includes(ability));
+      expect(stuck).toEqual([]);
+      for (const place of places) reached.add(place.split(",")[0]);
+    }
+    // Once a zone needs an ability to reach, expect this only of the last set.
+    expect([...reached].sort()).toEqual(Object.keys(ZONES).sort());
+  },
+  20_000,
+);
+
+// `explore` skips working out the steps where no boulder is in line.
+test("exploring takes the same steps as asking for each one", () => {
+  const states = explore([{ zone: "cave", x: 3, y: 11 }], all, "cave");
+  const taken = new Set(states.flatMap((to) => to.from.map((from) => `${id(from)} ${id(to)}`)));
+  const asked = states.flatMap((from) =>
+    steps(from.world, from.at, all)
+      .filter((to) => to.at.zone === "cave")
+      .map((to) => `${id(from)} ${id(to)}`),
+  );
+  expect(taken).toEqual(new Set(asked));
+
+  function id({ at, world }: { at: Place; world: World }) {
+    const boulders = world.boulders.filter((b) => b.zone === "cave").map(keyOf);
+    return [keyOf(at), boulders, world.cleared.has("cave,9,9")].join(" ");
+  }
+});
+
+const outside = (grid: string, more: Partial<ZoneFile> = {}): ZoneFile => ({
+  name: "",
+  kind: "outside",
+  grid,
+  ...more,
+});
+/** Run with some zones added. */
+function withZones<T>(files: Record<string, ZoneFile>, run: () => T): T {
+  Object.assign(ZONES, build(files));
+  try {
+    return run();
+  } finally {
+    for (const id of Object.keys(files)) delete ZONES[id];
+  }
+}
+const check = (files: Record<string, ZoneFile>) =>
+  withZones(files, () => problems(Object.keys(files)));
+
+const toEast = { joins: [{ side: "right", to: "east", by: 0 }] } satisfies Partial<ZoneFile>;
+const toWest = { joins: [{ side: "left", to: "west", by: 0 }] } satisfies Partial<ZoneFile>;
+const WEST = "TTTTTT\nT.....\nTTTTTT";
+const EAST = "TTTTTT\n.....T\nTTTTTT";
+/** Joined, with more of each row's outer letter, so nobody sees past the far side. */
+const pair = (west: string, east = EAST) => ({
+  west: outside(
+    west.replace(/^./gm, (c) => c.repeat(13)),
+    toEast,
+  ),
+  east: outside(
+    east.replace(/.$/gm, (c) => c.repeat(13)),
+    toWest,
+  ),
+});
+
+test("a sound pair of zones has no problems", () => {
+  expect(check(pair(WEST))).toEqual([]);
+  // With a way round the ledge.
+  expect(check(pair("TTTTTT\nT.v...\nT.....\nT.....\nTTTTTT", `${EAST}\nTTTTTT\nTTTTTT`))).toEqual(
+    [],
+  );
+});
+
+const door = (to: string): Partial<ZoneFile> => ({
+  ways: { door: { at: [2, 0], to } },
+});
+const BROKEN: Record<string, [files: Record<string, ZoneFile>, problem: string]> = {
+  "a ragged grid": [{ a: outside("TTTT\nT.T\nTTTT") }, "a,0,1 starts a row of 3 tiles, not 4."],
+  "an unknown letter": [{ a: outside("TTT\nT?T\nTTT") }, 'a,1,1 has an unknown letter, "?".'],
+  "a one-way join": [
+    { west: outside(WEST, toEast), east: outside(EAST) },
+    "west joins east (right, by 0), but east does not join back (left, by 0).",
+  ],
+  "a join to nowhere": [
+    { west: outside(WEST, toEast) },
+    "west joins east (right, by 0), which does not exist.",
+  ],
+  "a join nobody can cross": [
+    pair("TTTTTT\nT...TT\nTTTTTT"),
+    "west joins east (right, by 0), but nobody can cross from west,17,0 or beside it.",
+  ],
+  "edges that repeat different tiles": [
+    pair(WEST, "~~~~~~\n.....T\nTTTTTT"),
+    'west joins east (right, by 0), but west,3,-14 is "T" repeated from here and "~" repeated from there.',
+  ],
+  "an open unjoined edge": [
+    { a: outside("TTTT\nT...\nTTTT") },
+    'a,3,1 is "." on an edge with no join (right).',
+  ],
+  "an open edge beside a join": [
+    pair(`${WEST.slice(0, -6)}T.....\nT.....`, "TTTTTT\n.....T\n.....T"),
+    'west,13,3 is "." on an edge with no join (down).',
+  ],
+  "a bush 3 tiles from a join": [
+    pair("TTTTTT\nT.C...\nTTTTTT"),
+    'west,14,1 has "C" within 14 tiles of the edge with east.',
+  ],
+  "a door with no way": [
+    { a: outside("TTDT\nT..T\nTTTT") },
+    'a,2,0 is "D" and needs one way, but has 0.',
+  ],
+  "a door to nowhere": [
+    { a: outside("TTDT\nT..T\nTTTT", door("b/door")) },
+    "The way a/door at a,2,0 leads to b/door, which does not exist.",
+  ],
+  "a way off the grid": [
+    { a: outside("TTTT", { ways: { door: { at: [2, 9], to: "a/door" } } }) },
+    "The way a/door at a,2,9 is off the grid.",
+  ],
+  "a front off the grid": [
+    {
+      a: outside("TTDT\nT..T\nTTTT", door("b/door")),
+      b: outside("TTDT\nT..T\nTTTT", {
+        ways: { door: { at: [2, 0], to: "a/door", front: [2, -5] } },
+      }),
+    },
+    "The way a/door at a,2,0 lands on b,2,-5, where nobody can stand.",
+  ],
+  "a door that leads back elsewhere": [
+    {
+      a: outside("TTDT\nT..T\nTTTT", door("b/door")),
+      b: outside("TTDT\nT..T\nTTTT", door("valley/door")),
+    },
+    "The way a/door at a,2,0 leads to b/door, which leads back to valley.",
+  ],
+  "a person in a wall with no sheet": [
+    { a: outside("TTT", { people: { al: { at: [1, 0], who: "nobody", dir: "down", says: [] } } }) },
+    "al at a,1,0 has no people sheet called nobody.",
+  ],
+  "a person off the grid": [
+    { a: outside("TTT", { people: { al: { at: [1, 5], who: "elder", dir: "down", says: [] } } }) },
+    "al stands on a,1,5, which nobody can walk on.",
+  ],
+  "a sign with no words": [{ a: outside("TTT\nTST\nT.T\nTTT") }, "The sign at a,1,1 has no words."],
+  "an item id used twice": [
+    { a: outside("TTT\nT.T\nTTT", { items: { "valley-lake": [1, 1] } }) },
+    "The item valley-lake at a,1,1 has the same id as one in valley.",
+  ],
+  "a pit behind a one-way ledge": [
+    { a: outside("TTT\nT.T\nTvT\nT.T\nTTT") },
+    "a,1,3, below a ledge, has no way to walk back to a,1,1.",
+  ],
+  "a boulder room with no way out": [
+    {
+      hill: outside("TT%TT\nT...T\nTTTTT", {
+        ways: { hole: { at: [2, 0], to: "pit/fall", front: [2, 1] } },
+      }),
+      pit: outside("TTTTT\nT.O.T\nTTTTT", { ways: { fall: { at: [1, 1], front: [1, 1] } } }),
+    },
+    "pit,1,1 has no way out without a push, with boulders at pit,2,1.",
+  ],
+  // From the right you can push it left twice, onto the only spot by the exit.
+  "a boulder that can shut the way out": [
+    {
+      a: outside("TTTTTT\nX..O.T\nT.T..T\nT....T\nTTTTTT", {
+        ways: { west: { at: [0, 1], to: "b/east", front: [1, 1] } },
+      }),
+      b: outside("TTTT\nT..X\nTTTT", {
+        ways: { east: { at: [3, 1], to: "a/west", front: [2, 1] } },
+      }),
+    },
+    "a,2,1 has no way out without a push, with boulders at a,1,1.",
+  ],
+};
+test.each(Object.entries(BROKEN))("%s is reported", (_, [files, problem]) => {
+  expect(check(files)).toContain(problem);
+});
+
+test("a zone that does not exist is reported", () => {
+  expect(problems(["nowhere"])).toEqual(["nowhere does not exist."]);
+});
+
+test("a way out is a real route to another zone", () => {
+  const { west, east } = pair("TTTTTT\nT.C...\nTTTTTT");
+  const files = {
+    west: { ...west, items: { shell: [16, 1] } } satisfies ZoneFile,
+    east,
+    // The landing is taken up, and only reached by the hop.
+    hop: outside(".>..", {
+      joins: [{ side: "right", to: "east", by: -1 }],
+      items: { pebble: [2, 0] },
+    }),
+    // Both edges lead back into the zone.
+    loop: outside("X.X", {
+      ways: {
+        a: { at: [0, 0], to: "loop/b", front: [1, 0] },
+        b: { at: [2, 0], to: "loop/a", front: [1, 0] },
+      },
+    }),
+    push: outside(".O.", { joins: [{ side: "right", to: "east", by: -1 }] }),
+    corner: outside("TTTT\n.O..\nT...", { joins: [{ side: "right", to: "east", by: 1 }] }),
+    many: outside(`.O......\n${"..O.....\n".repeat(6)}........`),
+  };
+  withZones(files, () => {
+    const out = (zone: string, x: number, y: number, can: Can) =>
+      wayOut(newWorld(), { zone, x, y }, can);
+    expect(out("west", 13, 1, none)).toBe(false);
+    expect(out("west", 13, 1, all)).toBe(true);
+    expect(out("west", 15, 1, none)).toBe(true);
+    expect(out("hop", 0, 0, all)).toBe(false);
+    expect(out("loop", 1, 0, all)).toBe(false);
+    expect(out("push", 0, 0, all)).toBe(false);
+    expect(out("corner", 0, 1, none)).toBe(false);
+    expect(out("corner", 0, 1, all)).toBe(true);
+    // Too many layouts to try them all.
+    expect(out("many", 0, 0, all)).toBe(true);
+    // A wall, off the grid, and no such zone.
+    expect(out("west", 0, 0, all)).toBe(false);
+    expect(out("west", 1.5, 99, all)).toBe(false);
+    expect(out("toString", 0, 0, all)).toBe(false);
+
+    const world = newWorld();
+    wayOut(world, { zone: "west", x: 13, y: 1 }, all);
+    wayOut(world, { zone: "corner", x: 0, y: 1 }, all);
+    expect(world).toEqual(newWorld());
+  });
+}, 20_000);

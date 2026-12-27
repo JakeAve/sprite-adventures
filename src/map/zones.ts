@@ -9,6 +9,7 @@ import type { Dir } from "./rules";
  *          E steps  s slope  _ ice
  * Water    ~ water  @ whirlpool  Y waterfall
  * Solid    T tree  # cliff or wall  B fence  r rock  H house  c counter
+ *          1 2 3 roof  o window, in finished tiles only
  * Ledges   v < > hop over in that direction
  * Cleared  C bush  R cracked rock  O boulder  g hole a boulder fills
  * Ways     D door  M cave mouth  X map edge  m exit mat  u stairs  d stairs down  q ladder  % hole
@@ -160,13 +161,16 @@ export function wayFrom(at: Place): Place | undefined {
   const way = ZONES[zone]?.ways[name];
   if (!way) return undefined;
   const [x, y] = way.at;
-  const below = "DM".includes(ZONES[zone].rows[y][x]);
+  const below = "DM".includes(ZONES[zone].rows[y]?.[x]);
   const [fx, fy] = way.front ?? [x, below ? y + 1 : y];
   return { zone, x: fx, y: fy };
 }
 
-export const personAt = (at: Place): Person | undefined =>
-  Object.values(ZONES[at.zone].people).find((person) => isAt(person.at, at));
+export function personAt(at: Place): Person | undefined {
+  const { people } = ZONES[at.zone];
+  for (const id in people) if (isAt(people[id].at, at)) return people[id];
+  return undefined;
+}
 
 export const wordsAt = (at: Place): string[][] =>
   (personAt(at) ?? ZONES[at.zone].signs.find((sign) => isAt(sign.at, at)))?.says ?? [
