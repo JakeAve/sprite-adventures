@@ -2,6 +2,7 @@
   import { SPECIES } from "../creatures/species";
   import type { Ability } from "../map/rules";
   import { SPOTS } from "../map/staging";
+  import { FLAGS } from "../map/story";
   import { STARTERS } from "./battle";
   import { ABILITIES, HEROES, type Game } from "./game";
   import { devSaves, SAVES, TIMES } from "./save";
@@ -69,6 +70,21 @@
             onchange={() => (game.when = time)}
           />
           {time[0].toUpperCase() + time.slice(1)}
+        </label>
+      {/each}
+    </fieldset>
+    <fieldset>
+      <legend>Flags</legend>
+      {#each FLAGS as flag (flag)}
+        <label>
+          <input
+            type="checkbox"
+            checked={game.world.flags.has(flag)}
+            onchange={(e) =>
+              e.currentTarget.checked ? game.world.flags.add(flag) : game.world.flags.delete(flag)
+            }
+          />
+          {flag}
         </label>
       {/each}
     </fieldset>

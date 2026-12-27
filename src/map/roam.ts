@@ -4,6 +4,7 @@ import {
   canStand,
   clear,
   DIRS,
+  isLoose,
   move,
   newWorld,
   reset,
@@ -13,6 +14,7 @@ import {
   type Dir,
   type World,
 } from "./rules";
+import type { Facts } from "./story";
 import { keyOf, onGrid, ZONES, type Place, type ZoneId } from "./zones";
 
 type State = { at: Place; world: World };
@@ -48,9 +50,23 @@ export function steps(world: World, at: Place, can: Can): State[] {
   });
 }
 
-/** A new world with everything gone that these abilities can clear, and every item taken. */
-export function openWorld(can: Can): World {
-  const world = newWorld();
+/** The same world without anyone who would make way. */
+export const withoutLoose = (world: World): World => ({
+  ...world,
+  people: Object.fromEntries(
+    Object.entries(world.people).map(([zone, here]) => [
+      zone,
+      here.filter((who) => !isLoose(zone, who)),
+    ]),
+  ),
+});
+
+/**
+ * A new world with everything gone that these abilities can clear, and every item taken. The only
+ * people in it are those who stay put.
+ */
+export function openWorld(can: Can, facts?: Facts): World {
+  const world = withoutLoose(newWorld(facts));
   // Again until nothing changes, since one whirlpool can be behind another.
   for (let size = -1; size !== world.cleared.size + world.taken.size;) {
     size = world.cleared.size + world.taken.size;
@@ -77,8 +93,8 @@ type Reached = State & { from: Reached[] };
  * states apart. A boulder can then end up where a bush was before you could have cut it. The number
  * of states multiplies with each boulder in a zone.
  */
-export function explore(starts: Place[], can: Can, zone?: ZoneId): Reached[] {
-  const open = openWorld(can);
+export function explore(starts: Place[], can: Can, zone?: ZoneId, facts?: Facts): Reached[] {
+  const open = openWorld(can, facts);
   // One world for each layout, so states in it are told apart by spot alone.
   const layouts = new Map<string, World>();
   const spots = new Map<World, Map<string, Reached>>();
@@ -167,6 +183,7 @@ const within = (few: Set<string>, many: Set<string>) =>
  * search went through is then not searched again, and `MOST` is the limit for all of them together.
  */
 export function wayOut(world: World, at: Place, can: Can, search = newSearch()): boolean {
+  world = withoutLoose(world);
   if (!Object.hasOwn(ZONES, at.zone) || !onGrid(at) || !canStand(world, at)) return false;
   const { seen } = search;
   const near: State[] = [{ at, world }];

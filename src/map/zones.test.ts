@@ -2,7 +2,8 @@ import { expect, test } from "vite-plus/test";
 import { problems } from "./check";
 import { explore, roam, steps, wayOut } from "./roam";
 import { keyOf, newWorld, type Ability, type Can, type World } from "./rules";
-import { build, START, ZONES, type Place, type ZoneFile } from "./zones";
+import type { Scene, Step } from "./story";
+import { build, START, ZONES, type Person, type Place, type ZoneFile } from "./zones";
 
 const all: Can = () => true;
 const none: Can = () => false;
@@ -65,11 +66,13 @@ const outside = (grid: string, more: Partial<ZoneFile> = {}): ZoneFile => ({
 });
 /** Run with some zones added. */
 function withZones<T>(files: Record<string, ZoneFile>, run: () => T): T {
+  const before = { ...ZONES };
   Object.assign(ZONES, build(files));
   try {
     return run();
   } finally {
     for (const id of Object.keys(files)) delete ZONES[id];
+    Object.assign(ZONES, before);
   }
 }
 const check = (files: Record<string, ZoneFile>) =>
@@ -96,6 +99,99 @@ test("a sound pair of zones has no problems", () => {
   // With a way round the ledge, which has no finished tile yet.
   const { west, east } = pair("TTTTTT\nT.v...\nT.....\nT.....\nTTTTTT", `${EAST}\nTTTTTT\nTTTTTT`);
   expect(check({ west: { ...west, standIn: true }, east })).toEqual([]);
+});
+
+const person = (x: number, y: number, more: Partial<Person> = {}): Person => ({
+  at: [x, y],
+  who: "elder",
+  dir: "down",
+  says: [],
+  ...more,
+});
+/** A field with a door at 2,0, so 2,1 is a landing. */
+const field = (more: Partial<ZoneFile>) => ({
+  a: outside("TTDTTT\nT....T\nT....T\nTTTTTT", {
+    ways: { door: { at: [2, 0], to: "b/door" } },
+    ...more,
+  }),
+  b: outside("TTDT\nT..T\nTTTT", { ways: { door: { at: [2, 0], to: "a/door" } } }),
+});
+const withScene = (step: Step, more: Partial<Scene> = {}) =>
+  field({
+    people: { al: person(1, 2) },
+    scenes: {
+      meet: {
+        if: { not: ["neighbour-met"] },
+        do: [step, { do: "set", flag: "neighbour-met" }],
+        ...more,
+      },
+    },
+  });
+/** A room that you fall into at 1,1 and leave by the door at 5,0. */
+const pit = (people: Record<string, Person>) => ({
+  hill: outside("TT%TT\nT...T\nTTTTT", {
+    ways: { hole: { at: [2, 0], to: "pit/fall", front: [2, 1] } },
+  }),
+  pit: outside("TTTTTDT\nT.....T\nTTTTTTT", {
+    ways: { fall: { at: [1, 1], front: [1, 1] }, door: { at: [5, 0], to: "hill/hole" } },
+    people,
+  }),
+});
+
+test("sound zones with people, talks and scenes have no problems", () => {
+  const files = pair("TTTTTTTT\nT.......\nT.......\nT.......\nTTTTTTTT", `${EAST}\nTTTTTT\nTTTTTT`);
+  files.west.people = {
+    owl: person(15, 2, { if: { time: ["night"] } }),
+    // Leaves once the parcel is given.
+    guard: person(16, 3, { if: { not: ["gentleman-parcel"] }, moves: { turn: ["up", "left"] } }),
+    wanderer: person(14, 3, { moves: { wander: 2 } }),
+    walker: person(13, 1, {
+      moves: {
+        path: [
+          [16, 1],
+          [16, 2],
+        ],
+      },
+      talks: [
+        { if: { has: ["neighbour-met"] }, says: [["Hello again."]] },
+        {
+          do: [
+            { do: "turn", who: "walker", to: "hero" },
+            { do: "walk", who: "walker", to: "hero" },
+            { do: "give", what: "Parcel", flag: "gentleman-parcel" },
+          ],
+        },
+      ],
+    }),
+  };
+  files.west.scenes = {
+    meet: {
+      if: { not: ["neighbour-met"] },
+      do: [
+        { do: "come", who: "owl", at: [14, 2] },
+        { do: "turn", who: "owl", to: "up" },
+        { do: "walk", who: "owl", to: [15, 3] },
+        { do: "walk", who: "hero", to: [16, 2] },
+        { do: "leave", who: "owl" },
+        { do: "set", flag: "neighbour-met" },
+      ],
+    },
+    // Turns you back every time.
+    roadblock: {
+      if: { not: ["gentleman-parcel"] },
+      at: [[17, 1]],
+      do: [{ do: "walk", who: "hero", to: [16, 1] }],
+    },
+  };
+  expect(check(files)).toEqual([]);
+  // Nobody can leave this one, whoever is there.
+  const { hill, pit: hole } = pit({ owl: person(3, 1, { if: { time: ["night"] } }) });
+  expect(
+    check({
+      hill,
+      pit: { ...hole, grid: hole.grid.replace("D", "T"), ways: { fall: hole.ways!.fall } },
+    }).filter((one) => one.includes("no way out")),
+  ).toEqual([]);
 });
 
 const door = (to: string): Partial<ZoneFile> => ({
@@ -201,6 +297,91 @@ const BROKEN: Record<string, [files: Record<string, ZoneFile>, problem: string]>
       }),
     },
     "a,2,1 has no way out without a push, with boulders at a,1,1.",
+  ],
+  "a person who shuts a corridor at night": [
+    (() => {
+      const { west, east } = pair(WEST);
+      return {
+        west: { ...west, people: { owl: person(15, 1, { if: { time: ["night"] } }) } },
+        east,
+      };
+    })(),
+    "west,13,1 can be reached in the morning but not at night, so people can shut you in there.",
+  ],
+  "a person who shuts a corridor after a flag": [
+    pit({ guard: person(3, 1, { if: { has: ["neighbour-met"] } }) }),
+    "pit,1,1 has no way out past the people there in the morning after neighbour-met.",
+  ],
+  "a person over the edge who shuts a corridor at night": [
+    (() => {
+      const { west, east } = pair(WEST);
+      const { hill } = pit({});
+      hill.ways!.hole.to = "west/fall";
+      return {
+        west: { ...west, ways: { fall: { at: [13, 1], front: [13, 1] } } },
+        east: { ...east, people: { owl: person(0, 1, { if: { time: ["night"] } }) } },
+        hill,
+      };
+    })(),
+    "west,13,1 has no way out past the people there at night.",
+  ],
+  "a person below a door": [
+    field({ people: { al: person(2, 1) } }),
+    "al stands on a,2,1, where a way, a ledge or a waterfall puts you.",
+  ],
+  "a person where the game starts": [
+    {
+      [START.zone]: outside(`${"T........T\n".repeat(9)}T........T`, {
+        people: { al: person(START.x, START.y) },
+      }),
+    },
+    `al stands on ${keyOf(START)}, where the game starts.`,
+  ],
+  "a path with a stop below a door": [
+    field({ people: { al: person(1, 2, { moves: { path: [[2, 1]] } }) } }),
+    "al walks to a,2,1, where a way, a ledge or a waterfall puts you.",
+  ],
+  "a path through a wall": [
+    {
+      a: outside("TTTTT\nT.T.T\nTTTTT", {
+        people: { al: person(1, 1, { moves: { path: [[3, 1]] } }) },
+      }),
+    },
+    "al has no way to walk from a,1,1 to a,3,1.",
+  ],
+  "a wanderer with no room": [
+    { a: outside("TTT\nT.T\nTTT", { people: { al: person(1, 1, { moves: { wander: 2 } }) } }) },
+    "al at a,1,1 has nowhere to wander.",
+  ],
+  "someone who comes in below a door": [
+    withScene({ do: "come", who: "al", at: [2, 1] }),
+    "The scene a/meet puts al on a,2,1, where a way, a ledge or a waterfall puts you.",
+  ],
+  "a scene walk that ends below a door": [
+    withScene({ do: "walk", who: "al", to: [2, 1] }),
+    "The scene a/meet puts al on a,2,1, where a way, a ledge or a waterfall puts you.",
+  ],
+  "a scene walk into a wall": [
+    withScene({ do: "walk", who: "hero", to: [0, 0] }),
+    "The scene a/meet puts hero on a,0,0, which nobody can stop on.",
+  ],
+  "a scene with someone from elsewhere": [
+    withScene({ do: "leave", who: "bo" }),
+    "The scene a/meet names bo, who is not in a.",
+  ],
+  "a talk that turns to nobody": [
+    field({
+      people: { al: person(1, 2, { talks: [{ do: [{ do: "turn", who: "al", to: "north" }] }] }) },
+    }),
+    "A talk with a/al names north, who is not in a.",
+  ],
+  "a scene that starts in a wall": [
+    withScene({ do: "wait", ms: 1 }, { at: [[0, 0]] }),
+    "The scene a/meet starts on a,0,0, where nobody can stand.",
+  ],
+  "a scene that never stops starting": [
+    withScene({ do: "wait", ms: 1 }, { if: { has: ["neighbour-met"] } }),
+    "The scene a/meet never sets a flag in its own `if.not`, so it would start again and again.",
   ],
 };
 test.each(Object.entries(BROKEN))("%s is reported", (_, [files, problem]) => {
