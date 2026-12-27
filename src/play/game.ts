@@ -70,7 +70,7 @@ export const BAD_LINKS = {
 };
 
 /** Something that plays out on a tile after the world has already changed. */
-export type Effect = { kind: "smash" | "whirl" | "splash"; at: Place; spent: number };
+export type Effect = { kind: "cut" | "smash" | "whirl" | "splash"; at: Place; spent: number };
 
 type Motion = {
   how: "walk" | "hop" | "slide" | "bump" | "turn" | "push" | "board";
@@ -286,7 +286,8 @@ export class Game {
     } else {
       clear(this.world, offer);
       this.changes++;
-      if ((offer.does === "smash" && !this.calm) || offer.does === "whirl")
+      const breaks = offer.does === "cut" || offer.does === "smash";
+      if ((breaks && !this.calm) || offer.does === "whirl")
         this.effects.push({ kind: offer.does, at: offer.at, spent: 0 });
       this.sound(offer.does === "take" ? "item" : offer.does);
       if (offer.does === "take") this.say([["You found a parcel."]]);

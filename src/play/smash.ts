@@ -4,6 +4,20 @@ import type { Effect } from "./game";
 // The cracked rock's colours and shape, copied from rock() in draw.ts.
 const SHADE = "#9c7c78";
 const BASE = "#dcc0a4";
+// Likewise the small tree, from the C tile.
+const LEAF_SHADE = "#48a460";
+const LEAF = "#7cc870";
+const TRUNK = "#7c5044";
+/** How long the blade shows before the top comes off. */
+const SLASH = 110;
+/** Leaves: start in the tile, sideways and upward speed in pixels a second. */
+const LEAVES = [
+  [4, 5, -48, -60],
+  [11, 4, 44, -75],
+  [7, 2, -14, -95],
+  [9, 8, 56, -20],
+  [5, 9, -34, -10],
+];
 /** How long the rock flashes and shakes before it comes apart. */
 const BREAK = 110;
 
@@ -18,7 +32,7 @@ const CHUNKS = [
   [10, 11, 2, 28, -35],
 ];
 
-/** A cracked rock breaking apart, or a splash where the hero lands. Drawn in map pixels. */
+/** A tree being cut, a cracked rock breaking apart, or a splash where the hero lands. Drawn in map pixels. */
 export function drawSmash(ctx: CanvasRenderingContext2D, effect: Effect, when: When) {
   const [x, y] = [effect.at.x * 16, effect.at.y * 16];
   const dot = (c: string, i: number, j: number, w = 1, h = 1) => {
@@ -39,6 +53,37 @@ export function drawSmash(ctx: CanvasRenderingContext2D, effect: Effect, when: W
         const j = 13 - up * s + 200 * s * s;
         if (j < 15) dot(foam, 7 + side * (6 + out * s), j, 2, 2);
       }
+    ctx.globalAlpha = 1;
+    return;
+  }
+
+  if (effect.kind === "cut") {
+    const t = Math.max(0, effect.spent - SLASH) / 1000;
+    const fade = Math.max(0, Math.min(1, (0.39 - t) / 0.15));
+    const [shade, base] = [grade(LEAF_SHADE, when), grade(LEAF, when)];
+    ctx.globalAlpha = fade;
+    for (let j = 10; j < 14; j++) dot(grade(TRUNK, when), 7, j, 3, 1);
+    // The canopy, parted on a slant: the top slides off and drops, the foot stays.
+    for (let j = 1; j < 13; j++)
+      for (let i = 2; i < 14; i++) {
+        const u = (i + 0.5 - 8) / 6;
+        const v = (j + 0.5 - 7) / 5.5;
+        const q = u * u + v * v;
+        if (q > 1) continue;
+        const dark = -0.45 * u - 0.6 * v + 0.66 * Math.sqrt(1 - q) < 0.1;
+        const top = j < 11 - i / 2;
+        const bloom = (j === 5 || j === 6) && (i === 5 || i === 6);
+        const bloom2 = (j === 8 || j === 9) && (i === 9 || i === 10);
+        const colour = bloom || bloom2 ? grade("#ffffff", when) : dark ? shade : base;
+        dot(colour, i + (top ? 30 * t : 0), j + (top ? 90 * t * t : 0));
+      }
+    if (effect.spent < SLASH) {
+      // The blade sweeps down the slant, from the upper right.
+      const reach = Math.min(16, Math.ceil(effect.spent / 4));
+      for (let i = 15; i >= 16 - reach; i--) dot("#ffffff", i, 11 - i / 2, 1, 2);
+    } else
+      for (const [lx, ly, vx, vy] of LEAVES)
+        dot(base, lx + vx * t, Math.min(14, ly + vy * t + 320 * t * t), 2, 2);
     ctx.globalAlpha = 1;
     return;
   }
