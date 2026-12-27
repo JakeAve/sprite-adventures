@@ -124,7 +124,7 @@ export function makeView(
     if (key !== painted) {
       const world = game.rolling ? without(game.world, game.rolling) : game.world;
       zone = picture(drawZone(world, at.zone, when));
-      drawPeople(zone.getContext("2d")!, at.zone, when, cast);
+      drawPeople(zone.getContext("2d")!, world, at.zone, when, cast);
       boulder = picture(drawBoulder(at.zone, when));
       tree = picture(drawTree(light));
       painted = key;

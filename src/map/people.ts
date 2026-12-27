@@ -1,6 +1,7 @@
 import { CELLS, FACING } from "../../sprites/contract";
 import { drawFrame, loadSheet, type Sheet } from "../sheets";
 import { TILE, type When } from "./draw";
+import type { World } from "./rules";
 import { ZONES, type ZoneId } from "./zones";
 
 /** Every sheet the zones name. */
@@ -24,9 +25,10 @@ export async function loadPeople(): Promise<Cast> {
   return cast;
 }
 
-/** Draws a zone's people over its finished ground, one pixel per game pixel. */
+/** Draws everyone in a zone over its finished ground, one pixel per game pixel. */
 export function drawPeople(
   ctx: CanvasRenderingContext2D,
+  world: World,
   zone: ZoneId,
   when: When,
   cast: Cast,
@@ -34,8 +36,8 @@ export function drawPeople(
   const { kind, people } = ZONES[zone];
   const light = kind === "outside" ? when : "day";
   // From the top, so whoever is nearer goes in front.
-  for (const { at, who, dir } of Object.values(people).sort((a, b) => a.at[1] - b.at[1])) {
-    const sheet = cast.get(who);
+  for (const { id, at, dir } of [...world.people[zone]].sort((a, b) => a.at[1] - b.at[1])) {
+    const sheet = cast.get(people[id].who);
     if (!sheet) continue;
     const facing = FACING.indexOf(dir);
     const left = at[0] * TILE + 2;

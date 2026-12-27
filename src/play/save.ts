@@ -172,7 +172,7 @@ export function read(raw: unknown): { state: State; repairs: string[] } {
     ? given.boulders.map(place)
     : world.boulders.filter((b) => b.zone === zone);
   const changed: World = {
-    taken: world.taken,
+    ...world,
     cleared: new Set(cleared.map(keyOf)),
     boulders: [...world.boulders.filter((b) => b.zone !== zone), ...boulders],
   };

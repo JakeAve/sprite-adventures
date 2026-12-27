@@ -5,6 +5,7 @@ import {
   ahead,
   clear,
   DIRS,
+  gather,
   isSlope,
   isSurfing,
   isTallGrass,
@@ -20,7 +21,7 @@ import {
   type Dir,
 } from "../map/rules";
 import { SPOTS } from "../map/staging";
-import { around, isDark, START, wordsAt, ZONES, type Place } from "../map/zones";
+import { around, isDark, personAt, START, wordsAt, ZONES, type Place } from "../map/zones";
 import { battle, CHOICES, FRAME, type BattleState, type Driver, type Room } from "./battle";
 import type { State } from "./save";
 import { menu, options, say, title, type Screen } from "./screens";
@@ -341,7 +342,7 @@ export class Game {
     this.motion = null;
     if (offer.does === "talk" || offer.does === "read") {
       this.sound("select");
-      this.say(wordsAt(offer.at));
+      this.say(personAt(this.world, offer.at)?.person.says ?? wordsAt(offer.at));
     } else if (offer.does === "surf" && !this.calm) {
       this.biking = false;
       this.travel("board", offer.to, BOARD);
@@ -430,7 +431,7 @@ export class Game {
     else {
       const { to, how } = step;
       this.travel("walk", ahead(this.at, dir), this.pace(dir), () =>
-        how === "edge" ? this.arrive(to, true) : this.leave(to),
+        how === "edge" ? this.arrive(to, "edge") : this.leave(to),
       );
     }
     return true;
@@ -443,13 +444,17 @@ export class Game {
     if (this.calm) this.arrive(to);
     else this.fade = { spent: 0, to };
   }
-  private arrive(to: Place, edge = false) {
-    if (edge || to.zone !== this.at.zone) {
+  private arrive(to: Place, how: "way" | "edge" | "join" = "way") {
+    if (how === "edge" || to.zone !== this.at.zone) {
       reset(this.world, this.at.zone);
-      this.changes++;
       this.effects = [];
     }
     this.at = to;
+    // Over a join, whoever may be in sight stays where they are.
+    const near = how === "join" ? around(to.zone).map(({ zone }) => zone) : [];
+    const far = Object.keys(ZONES).filter((zone) => !near.includes(zone));
+    gather(this.world, this.when, to, far);
+    this.changes++;
     if (this.kind === "inside") this.biking = false;
     if (this.kind !== "cave") this.lamp = false;
   }
@@ -459,7 +464,7 @@ export class Game {
     const wasWatched = this.isWatched(before);
     this.motion = null;
     // First, because it clears the effects of the zone left behind.
-    if (motion.to.zone !== before.zone) this.arrive(motion.to);
+    if (motion.to.zone !== before.zone) this.arrive(motion.to, "join");
     else this.at = motion.to;
     const moved = keyOf(before) !== keyOf(this.at);
     if (motion.how === "hop") this.sound("land");
@@ -478,9 +483,10 @@ export class Game {
   }
   private isWatched(at: Place) {
     return around(at.zone).some(({ zone }) =>
-      Object.values(ZONES[zone].people).some(
-        ({ at: [x, y], dir, watches }) =>
-          watches && watched(this.world, { zone, x, y }, dir).some((p) => keyOf(p) === keyOf(at)),
+      this.world.people[zone].some(
+        ({ id, at: [x, y], dir }) =>
+          ZONES[zone].people[id].watches &&
+          watched(this.world, { zone, x, y }, dir).some((p) => keyOf(p) === keyOf(at)),
       ),
     );
   }
@@ -617,7 +623,7 @@ export class Game {
   /** Test tool: put everything back, items included. */
   restart() {
     this.stop();
-    this.world = newWorld();
+    this.world = newWorld({ flags: new Set(), when: this.when });
     this.at = START;
     this.dir = "down";
     this.biking = this.lamp = this.running = false;

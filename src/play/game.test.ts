@@ -489,6 +489,7 @@ test("the dark is refused once a press, and can be closed and walked away from",
 test("a bike rolls to a stop at the dark, and says nothing", () => {
   const grid = "s\ns\n.";
   Object.assign(ZONES, build({ hill: { name: "", kind: "outside", grid, dark: [[0, 2, 1, 1]] } }));
+  game = new Game();
   try {
     game.abilities.delete("light");
     put("hill", 0, 0, "down");
@@ -556,4 +557,23 @@ test("a double tap on a message over a battle only closes it", () => {
   wait(300);
   row();
   expect(game.top?.kind).toBe("say");
+});
+
+test("people in sight stay put over a join, and a way puts them back home", () => {
+  withPair(() => {
+    const [guard] = game.world.people.east;
+    guard.at = [2, 5];
+    put("west", 4, 1, "right");
+    game.hold("right");
+    wait(300);
+    game.hold(null);
+    wait(600);
+    expect(game.at.zone).toBe("east");
+    expect(game.world.people.east[0].at).toEqual([2, 5]);
+
+    put("valley", 12, 9, "up");
+    walk("up", 200);
+    expect(game.at.zone).toBe("room");
+    expect(game.world.people.east[0].at).toEqual([3, 5]);
+  });
 });

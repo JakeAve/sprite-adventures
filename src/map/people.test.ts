@@ -11,7 +11,7 @@ test("everyone you can talk to on the maps has a sheet", () => {
     ZONES[zone].rows.forEach((row, y) =>
       row.split("").forEach((_, x) => {
         const does = act(world, { zone, x, y }, "up", () => true);
-        if (does?.does === "talk") met.add(personAt(does.at)!.who);
+        if (does?.does === "talk") met.add(personAt(world, does.at)!.person.who);
       }),
     );
   expect([...met].sort()).toEqual([...everyone()].sort());

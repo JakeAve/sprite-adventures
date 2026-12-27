@@ -44,7 +44,7 @@
     } else {
       // putImageData cannot scale, so draw it onto itself.
       x.putImageData(drawZone(world, zone, when), 0, 0);
-      drawPeople(x, zone, when, cast);
+      drawPeople(x, world, zone, when, cast);
       x.imageSmoothingEnabled = false;
       x.globalCompositeOperation = "copy";
       x.drawImage(canvas, 0, 0, canvas.width * SCALE, canvas.height * SCALE);
