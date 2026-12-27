@@ -802,13 +802,15 @@ test(
     for (const [x, y] of Object.values(ZONES.pinholedark.items))
       expect(inside.some((one) => same(one.at, place("pinholedark", x, y)))).toBe(true);
     // A save can lose its Light, or be made without it.
-    for (const { at: from } of inside) {
-      const out = explore([from], () => false, "pinholedark");
-      expect(
-        out.some((one) => same(one.at, mat)),
-        keyOf(from),
-      ).toBe(true);
-    }
+    const all = explore(
+      inside.map((one) => one.at),
+      () => false,
+      "pinholedark",
+    );
+    const out = new Set(all.filter((one) => same(one.at, mat)));
+    for (const state of out) for (const before of state.from) out.add(before);
+    const home = new Set([...out].map((one) => keyOf(one.at)));
+    expect(inside.map((one) => keyOf(one.at)).filter((key) => !home.has(key))).toEqual([]);
   },
   SLOW,
 );
@@ -1053,9 +1055,10 @@ test("the sign by the hive hall changes once it is open", () => {
 /** Everywhere in the hall you can walk from here without a stair. */
 function onFoot(from: Place): Set<string> {
   const found = new Map([[keyOf(from), from]]);
+  const world = newWorld();
   for (const at of found.values())
     for (const dir of dirs) {
-      const step = move(newWorld(), at, dir, () => true);
+      const step = move(world, at, dir, () => true);
       if (step.how === "walk") found.set(keyOf(step.to), step.to);
     }
   return new Set(found.keys());
