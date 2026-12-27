@@ -1,10 +1,10 @@
 import { newBattle, type State as BattleEnd } from "../battle/state";
 import { create, healed, nameOf, type Creature } from "../creatures/creature";
-import { evolutionOf } from "../creatures/growth";
+import { becomes, evolutionOf } from "../creatures/growth";
 import { SPECIES } from "../creatures/species";
 import type { Random } from "../creatures/types";
 import { BAG, withMore, without, type Bag } from "../items/bag";
-import { itemName } from "../items/items";
+import { itemName, type ItemId } from "../items/items";
 import { Crowd } from "../map/crowd";
 import type { When } from "../map/draw";
 import { meet } from "../map/encounters";
@@ -542,16 +542,22 @@ export class Game {
     const { tune } = TRAINER_KINDS[person.who];
     this.startBattle(foes, won, { name: titleOf(person), skill: trainer.skill, tune });
   }
-  /** Asks those in these places, in turn, whether to evolve. For after a battle that wasn't lost. */
-  evolve([at, ...rest]: number[]): void {
+  /**
+   * Asks those in these places, in turn, whether to evolve. For after a battle that wasn't lost, or
+   * for an `item`, which the first of them uses up if it changes.
+   */
+  evolve([at, ...rest]: number[], item?: ItemId): void {
     if (at === undefined) return;
     const creature = this.party[at];
-    const to = evolutionOf(creature, this.gyms);
+    const to = item ? becomes(creature.species, item) : evolutionOf(creature, this.gyms);
     if (!to) return this.evolve(rest);
     const close: () => void = this.openBattle(
       evolution(this, creature, to, this.look, (changed) => {
-        if (changed) mark(this, creature.species, "caught");
-        if (changed) this.party = this.party.with(at, changed);
+        if (changed) {
+          mark(this, creature.species, "caught");
+          this.party = this.party.with(at, changed);
+          if (item) this.bag = withMore(this.bag, item, -1);
+        }
         this.dip(() => {
           close();
           // The new form may be ready too.
@@ -559,6 +565,11 @@ export class Game {
         });
       }),
     );
+  }
+  /** From the bag. Closes it and the menu first, so nothing is left under the battle screen. */
+  evolveWith(at: number, item: ItemId) {
+    this.screens = [];
+    this.evolve([at], item);
   }
   /** It is yours before it is named, so nothing that happens then can lose it. `then` runs last. */
   keep(creature: Creature, then: () => void) {

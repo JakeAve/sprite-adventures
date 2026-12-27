@@ -1,5 +1,5 @@
 import { statsOf, type Creature } from "./creature";
-import type { MoveId } from "./moves";
+import { MOVES, type MoveId } from "./moves";
 import { expAt, MAX_LEVEL, train } from "./rules";
 import { SPECIES, type SpeciesId } from "./species";
 import { STATS, type Stats } from "./types";
@@ -57,6 +57,19 @@ export function evolutionOf({ species, level }: Creature, gyms: number): Species
   if (!evolves || !("level" in evolves)) return null;
   if (level < evolves.level || gyms < (AFTER_GYM[species] ?? 0)) return null;
   return evolves.to as SpeciesId;
+}
+
+/** What this item makes it evolve into. */
+export function becomes(species: SpeciesId, item: string): SpeciesId | null {
+  const { evolves } = SPECIES[species];
+  return evolves && "item" in evolves && evolves.item === item ? (evolves.to as SpeciesId) : null;
+}
+
+/** Whether a disc can teach it this: a move of a type it has, or already learns moves of. */
+export function canLearn(species: SpeciesId, move: MoveId): boolean {
+  const { types, learns } = SPECIES[species];
+  const { type } = MOVES[move];
+  return types.includes(type) || learns.some(([, id]) => MOVES[id].type === type);
 }
 
 export const evolved = (creature: Creature, to: SpeciesId): Creature =>

@@ -1,12 +1,14 @@
 import type { CapsuleId } from "../battle/capsule";
 import { nameOf, type Creature } from "../creatures/creature";
+import { becomes, canLearn } from "../creatures/growth";
+import { MOVES, type MoveId } from "../creatures/moves";
 import { withMore, without, type Bag } from "../items/bag";
 import { GOODS, itemName, type ItemId, type Kind } from "../items/items";
 import { hold, useOn } from "../items/use";
 import type { Fight } from "./fight";
 import { tell } from "./fight-events";
 import type { Game } from "./game";
-import { openSlow } from "./learn";
+import { learn, openSlow } from "./learn";
 import { wrap } from "./lettering";
 import type { ListFrame } from "./panel";
 import { HELP, list } from "./screens";
@@ -25,6 +27,8 @@ const KINDS: Record<Kind, { label: string; help: string }> = {
   capsule: { label: "Capsules", help: "For catching wild creatures." },
   healing: { label: "Healing", help: "For looking after your team." },
   held: { label: "To hold", help: "For a creature to hold in battle." },
+  disc: { label: "Discs", help: "For teaching moves." },
+  change: { label: "For changing", help: "For some creatures to change shape." },
 };
 const ALL = Object.keys(KINDS) as Kind[];
 
@@ -42,12 +46,13 @@ const rowsOf = (bag: Bag, ids: ItemId[], pick: (item: ItemId, at: number) => voi
   }));
 const sayEmpty = (game: Game) => tell({ game }, "Your bag is empty.");
 
-/** Asks who gets it. `use` runs only if it would do something. */
-function askWho(
+/** Asks who gets it. `use` runs only if it would do something, with what `works` found. */
+function askWho<T>(
   game: Game,
   item: ItemId,
   team: () => Creature[],
-  use: (at: number, changed: Creature) => void,
+  works: (item: ItemId, creature: Creature) => T | null,
+  use: (at: number, found: T) => void,
 ) {
   const close = pickOne(
     game,
@@ -55,10 +60,10 @@ function askWho(
     (creature) => `Use ${GOODS[item].name} on ${nameOf(creature)}.`,
     (at) => {
       const creature = team()[at];
-      const changed = useOn(item, creature);
-      if (!changed) return tell({ game }, `It would do nothing for ${nameOf(creature)}.`);
+      const found = works(item, creature);
+      if (!found) return tell({ game }, `It would do nothing for ${nameOf(creature)}.`);
       close();
-      use(at, changed);
+      use(at, found);
     },
   );
 }
@@ -91,6 +96,31 @@ function askHolder(game: Game, item: ItemId, done: (...said: string[]) => void) 
   );
 }
 
+/** Asks who is to learn it, and teaches it. `done` runs after the last words. */
+function askLearner(game: Game, move: MoveId, done: () => void) {
+  const { name } = MOVES[move];
+  const knows = ({ moves }: Creature) => moves.some(({ id }) => id === move);
+  const about = (creature: Creature) => {
+    if (knows(creature)) return `${nameOf(creature)} already knows ${name}.`;
+    return `${nameOf(creature)} ${canLearn(creature.species, move) ? "can" : "can’t"} learn ${name}.`;
+  };
+  const close = pickOne(game, game.party, about, (at) => {
+    const creature = game.party[at];
+    if (knows(creature) || !canLearn(creature.species, move))
+      return tell({ game }, about(creature));
+    close();
+    learn(game, creature, move, (learned) => {
+      const forgot = creature.moves.find(({ id }) => !learned.some((one) => one.id === id));
+      // No more uses than the forgotten move had left, or swapping discs would refill them.
+      const moves = learned.map((one) =>
+        forgot && one.id === move ? { ...one, uses: Math.min(one.uses, forgot.uses) } : one,
+      );
+      game.party = game.party.with(at, { ...creature, moves });
+      done();
+    });
+  });
+}
+
 /** The bag from the menu: a kind, then an item, then who gets it. */
 export function openBag(game: Game): void {
   const openKinds = (start = 0) => {
@@ -121,9 +151,20 @@ export function openBag(game: Game): void {
           () => openItems(kind, from, row),
         );
       };
+      const { teaches } = GOODS[item];
+      // The list stays open, or half the menu would show under the moves.
+      if (teaches)
+        return askLearner(game, teaches, () => {
+          game.close(screen);
+          openItems(kind, from, row);
+        });
       if (kind === "held") return askHolder(game, item, done);
       const team = () => game.party;
-      askWho(game, item, team, (at, changed) => {
+      if (kind === "change") {
+        const works = (_: ItemId, { species }: Creature) => becomes(species, item);
+        return askWho(game, item, team, works, (at) => game.evolveWith(at, item));
+      }
+      askWho(game, item, team, useOn, (at, changed) => {
         const bag = withMore(game.bag, item, -1);
         game.party = game.party.with(at, changed);
         game.bag = bag;
@@ -151,7 +192,7 @@ export function openBattleBag(fight: Fight): void {
     const { kind } = GOODS[item];
     if (kind !== "capsule") {
       const team = () => fight.state.sides.you.team;
-      return askWho(game, item, team, (at) => {
+      return askWho(game, item, team, useOn, (at) => {
         back();
         fight.act({ kind: "item", item, at });
       });

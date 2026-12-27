@@ -1,5 +1,6 @@
 import { expect, test } from "vite-plus/test";
 import { create, statsOf, type Creature } from "../creatures/creature";
+import { SPECIES } from "../creatures/species";
 import { BAG, withMore, without, type Bag } from "./bag";
 import { GOODS, isItem, itemName, type ItemId } from "./items";
 import { hold, useOn } from "./use";
@@ -17,6 +18,10 @@ test.each<[ItemId, Partial<Record<"hurt" | "ill" | "fainted", Partial<Creature>>
   ["dried-plum", {}],
   ["whetstone", {}],
   ["crumb-tin", {}],
+  ["broom-swat-disc", {}],
+  ["geode-gleam-disc", {}],
+  ["moss-lump", {}],
+  ["storm-glass", {}],
   ["bandage", { hurt: { hp: full - 10 } }],
   ["big-bandage", { hurt: { hp: full } }],
   ["tea-bag", { ill: { status: null } }],
@@ -40,6 +45,14 @@ test("half of an odd full health is rounded up", () => {
 
 test("every name fits after “a”", () => {
   for (const { name } of Object.values(GOODS)) expect(name).toMatch(/^[B-DF-HJ-NP-TV-Z]/);
+});
+
+test("every item a species changes with is one, and each such item changes one", () => {
+  const wanted = Object.values(SPECIES).flatMap(({ evolves }) =>
+    evolves && "item" in evolves ? [evolves.item] : [],
+  );
+  const change = Object.keys(GOODS).filter((id) => GOODS[id as ItemId].kind === "change");
+  expect(wanted.toSorted()).toEqual(change.toSorted());
 });
 
 test("only real items are items", () => {

@@ -1,6 +1,8 @@
 import { priced } from "../../items/items";
 import type { ZoneFile } from "../zones";
 
+const MIND_THE_ICE = [["The stairs go down to", "the cave. Mind the ice."]];
+
 /** Shorter than the 10 by 9 screen on purpose. */
 export default {
   name: "Staging house",
@@ -40,7 +42,18 @@ export default {
       at: [3, 5],
       who: "grown-up",
       dir: "down",
-      says: [["The stairs go down to", "the cave. Mind the ice."]],
+      says: MIND_THE_ICE,
+      talks: [
+        {
+          if: { not: ["visitor-geode-disc"] },
+          do: [
+            { do: "say", says: [["Take these two discs.", "Each one teaches a move."]] },
+            { do: "give", item: "broom-swat-disc", flag: "visitor-broom-disc" },
+            { do: "give", item: "geode-gleam-disc", flag: "visitor-geode-disc" },
+            { do: "say", says: MIND_THE_ICE },
+          ],
+        },
+      ],
     },
   },
   signs: [

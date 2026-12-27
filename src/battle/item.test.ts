@@ -50,6 +50,12 @@ test("the battle remembers every item, and draws nothing for any", () => {
   expect(use(once, "big-bandage").state.spent).toEqual(["bandage", "big-bandage"]);
 });
 
+test("discs and what changes a shape can't be used in a battle", () => {
+  const ringcap: Creature = { ...create("ringcap", 30, () => 0.5), hp: 1 };
+  for (const item of ["broom-swat-disc", "moss-lump"] as const)
+    expect(() => use(newBattle([ringcap], [knows(IDLE)]), item)).toThrow(RangeError);
+});
+
 test("a transformed creature is healed by its own full health and stays transformed", () => {
   const state = newBattle([knows(IDLE, 30, { hp: full - 10 })], [knows(IDLE, 20)]);
   const copy = knows(IDLE, 3);

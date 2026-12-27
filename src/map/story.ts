@@ -18,6 +18,8 @@ export const FLAGS = [
   "rival-1-won",
   "rival-1-mom",
   "rival-1-professor",
+  "visitor-broom-disc",
+  "visitor-geode-disc",
 ] as const;
 export type Flag = (typeof FLAGS)[number];
 

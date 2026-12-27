@@ -1,4 +1,5 @@
 import { CAPSULES, type CapsuleId } from "../battle/capsule";
+import { MOVES, type MoveId } from "../creatures/moves";
 
 export type ItemId =
   | CapsuleId
@@ -8,8 +9,12 @@ export type ItemId =
   | "wake-up-bell"
   | "dried-plum"
   | "whetstone"
-  | "crumb-tin";
-export type Kind = "capsule" | "healing" | "held";
+  | "crumb-tin"
+  | "broom-swat-disc"
+  | "geode-gleam-disc"
+  | "moss-lump"
+  | "storm-glass";
+export type Kind = "capsule" | "healing" | "held" | "disc" | "change";
 
 export type Item = {
   name: string;
@@ -22,11 +27,19 @@ export type Item = {
   cures?: true;
   /** Brings a fainted creature back at half health. */
   wakes?: true;
+  /** The move a disc teaches, any number of times. */
+  teaches?: MoveId;
 };
 
 const capsule = (id: CapsuleId, price: number): Item => {
   const { name, text } = CAPSULES[id];
   return { name, text, kind: "capsule", price };
+};
+
+const disc = (teaches: MoveId): Item => {
+  const { name } = MOVES[teaches];
+  const text = `Teaches ${name}. You can use it again and again.`;
+  return { name: `${name} Disc`, text, kind: "disc", price: 0, teaches };
 };
 
 /** Everything a bag can hold. Saves name these: add ids, never remove or rename one. */
@@ -74,6 +87,21 @@ export const GOODS: Record<ItemId, Item> = {
     text: "Heals a little health each turn.",
     kind: "held",
     price: 2500,
+  },
+  "broom-swat-disc": disc("broom-swat"),
+  "geode-gleam-disc": disc("geode-gleam"),
+  // Which creature each one changes is in its species.
+  "moss-lump": {
+    name: "Moss Lump",
+    text: "Lets a Ringcap change shape.",
+    kind: "change",
+    price: 2000,
+  },
+  "storm-glass": {
+    name: "Storm Glass",
+    text: "Lets a Zapquill change shape.",
+    kind: "change",
+    price: 2000,
   },
 };
 

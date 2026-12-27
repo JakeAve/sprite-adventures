@@ -1954,6 +1954,35 @@ test.each([
   ]);
 });
 
+test("the visitor gives both discs once, and still warns of the ice", () => {
+  game.bag = new Map();
+  const talk = () => {
+    put("room", 3, 6, "up");
+    expect(game.a).toBe("Talk");
+    game.pressA();
+    return rows();
+  };
+  const ice = "The stairs go down to the cave. Mind the ice.";
+  const { said, held } = talk();
+  expect(said).toEqual([
+    "Take these two discs. Each one teaches a move.",
+    "You got a Broom Swat Disc.",
+    "You got a Geode Gleam Disc.",
+    ice,
+  ]);
+  const [broom, geode] = ["visitor-broom-disc", "visitor-geode-disc"];
+  expect(held.map(({ flags, bag }) => [flags, bag])).toEqual([
+    [[], {}],
+    [[broom], { "broom-swat-disc": 1 }],
+    [[broom, geode], { "broom-swat-disc": 1, "geode-gleam-disc": 1 }],
+  ]);
+  for (let i = 0; i < 2; i++) {
+    expect(talk().said).toEqual([ice]);
+    expect(toSave(game).bag).toEqual({ "broom-swat-disc": 1, "geode-gleam-disc": 1 });
+    reload();
+  }
+});
+
 /** Hurt, ill, fainted and out of uses. */
 const worn = (): Creature[] => {
   const [hurt, ill, out] = [strong(), strong(), strong()];

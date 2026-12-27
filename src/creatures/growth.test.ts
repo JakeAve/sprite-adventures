@@ -1,6 +1,8 @@
 import { expect, test } from "vite-plus/test";
 import { create, healed, statsOf, type Creature } from "./creature";
 import {
+  becomes,
+  canLearn,
   evolutionOf,
   evolved,
   expFrom,
@@ -118,6 +120,21 @@ test("every level evolution keeps what is the creature's own", () => {
     expect(evolved({ ...creature, hp: 1 }, to).hp).toBeGreaterThan(0);
     expect(evolved({ ...creature, hp: 0 }, to).hp).toBe(0);
   }
+});
+
+test("an item changes only its own species", () => {
+  const changes = (item: string) => ids.flatMap((id) => becomes(id, item) ?? []);
+  expect([changes("moss-lump"), changes("storm-glass")]).toEqual([["morelisk"], ["zapthorn"]]);
+  expect([becomes("ringcap", "moss-lump"), changes("bandage")]).toEqual(["morelisk", []]);
+});
+
+test("a disc's move needs its type, in the species or in its own moves", () => {
+  expect(ids.filter((id) => canLearn(id, "broom-swat"))).toHaveLength(75);
+  expect(ids.filter((id) => canLearn(id, "geode-gleam"))).toHaveLength(19);
+  // Oakub is grass, with a normal move. Prismite is rock, and its one move is no rock move.
+  expect(canLearn("oakub", "broom-swat")).toBe(true);
+  expect(canLearn("oakub", "geode-gleam")).toBe(false);
+  expect(canLearn("prismite", "geode-gleam")).toBe(true);
 });
 
 test("what it holds stays as it grows and heals", () => {
