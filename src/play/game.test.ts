@@ -130,6 +130,17 @@ test("getting on to surf is a hop to a waiting raft, splashing on landing", () =
   expect([game.surfing, game.boarding, heard]).toEqual([true, null, ["splash"]]);
 });
 
+test("pushing gets you off the bike, and a jump mid-push repaints", () => {
+  put("valley", 17, 17, "right");
+  game.biking = true;
+  game.hold("right");
+  game.tick(100);
+  expect(game.biking).toBe(false);
+  const painted = game.changes;
+  game.jump(0);
+  expect(game.changes).toBeGreaterThan(painted);
+});
+
 test("the trainer stops you once, as you step into view", () => {
   put("valley", 10, 12, "down");
   walk("down", 100);

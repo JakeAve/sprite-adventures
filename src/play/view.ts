@@ -85,7 +85,11 @@ export function makeView(ctx: CanvasRenderingContext2D, game: Game) {
     for (const effect of game.effects)
       (effect.kind === "whirl" ? drawCalming : drawSmash)(ctx, effect, light);
     const { rolling } = game;
-    if (rolling) ctx.drawImage(boulder, Math.round(rolling.x * TILE), Math.round(rolling.y * TILE));
+    if (rolling) {
+      const [bx, by] = [Math.round(rolling.x * TILE), Math.round(rolling.y * TILE)];
+      ctx.drawImage(boulder, bx, by);
+      treesInFront(ctx, game, tree, bx, by);
+    }
     const { boarding } = game;
     if (boarding) raft(ctx, boarding.x * TILE, boarding.y * TILE, game.dir);
     // The raft gives a little as he lands on it.
@@ -204,7 +208,20 @@ function cover(
     if (to > from && right > left && isTallGrass(game.world, place))
       ctx.drawImage(zone, left, from, right - left, to - from, left, from, right - left, to - from);
   }
-  // Only where the hero is: a whole tree put back would show its trunk over the tree below it.
+  treesInFront(ctx, game, tree, hx, hy);
+}
+
+/** Put the treetops from the rows below back over something drawn at these pixels. */
+function treesInFront(
+  ctx: CanvasRenderingContext2D,
+  game: Game,
+  tree: HTMLCanvasElement,
+  hx: number,
+  hy: number,
+) {
+  const { zone: id } = game.at;
+  const [tx, ty] = [Math.floor(hx / TILE), Math.floor(hy / TILE)];
+  // Only that patch: a whole tree put back would show its trunk over the tree below it.
   ctx.save();
   ctx.beginPath();
   ctx.rect(hx - 1, hy - 6, TILE + 3, TILE + 6);

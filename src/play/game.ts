@@ -315,6 +315,7 @@ export class Game {
       // The world has already moved it; a filled hole no longer has a boulder on it.
       const fills = tileAt(this.world, step.to) !== "O";
       this.sound("push");
+      this.biking = false;
       this.travel("push", step.from, PUSH);
       this.motion!.boulder = { from: step.from, to: step.to, fills };
     } else if (step.how === "hop") {
@@ -504,6 +505,8 @@ export class Game {
   }
   private stop() {
     this.motion = this.fade = null;
+    // A push cut short leaves the picture without its boulder.
+    this.changes++;
     this.screens = [];
     this.effects = [];
     this.held = null;
