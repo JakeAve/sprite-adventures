@@ -1,6 +1,7 @@
 import type { Ground, Wild } from "./encounters";
 import type { Dir } from "./rules";
 import type { Cond, Moves, Scene, Talk } from "./story";
+import type { Trainer } from "./trainers";
 
 /*
  * The maps. Each file in `zones/` is one zone, and its file name is the zone's lasting id: saves use
@@ -46,7 +47,8 @@ export type Person = {
   /** Only here while this holds. */
   if?: Cond;
   moves?: Moves;
-  watches?: true;
+  /** Battles you on sight. `says` is then for once they are beaten. */
+  trainer?: Trainer;
 };
 /**
  * Someone who is here now. `id` is their key in `people`, `from` the tile they are stepping off, and

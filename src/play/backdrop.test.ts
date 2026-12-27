@@ -69,6 +69,8 @@ test.each([
 ] as [number, number][])("crossing the edge at %i by %i moves nothing", async (...size) => {
   const game = new Game();
   Object.assign(game, { at: { zone: "fold1", x: 58, y: 8 }, dir: "right", biking: true });
+  // Or he stops the bike.
+  game.world.flags.add("fold1-pip");
   const draw = await screen(game, size);
   const cross = (dir: Dir, to: string) => {
     let last = draw();

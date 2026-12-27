@@ -1,8 +1,11 @@
 import { expect, test } from "vite-plus/test";
+import type { SpeciesId } from "../creatures/species";
+import { NAMES } from "../sheets";
 import { problems } from "./check";
 import { explore, roam, steps, wayOut } from "./roam";
 import { keyOf, newWorld, type Ability, type Can, type World } from "./rules";
 import type { Scene, Step } from "./story";
+import { isTrainerId, prizeOf, titleOf, TRAINER_KINDS, type Trainer } from "./trainers";
 import { build, START, ZONES, type Person, type Place, type ZoneFile } from "./zones";
 
 const all: Can = () => true;
@@ -194,6 +197,42 @@ test("sound zones with people, talks and scenes have no problems", () => {
   ).toEqual([]);
 });
 
+/** Someone at 1,2 in `field`, who looks along the row below the landing. */
+const trainer = (more: Partial<Trainer> = {}, about: Partial<Person> = {}): Person =>
+  person(1, 2, {
+    who: "netter",
+    dir: "right",
+    says: [["You win."]],
+    trainer: {
+      id: "field-al",
+      name: "Al",
+      skill: "new",
+      says: [["Stop."]],
+      team: [{ who: "nibbin", level: 5 }],
+      ...more,
+    },
+    ...about,
+  });
+const withTrainer = (...about: Parameters<typeof trainer>) =>
+  field({ people: { al: trainer(...about) } });
+const AL = "The trainer al at a,1,2";
+const LANDING = "where the game, a way, a ledge or a waterfall puts you.";
+
+test("sound trainers have no problems, and are known by title, prize and id", () => {
+  const six = Array.from({ length: 6 }, () => ({ who: "nibbin" as const, level: 100 }));
+  // The door is on an edge, which has a problem of its own.
+  const wrong = (files: Record<string, ZoneFile>) =>
+    check(files).filter((one) => one.includes("trainer"));
+  expect(wrong(withTrainer())).toEqual([]);
+  expect(wrong(withTrainer({ team: six }, { moves: { turn: ["left", "right"] } }))).toEqual([]);
+
+  const juno = ZONES.valley.people.trainer;
+  expect([titleOf(juno), prizeOf(juno)]).toEqual(["Netter Juno", 72]);
+  expect([isTrainerId("valley-juno"), isTrainerId("field-al")]).toEqual([true, false]);
+  expect(withZones(withTrainer(), () => isTrainerId("field-al"))).toBe(true);
+  expect(Object.keys(TRAINER_KINDS).filter((who) => !NAMES.people.includes(who))).toEqual([]);
+});
+
 const door = (to: string): Partial<ZoneFile> => ({
   ways: { door: { at: [2, 0], to } },
 });
@@ -369,6 +408,10 @@ const BROKEN: Record<string, [files: Record<string, ZoneFile>, problem: string]>
     withScene({ do: "leave", who: "bo" }),
     "The scene a/meet names bo, who is not in a.",
   ],
+  "a scene with a battle against someone who isn't a trainer": [
+    withScene({ do: "battle", who: "al" }),
+    "The scene a/meet has a battle with al, who is not a trainer.",
+  ],
   "a talk that turns to nobody": [
     field({
       people: { al: person(1, 2, { talks: [{ do: [{ do: "turn", who: "al", to: "north" }] }] }) },
@@ -382,6 +425,83 @@ const BROKEN: Record<string, [files: Record<string, ZoneFile>, problem: string]>
   "a scene that never stops starting": [
     withScene({ do: "wait", ms: 1 }, { if: { has: ["neighbour-met"] } }),
     "The scene a/meet never sets a flag in its own `if.not`, so it would start again and again.",
+  ],
+  "a trainer with nobody": [withTrainer({ team: [] }), `${AL} has a team of 0, not 1 to 6.`],
+  "a trainer with seven": [
+    withTrainer({ team: Array.from({ length: 7 }, () => ({ who: "nibbin", level: 5 })) }),
+    `${AL} has a team of 7, not 1 to 6.`,
+  ],
+  "a trainer’s creature with no sheet": [
+    withTrainer({ team: [{ who: "nobody" as SpeciesId, level: 5 }] }),
+    `${AL} has nobody, which has no sheet.`,
+  ],
+  ...Object.fromEntries(
+    [0, 101, 2.5].map((level) => [
+      `a trainer’s creature at level ${level}`,
+      [withTrainer({ team: [{ who: "nibbin", level }] }), `${AL} has nibbin at level ${level}.`],
+    ]),
+  ),
+  "an unknown kind of trainer": [
+    withTrainer({}, { who: "elder" }),
+    `${AL} has the sheet elder, which is not a kind of trainer.`,
+  ],
+  "a trainer with no words": [
+    withTrainer({ says: [[" "]] }),
+    `${AL} has no words for before the battle.`,
+  ],
+  "a trainer with no words once beaten": [
+    withTrainer({}, { says: [] }),
+    `${AL} has no words for once they are beaten.`,
+  ],
+  "a trainer id used in another zone": [
+    withTrainer({ id: "valley-juno" }),
+    `${AL} has the id valley-juno, which another trainer has.`,
+  ],
+  "a trainer id used twice in a zone": [
+    field({ people: { al: trainer(), bo: trainer({}, { at: [4, 2], dir: "left" }) } }),
+    `${AL} has the id field-al, which another trainer has.`,
+  ],
+  "a trainer id that is a flag": [
+    withTrainer({ id: "neighbour-met" }),
+    `${AL} has the id neighbour-met, which is a flag.`,
+  ],
+  "a trainer facing a wall": [
+    withTrainer({}, { dir: "left" }),
+    `${AL} sees nowhere that you can go.`,
+  ],
+  "a trainer walled in where nobody can go": [
+    (() => {
+      const { a, b } = withTrainer({}, { at: [1, 3] });
+      return { a: { ...a, grid: "TTDTTT\nT....T\nTTTTTT\nT....T\nTTTTTT" }, b };
+    })(),
+    "The trainer al at a,1,3 sees nowhere that you can go.",
+  ],
+  "a trainer who sees below a door": [
+    withTrainer({}, { at: [4, 1], dir: "left" }),
+    `The trainer al at a,4,1 sees a,2,1, ${LANDING}`,
+  ],
+  "a trainer who turns to see below a door": [
+    withTrainer({}, { at: [2, 2], moves: { turn: ["up"] } }),
+    `The trainer al at a,2,2 sees a,2,1, ${LANDING}`,
+  ],
+  "a trainer who wanders and sees below a door": [
+    withTrainer({}, { at: [2, 2], moves: { wander: 1 } }),
+    `The trainer al at a,2,2 sees a,2,1, ${LANDING}`,
+  ],
+  "a trainer who sees below a door past a bush": [
+    (() => {
+      const { a, b } = withTrainer({}, { at: [4, 1], dir: "left" });
+      return { a: { ...a, grid: a.grid.replace("T....T", "T..C.T") }, b };
+    })(),
+    `The trainer al at a,4,1 sees a,2,1, ${LANDING}`,
+  ],
+  "a trainer who sees where the game starts": [
+    {
+      [START.zone]: outside(`${"T........T\n".repeat(9)}T........T`, {
+        people: { al: trainer({}, { at: [START.x - 2, START.y] }) },
+      }),
+    },
+    `The trainer al at flyleaf,${START.x - 2},${START.y} sees ${keyOf(START)}, ${LANDING}`,
   ],
 };
 test.each(Object.entries(BROKEN))("%s is reported", (_, [files, problem]) => {
