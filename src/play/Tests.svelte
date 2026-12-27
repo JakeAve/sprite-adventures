@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Ability } from "../map/rules";
   import { SPOTS } from "../map/staging";
-  import { ABILITIES, type Game } from "./game";
+  import { ABILITIES, HEROES, type Game } from "./game";
   import { devSaves, SAVES, TIMES } from "./save";
   import { play, SOUNDS, type Sound } from "./sounds";
 
@@ -39,6 +39,20 @@
             }
           />
           {NAMES[ability]}
+        </label>
+      {/each}
+    </fieldset>
+    <fieldset>
+      <legend>Hero</legend>
+      {#each HEROES as hero (hero)}
+        <label>
+          <input
+            type="radio"
+            name="hero"
+            checked={game.hero === hero}
+            onchange={() => (game.hero = hero)}
+          />
+          {hero[0].toUpperCase() + hero.slice(1)}
         </label>
       {/each}
     </fieldset>
@@ -106,6 +120,7 @@
         Put everything back
       </button>
       <a href="#map">See the whole map</a>
+      <a href="#gallery">See the gallery</a>
       <button>Close</button>
     </div>
   </form>

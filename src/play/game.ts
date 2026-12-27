@@ -24,6 +24,9 @@ import { newSettings } from "./settings";
 import type { Sound } from "./sounds";
 
 export const ABILITIES: Ability[] = ["surf", "cut", "smash", "push", "climb", "whirl", "light"];
+/** Also the names of their sheets. */
+export const HEROES = ["boy", "girl"] as const;
+export type Hero = (typeof HEROES)[number];
 export const QUICK = ["Bike", "Lamp"] as const;
 
 /** Milliseconds a tile. Starting guesses, to tune by feel. */
@@ -100,6 +103,7 @@ export class Game {
   world = newWorld();
   at = START;
   dir: Dir = "down";
+  hero: Hero = "boy";
   abilities = new Set<Ability>(ABILITIES);
   when: When = "day";
   running = false;
