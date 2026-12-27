@@ -1,7 +1,8 @@
 import { beforeEach, expect, test } from "vite-plus/test";
 import { ahead, DIRS, keyOf, move, tileAt, type Dir } from "../map/rules";
 import { SPOTS } from "../map/staging";
-import { around, build, wayFrom, wordsAt, ZONES, type ZoneId } from "../map/zones";
+import type { Moves } from "../map/story";
+import { around, build, wayFrom, wordsAt, ZONES, type ZoneFile, type ZoneId } from "../map/zones";
 import { sample } from "./battle";
 import { BAD_LINKS, Game } from "./game";
 import source from "./game.ts?raw";
@@ -576,4 +577,94 @@ test("people in sight stay put over a join, and a way puts them back home", () =
     expect(game.at.zone).toBe("room");
     expect(game.world.people.east[0].at).toEqual([3, 5]);
   });
+});
+
+/** Run with one zone added, called `street`, with one person in it. */
+function withMover(
+  grid: string,
+  at: [number, number],
+  run: () => void,
+  moves: Moves = { wander: 1 },
+) {
+  const people = {
+    one: { at, who: "elder", dir: "left", says: [["Hello."]], moves },
+  } satisfies ZoneFile["people"];
+  Object.assign(ZONES, build({ street: { name: "", kind: "outside", grid, people } }));
+  game = new Game();
+  try {
+    run();
+  } finally {
+    delete ZONES.street;
+  }
+}
+
+test("walking into someone who moves about for 400 ms makes them swap places", () => {
+  for (const frame of [7, 10, 33])
+    withMover("....", [1, 0], () => {
+      put("street", 0, 0, "right");
+      game.hold("right");
+      let t = 0;
+      for (; t + frame < 400; t += frame) game.tick(frame);
+      expect(game.world.people.street[0].at).toEqual([1, 0]);
+      game.tick(frame);
+      game.tick(frame);
+      expect(game.world.people.street[0].at).toEqual([0, 0]);
+      expect(game.motion?.how).toBe("walk");
+      game.tick(260);
+      expect(where()).toBe("street,1,0");
+    });
+});
+
+test("someone below a ledge moves aside after 400 ms, and the hop goes ahead", () => {
+  withMover("T.T\nTvT\n...", [1, 2], () => {
+    put("street", 1, 0, "down");
+    game.hold("down");
+    wait(390);
+    expect([game.world.people.street[0].at, game.motion?.how]).toEqual([[1, 2], "bump"]);
+    wait(20);
+    expect(game.motion?.how).toBe("hop");
+    game.hold(null);
+    wait(600);
+    expect(where()).toBe("street,1,2");
+    expect(game.world.people.street[0].at[0]).not.toBe(1);
+  });
+});
+
+test("letting go or turning starts the 400 ms again", () => {
+  withMover("....", [1, 0], () => {
+    put("street", 0, 0, "right");
+    for (let i = 0; i < 3; i++) {
+      game.hold("right");
+      wait(200);
+      game.hold(null);
+      wait(20);
+    }
+    expect(where()).toBe("street,0,0");
+    expect(game.world.people.street[0].at).toEqual([1, 0]);
+  });
+});
+
+test("people walk about, and stop while a menu is open", () => {
+  withMover(
+    "......\n......",
+    [0, 0],
+    () => {
+      put("street", 0, 1, "down");
+      const seen = () => game.people.map(({ x, y }) => [x, y])[0];
+      expect(game.people).toEqual([{ who: "elder", dir: "left", frame: 0, x: 0, y: 0 }]);
+      for (let t = 0; t < 5000 && Number.isInteger(seen()[0]); t += 10) game.tick(10);
+      expect([game.people[0].dir, game.people[0].frame > 0]).toEqual(["right", true]);
+      game.pressMenu();
+      // The step they are on, and no more.
+      wait(300);
+      const stopped = seen();
+      expect(Number.isInteger(stopped[0])).toBe(true);
+      wait(5000);
+      expect(seen()).toEqual(stopped);
+      game.pressMenu();
+      wait(1000);
+      expect(seen()).not.toEqual(stopped);
+    },
+    { path: [[5, 0]] },
+  );
 });

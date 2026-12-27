@@ -1,4 +1,5 @@
 import { create } from "../creatures/creature";
+import { Crowd } from "../map/crowd";
 import type { When } from "../map/draw";
 import {
   act,
@@ -51,6 +52,8 @@ const FADE = 160;
 export const EFFECT = 500;
 /** Walking into a wall repeats faster than the thud should. */
 const BUMP_EVERY = 400;
+/** How long you walk into someone who moves about before they make way. */
+const MAKE_WAY = 400;
 /** How long a direction is held before a menu repeats, then how often. */
 const REPEAT_AFTER = 350;
 const REPEAT = 120;
@@ -113,7 +116,10 @@ export class Game {
   /** Goes up when the map looks different, so the drawing knows to repaint. */
   changes = 0;
 
+  private crowd = new Crowd();
   private held: Dir | null = null;
+  /** How long the hero has been walking into what is ahead. */
+  private leaned = 0;
   private repeatAt = 0;
   private still = true;
   private menuAt = 0;
@@ -168,6 +174,7 @@ export class Game {
     if (dir === this.held) return;
     this.held = dir;
     this.warned = false;
+    this.leaned = 0;
     this.repeatAt = this.clock + REPEAT_AFTER;
     if (dir) this.steer(dir);
     // Start at once: a quick flick can be over before the next tick.
@@ -393,6 +400,7 @@ export class Game {
     }
     const turned = dir !== this.dir;
     this.dir = dir;
+    if (turned) this.leaned = 0;
     if (turned && this.still && this.held) {
       this.still = false;
       this.motion = { how: "turn", to: this.at, by: [0, 0], spent: 0, ms: TURN };
@@ -400,7 +408,13 @@ export class Game {
     }
     this.still = false;
 
-    const step = move(this.world, this.at, dir, this.can);
+    let step = move(this.world, this.at, dir, this.can);
+    if (
+      step.how === "bump" &&
+      this.leaned >= MAKE_WAY &&
+      this.crowd.makeWay(this.world, this.at, dir, this.can)
+    )
+      step = move(this.world, this.at, dir, this.can);
     if (step.how === "dark" && this.held && !this.warned) {
       this.warned = true;
       this.say([["It’s too dark to go on", "without a light."]]);
@@ -411,7 +425,9 @@ export class Game {
         this.bumpedAt = this.clock;
         this.sound("bump");
       }
-      this.travel("bump", this.at, RUN);
+      // Stops short when it is time for someone to make way.
+      const left = MAKE_WAY - this.leaned;
+      this.travel("bump", this.at, left > 0 ? Math.min(RUN, left) : RUN);
     } else if (step.how === "push") {
       this.changes++;
       // The world has already moved it; a filled hole no longer has a boulder on it.
@@ -492,6 +508,12 @@ export class Game {
   }
 
   tick(ms: number) {
+    this.advance(ms);
+    // After the hero, so nobody takes a tile the hero is about to step to.
+    const taken = this.motion ? [this.at, this.motion.to] : [this.at];
+    this.crowd.tick(this.world, ms, taken, !this.top && !this.fade);
+  }
+  private advance(ms: number) {
     this.clock += ms;
     for (const effect of this.effects) effect.spent += ms;
     this.effects = this.effects.filter((effect) => effect.spent < EFFECT);
@@ -526,6 +548,7 @@ export class Game {
       if (!motion) return;
       const used = Math.min(left, motion.ms - motion.spent);
       motion.spent += used;
+      this.leaned = motion.how === "bump" ? this.leaned + used : 0;
       left -= used;
       if (motion.spent >= motion.ms) this.finish(motion);
     }
@@ -572,6 +595,16 @@ export class Game {
       lean: [0, 0],
       frame: strides || t >= 0.6 ? 0 : 1 + this.foot,
     };
+  }
+  /** Everyone who may be in sight, in tiles of `at.zone`. `who` is a people sheet. */
+  get people(): { who: string; dir: Dir; frame: number; x: number; y: number }[] {
+    return around(this.at.zone).flatMap((near) =>
+      (this.world.people[near.zone] ?? []).map((one) => {
+        const { x, y, frame } = this.crowd.look(one);
+        const { who } = ZONES[near.zone].people[one.id];
+        return { who, dir: one.dir, frame, x: near.x + x, y: near.y + y };
+      }),
+    );
   }
   /** The water the hero is jumping to, where the raft waits for him. */
   get boarding() {

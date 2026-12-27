@@ -51,7 +51,7 @@ export function steps(world: World, at: Place, can: Can): State[] {
 }
 
 /** The same world without anyone who would make way. */
-const withoutLoose = (world: World): World => ({
+export const withoutLoose = (world: World): World => ({
   ...world,
   people: Object.fromEntries(
     Object.entries(world.people).map(([zone, here]) => [
