@@ -596,8 +596,7 @@ function brollern() {
   return b;
 }
 
-/* Legendaries: morning, day, night, and the paper itself */
-
+/* Backs, for the player's side in battle: 58x50, cropped at the waist, facing away and to the right */
 const back = () => buf(58, 50);
 function oakubBack() {
   const b = back(),
