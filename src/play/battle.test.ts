@@ -40,13 +40,13 @@ const shared = (a: Box, b: Box) =>
 
 /**
  * Pairs that may overlap. The moves and their info replace what the bottom panel says. Four rows
- * don't fit in a low panel, so the moves then rise up to 10px over your creature's waist.
+ * need a panel 10px taller than the lowest, so until it is, the moves rise over your creature's waist.
  */
-const OVER: Record<string, number> = {
+const over = (room: Room): Record<string, number> => ({
   "bottom moves": Infinity,
   "bottom info": Infinity,
-  "moves mate": 10,
-};
+  "moves mate": Math.max(0, 10 - room.y),
+});
 
 function faults(room: Room) {
   const { moves, ...rest } = arrange(room);
@@ -67,7 +67,8 @@ function faults(room: Room) {
       found.push(`${name} is off the canvas`);
     for (const [other, its] of boxes.slice(i + 1)) {
       const [across, down] = shared(box, its);
-      if (across > 0 && down > (OVER[`${name} ${other}`] ?? 0)) found.push(`${name} on ${other}`);
+      if (across > 0 && down > (over(room)[`${name} ${other}`] ?? 0))
+        found.push(`${name} on ${other}`);
     }
   });
   // On a nearly square screen there is no room to clear A and B.
@@ -92,6 +93,8 @@ test("all four moves and choices are inside their panels, and apart", () => {
     const layout = arrange(room);
     const { moves, bottom } = layout;
     const rows = [0, 1, 2, 3].map((i) => rowBox(moves, 4, 0, i)!);
+    // Two moves take the first two places.
+    expect([0, 1].map((i) => rowBox(moves, 2, 1, i))).toEqual(rows.slice(0, 2));
     const choices = CHOICES.map((_, i) => choiceBox(layout, i));
     for (const [boxes, [x, y, w, h]] of [
       [rows, moves.panel],
