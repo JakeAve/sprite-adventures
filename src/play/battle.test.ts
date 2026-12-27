@@ -267,7 +267,7 @@ test("back works from the moves only, and nothing does while a turn plays", () =
     [],
     1,
   ]);
-  expect(screen.kind === "battle" && screen.spoken()).toMatch(/health\.$/);
+  expect(screen.kind === "battle" && screen.spoken()).toBeNull();
 });
 
 test("a battle is read out", () => {

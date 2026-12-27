@@ -134,6 +134,8 @@ export type Driver = {
   pick: (at: number) => void;
   /** Out of the moves. */
   back: () => void;
+  /** Time in milliseconds, but none while a message or a fade is over the battle. */
+  tick?: (ms: number) => void;
 };
 
 export function battle(driver: Driver, room: () => Room, clock: () => number): Screen {
@@ -162,6 +164,7 @@ export function battle(driver: Driver, room: () => Room, clock: () => number): S
   return {
     kind: "battle",
     state: () => driver.state,
+    tick: (ms) => driver.tick?.(ms),
     get a() {
       return ask() ? "Pick" : "";
     },
@@ -188,11 +191,12 @@ export function battle(driver: Driver, room: () => Room, clock: () => number): S
     spoken: () => {
       const { mate, foe } = driver.state;
       const now = ask();
+      if (!now) return null;
       const said: string[] = [];
       if (mate) said.push(`Your ${health(mate)}`);
       if (foe) said.push(`Opposing ${health(foe)}`);
-      if (now?.kind === "choices") said.push(`${CHOICES[now.at]}.`);
-      else if (now) {
+      if (now.kind === "choices") said.push(`${CHOICES[now.at]}.`);
+      else {
         const { id, uses } = now.moves[now.at];
         const { name, type, uses: most } = MOVES[id];
         said.push(`${name}, ${type}, ${uses} of ${most} uses.`);

@@ -287,7 +287,7 @@
           : top?.kind === "title" && !top.open()
             ? `Sprite Adventures. ${touch ? "Tap" : "Press Enter"} to start.`
             : top?.kind === "battle"
-              ? top.spoken()
+              ? (top.spoken() ?? spoken)
               : top
                 ? describe(top.rows[top.at()])
                 : "";

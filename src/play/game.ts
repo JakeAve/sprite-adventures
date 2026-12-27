@@ -511,6 +511,7 @@ export class Game {
         this.repeatAt = this.clock + REPEAT;
         this.steer(this.held);
       }
+      if (this.top.kind === "battle") this.top.tick(ms);
       return;
     }
     // Spare time carries into the next step, so speed does not depend on the frame rate.

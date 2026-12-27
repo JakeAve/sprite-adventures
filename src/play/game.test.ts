@@ -557,3 +557,24 @@ test("a double tap on a message over a battle only closes it", () => {
   row();
   expect(game.top?.kind).toBe("say");
 });
+
+test("a battle gets time only while nothing is over it", () => {
+  let spent = 0;
+  const state = sample("oakub", { hero: "boy", place: "field", when: "day" })!;
+  game.openBattle({ state, pick: () => {}, back: () => {}, tick: (ms) => (spent += ms) });
+  game.tick(10);
+  expect(spent).toBe(10);
+
+  game.say([["Wait."]]);
+  wait(1000);
+  expect(spent).toBe(10);
+  game.pressA();
+  game.tick(10);
+  expect(spent).toBe(20);
+
+  game.fade = { spent: 0, to: null };
+  while (game.fade) game.tick(10);
+  expect(spent).toBe(20);
+  game.tick(10);
+  expect(spent).toBe(30);
+});
