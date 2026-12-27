@@ -93,6 +93,29 @@ export const measure = (text: string) =>
     text.split("").reduce((w, char) => w + (parsed.get(char)?.width ?? SPACE) + 1, 0) - 1,
   );
 
+/** Break at spaces to fit a width, and inside a word only if it is too wide by itself. */
+export function wrap(text: string, width: number) {
+  const lines: string[] = [];
+  let line = "";
+  for (const word of text.split(" ")) {
+    const longer = line ? `${line} ${word}` : word;
+    if (measure(longer) <= width) {
+      line = longer;
+      continue;
+    }
+    if (line) lines.push(line);
+    line = "";
+    for (const char of word.split("")) {
+      if (line && measure(line + char) > width) {
+        lines.push(line);
+        line = "";
+      }
+      line += char;
+    }
+  }
+  return [...lines, line];
+}
+
 /** All that flat drawing needs, so it can also paint outside a browser. */
 export type Pen = Pick<CanvasRenderingContext2D, "fillStyle" | "fillRect">;
 

@@ -280,8 +280,8 @@
     return () => cancelAnimationFrame(request);
   }
 
-  const describe = ({ label, value, help }: Row) =>
-    `${label}${value ? `, ${value()}` : ""}. ${help}`;
+  const describe = (row?: Row) =>
+    row ? `${row.label}${row.value ? `, ${row.value()}` : ""}. ${row.help}` : "Nothing here.";
 
   // One finger on the picture: it holds a slider, or slides to walk, or taps.
   let finger: { id: number; at: number; slide: Slide | null } | null = null;

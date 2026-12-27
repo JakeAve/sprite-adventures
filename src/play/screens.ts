@@ -1,10 +1,11 @@
 import type { Dir } from "../map/rules";
+import { rowBox, type Box, type ListFrame } from "./panel";
 import { FAINTEST, visible, type Settings } from "./settings";
 import { INTRO } from "./title";
 
-/** Something on top of the map that takes the input. The game keeps a stack of them. */
-export type Box = [x: number, y: number, w: number, h: number];
 export type Row = { label: string; help: string; go: () => void; value?: () => string };
+type Listed = { frame: ListFrame; rows: Row[]; at: () => number };
+/** Something on top of the map that takes the input. The game keeps a stack of them. */
 export type Screen = {
   /** What the A and B buttons do now. */
   a: string;
@@ -18,14 +19,38 @@ export type Screen = {
   drag?: (x: number, y: number, start: boolean) => boolean;
 } & (
   | { kind: "say"; lines: () => string[]; full: () => boolean }
-  | { kind: "title"; age: () => number; open: () => boolean; rows: Row[]; at: () => number }
-  | { kind: "menu" | "options"; rows: Row[]; at: () => number }
+  | ({ kind: "title"; age: () => number; open: () => boolean } & Listed)
+  | ({ kind: "list" | "menu" | "options" } & Listed)
 );
 
 const LETTERS_A_SECOND = 45;
 
-export const titleMenu = (rows: number): Box => [40, 64, 82, rows * ROW + 8];
-export const titleRow = (i: number): Box => [46, 68 + i * ROW, 72, ROW];
+const ROW = 13;
+const HELP: Box = [2, 118, 156, 24];
+const MENU: ListFrame = { panel: [92, 1, 66, 110], area: [98, 5, 56, 104], rowH: ROW, help: HELP };
+const OPTIONS: ListFrame = {
+  panel: [2, 1, 156, 110],
+  area: [8, 10, 144, 48],
+  rowH: 24,
+  help: HELP,
+};
+/** The slider's track, inside the second row. */
+export const SLIDER: Box = [82, 42, 64, 7];
+
+/** Up and down go round from one end to the other. */
+function step(at: number, dir: Dir, count: number) {
+  const by = dir === "up" ? -1 : dir === "down" ? 1 : 0;
+  return count ? (at + by + count) % count : 0;
+}
+
+function rowTaps(frame: ListFrame, count: number, at: number, pick: (i: number) => void) {
+  const taps: [Box, () => void][] = [];
+  for (let i = 0; i < count; i++) {
+    const box = rowBox(frame, count, at, i);
+    if (box) taps.push([box, () => pick(i)]);
+  }
+  return taps;
+}
 
 /** The first thing seen. A press skips the intro, the next opens the choices. */
 export function title(
@@ -39,6 +64,8 @@ export function title(
   let open = false;
   let opened = 0;
   let at = 0;
+  const tall = rows.length * ROW;
+  const frame: ListFrame = { panel: [40, 64, 82, tall + 8], area: [46, 68, 72, tall], rowH: ROW };
   const toggle = () => {
     open = !open;
     opened = clock();
@@ -59,6 +86,7 @@ export function title(
       return open ? "Back" : "";
     },
     age,
+    frame,
     rows,
     at: () => at,
     open: () => open,
@@ -73,22 +101,18 @@ export function title(
     get move() {
       if (!open) return undefined;
       return (dir: Dir) => {
-        const step = dir === "up" ? -1 : dir === "down" ? 1 : 0;
-        at = (at + step + rows.length) % rows.length;
+        at = step(at, dir, rows.length);
       };
     },
     taps() {
       // Anywhere opens the choices, including the edges of a full phone screen.
       if (!open) return [[[-1000, -1000, 3000, 3000], this.ok]];
-      return rows.map((row, i) => [
-        titleRow(i),
-        () => {
-          // The second of a double tap lands before the choices can be read.
-          if (clock() - opened < 300) return;
-          at = i;
-          row.go();
-        },
-      ]);
+      return rowTaps(frame, rows.length, at, (i) => {
+        // The second of a double tap lands before the choices can be read.
+        if (clock() - opened < 300) return;
+        at = i;
+        rows[i].go();
+      });
     },
   };
 }
@@ -131,40 +155,46 @@ export function say(
   };
 }
 
-export const MENU: Box = [92, 1, 66, 110];
-const ROW = 13;
-export const menuRow = (i: number): Box => [98, 5 + i * ROW, 56, ROW];
-
-export function menu(rows: Row[], start: number, close: (at: number) => void): Screen {
+function listOf(
+  kind: "list" | "menu",
+  frame: ListFrame,
+  rows: Row[],
+  close: (at: number) => void,
+  start: number,
+): Screen {
   let at = start;
-  const pick = () => rows[at].go();
+  const pick = () => rows[at]?.go();
   return {
-    kind: "menu",
-    a: "Pick",
-    b: "Close",
+    kind,
+    a: rows.length ? "Pick" : "",
+    b: kind === "menu" ? "Close" : "Back",
+    frame,
     rows,
     at: () => at,
     ok: pick,
     back: () => close(at),
     move: (dir) => {
-      const step = dir === "up" ? -1 : dir === "down" ? 1 : 0;
-      at = (at + step + rows.length) % rows.length;
+      at = step(at, dir, rows.length);
     },
     taps: () =>
-      rows.map((_, i) => [
-        menuRow(i),
-        () => {
-          at = i;
-          pick();
-        },
-      ]),
+      rowTaps(frame, rows.length, at, (i) => {
+        at = i;
+        pick();
+      }),
   };
 }
 
-export const OPTIONS: Box = [2, 1, 156, 110];
-export const optionRow = (i: number): Box => [8, 10 + i * 24, 144, 20];
-/** The slider's track, inside the second row. */
-export const SLIDER: Box = [82, 40, 64, 7];
+/** A list to pick from. It scrolls if the frame is too short for its rows. */
+export const list = (
+  frame: ListFrame,
+  rows: Row[],
+  close: (at: number) => void,
+  start = 0,
+): Screen => listOf("list", frame, rows, close, start);
+
+/** The start menu. */
+export const menu = (rows: Row[], start: number, close: (at: number) => void): Screen =>
+  listOf("menu", MENU, rows, close, start);
 
 /** The settings. Left and right move the slider; a held direction repeats, so they never flip the switch. */
 export function options(settings: Settings, close: () => void): Screen {
@@ -190,6 +220,7 @@ export function options(settings: Settings, close: () => void): Screen {
       return at ? "" : "Switch";
     },
     b: "Back",
+    frame: OPTIONS,
     rows,
     at: () => at,
     ok: () => rows[at].go(),
@@ -198,17 +229,13 @@ export function options(settings: Settings, close: () => void): Screen {
       if (dir === "up" || dir === "down") at = 1 - at;
       else if (at) settings.buttons = visible(settings.buttons + (dir === "left" ? -5 : 5));
     },
-    taps: () => [
-      [
-        optionRow(0),
-        () => {
-          at = 0;
-          flip();
-        },
-      ],
-    ],
+    taps: () =>
+      rowTaps(OPTIONS, 1, 0, () => {
+        at = 0;
+        flip();
+      }),
     drag: (x, y, start) => {
-      const [, top, , height] = optionRow(1);
+      const [, top, , height] = rowBox(OPTIONS, rows.length, at, 1)!;
       const [left, , width] = SLIDER;
       if (start && (x < left - 8 || x > left + width + 8 || y < top || y >= top + height))
         return false;
