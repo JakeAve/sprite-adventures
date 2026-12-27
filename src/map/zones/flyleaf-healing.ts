@@ -22,5 +22,10 @@ export default {
     // The healer stands in front of this one.
     { at: [8, 2], says: [["Books about looking after", "creatures."]] },
     { at: [9, 2], says: [["Welcome to Flyleaf’s", "healing house."]] },
+    {
+      at: [10, 2],
+      says: [["A computer. It looks after", "creatures you leave here."]],
+      opens: "boxes",
+    },
   ],
 } satisfies ZoneFile;
