@@ -424,6 +424,10 @@ const BROKEN: Record<string, [files: Record<string, ZoneFile>, problem: string]>
     },
     "a,2,1 has no way out without a push, with boulders at a,1,1.",
   ],
+  "healing that puts you in a wall": [
+    withScene({ do: "heal", at: [0, 1] }),
+    "The scene a/meet puts hero on a,0,1, which nobody can stop on.",
+  ],
   "a person who shuts a corridor at night": [
     (() => {
       const { west, east } = pair(WEST);

@@ -115,6 +115,7 @@ export class Cutscene {
     else if (step.do === "set") flags.add(step.flag);
     else if (step.do === "wait") this.wait = step.ms;
     else if (step.do === "battle") game.fightTrainer(this.zone, step.who);
+    else if (step.do === "heal") game.rest(this.placeOf(step.at));
     else if (!flags.has(step.flag)) {
       flags.add(step.flag);
       game.bag = withMore(game.bag, step.item, 1);

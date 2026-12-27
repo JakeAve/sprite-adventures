@@ -1825,3 +1825,115 @@ test.each([
     { "big-bandage": after },
   ]);
 });
+
+/** Hurt, ill, fainted and out of uses. */
+const worn = (): Creature[] => {
+  const [hurt, ill, out] = [strong(), strong(), strong()];
+  return [
+    { ...hurt, hp: 3, moves: hurt.moves.map(({ id }) => ({ id, uses: 0 })) },
+    { ...ill, status: { kind: "sleep", turns: 2 } },
+    { ...out, hp: 0 },
+  ];
+};
+/** At the counter, with the healer asked. */
+const askHealer = (calm = false, [x, y, dir]: readonly [number, number, Dir] = [8, 5, "up"]) => {
+  const heard: string[] = [];
+  game = newGame(calm, undefined, (name) => heard.push(name));
+  game.party = worn();
+  game.kept = worn();
+  put("flyleaf-healing", x, y, dir);
+  expect(game.a).toBe("Talk");
+  game.pressA();
+  return heard;
+};
+const SAFE = { zone: "flyleaf-healing", x: 8, y: 5 };
+
+test.each(
+  (
+    [
+      ["the left", [6, 3, "right"]],
+      ["below", [8, 5, "up"]],
+      ["behind the counter", [9, 3, "left"]],
+    ] as const
+  ).flatMap(([from, spot]) => [false, true].map((calm) => [from, calm, spot] as const)),
+)("the healer, from %s, calm %s: the team and the safe place change together", (_, calm, spot) => {
+  const heard = askHealer(calm, spot);
+  const { said, held } = rows();
+  expect(said).toEqual([
+    "Welcome to Flyleaf’s healing house.",
+    "Let me look after your team.",
+    "All better. Take care out there.",
+  ]);
+  const [before] = held;
+  expect(held).toEqual([
+    before,
+    { ...before, party: JSON.parse(JSON.stringify(worn().map(healed))), safe: SAFE },
+  ]);
+  expect([heard, game.kept]).toEqual([["healed"], worn()]);
+
+  for (const abilities of [[], [...game.abilities]]) {
+    game.abilities = new Set(abilities);
+    reload();
+    expect(game.safe).toEqual(SAFE);
+  }
+});
+
+test("healing happens at the darkest point", () => {
+  askHealer();
+  while (!game.fade) {
+    game.tick(10);
+    if (game.top?.kind === "say") game.pressA();
+  }
+  wait(150);
+  expect([game.party, game.safe]).toEqual([worn(), { zone: "flyleaf", x: 6, y: 7 }]);
+  wait(10);
+  expect([game.darkness, game.party, game.safe]).toEqual([1, worn().map(healed), SAFE]);
+});
+
+test.each(["load", "restart"] as const)(
+  "%s as the healer’s picture dips changes nothing",
+  (how) => {
+    const { state } = read({ version: 1, party: [{ ...strong(), hp: 5 }], money: 7 });
+    for (const ms of [0, 80, 150, 170, 300]) {
+      askHealer();
+      while (!game.fade) {
+        game.tick(10);
+        if (game.top?.kind === "say") game.pressA();
+      }
+      wait(ms);
+      if (how === "load") game.load(state);
+      else game.restart();
+      const after = toSave(game);
+      wait(1000);
+      expect([game.free, toSave(game)]).toEqual([true, after]);
+      expect(after.safe).toEqual({ zone: "flyleaf", x: 6, y: 7 });
+      if (how === "load") expect([after.party[0].hp, after.money]).toEqual([5, 7]);
+    }
+  },
+);
+
+test("losing on Fold 1 takes you back to the healer, and what was used stays used", () => {
+  askHealer();
+  rows();
+  game.party = [{ ...doomed(), level: 1, exp: 0 }];
+  game.bag = new Map([["bandage", 2]]);
+  put("fold1", 5, 3, "right");
+  stepInto("right");
+  expect(fighting()).toBe(true);
+  useItem("Bandage", "Oakub");
+  listen();
+  for (let i = 0; i < 40 && ask(); i++) {
+    game.hold("up");
+    game.hold("left");
+    game.hold(null);
+    choose("move");
+    listen();
+  }
+  for (let i = 0; i < 2000 && !game.free; i++) {
+    game.tick(10);
+    if (game.top?.kind === "say") game.pressA();
+  }
+  expect([game.at, game.dir, Object.fromEntries(game.bag)]).toEqual([SAFE, "down", { bandage: 1 }]);
+  expect(game.party[0]).toEqual(healed(game.party[0]));
+  reload();
+});

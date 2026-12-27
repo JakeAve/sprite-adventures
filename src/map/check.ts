@@ -409,7 +409,8 @@ function scenes(zone: Zone, walked: World, cleared: World): string[] {
         ...("who" in step ? [step.who] : []),
         ...(step.do === "turn" && !Object.hasOwn(DIRS, step.to) ? [step.to] : []),
       ];
-      const spot = step.do === "come" ? step.at : step.do === "walk" ? step.to : "hero";
+      const spot =
+        step.do === "come" || step.do === "heal" ? step.at : step.do === "walk" ? step.to : "hero";
       return [
         ...names
           .filter((who) => !isPerson(who))
@@ -417,7 +418,9 @@ function scenes(zone: Zone, walked: World, cleared: World): string[] {
         ...(step.do === "battle" && !zone.people[step.who]?.trainer
           ? [`${says} has a battle with ${step.who}, who is not a trainer.`]
           : []),
-        ...(spot === "hero" || !("who" in step) ? [] : ends(says, step.who, placeIn(zone, spot))),
+        ...(spot === "hero"
+          ? []
+          : ends(says, "who" in step ? step.who : "hero", placeIn(zone, spot))),
       ];
     });
   const ends = (says: string, who: string, at: Place) => {

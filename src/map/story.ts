@@ -32,6 +32,8 @@ export type Step =
   | { do: "set"; flag: Flag }
   /** Does nothing if the flag is already set, so nothing is given twice. */
   | { do: "give"; item: ItemId; flag: Flag }
+  /** Makes the team whole. Losing puts you `at` from then on. */
+  | { do: "heal"; at: Spot }
   | { do: "wait"; ms: number }
   /** Does nothing if they are beaten, or if nobody in the party has health. */
   | { do: "battle"; who: string };

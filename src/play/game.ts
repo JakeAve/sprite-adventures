@@ -547,6 +547,14 @@ export class Game {
     );
     this.open(screen);
   }
+  /** For a scene. Heals the team, and makes this the safe place. */
+  rest(safe: Place) {
+    this.jingle("healed");
+    this.dip(() => {
+      this.party = this.party.map(healed);
+      this.safe = safe;
+    });
+  }
   private retreat() {
     const lost = Math.floor(this.money / 10);
     this.money -= lost;
