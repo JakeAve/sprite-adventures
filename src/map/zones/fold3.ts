@@ -14,9 +14,6 @@ const HALT = [
  * Ned and Iris each watch all of a gap in the cliffs, so nobody gets past them. Keep the gaps that
  * narrow. The camper comes right before Iris, for a rest.
  *
- * Closed for now: the cliff at the top, row 3, column 11, becomes the mouth of Pinhole Cave. The top sign
- * says it is closed, so change that too.
- *
  * The ledges in rows 15 and 37 hop south, towards home. Each has a way round for walking back.
  */
 export default {
@@ -26,7 +23,7 @@ export default {
 TT####################TT
 TT####################TT
 TT####################TT
-TT####################TT
+TT#########M##########TT
 TT.......S.pp.....f...TT
 TT.f.......pp.........TT
 TT.........ppp...ww...TT
@@ -96,6 +93,7 @@ TTTTTTTTTTTppTTTTTTTTTTT
 TTTTTTTTTTTppTTTTTTTTTTT
 TTTTTTTTTTTppTTTTTTTTTTT`,
   joins: [{ side: "down", to: "gusset", by: -6 }],
+  ways: { pinhole: { at: [11, 3], to: "pinhole/out" } },
   people: {
     guard: {
       at: [10, 62],
@@ -207,10 +205,7 @@ TTTTTTTTTTTppTTTTTTTTTTT`,
     "fold3-under-cliff": [2, 8, "tea-bag"],
   },
   signs: [
-    {
-      at: [9, 4],
-      says: [["Fold 3", "North: Pinhole Cave"], ["The cave is closed for now."]],
-    },
+    { at: [9, 4], says: [["Fold 3", "North: Pinhole Cave"]] },
     { at: [14, 64], says: [["Fold 3", "South: Gusset"]] },
   ],
   wild: {

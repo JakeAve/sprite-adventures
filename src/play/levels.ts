@@ -47,6 +47,7 @@ export const ROUTE: Stop[] = [
   },
   { id: "fold3-ned", rest: true, level: { oakub: 9, wickling: 9, stillet: 9 } },
   { id: "fold3-iris", rest: true, level: { oakub: 10, wickling: 10, stillet: 10 } },
+  { id: "pinhole-gus", level: { oakub: 10.8, wickling: 10.3, stillet: 11 } },
 ];
 
 const SEEDS = 100;

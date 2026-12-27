@@ -42,6 +42,8 @@ const ANGLER: Spot = { at: place("jotterby-angler", 5, 5), dir: "up" };
 const KEEPER: Spot = { at: place("kitestring3", 5, 6), dir: "left" };
 const TOP = place("fold2", 11, 2);
 const ROAD_END = place("fold3", 11, 4);
+/** The last tile before the way out to Waxham. */
+const CAVE_END = place("pinhole", 33, 30);
 const GYM_DOOR = place("gusset-gym", 7, 13);
 const STAIRS = place("gusset-gym", 5, 3);
 const TWILL: Spot = { at: place("gusset-loft", 7, 3), dir: "up" };
@@ -55,7 +57,7 @@ const STAGES: { name: string; flags: Flag[]; goal: Place }[] = [
   {
     name: "with the first badge",
     flags: ["packet-got", "packet-given", "badge-1"],
-    goal: ROAD_END,
+    goal: CAVE_END,
   },
 ];
 
@@ -79,14 +81,16 @@ const TRAINERS: { id: string; forced: boolean; to: Place }[] = [
   { id: "fold3-kit", forced: false, to: ROAD_END },
   { id: "fold3-iris", forced: true, to: ROAD_END },
   { id: "fold3-vera", forced: false, to: ROAD_END },
+  { id: "pinhole-moss", forced: false, to: CAVE_END },
+  { id: "pinhole-gus", forced: true, to: CAVE_END },
 ];
 
 /** A side of a zone that is shut for now, and the only zones you can go to from there. */
 const EDGES: { zone: ZoneId; side: Dir; to: ZoneId[]; hows: string[] }[] = [
   {
-    zone: "fold3",
-    side: "up",
-    to: ["gusset"],
+    zone: "pinhole",
+    side: "right",
+    to: ["fold3", "pinholedark"],
     hows: ["biking", "walking"],
   },
 ];
@@ -669,22 +673,77 @@ test("Twill gives nothing to someone who can’t battle", () => {
   expect([...one.world.flags]).toEqual(WON);
 });
 
-// 7. The road north.
+// 7. The road north and the cave.
 
-test("the camper on Fold 3 heals you before Iris, and a loss to her brings you back to him", () => {
-  const camper: Spot = { at: place("fold3", 7, 20), dir: "right" };
-  const one = game([...WON, "badge-1", "fold3-ned"], camper);
-  one.party = [{ ...FIGHTER, hp: 1 }];
-  one.pressA();
-  play(one, true);
-  expect([one.party, keyOf(one.safe)]).toEqual([[healed(FIGHTER)], keyOf(camper.at)]);
-  one.tick(400);
-  one.party = [{ ...FIGHTER, hp: 1 }];
-  walk(one, ROAD_END);
-  play(one, false);
-  expect([keyOf(one.at), one.world.flags.has("fold3-iris")]).toEqual([keyOf(camper.at), false]);
-  one.tick(400);
-  walk(one, ROAD_END);
-  play(one, true);
-  expect(one.world.flags).toContain("fold3-iris");
-});
+test(
+  "the camper on Fold 3 heals you before Iris, and a loss to her brings you back to him",
+  () => {
+    const camper: Spot = { at: place("fold3", 7, 20), dir: "right" };
+    const one = game([...WON, "badge-1", "fold3-ned"], camper);
+    one.party = [{ ...FIGHTER, hp: 1 }];
+    one.pressA();
+    play(one, true);
+    expect([one.party, keyOf(one.safe)]).toEqual([[healed(FIGHTER)], keyOf(camper.at)]);
+    one.tick(400);
+    one.party = [{ ...FIGHTER, hp: 1 }];
+    walk(one, ROAD_END);
+    play(one, false);
+    expect([keyOf(one.at), one.world.flags.has("fold3-iris")]).toEqual([keyOf(camper.at), false]);
+    one.tick(400);
+    walk(one, ROAD_END);
+    play(one, true);
+    expect(one.world.flags).toContain("fold3-iris");
+  },
+  SLOW,
+);
+
+test(
+  "the way through Pinhole Cave needs no ability",
+  () => {
+    for (const when of TIMES) {
+      const all = reach(WON, when, []);
+      expect(gets(all, CAVE_END, []), when).toBe(true);
+      expect([...all.stuck], when).toEqual([]);
+    }
+  },
+  SLOW,
+);
+
+test(
+  "the side cave turns you back without Light, and lets you out from anywhere in it",
+  () => {
+    const mat = place("pinholedark", 13, 23);
+    const lit = place("pinholedark", 13, 22);
+    const enter = (can: Ability[]) => {
+      const one = game([...WON, "badge-1"], { at: mat, dir: "up" });
+      one.abilities = new Set(can);
+      one.hold("up");
+      for (let t = 0; t < 3000 && !one.top; t += 20) one.tick(20);
+      one.hold(null);
+      return one;
+    };
+    const without = enter([]);
+    expect([keyOf(without.at), without.top?.kind]).toEqual([keyOf(lit), "say"]);
+    play(without, true);
+    walk(without, mat);
+    without.hold("down");
+    for (let t = 0; t < 2000 && without.at.zone !== "pinhole"; t += 20) without.tick(20);
+    expect(keyOf(without.at)).toBe(keyOf(wayFrom(mat)!));
+
+    const { at, top = null } = enter(["light"]);
+    expect([at.zone, top, at.y < 20]).toEqual(["pinholedark", null, true]);
+    const inside = explore([mat], (ability) => ability === "light", "pinholedark");
+    // Everything lying there can be had with Light alone.
+    for (const [x, y] of Object.values(ZONES.pinholedark.items))
+      expect(inside.some((one) => same(one.at, place("pinholedark", x, y)))).toBe(true);
+    // A save can lose its Light, or be made without it.
+    for (const { at: from } of inside) {
+      const out = explore([from], () => false, "pinholedark");
+      expect(
+        out.some((one) => same(one.at, mat)),
+        keyOf(from),
+      ).toBe(true);
+    }
+  },
+  SLOW,
+);

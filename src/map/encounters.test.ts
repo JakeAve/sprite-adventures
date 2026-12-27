@@ -106,9 +106,13 @@ test("a step in the tower can meet something, and a step in a plain house can’
 });
 
 test("a species lives where the tables have it, with its times joined", () => {
-  expect(homesOf("cobblet")).toEqual([
-    { zone: "cave", ground: "cave", when: ["morning", "day", "night"] },
-  ]);
+  expect(homesOf("cobblet")).toEqual(
+    ["cave", "pinhole", "pinholedark"].map((zone) => ({
+      zone,
+      ground: "cave",
+      when: ["morning", "day", "night"],
+    })),
+  );
   const pomlet = homesOf("pomlet");
   expect(pomlet.map(({ zone }) => zone).sort()).toEqual(["fold1", "fold2", "valley"]);
   for (const { ground, when } of pomlet) expect([ground, when]).toEqual(["grass", ["morning"]]);

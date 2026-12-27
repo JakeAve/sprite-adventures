@@ -1964,6 +1964,10 @@ const ON_THE_GROUND: [ZoneId, string, ItemId][] = [
   ["fold3", "fold3-behind-grass", "bandage"],
   ["fold3", "fold3-behind-pond", "capsule"],
   ["fold3", "fold3-under-cliff", "tea-bag"],
+  ["pinhole", "pinhole-nook", "dried-plum"],
+  ["pinhole", "pinhole-past-gus", "fine-capsule"],
+  ["pinholedark", "pinholedark-west", "geode-gleam-disc"],
+  ["pinholedark", "pinholedark-east", "big-bandage"],
 ];
 
 test.each(ON_THE_GROUND)("in the %s, %s gives one %s, once", (zone, id, item) => {

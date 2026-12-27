@@ -57,4 +57,8 @@ export const SPOTS: [name: string, zone: ZoneId, x: number, y: number][] = [
   ["Fold 3, guard", "fold3", 11, 64],
   ["Fold 3, camper", "fold3", 6, 20],
   ["Fold 3, north end", "fold3", 11, 6],
+  ["Pinhole Cave, way in", "pinhole", 8, 30],
+  ["Pinhole Cave, by Gus", "pinhole", 26, 13],
+  ["Pinhole Cave, way to Waxham", "pinhole", 33, 29],
+  ["Pinhole Cave, the dark", "pinholedark", 13, 22],
 ];
