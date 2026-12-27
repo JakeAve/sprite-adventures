@@ -65,6 +65,20 @@ const isWater = (tile: string) => WATER.includes(tile);
 export const isSurfing = (world: World, at: Place) => isWater(tileAt(world, at));
 /** On a bike with no key held, a slope rolls you down. */
 export const isSlope = (world: World, at: Place) => tileAt(world, at) === "s";
+/** True where the player can stop, on foot or surfing. */
+export const canStand = (world: World, at: Place) => `${WALK}~m`.includes(tileAt(world, at));
+/** The closest tile to stand on in the same zone. Not ice, and dry land before water. */
+export function nearest(world: World, { zone, x, y }: Place): Place {
+  const places = ZONES[zone].flatMap((row, j) =>
+    row.split("").flatMap((_, i) => {
+      const place = { zone, x: i, y: j };
+      const tile = tileAt(world, place);
+      const far = Math.hypot(i - x, j - y) + (tile === "~" ? 1.5 : 0);
+      return canStand(world, place) && tile !== "_" ? [{ place, far }] : [];
+    }),
+  );
+  return places.reduce((best, next) => (next.far < best.far ? next : best)).place;
+}
 export const isTallGrass = (world: World, at: Place) => tileAt(world, at) === "w";
 
 export type Move =

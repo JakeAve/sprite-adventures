@@ -1,0 +1,203 @@
+import type { When } from "../map/draw";
+import {
+  canStand,
+  DIRS,
+  isSurfing,
+  keyOf,
+  nearest,
+  newWorld,
+  tileAt,
+  type Ability,
+  type Dir,
+  type World,
+} from "../map/rules";
+import { ITEMS, ZONES, type Place } from "../map/staging";
+import { ABILITIES, Game } from "./game";
+
+export const TIMES: When[] = ["morning", "day", "night"];
+
+type Spot = [x: number, y: number];
+/**
+ * Where a player is in the game, as written to a file. To change it:
+ * - Something new: add it with a default in `read`. The version stays the same.
+ * - Something renamed, removed or with a new meaning: add a step to the end of `UPGRADES`.
+ */
+export type Save = {
+  version: number;
+  at: Place;
+  dir: Dir;
+  when: When;
+  abilities: Ability[];
+  running: boolean;
+  biking: boolean;
+  lamp: boolean;
+  /** Ids from `ITEMS`. */
+  taken: string[];
+  /** What has moved in the zone the player is in. Every other zone is as it started. */
+  cleared: Spot[];
+  boulders: Spot[];
+};
+
+/** What a save sets in the game. */
+export type State = Pick<
+  Game,
+  "at" | "dir" | "when" | "abilities" | "running" | "biking" | "lamp" | "world"
+>;
+
+type Raw = Record<string, unknown>;
+/** Step 0 turns version 1 into version 2, and so on. Never edit a step that has shipped. */
+const UPGRADES: ((save: Raw) => Raw)[] = [];
+
+export class BadSave extends Error {
+  readonly newer: boolean;
+  constructor(why: string, newer = false) {
+    super(why);
+    this.newer = newer;
+  }
+}
+
+/** Bring an old save up to date, one version at a time. */
+export function upgrade(raw: unknown, steps = UPGRADES): Raw {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw))
+    throw new BadSave("not an object");
+  let save = raw as Raw;
+  const { version } = save;
+  const latest = steps.length + 1;
+  if (!Number.isInteger(version) || Number(version) < 1) throw new BadSave("version");
+  if (Number(version) > latest) throw new BadSave(`version ${String(version)}`, true);
+  for (let v = Number(version); v < latest; v++) save = { ...steps[v - 1](save), version: v + 1 };
+  return save;
+}
+
+const spots = (places: Iterable<Place>): Spot[] =>
+  [...places].map(({ x, y }): Spot => [x, y]).sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+const cellsOf = (zone: Place["zone"]) =>
+  ZONES[zone].flatMap((row, y) => row.split("").map((_, x): Place => ({ zone, x, y })));
+
+export function toSave(game: State): Save {
+  const { at, dir, when, abilities, running, biking, lamp, world } = game;
+  return {
+    version: UPGRADES.length + 1,
+    at: { ...at },
+    dir,
+    when,
+    abilities: ABILITIES.filter((ability) => abilities.has(ability)),
+    running,
+    biking,
+    lamp,
+    taken: Object.keys(ITEMS).filter((id) => world.taken.has(ITEMS[id])),
+    cleared: spots(cellsOf(at.zone).filter((place) => world.cleared.has(keyOf(place)))),
+    boulders: spots(world.boulders.filter((b) => b.zone === at.zone)),
+  };
+}
+
+const isSpot = (v: unknown): v is Spot =>
+  Array.isArray(v) && v.length === 2 && v.every((n) => Number.isInteger(n));
+const listOf = (v: unknown, ok: (item: unknown) => boolean) => Array.isArray(v) && v.every(ok);
+const isFlag = (v: unknown) => typeof v === "boolean";
+const isPlace = (v: unknown) => {
+  if (typeof v !== "object" || v === null) return false;
+  const { zone, x, y } = v as Raw;
+  return Object.hasOwn(ZONES, String(zone)) && isSpot([x, y]);
+};
+
+const CHECKS: Record<keyof Save, (v: unknown) => boolean> = {
+  version: Number.isInteger,
+  at: isPlace,
+  dir: (v) => Object.hasOwn(DIRS, String(v)),
+  when: (v) => TIMES.includes(v as When),
+  abilities: (v) => listOf(v, (a) => ABILITIES.includes(a as Ability)),
+  running: isFlag,
+  biking: isFlag,
+  lamp: isFlag,
+  taken: (v) => listOf(v, (id) => typeof id === "string"),
+  cleared: (v) => listOf(v, isSpot),
+  boulders: (v) => listOf(v, isSpot),
+};
+
+/** True if play could have left the zone's bushes, rocks, whirlpools, holes and boulders like this. */
+function fits(world: World, { zone }: Place, cleared: Place[], boulders: Place[]) {
+  const count = (tiles: string, places: Place[]) =>
+    places.filter(({ x, y }) => tiles.includes(ZONES[zone][y]?.[x] || "?")).length;
+  const bare = { ...world, boulders: [] };
+  return (
+    count("CR@g", cleared) === cleared.length &&
+    count("O", cellsOf(zone)) === boulders.length + count("g", cleared) &&
+    new Set(boulders.map(keyOf)).size === boulders.length &&
+    boulders.every((b) => ".fp".includes(tileAt(bare, b)))
+  );
+}
+
+/**
+ * Turn the contents of a save file into something the game can load, or throw `BadSave`.
+ * If the map has changed since, puts right what no longer fits and says so in `repairs`.
+ */
+export function read(raw: unknown): { state: State; repairs: string[] } {
+  const file = upgrade(raw);
+  // A field nobody knows is a typo or lost progress, so never skip it quietly.
+  for (const [key, value] of Object.entries(file))
+    if (!Object.hasOwn(CHECKS, key) || !CHECKS[key as keyof Save](value)) throw new BadSave(key);
+  const given = file as Partial<Save>;
+  const fresh = new Game();
+  const save = { ...toSave(fresh), ...given };
+  const { dir, when, running } = save;
+  const { zone } = save.at;
+  const repairs: string[] = [];
+
+  const world = newWorld();
+  for (const id of save.taken)
+    if (Object.hasOwn(ITEMS, id)) world.taken.add(ITEMS[id]);
+    else repairs.push(`no item called ${id}`);
+
+  const place = ([x, y]: Spot): Place => ({ zone, x, y });
+  const cleared = save.cleared.map(place);
+  const boulders = given.boulders
+    ? given.boulders.map(place)
+    : world.boulders.filter((b) => b.zone === zone);
+  const changed: World = {
+    taken: world.taken,
+    cleared: new Set(cleared.map(keyOf)),
+    boulders: [...world.boulders.filter((b) => b.zone !== zone), ...boulders],
+  };
+  const ok = fits(changed, save.at, cleared, boulders);
+  if (ok) Object.assign(world, changed);
+  else repairs.push(`${zone} put back as it started`);
+
+  // ponytail: the nearest standable tile could be walled in; use the last healing center once there is one.
+  const at = canStand(world, save.at)
+    ? { zone, x: save.at.x, y: save.at.y }
+    : nearest(world, save.at);
+  if (keyOf(at) !== keyOf(save.at)) repairs.push(`moved to ${keyOf(at)}`);
+
+  const biking = save.biking && zone !== "room" && !isSurfing(world, at);
+  const lamp = save.lamp && zone === "cave";
+  if (biking !== save.biking) repairs.push("off the bike");
+  if (lamp !== save.lamp) repairs.push("lamp off");
+
+  const abilities = new Set(save.abilities);
+  return { state: { at, dir, when, abilities, running, biking, lamp, world }, repairs };
+}
+
+const files = import.meta.glob<unknown>("../../saves/*.json", { eager: true, import: "default" });
+/** The saves kept in the repo, by file name. Open one with `#save=<name>`. */
+export const SAVES = new Map(
+  Object.entries(files).map(([path, file]) => [path.split("/").at(-1)!.replace(".json", ""), file]),
+);
+
+/** Private saves, which only the development server has. Open one with `#dev-save=<name>`. */
+const DEV_SAVES = `${import.meta.env.BASE_URL}dev-saves/`;
+export async function devSaves(): Promise<string[]> {
+  if (!import.meta.env.DEV) return [];
+  const answer = await fetch(DEV_SAVES);
+  return answer.ok ? ((await answer.json()) as string[]).sort() : [];
+}
+
+/** What a link names, not yet checked, or undefined if there is nothing there. */
+export async function find({ kind, name }: { kind: string; name: string }): Promise<unknown> {
+  if (kind === "save") return SAVES.get(name);
+  if (kind === "dev-save" && import.meta.env.DEV) {
+    const answer = await fetch(`${DEV_SAVES}${name}.json`);
+    if (answer.ok) return answer.json();
+  }
+  return undefined;
+}

@@ -1,7 +1,7 @@
 import { beforeEach, expect, test } from "vite-plus/test";
 import { ahead, DIRS, keyOf, move, tileAt, type Dir } from "../map/rules";
 import { SPOTS, WAYS, type ZoneId } from "../map/staging";
-import { Game, LINES } from "./game";
+import { BAD_LINKS, Game, LINES } from "./game";
 import { canWrite, measure } from "./lettering";
 import { camera } from "./view";
 
@@ -163,7 +163,7 @@ test("every spot can be jumped to", () => {
 });
 
 test("every line can be written and fits its panel", () => {
-  for (const line of Object.values(LINES).flat(2)) {
+  for (const line of [...Object.values(LINES), ...Object.values(BAD_LINKS)].flat(2)) {
     expect(canWrite(line), line).toBe(true);
     expect(measure(line), line).toBeLessThan(140);
   }

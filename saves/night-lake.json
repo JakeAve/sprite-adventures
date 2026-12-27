@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "at": {
+    "zone": "valley",
+    "x": 21,
+    "y": 11
+  },
+  "dir": "right",
+  "when": "night",
+  "abilities": ["surf"],
+  "running": true,
+  "biking": false,
+  "lamp": false,
+  "taken": ["valley-by-path"],
+  "cleared": [],
+  "boulders": [[18, 17]]
+}

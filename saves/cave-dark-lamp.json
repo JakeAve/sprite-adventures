@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "at": {
+    "zone": "cave",
+    "x": 3,
+    "y": 11
+  },
+  "dir": "up",
+  "when": "morning",
+  "abilities": ["push", "light"],
+  "running": false,
+  "biking": false,
+  "lamp": true,
+  "taken": [],
+  "cleared": [],
+  "boulders": [[7, 8]]
+}

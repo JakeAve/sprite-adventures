@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "at": {
+    "zone": "cave",
+    "x": 9,
+    "y": 8
+  },
+  "dir": "down",
+  "when": "day",
+  "abilities": ["surf", "cut", "smash", "push", "climb", "whirl", "light"],
+  "running": false,
+  "biking": false,
+  "lamp": false,
+  "taken": ["valley-by-path", "valley-lake"],
+  "cleared": [[9, 9]],
+  "boulders": []
+}

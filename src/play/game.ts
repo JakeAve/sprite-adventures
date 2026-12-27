@@ -8,6 +8,7 @@ import {
   isTallGrass,
   keyOf,
   move,
+  nearest,
   newWorld,
   reset,
   tileAt,
@@ -17,6 +18,7 @@ import {
   type Dir,
 } from "../map/rules";
 import { isDark, SPOTS, START, ZONES, type Place } from "../map/staging";
+import type { State } from "./save";
 import { menu, options, say, type Screen } from "./screens";
 import { newSettings } from "./settings";
 import type { Sound } from "./sounds";
@@ -59,6 +61,12 @@ export const LINES: Record<string, string[][]> = {
   "room,2,1": [["Books about boulders."]],
   "room,3,1": [["A map with nothing on it", "yet."]],
   table: [["A plain table."]],
+};
+
+/** What the game says when a link names a save it can't open. */
+export const BAD_LINKS = {
+  missing: [["There’s no save with", "that name."]],
+  broken: [["That save can’t be", "opened."]],
 };
 
 /** Something that plays out on a tile after the world has already changed. */
@@ -118,6 +126,7 @@ export class Game {
     readonly openTests = () => {},
     readonly sound: (name: Sound) => void = () => {},
     readonly settings = newSettings(),
+    readonly openSaves = () => {},
   ) {}
 
   can = (ability: Ability) => this.abilities.has(ability);
@@ -239,7 +248,7 @@ export class Game {
         later("Index", "Creatures you have seen."),
         later("Map", "Where you are."),
         later("Player", "Badges, money and time."),
-        later("Save", "Keep your progress."),
+        { label: "Save", help: "Save or open a file.", go: this.openSaves },
         { label: "Options", help: "Screen and buttons.", go: () => this.openOptions() },
         { label: "Testing", help: "Tools for this map.", go: this.openTests },
       ],
@@ -495,15 +504,7 @@ export class Game {
   /** Test tool: stand next to a numbered spot, facing it. */
   jump(spot: number) {
     const [, zone, x, y] = SPOTS[spot];
-    const places = ZONES[zone].flatMap((row, j) =>
-      row.split("").flatMap((_, i) => {
-        const place = { zone, x: i, y: j };
-        const tile = tileAt(this.world, place);
-        const far = Math.hypot(i - x, j - y) + (tile === "~" ? 1.5 : 0);
-        return ".fpwEsm=~".includes(tile) ? [{ place, far }] : [];
-      }),
-    );
-    const { place } = places.reduce((best, next) => (next.far < best.far ? next : best));
+    const place = nearest(this.world, { zone, x, y });
     this.stop();
     if (place.zone !== this.at.zone) this.arrive(place);
     this.at = place;
@@ -511,6 +512,11 @@ export class Game {
     const [dx, dy] = [x - place.x, y - place.y];
     if (Math.abs(dx) > Math.abs(dy)) this.dir = dx > 0 ? "right" : "left";
     else if (dy) this.dir = dy > 0 ? "down" : "up";
+  }
+  /** Carry on from a save. */
+  load(state: State) {
+    this.stop();
+    Object.assign(this, state);
   }
   /** Test tool: put everything back, items included. */
   restart() {
