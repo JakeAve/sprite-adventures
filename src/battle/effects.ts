@@ -12,7 +12,6 @@ export const EFFECTS: { [Does in Effect["does"]]?: Apply<Effect & { does: Does }
   stage,
 };
 
-/** Six either way is the limit. Says nothing if the stage is already there. */
 function stage(battle: Battle, side: SideId, effect: Effect & { does: "stage" }): void {
   const { who, stat, by } = effect;
   const target = who === "self" ? side : other(side);

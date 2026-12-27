@@ -1,7 +1,6 @@
 import { statsOf } from "../creatures/creature";
 import { activeOf, other, type Battle, type SideId } from "./state";
 
-/** Always works for a creature at least as fast. For a slower one, each try is likelier. */
 export function run(battle: Battle, side: SideId): void {
   const { state, random, emit } = battle;
   if (!state.canRun) return emit({ kind: "stuck", side });

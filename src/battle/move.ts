@@ -9,7 +9,6 @@ import { STEPS } from "./steps";
 
 export const LAST_RESORT = "last-straw";
 
-/** Used when no move has uses left. It has no type in play, whatever it says here. */
 export const LAST_STRAW: BattleMove = {
   name: "Last Straw",
   text: "All that's left to try. It hurts the user too.",
@@ -20,7 +19,6 @@ export const LAST_STRAW: BattleMove = {
   uses: 1,
 };
 
-/** The picked move's place in the creature's list, or null for the last resort. */
 function slotAt(creature: Creature, at: number): Creature["moves"][number] | null {
   const left = usable(creature);
   if (left.length === 0) return null;
@@ -65,7 +63,6 @@ function hits({ state, random }: Battle, side: SideId, { accuracy }: BattleMove)
   return Math.floor(random() * 100) < Math.floor((accuracy * up) / down);
 }
 
-/** One hit on the other side. Returns the health it took. */
 export function strike(battle: Battle, side: SideId, move: BattleMove): number {
   const { state, random, emit } = battle;
   const foe = other(side);
@@ -115,7 +112,6 @@ const onFoe = (effect: Effect): boolean =>
     ? effect.who === "foe"
     : effect.does === "status" || effect.does === "confuse" || effect.does === "flinch";
 
-/** An effect on the other side needs it standing, and hurt if the move was meant to hurt. */
 function applyEffects(battle: Battle, side: SideId, move: BattleMove, dealt: number): void {
   for (const effect of move.effects ?? []) {
     const apply = EFFECTS[effect.does] as Apply<Effect> | undefined;

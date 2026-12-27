@@ -25,7 +25,6 @@ import { STEPS } from "./steps";
  * The other side's choice is drawn before the turn, by whoever calls it.
  */
 
-/** Plays one turn. The state given is left as it was. */
 export const turn = (
   state: State,
   choices: Record<SideId, Choice>,
@@ -44,7 +43,6 @@ export const turn = (
       if (settle(battle)) return;
     }
 
-    // One step at a time: the faster side, then the other. Equal speeds go to you.
     for (const step of STEPS.endOfTurn) {
       const faster = speedOf(battle, "you") >= speedOf(battle, "foe") ? "you" : "foe";
       for (const side of [faster, other(faster)] as const) {

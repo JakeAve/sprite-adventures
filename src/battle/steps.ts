@@ -14,7 +14,10 @@ export const STEPS: {
   damage: ((battle: Battle, side: SideId, move: BattleMove, amount: number) => number)[];
   /** Before the battle can end, so the last faint counts too. */
   afterFaint: ((battle: Battle, side: SideId) => void)[];
-  /** Each step finishes for both sides before the next starts. A fainted creature is skipped. */
+  /**
+   * Each step runs for the faster side, then the other, before the next step starts.
+   * Equal speeds go to you. A fainted creature is skipped.
+   */
   endOfTurn: ((battle: Battle, side: SideId) => void)[];
 } = {
   beforeMove: [],
