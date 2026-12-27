@@ -3,7 +3,7 @@ import { create } from "../creatures/creature";
 import { MOVES } from "../creatures/moves";
 import { expAt } from "../creatures/rules";
 import { SPECIES, type SpeciesId } from "../creatures/species";
-import { TYPES } from "../creatures/types";
+import { STATUSES, TYPES } from "../creatures/types";
 import {
   arrange,
   backdropAt,
@@ -14,10 +14,13 @@ import {
   FRAME,
   sample,
   show,
+  TAG_ROW,
+  tagOf,
+  TAGS,
   type BattleState,
   type Room,
 } from "./battle";
-import { measure } from "./lettering";
+import { canWrite, measure } from "./lettering";
 import { rowBox, type Box } from "./panel";
 
 /** The least there is, then two phones, each upright and sideways. With the height of a move. */
@@ -140,6 +143,26 @@ test("every name fits", () => {
   );
 });
 
+test("every tag clears the health numbers", () => {
+  // From the left of the row to where the widest numbers start.
+  const free = arrange(FRAME).matePanel[2] - 18 - measure("714/714");
+  for (const status of [undefined, ...STATUSES])
+    for (const confused of [false, true]) {
+      const tag = tagOf({ status, confused });
+      expect(canWrite(tag), tag).toBe(true);
+      expect(measure(tag), tag).toBeLessThan(free);
+    }
+  expect(tagOf({ status: "paralysis", confused: true })).toBe(`${TAGS.paralysis} ?`);
+  expect(tagOf({ confused: true })).toBe("?");
+});
+
+test("the foe’s panel with a tag stays off your creature", () => {
+  for (const room of [...ROOMS.map(([room]) => room), ...sweep()]) {
+    const { foePanel, mate } = arrange(room);
+    expect(foePanel[1] + foePanel[3] + TAG_ROW).toBeLessThanOrEqual(mate[1]);
+  }
+});
+
 test("the background suits the place", () => {
   expect(backdropAt("valley", false)).toBe("field");
   expect(backdropAt("valley", true)).toBe("water");
@@ -152,6 +175,9 @@ test("a creature as its panel shows it", () => {
   const max = oakub.hp;
   oakub.hp = 7;
   expect(show(oakub)).toEqual({ species: "oakub", level: 5, gender: "male", hp: 7, max, exp: 0 });
+
+  oakub.status = { kind: "sleep", turns: 2 };
+  expect(show(oakub).status).toBe("sleep");
 
   const { curve } = SPECIES.oakub;
   oakub.exp = (expAt(curve, 5) + expAt(curve, 6)) / 2;
@@ -280,6 +306,15 @@ test("a battle is read out", () => {
   askMoves(2);
   const { name, type, uses } = MOVES[create("oakub", 5, () => 0.5).moves[0].id];
   expect(spoken()).toBe(`${both} ${name}, ${type}, 3 of ${uses} uses.`);
+});
+
+test("ailments are read out", () => {
+  const { state, screen } = open();
+  state.mate = { ...state.mate!, hp: 7, max: 20, status: "paralysis", confused: true };
+  state.foe = { ...state.foe!, hp: 9, max: 19, status: "sleep" };
+  expect(screen.kind === "battle" && screen.spoken()).toBe(
+    "Your Oakub, level 5, 7 of 20 health, numb, confused. Opposing Wickling, level 5, 9 of 19 health, asleep. Fight.",
+  );
 });
 
 test("a battle from a link", () => {
