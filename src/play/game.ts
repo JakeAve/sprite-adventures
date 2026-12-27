@@ -262,11 +262,13 @@ export class Game {
   private steer(dir: Dir) {
     const { top } = this;
     if (!top?.move) return;
-    const spot = () => (top.kind === "battle" ? top.state().ask?.at : null);
+    const spot = () =>
+      top.kind === "battle" ? top.state().ask?.at : top.kind === "list" ? top.at() : null;
     const was = spot();
     top.move(dir);
     if (
-      top.kind === "battle" ? spot() !== was : top.kind === "name" || dir === "up" || dir === "down"
+      spot() !== was ||
+      (top.kind !== "battle" && (top.kind === "name" || dir === "up" || dir === "down"))
     )
       this.sound("cursor");
   }

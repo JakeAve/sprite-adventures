@@ -129,3 +129,13 @@ test("it opens from the menu", () => {
     .go();
   expect(top().rows).toHaveLength(100);
 });
+
+test("a jump by a screenful is heard, unless there is nowhere to go", () => {
+  const heard: string[] = [];
+  game = new Game(true, undefined, (name) => heard.push(name));
+  openIndex(game);
+  game.hold("left");
+  expect(heard).toEqual([]);
+  game.hold("right");
+  expect(heard).toEqual(["cursor"]);
+});
