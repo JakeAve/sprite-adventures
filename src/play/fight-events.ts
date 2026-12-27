@@ -4,6 +4,7 @@ import { nameOf } from "../creatures/creature";
 import { MOVES } from "../creatures/moves";
 import { SPECIES } from "../creatures/species";
 import type { StageStat, Status } from "../creatures/types";
+import { itemName } from "../items/items";
 import { arrange, FRAME, show } from "./battle";
 import { capsuleAt } from "./capsule-view";
 import type { Fight } from "./fight";
@@ -207,6 +208,8 @@ export const PLAY: { [K in Event["kind"]]: Play<Event & { kind: K }> } = {
       return true;
     };
   },
+  item: (fight, { item, creature }) =>
+    tell(fight, `You used ${itemName(item)}`, `on ${nameOf(creature)}.`),
   sent: (fight, { side, creature }) => {
     const name = nameOf(creature);
     if (side === "foe") {

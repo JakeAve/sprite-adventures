@@ -7,6 +7,7 @@ import { create, type Creature } from "../creatures/creature";
 import { MOVES, type MoveId } from "../creatures/moves";
 import { SPECIES, type SpeciesId } from "../creatures/species";
 import { STATUSES, type StageStat } from "../creatures/types";
+import { GOODS, type ItemId } from "../items/items";
 import { titleOf } from "../map/trainers";
 import { ZONES } from "../map/zones";
 import { choiceBox, arrange, FRAME, show, type BattleState } from "./battle";
@@ -907,6 +908,8 @@ test.each([
       play("oakub", { kind: "capsule", side: "you", shakes, caught: false }, true, name);
     play("oakub", { kind: "capsule", side: "you", shakes: 3, caught: true }, true, name);
     play("oakub", { kind: "sent", side, creature }, true, name);
+    for (const item of Object.keys(GOODS) as ItemId[])
+      play("oakub", { kind: "item", side, item, creature });
     play("oakub", { kind: "fainted", side }, true, name);
     play("oakub", { kind: "copied", side, species: "orchardrake" }, true, name);
   }
@@ -925,6 +928,7 @@ test.each([
   expect(seen).toContain("Oakub gained 99999 experience!");
   expect(seen).toContain("Oakub grew to level 100!");
   expect(seen).toContain("Oakub learned Button Bop!");
+  expect(seen).toContain(`You used Bandage on ${name}.`);
   expect(seen).toContain("Oakub’s special attack went up a lot.");
   expect(seen).toContain(`${their} Oakub’s speed went down a little.`);
   expect(seen).toContain(`${their} Oakub takes double damage!`);
