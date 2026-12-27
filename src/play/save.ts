@@ -182,10 +182,13 @@ export function read(raw: unknown): { state: State; repairs: string[] } {
 
   const abilities = new Set(save.abilities);
   const search = newSearch();
-  const leads = (from: Place) => wayOut(world, from, (ability) => abilities.has(ability), search);
   let at: Place | undefined = { zone, x: save.at.x, y: save.at.y };
-  // Not sure is good enough to stay, but not to be moved there.
-  if (!leads(at)) at = nearest(world, at, (spot) => leads(spot) && !gaveUp(search));
+  if (!wayOut(world, at, (ability) => abilities.has(ability), search) || gaveUp(search)) {
+    // With no pushing the search is small, and sure.
+    const calm = newSearch();
+    const can = (ability: Ability) => ability !== "push" && abilities.has(ability);
+    at = nearest(world, at, (spot) => wayOut(world, spot, can, calm) && !gaveUp(calm));
+  }
   if (!at) {
     at = { ...START };
     reset(world, zone);

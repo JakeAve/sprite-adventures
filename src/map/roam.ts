@@ -161,7 +161,7 @@ const within = (few: Set<string>, many: Set<string>) =>
 
 /**
  * True if some route leads from here to another zone. Clears each thing only on reaching it, so the
- * route is real. Gives up after `MOST` states and says true, so a big puzzle never moves a player.
+ * route is real. Gives up after `MOST` states and says true: ask `gaveUp` if that is not sure enough.
  *
  * To ask about many spots, pass the same `search` with the same world and abilities. What a failed
  * search went through is then not searched again, and `MOST` is the limit for all of them together.

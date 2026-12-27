@@ -262,6 +262,25 @@ test("a big shut puzzle is searched once, and never picked", () => {
   expect(repairs).toHaveLength(2);
 }, 20_000);
 
+test("walled in with a puzzle too big to search, the player is moved out", () => {
+  const wall = "T".repeat(43);
+  const row = `T..T${".".repeat(38)}T`;
+  const middle = `T..T${".".repeat(10)}O${".".repeat(27)}T`;
+  const grid = [
+    wall,
+    `X${row.slice(1)}`,
+    ...Array(8).fill(row),
+    middle,
+    ...Array(9).fill(row),
+    wall,
+  ];
+  const boulders = [[14, 10]];
+  const { at, out, repairs } = open({ grid: grid.join("\n") }, 20, 5, { boulders });
+  expect(at).toBe("edited,2,5");
+  expect(out).toBe(true);
+  expect(repairs).toEqual(["moved to edited,2,5"]);
+}, 20_000);
+
 test("nearest asks the closest first and stops at the first yes", () => {
   const asked: string[] = [];
   const at = { zone: "valley", x: 0, y: 9 };
