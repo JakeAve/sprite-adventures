@@ -308,7 +308,10 @@ export type Act =
   | { does: "talk" | "read"; at: Place }
   | { does: "take"; at: Place }
   | { does: "cut" | "smash" | "whirl"; at: Place }
-  | { does: "surf" | "climb"; to: Place };
+  /** With `fish`, the player can fish there instead. */
+  | { does: "surf"; to: Place; fish?: true }
+  | { does: "climb"; to: Place }
+  | { does: "fish"; at: Place };
 
 /** What the action key would do here, or null. Changes nothing, so it can label a button. */
 export function act(world: World, from: Place, dir: Dir, can: Can): Act | null {
@@ -332,8 +335,12 @@ export function act(world: World, from: Place, dir: Dir, can: Can): Act | null {
   if (tile === "C" && can("cut")) return { does: "cut", at };
   if (tile === "R" && can("smash")) return { does: "smash", at };
   if (tile === "@" && isWater(here) && can("whirl")) return { does: "whirl", at };
-  if (tile === "~" && !isWater(here) && here !== "=" && can("surf"))
-    return tooDark(from, at, can) ? null : { does: "surf", to: at };
+  if (tile === "~" && !isWater(here) && here !== "=") {
+    if (tooDark(from, at, can)) return null;
+    const fish = world.flags.has("rod") && ZONES[at.zone].wild.rod !== undefined;
+    if (can("surf")) return { does: "surf", to: at, ...(fish && { fish }) };
+    return fish ? { does: "fish", at } : null;
+  }
   if (tile === "Y" && dir === "up" && isWater(here) && can("climb")) {
     const to = pastWaterfall(world, at, dir);
     return canStand(world, to) && !tooDark(from, to, can) ? { does: "climb", to } : null;

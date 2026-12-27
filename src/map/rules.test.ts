@@ -305,3 +305,46 @@ test("a trainer sees four tiles, and only as far as they could walk", () => {
     expect(move(w, spot("boulder", 1, 0), "right", all).how).toBe("push");
   });
 });
+
+test("the rod works from land, into open water with something to catch", () => {
+  const rod: ZoneFile["wild"] = { rod: [{ who: "minnet", levels: [3, 5], chance: 100 }] };
+  const files = {
+    pond: outside("~.~\n~=~\n.@.", {
+      wild: rod,
+      people: { al: { at: [1, 0], who: "netter", dir: "left", says: [["a"]] } },
+    }),
+    empty: outside(".~"),
+    shore: outside(".~", { wild: rod, dark: [[1, 0, 1, 1]] }),
+    bank: outside(".", { joins: [{ side: "right", to: "lake", by: 0 }] }),
+    lake: outside("~", { wild: rod, joins: [{ side: "left", to: "bank", by: 0 }] }),
+  };
+  withZones(files, () => {
+    const w = newWorld();
+    w.people.pond = [];
+    const pond = (x: number, y: number) => spot("pond", x, y);
+    const at = pond(0, 0);
+    expect(act(w, pond(1, 0), "left", none)).toBeNull();
+    expect(act(w, pond(1, 0), "left", all)).toEqual({ does: "surf", to: at });
+    w.flags.add("rod");
+    expect(act(w, pond(1, 0), "left", none)).toEqual({ does: "fish", at });
+    expect(act(w, pond(1, 0), "left", all)).toEqual({ does: "surf", to: at, fish: true });
+
+    // A person, a bridge, the water itself, a whirlpool, and water with nothing in it.
+    w.people.pond = [{ id: "al", at: [2, 0], dir: "left" }];
+    expect(act(w, pond(1, 0), "right", none)).toEqual({ does: "talk", at: pond(2, 0) });
+    expect(act(w, pond(1, 1), "left", all)).toBeNull();
+    expect(act(w, pond(0, 1), "up", all)).toBeNull();
+    expect(act(w, pond(0, 2), "right", all)).toBeNull();
+    expect(act(w, spot("empty", 0, 0), "right", none)).toBeNull();
+    expect(act(w, spot("empty", 0, 0), "right", all)).toEqual({
+      does: "surf",
+      to: spot("empty", 1, 0),
+    });
+    expect(act(w, spot("shore", 0, 0), "right", none)).toBeNull();
+    // The table is the one where the water is.
+    expect(act(w, spot("bank", 0, 0), "right", none)).toEqual({
+      does: "fish",
+      at: spot("lake", 0, 0),
+    });
+  });
+});

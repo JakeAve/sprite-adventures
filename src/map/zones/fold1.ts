@@ -89,5 +89,6 @@ TT................................>...........................TT
       { who: "inchlet", levels: [2, 4], chance: 50, when: ["day"] },
       { who: "dewmite", levels: [2, 4], chance: 50, when: ["night"] },
     ],
+    rod: [{ who: "minnet", levels: [3, 5], chance: 100 }],
   },
 } satisfies ZoneFile;

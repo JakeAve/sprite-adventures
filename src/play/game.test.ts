@@ -2137,3 +2137,114 @@ test("losing on Fold 1 takes you back to the healer, and what was used stays use
   expect(game.party[0]).toEqual(healed(game.party[0]));
   reload();
 });
+
+/** On Fold 1's shore with a rod, facing the sea. */
+const toShore = (calm = false) => {
+  const heard: string[] = [];
+  game = newGame(calm, (name) => heard.push(name));
+  game.abilities.clear();
+  game.party = [strong()];
+  game.world.flags.add("rod");
+  put("fold1", 5, 15, "down");
+  return heard;
+};
+const lines = () => (game.top?.kind === "say" ? game.top.lines().join(" ") : null);
+
+test.each([false, true])("a cast ends in a bite or in words, calm: %s", (calm) => {
+  const heard = toShore(calm);
+  expect(game.a).toBe("Fish");
+  const before = toSave(game);
+  game.pressA();
+  if (!calm) {
+    wait(500);
+    // Nothing can be pressed, and a save made now is as if the cast never was.
+    for (const press of [() => game.pressA(), () => game.pressMenu()]) press();
+    expect([game.a, game.free, game.top]).toEqual(["", false, undefined]);
+    expect(read(toSave(game))).toMatchObject({ repairs: [] });
+    expect(toSave(game)).toEqual(before);
+    wait(2000);
+  }
+  expect([lines(), heard]).toEqual(["Nothing took the bait.", ["splash"]]);
+  game.pressA();
+  expect([game.free, where(), game.a]).toEqual([true, "fold1,5,15", "Fish"]);
+
+  roll = 0;
+  game.pressA();
+  wait(1000);
+  expect(fighting()).toBe(true);
+  const [battle] = game.screens;
+  expect(battle.kind === "battle" && battle.state().foe?.species).toBe("minnet");
+});
+
+test.each(["load", "restart"] as const)("%s in the middle of a cast ends it", (how) => {
+  toShore();
+  roll = 0;
+  game.pressA();
+  wait(500);
+  if (how === "load") game.load(read(toSave(game)).state);
+  else game.restart();
+  wait(3000);
+  expect([game.top, game.free]).toEqual([undefined, true]);
+});
+
+test("with nobody who can battle, the rod says why", () => {
+  toShore(true);
+  roll = 0;
+  for (const party of [[], [{ ...strong(), hp: 0 }]]) {
+    game.party = party;
+    game.pressA();
+    expect(lines()).toBe("None of your creatures can battle right now.");
+    game.pressA();
+    expect(game.free).toBe(true);
+  }
+});
+
+test("with the rod and Surf, A asks which", () => {
+  toShore();
+  game.abilities.add("surf");
+  const ask = () => {
+    wait(400);
+    expect(game.a).toBe("Choose");
+    game.pressA();
+    const { top } = game;
+    if (top?.kind !== "list") throw new Error("no list");
+    expect(top.rows.map(({ label }) => label)).toEqual(["Fish", "Surf"]);
+    for (const { label, help } of top.rows) {
+      expect(9 + measure(label)).toBeLessThanOrEqual(top.frame.area[2]);
+      expect(canWrite(label + help)).toBe(true);
+      expect(wrap(help, top.frame.help![2] - 20).length).toBeLessThanOrEqual(2);
+    }
+    wait(400);
+  };
+  ask();
+  game.pressB();
+  wait(400);
+  expect([game.free, where()]).toEqual([true, "fold1,5,15"]);
+  ask();
+  game.pressA();
+  wait(1000);
+  expect(lines()).not.toBeNull();
+  game.pressA();
+  game.pressA();
+  ask();
+  game.hold("down");
+  game.pressA();
+  wait(2000);
+  // The held direction was meant for the list.
+  expect([where(), game.surfing]).toEqual(["fold1,5,16", true]);
+  expect(game.a).toBe("");
+});
+
+test("a trainer who sees the hero during a cast comes before the fish", () => {
+  toShore();
+  put("fold1", 56, 15, "down");
+  roll = 0;
+  game.pressA();
+  wait(500);
+  const { pip } = ZONES.fold1.people;
+  const one = game.world.people.fold1.find(({ id }) => id === "pip")!;
+  Object.assign(one, { at: [56, 13], dir: "down" });
+  expect(pip.trainer).toBeDefined();
+  wait(600);
+  expect([game.cutscene !== null, fighting()]).toEqual([true, false]);
+});

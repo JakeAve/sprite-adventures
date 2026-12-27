@@ -79,6 +79,11 @@ test("each ground has its own rate, and ground with no table draws nothing", () 
   expect([meets(inCave(2, 2), 0.059), meets(inCave(2, 2), 0.06)]).toEqual([true, false]);
   expect([meets(LAKE, 0.039), meets(LAKE, 0.04)]).toEqual([true, false]);
   expect(meet(newWorld(), inValley(8, 9), "day", from().random)).toBeNull();
+  const { wild: tables } = ZONES.fold1;
+  const cast = (rate: number) =>
+    meet(newWorld(), { zone: "fold1", x: 5, y: 16 }, "day", from(rate, 0, 0.99).random, "rod");
+  expect(tables.water).toBeUndefined();
+  expect([cast(0.49), cast(0.5)]).toEqual([{ who: "minnet", level: 5 }, null]);
   withZone({}, () =>
     expect(meet(newWorld(), { zone: "field", x: 1, y: 1 }, "day", from().random)).toBeNull(),
   );
@@ -135,6 +140,11 @@ test.each<[string, Partial<Record<Ground, Wild[]>>, string]>([
     "ground the zone lacks",
     { water: [wild()] },
     "The water table of field is for ground the zone doesn’t have.",
+  ],
+  [
+    "a rod table with no water",
+    { rod: [wild()] },
+    "The rod table of field is for ground the zone doesn’t have.",
   ],
 ])("%s is reported", (_, tables, problem) => {
   withZone({ wild: tables }, () => expect(problems(["field"])).toContain(problem));

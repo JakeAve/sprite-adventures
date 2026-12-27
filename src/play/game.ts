@@ -7,7 +7,7 @@ import { BAG, withMore, without, type Bag } from "../items/bag";
 import { itemName, type ItemId } from "../items/items";
 import { Crowd } from "../map/crowd";
 import type { When } from "../map/draw";
-import { meet } from "../map/encounters";
+import { meet, type Ground } from "../map/encounters";
 import {
   act,
   ahead,
@@ -52,6 +52,7 @@ import { Cutscene, facing, sceneAt, talkTo } from "./cutscene";
 import { evolution, ready } from "./evolution";
 import { fight, type Opponent } from "./fight";
 import { mark } from "./found";
+import { openSlow } from "./learn";
 import type { Scene as MusicScene } from "./music";
 import { wrap } from "./lettering";
 import { naming } from "./naming";
@@ -62,7 +63,7 @@ import { menu, options, say, title, type Screen } from "./screens";
 import { newSettings } from "./settings";
 import type { Sound } from "./sounds";
 import { openBoxes } from "./storage";
-import { NOBODY, openFacts, openTeam, WIDE } from "./team";
+import { NOBODY, openFacts, openTeam, optionsFrame, WIDE } from "./team";
 import type { Jingle } from "./tunes";
 
 export const ABILITIES: Ability[] = ["surf", "cut", "smash", "push", "climb", "whirl", "light"];
@@ -85,6 +86,8 @@ const PUSH = 400;
 const BOARD = 340;
 const CROUCH = 80;
 const TURN = 80;
+/** From casting the rod to a bite or none. */
+const CAST = 900;
 const FADE = 160;
 /** How long a one-off effect on the map plays. */
 export const EFFECT = 500;
@@ -277,6 +280,7 @@ export class Game {
     if (this.top) return this.top.a;
     const offer = this.offer;
     if (!offer) return "";
+    if (offer.does === "surf" && offer.fish) return "Choose";
     return offer.does === "whirl" ? "Calm" : offer.does[0].toUpperCase() + offer.does.slice(1);
   }
   get b() {
@@ -533,15 +537,40 @@ export class Game {
       ),
     );
   }
-  /** What this tile has in the wild, if anything, against the party. */
-  private wildBattle() {
-    if (!this.canFight) return;
-    const found = meet(this.world, this.at, this.when, this.random);
-    if (!found) return;
+  /** What a tile has in the wild, if anything, against the party. True if there was something. */
+  private wildBattle(at = this.at, ground?: Ground): boolean {
+    if (!this.canFight) return false;
+    const found = meet(this.world, at, this.when, this.random, ground);
+    if (!found) return false;
     this.startBattle([create(found.who, found.level, this.random)], (places, { sides, over }) => {
       if (over === "won") this.evolve(places);
       if (over === "caught") this.keep(sides.foe.team[sides.foe.active], () => this.evolve(places));
     });
+    return true;
+  }
+  private cast(at: Place) {
+    if (!this.canFight) return this.say([["None of your creatures", "can battle right now."]]);
+    this.sound("splash");
+    const pull = () => {
+      // Someone may have seen the hero meanwhile.
+      if (this.staged || this.wildBattle(at, "rod")) return;
+      this.say([["Nothing took the bait."]]);
+    };
+    if (this.calm) pull();
+    else this.travel("slide", this.at, CAST, pull);
+  }
+  /** Fish or surf. */
+  private askWater(to: Place) {
+    const back = () => this.toMap(screen);
+    const pick = (offer: Act) => () => {
+      back();
+      if (!this.busy) this.perform(offer);
+    };
+    const rows = [
+      { label: "Fish", help: "Cast your rod.", go: pick({ does: "fish", at: to }) },
+      { label: "Surf", help: "Go out on the water.", go: pick({ does: "surf", to }) },
+    ];
+    const screen = openSlow(this, optionsFrame(rows.length), rows, back);
   }
   /** For a scene. Does nothing if they are beaten, or if nobody in the party has health. */
   fightTrainer(zone: ZoneId, id: string) {
@@ -647,7 +676,9 @@ export class Game {
       this.sound("select");
       const opens = signAt(offer.at)?.opens;
       this.say(wordsAt(offer.at), opens && (() => openBoxes(this)));
-    } else if (offer.does === "surf" && !this.calm) {
+    } else if (offer.does === "fish") this.cast(offer.at);
+    else if (offer.does === "surf" && offer.fish) this.askWater(offer.to);
+    else if (offer.does === "surf" && !this.calm) {
       this.biking = false;
       this.travel("board", offer.to, BOARD);
     } else if ("to" in offer) {

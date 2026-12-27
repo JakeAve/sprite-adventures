@@ -29,6 +29,7 @@ const KINDS: Record<Kind, { label: string; help: string }> = {
   held: { label: "To hold", help: "For a creature to hold in battle." },
   disc: { label: "Discs", help: "For teaching moves." },
   change: { label: "For changing", help: "For some creatures to change shape." },
+  key: { label: "To keep", help: "Things only you can use." },
 };
 const ALL = Object.keys(KINDS) as Kind[];
 
@@ -144,6 +145,7 @@ export function openBag(game: Game): void {
     if (!ids.length) return openKinds(from);
     const rows = rowsOf(game.bag, ids, (item, row) => {
       if (kind === "capsule") return tell({ game }, "It only works in a wild battle.");
+      if (kind === "key") return tell({ game }, "You don’t use this from your bag.");
       const done = (...said: string[]) => {
         game.close(screen);
         game.say(
