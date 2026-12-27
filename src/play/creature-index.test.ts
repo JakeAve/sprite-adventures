@@ -20,7 +20,7 @@ beforeEach(() => {
 
 function top() {
   const { top } = game;
-  if (top?.kind !== "list") throw new Error(`${top?.kind} is open`);
+  if (top?.kind !== "list" && top?.kind !== "menu") throw new Error(`${top?.kind} is open`);
   return top;
 }
 const rowOf = (id: SpeciesId) => top().rows[SPECIES[id].no - 1];
@@ -97,14 +97,14 @@ test("a page says what it is and where it lives", () => {
   openIndex(game);
   rowOf("pomlet").go();
   expect(top().page?.facts.slice(0, 2)).toEqual(["016", "Pomlet"]);
-  expect(top().page?.facts[3]).toBe("Seen");
+  expect(top().page?.facts.at(-1)).toBe("Seen");
   expect(top().rows.map(({ help }) => help)).toContain("Here in the morning.");
   game.pressB();
   rowOf("cobblet").go();
   expect(top().rows.map(textOf)).toContain("Staging cave Cave Here at any time.");
   game.pressB();
   rowOf("oakub").go();
-  expect(top().page?.facts[3]).toBe("Caught");
+  expect(top().page?.facts.at(-1)).toBe("Caught");
   expect(top().rows.map(({ label }) => label)).toEqual(["No wild ones found yet"]);
 });
 
@@ -120,4 +120,12 @@ test.each(["seen", "caught"] as const)("everything fits once all are %s", (as) =
     for (const fact of top().page!.facts) expect(measure(fact), fact).toBeLessThanOrEqual(80);
     game.pressB();
   }
+});
+
+test("it opens from the menu", () => {
+  game.pressMenu();
+  top()
+    .rows.find(({ label }) => label === "Index")!
+    .go();
+  expect(top().rows).toHaveLength(100);
 });

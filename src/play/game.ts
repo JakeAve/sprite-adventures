@@ -42,6 +42,7 @@ import {
 } from "../map/zones";
 import { backdropAt, battle, FRAME, type Driver, type Room, type Sample } from "./battle";
 import { BOX, boxName } from "./boxes";
+import { openIndex } from "./creature-index";
 import { Cutscene, facing, sceneAt, talkTo } from "./cutscene";
 import { evolution, ready } from "./evolution";
 import { fight } from "./fight";
@@ -388,7 +389,7 @@ export class Game {
       [
         { label: "Team", help: "Your creatures.", go: () => openTeam(this, this.party) },
         later("Bag", "Items and quick slots."),
-        later("Index", "Creatures you have seen."),
+        { label: "Index", help: "Creatures you have seen.", go: () => openIndex(this) },
         later("Map", "Where you are."),
         later("Player", "Badges, money and time."),
         { label: "Save", help: "Save or open a file.", go: this.openSaves },

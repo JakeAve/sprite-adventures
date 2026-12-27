@@ -5,7 +5,6 @@ import { homesOf } from "../map/encounters";
 import { ZONES } from "../map/zones";
 import { foundBy } from "./found";
 import type { Game } from "./game";
-import { wrap } from "./lettering";
 import type { ListFrame } from "./panel";
 import { HELP, list, type Row } from "./screens";
 
@@ -52,7 +51,7 @@ export function openIndex(game: Game): void {
     const none: Row = { label: "No wild ones found yet", help: "", go: () => {} };
     const page = list(PAGE, homes.length ? homes : [none], () => game.close(page), 0, {
       species,
-      facts: [numberOf(species), name, ...wrap(capital(types.join(" and ")), 80), markOf(species)],
+      facts: [numberOf(species), name, ...types.map(capital), markOf(species)],
       about: ENTRIES[species],
     });
     page.a = "";
