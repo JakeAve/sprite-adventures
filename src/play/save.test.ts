@@ -146,7 +146,14 @@ test("says when a save is from a newer version", () => {
     { moves: [{ id: "moon-bop", uses: 1 }] },
     { ribbon: true },
   ].map((change) => ({ version: 1, kept: [{ ...starter(), ...change }] }));
-  for (const raw of [{ version: 999 }, { version: 1, bag: [] }, ...lost, safe, party, ...kept]) {
+  for (const raw of [
+    { version: 999 },
+    { version: 1, ribbons: [] },
+    ...lost,
+    safe,
+    party,
+    ...kept,
+  ]) {
     let error: unknown;
     try {
       read(raw);
@@ -279,6 +286,59 @@ test.each<[unknown, number]>([
 test.each([0, 1, 999_999])("money of %d needs no repair", (money) => {
   const { state, repairs } = read({ ...fresh(), money });
   expect([state.money, repairs]).toEqual([money, []]);
+});
+
+test("the bag is saved, and a save from before it has five capsules and no repair", () => {
+  const game = new Game();
+  game.bag = new Map([["tea-bag", 2]]);
+  const { state, repairs } = read(file(game));
+  expect([state.bag, repairs]).toEqual([game.bag, []]);
+  game.restart();
+  expect(toSave(game).bag).toEqual({ capsule: 5 });
+
+  const { bag: _, ...old } = fresh();
+  const before = read(old);
+  expect([toSave(before.state).bag, before.repairs]).toEqual([{ capsule: 5 }, []]);
+  for (const raw of SAVES.values())
+    expect(toSave(read(raw).state).bag).toEqual(upgrade(raw).bag ?? { capsule: 5 });
+});
+
+test.each([{}, { bandage: 1 }, { bandage: 999 }])("a bag of %j needs no repair", (bag) => {
+  const { state, repairs } = read({ ...fresh(), bag });
+  expect([toSave(state).bag, repairs]).toEqual([bag, []]);
+});
+
+test.each<[unknown, Record<string, number>]>([
+  [{ bandage: -1 }, {}],
+  [{ bandage: 0 }, {}],
+  [{ bandage: 0.9 }, {}],
+  [{ bandage: 1.5 }, { bandage: 2 }],
+  [{ bandage: 1e9 }, { bandage: 999 }],
+  [{ bandage: "x", capsule: 3 }, { capsule: 3 }],
+  [{ bandage: null }, {}],
+  [{ bandage: [] }, {}],
+  [null, { capsule: 5 }],
+  [[], { capsule: 5 }],
+  ["bandage", { capsule: 5 }],
+])("a bag of %j is put right once", (bag, right) => {
+  const { state, repairs } = read({ ...fresh(), bag });
+  const saved = toSave(state);
+  expect(saved.bag).toEqual(right);
+  expect(repairs).toHaveLength(1);
+  const again = read(saved);
+  expect([toSave(again.state), again.repairs]).toEqual([saved, []]);
+});
+
+test("items nobody knows are kept, whatever they are called", () => {
+  const text = '{"__proto__":1,"constructor":2,"toString":3,"new-thing":4}';
+  const next = new Game();
+  const { state, repairs } = read({ ...fresh(), bag: JSON.parse(text) as unknown });
+  expect(repairs).toEqual(
+    ["__proto__", "constructor", "toString", "new-thing"].map((id) => `no item called ${id}`),
+  );
+  next.load(state);
+  expect(JSON.stringify(toSave(next).bag)).toBe(text);
+  expect(toSave(read(file(next)).state)).toEqual(toSave(next));
 });
 
 test("a beaten trainer is no repair, and an unknown one is kept", () => {

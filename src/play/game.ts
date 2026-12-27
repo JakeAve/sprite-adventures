@@ -3,6 +3,7 @@ import { create, healed, nameOf, type Creature } from "../creatures/creature";
 import { evolutionOf } from "../creatures/growth";
 import { SPECIES } from "../creatures/species";
 import type { Random } from "../creatures/types";
+import { BAG, type Bag } from "../items/bag";
 import { Crowd } from "../map/crowd";
 import type { When } from "../map/draw";
 import { meet } from "../map/encounters";
@@ -132,6 +133,7 @@ export class Game {
   kept: Creature[] = [];
   /** Whole, and never below 0 or above `MONEY.most`. */
   money = MONEY.start;
+  bag: Bag = new Map(BAG.start);
   /** Where losing takes you. */
   safe = START;
   motion: Motion | null = null;
@@ -857,6 +859,7 @@ export class Game {
     this.party = [starter()];
     this.kept = [];
     this.money = MONEY.start;
+    this.bag = new Map(BAG.start);
     this.dir = "down";
     this.biking = this.lamp = this.running = false;
     this.changes++;

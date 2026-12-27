@@ -1,4 +1,6 @@
 import type { Creature } from "../creatures/creature";
+import { BAG, type Bag } from "../items/bag";
+import { isItem } from "../items/items";
 import type { When } from "../map/draw";
 import {
   DIRS,
@@ -50,6 +52,8 @@ export type Save = {
   /** Creatures there was no room for in the party. */
   kept: Creature[];
   money: number;
+  /** How many of each item, by the ids in `GOODS`. */
+  bag: Record<string, number>;
   /** Where losing takes you. */
   safe: Place;
 };
@@ -69,6 +73,7 @@ export type State = Pick<
   | "party"
   | "kept"
   | "money"
+  | "bag"
   | "safe"
 >;
 
@@ -103,8 +108,22 @@ const cellsOf = (zone: Place["zone"]) =>
   ZONES[zone].rows.flatMap((row, y) => row.split("").map((_, x): Place => ({ zone, x, y })));
 
 export function toSave(game: State): Save {
-  const { at, dir, hero, when, abilities, running, biking, lamp, world, party, kept, money, safe } =
-    game;
+  const {
+    at,
+    dir,
+    hero,
+    when,
+    abilities,
+    running,
+    biking,
+    lamp,
+    world,
+    party,
+    kept,
+    money,
+    bag,
+    safe,
+  } = game;
   return {
     version: UPGRADES.length + 1,
     at: { ...at },
@@ -126,6 +145,7 @@ export function toSave(game: State): Save {
     party: structuredClone(party),
     kept: structuredClone(kept),
     money,
+    bag: Object.fromEntries(bag),
     safe: { ...safe },
   };
 }
@@ -159,6 +179,8 @@ const CHECKS: Record<keyof Save, (v: unknown) => boolean> = {
   kept: Array.isArray,
   // `read` puts right anything that isn't an amount.
   money: () => true,
+  // `read` puts right anything that isn't a set of counts.
+  bag: () => true,
   safe: isPlace,
 };
 
@@ -173,6 +195,22 @@ function fits(world: World, { zone }: Place, cleared: Place[], boulders: Place[]
     new Set(boulders.map(keyOf)).size === boulders.length &&
     boulders.every((b) => ".,fp".includes(tileAt(bare, b)))
   );
+}
+
+function readBag(raw: unknown, repairs: string[]): Bag {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+    repairs.push("bag put back as it started");
+    return new Map(BAG.start);
+  }
+  const bag = new Map<string, number>();
+  for (const [id, count] of Object.entries(raw)) {
+    const right = typeof count === "number" && count >= 1 ? whole(count, 1, BAG.most, 0) : 0;
+    if (right > 0) bag.set(id, right);
+    if (right === 0 || right !== count) repairs.push(`count of ${id} set to ${right}`);
+    // Kept even if unknown, as with `taken`.
+    if (right > 0 && !isItem(id)) repairs.push(`no item called ${id}`);
+  }
+  return bag;
 }
 
 /**
@@ -260,6 +298,7 @@ export function read(raw: unknown, now?: When): { state: State; repairs: string[
 
   const money = whole(save.money, 0, MONEY.most, MONEY.start);
   if (money !== save.money) repairs.push(`money set to ${money}`);
+  const bag = readBag(save.bag, repairs);
 
   const start = newSearch();
   let safe: Place = { zone: save.safe.zone, x: save.safe.x, y: save.safe.y };
@@ -285,6 +324,7 @@ export function read(raw: unknown, now?: When): { state: State; repairs: string[
       party,
       kept,
       money,
+      bag,
       safe,
     },
     repairs,
