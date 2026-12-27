@@ -32,6 +32,7 @@ import type { Facts, Scene, Step } from "../map/story";
 import { prizeOf, titleOf } from "../map/trainers";
 import {
   around,
+  HOME,
   isDark,
   personAt,
   signAt,
@@ -51,6 +52,7 @@ import { mark } from "./found";
 import type { Scene as MusicScene } from "./music";
 import { wrap } from "./lettering";
 import { naming } from "./naming";
+import { askWho } from "./opening";
 import { addCaught, starter } from "./party";
 import { MONEY, type State } from "./save";
 import { menu, options, say, title, type Screen } from "./screens";
@@ -373,7 +375,11 @@ export class Game {
       });
     };
     const rows = [
-      { label: "New game", help: "Start from the beginning.", go: () => leave() },
+      {
+        label: "New game",
+        help: "Start from the beginning.",
+        go: () => leave(() => this.newGame()),
+      },
       { label: "Load file", help: "Open a saved game.", go: loadFile },
     ];
     if (last)
@@ -927,6 +933,23 @@ export class Game {
     this.at = place;
     if (this.surfing) this.biking = false;
     this.dir = facing(place, { zone, x, y }) ?? this.dir;
+  }
+  /** Asks who you are, over your own room, then your mom speaks. */
+  newGame() {
+    this.restart();
+    this.at = this.safe = HOME;
+    this.abilities = new Set(ABILITIES);
+    this.party = [];
+    this.world.flags.add("new-game");
+    gather(this.world, this.when, this.at);
+    askWho(this, (hero, name) => {
+      this.hero = hero;
+      this.name = name;
+      // A direction still held was meant for the questions.
+      this.stale = true;
+      const { mom } = ZONES[HOME.zone].people;
+      this.play(talkTo(mom, this.facts, "mom"), "mom");
+    });
   }
   /** Carry on from a save. */
   load(state: State) {

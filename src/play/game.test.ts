@@ -10,6 +10,7 @@ import { TRAINER_KINDS, type Trainer } from "../map/trainers";
 import {
   around,
   build,
+  HOME,
   wayFrom,
   wordsAt,
   ZONES,
@@ -396,7 +397,11 @@ test("the title: skip the intro, open the choices, start a new game", () => {
   expect([top.open(), top.rows.map((row) => row.label)]).toEqual([true, ["New game", "Load file"]]);
   game.pressA();
   wait(600);
-  expect([game.top, game.free]).toEqual([undefined, true]);
+  expect(game.top?.kind === "list" && game.top.rows.map((row) => row.label)).toEqual([
+    "Boy",
+    "Girl",
+  ]);
+  expect(where()).toBe(keyOf(HOME));
 });
 
 test("Continue loads the recent game behind the fade", () => {
@@ -420,7 +425,7 @@ test("a double tap on the title only opens the choices", () => {
   expect(game.top?.kind).toBe("title");
   game.tap(80, 70);
   wait(600);
-  expect(game.top).toBeUndefined();
+  expect(game.top?.kind).toBe("list");
 });
 
 const trainer: Trainer = {
@@ -874,6 +879,16 @@ test("the music follows the place, the title and battles", () => {
   expect(game.scene).toEqual({ ...outside, music: "Shimmer" });
   for (let i = 0; i < 3; i++) game.pressA();
   wait(600);
+  const home = { ...outside, zone: HOME.zone, kind: "inside" };
+  for (const press of ["pressA", "pressB", "pressA"] as const) {
+    expect([game.scene, tune()]).toEqual([{ ...home, music: "Music Box" }, "Music Box"]);
+    game[press]();
+    wait(400);
+  }
+  expect([game.top?.kind, game.scene, tune()]).toEqual(["say", home, "Warm Cup"]);
+
+  game = newGame();
+  put("valley", 8, 9, "down");
   expect([game.scene, tune()]).toEqual([outside, "First Steps"]);
 
   put("valley", 12, 9, "up");
