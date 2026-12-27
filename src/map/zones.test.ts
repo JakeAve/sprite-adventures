@@ -168,7 +168,6 @@ test("sound zones with people, talks and scenes have no problems", () => {
   files.west.scenes = {
     meet: {
       if: { not: ["neighbour-met"] },
-      at: [[17, 1]],
       do: [
         { do: "come", who: "owl", at: [14, 2] },
         { do: "turn", who: "owl", to: "up" },
@@ -177,6 +176,12 @@ test("sound zones with people, talks and scenes have no problems", () => {
         { do: "leave", who: "owl" },
         { do: "set", flag: "neighbour-met" },
       ],
+    },
+    // Turns you back every time.
+    roadblock: {
+      if: { not: ["gentleman-parcel"] },
+      at: [[17, 1]],
+      do: [{ do: "walk", who: "hero", to: [16, 1] }],
     },
   };
   expect(check(files)).toEqual([]);

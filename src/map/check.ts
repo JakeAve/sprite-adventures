@@ -390,7 +390,8 @@ function scenes(zone: Zone, walked: World, cleared: World): string[] {
           .map((spot) => placeIn(zone, spot))
           .filter((at) => !canStand({ ...cleared, people: {} }, at))
           .map((at) => `${says} starts on ${keyOf(at)}, where nobody can stand.`),
-        ...(sets.some((flag) => scene.if.not?.includes(flag))
+        // One with spots only starts again when you step on one.
+        ...(scene.at || sets.some((flag) => scene.if.not?.includes(flag))
           ? []
           : [
               `${says} never sets a flag in its own \`if.not\`, so it would start again and again.`,
