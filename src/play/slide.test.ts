@@ -1,6 +1,6 @@
 import { expect, test } from "vite-plus/test";
 import { Game } from "./game";
-import { SLIDER } from "./screens";
+import { sliderBox } from "./screens";
 import { Slide } from "./slide";
 
 test("a slide sets the direction and a rest keeps it", () => {
@@ -43,18 +43,41 @@ test("the options change the settings and stay in range", () => {
   game.hold(null);
   expect(game.settings.full).toBe(false);
 
-  const [x, y, w] = SLIDER;
-  expect(game.drag(x + w / 2, y + 2, true)).toBe(true);
-  expect(game.settings.buttons).toBe(60);
-  game.drag(-500, 0, false);
-  expect(game.settings.buttons).toBe(15);
-  game.hold("left");
-  game.hold(null);
-  expect(game.settings.buttons).toBe(15);
-  game.hold("right");
-  game.hold(null);
-  expect(game.settings.buttons).toBe(20);
+  const press = (dir: "up" | "down" | "left" | "right") => {
+    game.hold(dir);
+    game.hold(null);
+  };
+  const keys = ["buttons", "music", "sound"] as const;
+  keys.forEach((key, i) => {
+    const least = key === "buttons" ? 15 : 0;
+    const [x, y, w] = sliderBox(i + 1);
+    const others = () => keys.filter((k) => k !== key).map((k) => game.settings[k]);
+    const before = others();
+    expect(game.drag(x + w / 2, y + 2, true)).toBe(true);
+    expect(game.settings[key]).toBe(key === "buttons" ? 60 : 50);
+    // Straying over another row keeps hold of the first.
+    game.drag(-500, sliderBox(((i + 1) % 3) + 1)[1], false);
+    expect(game.settings[key]).toBe(least);
+    press("left");
+    expect(game.settings[key]).toBe(least);
+    press("right");
+    expect(game.settings[key]).toBe(least + 5);
+    game.drag(500, 0, false);
+    press("right");
+    expect(game.settings[key]).toBe(100);
+    press("left");
+    expect(game.settings[key]).toBe(95);
+    expect(others()).toEqual(before);
+  });
+
+  // Down from the last row is the first, and up from the first is the last.
+  press("down");
+  expect(game.a).toBe("Switch");
+  press("up");
+  press("left");
+  expect(game.settings.sound).toBe(90);
+
   game.pressB();
   expect(game.top?.kind).toBe("menu");
-  expect(game.drag(x, y, true)).toBe(false);
+  expect(game.drag(...(sliderBox(1).slice(0, 2) as [number, number]), true)).toBe(false);
 });

@@ -22,10 +22,12 @@ import {
 import { SPOTS } from "../map/staging";
 import { around, isDark, START, wordsAt, ZONES, type Place } from "../map/zones";
 import { battle, CHOICES, FRAME, type BattleState, type Driver, type Room } from "./battle";
+import type { Scene } from "./music";
 import type { State } from "./save";
 import { menu, options, say, title, type Screen } from "./screens";
 import { newSettings } from "./settings";
 import type { Sound } from "./sounds";
+import type { Jingle } from "./tunes";
 
 export const ABILITIES: Ability[] = ["surf", "cut", "smash", "push", "climb", "whirl", "light"];
 /** Also the names of their sheets. */
@@ -127,6 +129,8 @@ export class Game {
     readonly sound: (name: Sound) => void = () => {},
     readonly settings = newSettings(),
     readonly openSaves = () => {},
+    /** Plays a short tune over the music, which then carries on. */
+    readonly jingle: (name: Jingle) => void = () => {},
   ) {}
 
   can = (ability: Ability) => this.abilities.has(ability);
@@ -138,6 +142,12 @@ export class Game {
   }
   get surfing() {
     return isSurfing(this.world, this.at);
+  }
+  /** What the music is chosen from. */
+  get scene(): Scene {
+    const { kind, surfing, when } = this;
+    const { music } = this.screens.findLast((screen) => screen.music !== undefined) ?? {};
+    return { zone: this.at.zone, kind, surfing, when, music };
   }
   /** Turning and walking on the spot can be interrupted; a real step cannot. */
   private get busy() {
@@ -287,7 +297,7 @@ export class Game {
         later("Map", "Where you are."),
         later("Player", "Badges, money and time."),
         { label: "Save", help: "Save or open a file.", go: this.openSaves },
-        { label: "Options", help: "Screen and buttons.", go: () => this.openOptions() },
+        { label: "Options", help: "Screen, buttons and sound.", go: () => this.openOptions() },
         { label: "Testing", help: "Tools for this map.", go: this.openTests },
       ],
       this.menuAt,
@@ -355,8 +365,10 @@ export class Game {
       const breaks = offer.does === "cut" || offer.does === "smash";
       if ((breaks && !this.calm) || offer.does === "whirl")
         this.effects.push({ kind: offer.does, at: offer.at, spent: 0 });
-      this.sound(offer.does === "take" ? "item" : offer.does);
-      if (offer.does === "take") this.say([["You found a parcel."]]);
+      if (offer.does === "take") {
+        this.jingle("found");
+        this.say([["You found a parcel."]]);
+      } else this.sound(offer.does);
     }
   }
 
@@ -472,7 +484,7 @@ export class Game {
     if (moved && isTallGrass(this.world, this.at)) this.sound("grass");
     if (motion.after) motion.after();
     else if (moved && this.isWatched(this.at) && !wasWatched) {
-      this.sound("alert");
+      this.jingle("spotted");
       this.say([["Hey! I saw you there."], ["We would battle now, but", "that part isn’t built."]]);
     }
   }
