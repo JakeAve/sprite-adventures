@@ -3,14 +3,16 @@ import type { Event, SideId } from "../battle/state";
 import { MOVES } from "../creatures/moves";
 import { SPECIES } from "../creatures/species";
 import type { StageStat, Status } from "../creatures/types";
+import { show } from "./battle";
 import type { Fight } from "./fight";
+import { learn } from "./learn";
 import { wrap } from "./lettering";
 
 /** Gets time until it says true. The next event waits for it. */
 export type Step = (ms: number) => boolean;
 export type Play<E> = (fight: Fight, event: E) => Step | void;
 
-/** How long a whole bar takes to drain, and the least a small change takes. */
+/** How long a whole bar takes to drain or fill, and the least a small change takes. */
 const DRAIN = 800;
 const DRAIN_LEAST = 250;
 
@@ -52,7 +54,7 @@ const HURT: Record<(Event & { kind: "hurt" })["by"], string> = {
 };
 
 /** Text that needs two lines breaks between its parts, if it has two. */
-export const tell = ({ game }: Fight, ...parts: string[]) => {
+export const tell = ({ game }: Pick<Fight, "game">, ...parts: string[]) => {
   const lines = wrap(parts.join(" "), 139);
   game.say([lines.length > 1 && parts.length > 1 ? parts : lines]);
 };
@@ -136,6 +138,34 @@ export const PLAY: { [K in Event["kind"]]: Play<Event & { kind: K }> } = {
           ? "You couldn’t get away."
           : "You can’t run from this battle.",
     ),
+  gained: (fight, { creature, amount }) =>
+    tell(fight, `${SPECIES[creature.species].name} gained`, `${amount} experience!`),
+  restGained: (fight) => tell(fight, "The rest of your team", "gained some too!"),
+  exp: (fight, { creature, out, up }) => {
+    const levelled = () => {
+      fight.game.jingle("levelUp");
+      tell(fight, `${SPECIES[creature.species].name} grew`, `to level ${creature.level}!`);
+    };
+    if (!out) return levelled();
+    const mate = fight.shown.mate!;
+    const now = show(creature);
+    return slide(
+      fight,
+      mate.exp,
+      up ? 1 : now.exp,
+      1,
+      (exp) => (mate.exp = exp),
+      () => {
+        if (!up) return;
+        Object.assign(mate, now);
+        levelled();
+      },
+    );
+  },
+  learns: (fight, { at, move }) => {
+    const creature = fight.state.sides.you.team[at];
+    learn(fight.game, creature, move, (moves) => (creature.moves = moves));
+  },
   over: (fight, { how }) => {
     tell(fight, { won: "You won!", lost: "You lost the battle.", ran: "You got away." }[how]);
     if (how !== "won") return;
@@ -146,16 +176,29 @@ export const PLAY: { [K in Event["kind"]]: Play<Event & { kind: K }> } = {
 
 function drain(fight: Fight, { side, hp }: Event & { kind: "health" }): Step | void {
   const bar = shownOn(fight, side);
-  if (fight.game.calm) {
-    bar.hp = hp;
-    return;
+  return slide(fight, bar.hp, hp, bar.max, (now) => (bar.hp = now));
+}
+
+/** Moves a bar from one value to another, at once when calm, and then runs `done`. */
+function slide(
+  { game }: Fight,
+  from: number,
+  to: number,
+  whole: number,
+  set: (now: number) => void,
+  done = () => {},
+): Step | void {
+  if (game.calm) {
+    set(to);
+    return done();
   }
-  const from = bar.hp;
-  const ms = Math.max(DRAIN_LEAST, (DRAIN * Math.abs(hp - from)) / bar.max);
+  const ms = Math.max(DRAIN_LEAST, (DRAIN * Math.abs(to - from)) / whole);
   let spent = 0;
   return (more) => {
     spent = Math.min(ms, spent + more);
-    bar.hp = from + (hp - from) * (spent / ms);
-    return spent === ms;
+    set(from + (to - from) * (spent / ms));
+    if (spent < ms) return false;
+    done();
+    return true;
   };
 }

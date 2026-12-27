@@ -146,6 +146,8 @@ test("a Fire hit that is stopped or makes it faint doesn't thaw", () => {
     "effective",
     "health",
     "fainted",
+    "gained",
+    "exp",
     "over",
   ]);
   STEPS.damage.push(() => 0);
@@ -347,13 +349,28 @@ test.each([
 
 test("several hits stop at a faint, and the count is still drawn", () => {
   const { events } = play(against("running-stitch", { hp: 1 }), [...HIT, 0.99]);
-  expect(kinds(events)).toEqual(["used", "effective", "health", "fainted", "over"]);
+  expect(kinds(events)).toEqual([
+    "used",
+    "effective",
+    "health",
+    "fainted",
+    "gained",
+    "exp",
+    "over",
+  ]);
 
   // The first hit leaves some health, and the second takes it. The count comes before the faint.
   const probe = of(play(against("running-stitch"), [...HIT, 0, 0.5, 0.5]).events, "health")[0];
   const took = max(knows(IDLE, 20)) - ("hp" in probe ? probe.hp : 0);
   const later = play(against("running-stitch", { hp: took + 1 }), [...HIT, 0.99, 0.5, 0.5]);
-  expect(kinds(later.events).slice(-4)).toEqual(["health", "hits", "fainted", "over"]);
+  expect(kinds(later.events).slice(-6)).toEqual([
+    "health",
+    "hits",
+    "fainted",
+    "gained",
+    "exp",
+    "over",
+  ]);
   expect(later.events).toContainEqual({ kind: "hits", side: "foe", count: 2 });
 });
 
@@ -399,7 +416,7 @@ test("recoil is a third of the damage, at least 1, and can lose the battle", () 
   expect(own).toEqual({ kind: "health", side: "you", hp: HP - Math.floor(took / 3) });
 
   const small = play(hurt("headlong-stoop", HP, { hp: 1 }), HIT);
-  expect(activeOf(small.state, "you").hp).toBe(HP - 1);
+  expect(small.events).toContainEqual({ kind: "health", side: "you", hp: HP - 1 });
 
   expect(kinds(play(hurt("headlong-stoop", 1), HIT).events).slice(-4)).toEqual([
     "hurt",
@@ -472,6 +489,8 @@ test("a copy fights as the foe, and is itself after the battle", () => {
   expect(end.state.over).toBe("won");
   expect(activeOf(end.state, "you")).toEqual({
     ...before,
+    exp: expect.any(Number),
+    training: { ...before.training, attack: 1 },
     moves: [{ id: "borrowed-shape", uses: 8 }],
   });
   expect(activeOf(end.state, "foe").moves[1].uses).toBe(9);

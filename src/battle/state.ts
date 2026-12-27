@@ -19,6 +19,8 @@ export type Marks = {
 export type Side = {
   team: Creature[];
   active: number;
+  /** Who has been in since the last foe fell. */
+  fought: number[];
   stages: Record<StageStat, number>;
   marks: Marks;
 };
@@ -55,6 +57,11 @@ export type Event =
   | { kind: "nothing"; side: SideId }
   | { kind: "fainted"; side: SideId }
   | { kind: "stuck"; side: SideId }
+  // Each `creature` is a copy, as it is at that moment. `out` means it is the one in battle.
+  | { kind: "gained"; creature: Creature; amount: number }
+  | { kind: "restGained" }
+  | { kind: "exp"; creature: Creature; out: boolean; up: boolean }
+  | { kind: "learns"; at: number; move: MoveId }
   | { kind: "over"; how: Ending };
 
 export type Battle = { state: State; random: Random; emit: (event: Event) => void; fell: SideId[] };
@@ -74,6 +81,7 @@ const NO_MARKS: Marks = { confused: 0, flinched: 0, protect: 0, recharge: 0, cop
 const sideOf = (team: Creature[]): Side => ({
   team,
   active: 0,
+  fought: [0],
   stages: { ...NO_STAGES },
   marks: { ...NO_MARKS },
 });
@@ -87,6 +95,7 @@ export const newBattle = (you: Creature[], foe: Creature[], canRun = true): Stat
 
 export function enter(side: Side, at: number): void {
   side.active = at;
+  if (!side.fought.includes(at)) side.fought.push(at);
   side.stages = { ...NO_STAGES };
   side.marks = { ...NO_MARKS };
 }

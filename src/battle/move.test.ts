@@ -63,7 +63,7 @@ test("an effect on a fainted target is drawn and skipped", () => {
   const state = against("squeezebox");
   state.sides.foe.team[0].hp = 1;
   const { yours, left } = move(state, ...HIT, 0);
-  expect(kinds(yours)).toEqual(["used", "health", "fainted", "over"]);
+  expect(kinds(yours)).toEqual(["used", "health", "fainted", "gained", "exp", "over"]);
   expect(left).toEqual([0.5]);
 });
 

@@ -980,7 +980,9 @@ test.each([
   expect([first, third]).toEqual([party[0], party[2]]);
   const used = what === "move" ? 1 : 0;
   expect(fought.moves[0].uses).toBe(party[1].moves[0].uses - used);
-  expect(fought).toEqual({ ...party[1], hp: fought.hp, moves: fought.moves });
+  const { exp, training } = fought;
+  expect(fought).toEqual({ ...party[1], hp: fought.hp, moves: fought.moves, exp, training });
+  expect(exp > party[1].exp).toBe(what === "move");
   expect(fought.hp).toBeLessThanOrEqual(40);
 });
 
