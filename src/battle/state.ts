@@ -1,6 +1,7 @@
 import { statsOf, type Creature } from "../creatures/creature";
 import type { MoveId } from "../creatures/moves";
 import type { Random, StageStat } from "../creatures/types";
+import type { LAST_RESORT } from "./move";
 
 export type SideId = "you" | "foe";
 export type Side = { team: Creature[]; active: number; stages: Record<StageStat, number> };
@@ -22,7 +23,7 @@ export type Choice = { kind: "move"; at: number } | { kind: "run" };
  * `side` is who it happened to: for `missed`, `noEffect`, `critical` and `effective`, the target.
  */
 export type Event =
-  | { kind: "used"; side: SideId; move: MoveId; uses: number }
+  | { kind: "used"; side: SideId; move: MoveId | typeof LAST_RESORT; uses: number }
   | { kind: "missed"; side: SideId }
   | { kind: "noEffect"; side: SideId }
   | { kind: "critical"; side: SideId }
