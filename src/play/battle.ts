@@ -153,7 +153,11 @@ export function battle(driver: Driver, room: () => Room, clock: () => number): S
   const move = (dir: Dir) => {
     const now = ask();
     if (now?.kind === "moves") now.at = step(now.at, dir, now.moves.length);
-    else if (now) now.at ^= dir === "up" || dir === "down" ? 2 : 1;
+    else if (now) {
+      // They stop at the edge: a held direction repeats, and would flip between two choices.
+      const bit = dir === "up" || dir === "down" ? 2 : 1;
+      now.at = dir === "down" || dir === "right" ? now.at | bit : now.at & ~bit;
+    }
   };
   return {
     kind: "battle",

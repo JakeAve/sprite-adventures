@@ -364,8 +364,22 @@ test("before a creature is out, only Run does anything", () => {
   expect(game.top?.kind).toBe("say");
   wait(1000);
   game.pressA();
-  game.hold("up");
-  game.hold("left");
+  game.hold("down");
+  game.hold("right");
   game.pressA();
   expect(game.free).toBe(true);
+});
+
+test("a double tap on a message over a battle only closes it", () => {
+  game.openSample(sample("oakub", { hero: "boy", place: "field", when: "day" })!);
+  game.pressA();
+  game.pressA();
+  wait(1000);
+  const row = () => game.tap(20, 100);
+  row();
+  row();
+  expect(game.top?.kind).toBe("battle");
+  wait(300);
+  row();
+  expect(game.top?.kind).toBe("say");
 });

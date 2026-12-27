@@ -119,6 +119,8 @@ export class Game {
   /** The canvas around the frame, for screens that use all of it. */
   room: Room = FRAME;
   clock = 0;
+  /** Taps on a battle count from here on. */
+  private tapsFrom = 0;
   effects: Effect[] = [];
   foot = 0;
   /** Goes up when the map looks different, so the drawing knows to repaint. */
@@ -182,9 +184,11 @@ export class Game {
   private steer(dir: Dir) {
     const { top } = this;
     if (!top?.move) return;
-    const across = top.kind === "battle" && top.state().ask?.kind === "choices";
-    if (across || dir === "up" || dir === "down") this.sound("cursor");
+    const spot = () => (top.kind === "battle" ? top.state().ask?.at : null);
+    const was = spot();
     top.move(dir);
+    if (top.kind === "battle" ? spot() !== was : dir === "up" || dir === "down")
+      this.sound("cursor");
   }
   pressA() {
     if (this.top) {
@@ -220,6 +224,7 @@ export class Game {
   }
   /** True if there was something there to tap. */
   tap(x: number, y: number) {
+    if (this.top?.kind === "battle" && this.clock < this.tapsFrom) return true;
     const hit = this.top
       ?.taps()
       .find(([[l, t, w, h]]) => x >= l && x < l + w && y >= t && y < t + h);
@@ -264,7 +269,11 @@ export class Game {
     const screen = say(
       pages,
       () => this.clock,
-      () => this.close(screen),
+      () => {
+        this.close(screen);
+        // The second of a double tap on a message must not pick what was under it.
+        this.tapsFrom = this.clock + 300;
+      },
       this.calm,
     );
     this.screens.push(screen);

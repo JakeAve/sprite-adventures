@@ -185,7 +185,7 @@ function open(room = FRAME) {
   return { state, heard, screen, askMoves };
 }
 
-test("the arrows go round the choices and the moves", () => {
+test("the arrows move in the choices and go round the moves", () => {
   const { state, screen, askMoves } = open();
   const go = (...dirs: Parameters<NonNullable<typeof screen.move>>[0][]) =>
     dirs.map((dir) => {
@@ -193,7 +193,8 @@ test("the arrows go round the choices and the moves", () => {
       return state.ask!.at;
     });
   expect(go("right", "down", "left", "up")).toEqual([1, 3, 2, 0]);
-  expect(go("left", "up")).toEqual([1, 3]);
+  // Holding a direction repeats it, so it must stay put at the edge.
+  expect(go("left", "up", "down", "down", "right", "right")).toEqual([0, 0, 2, 2, 3, 3]);
   askMoves(3);
   expect(go("down", "right", "left", "down", "down", "up")).toEqual([1, 1, 1, 2, 0, 2]);
   askMoves(1);
