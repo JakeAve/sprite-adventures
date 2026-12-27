@@ -1,5 +1,6 @@
 import { LAST_RESORT, LAST_STRAW } from "../battle/move";
 import { other, type Event, type SideId } from "../battle/state";
+import { nameOf } from "../creatures/creature";
 import { MOVES } from "../creatures/moves";
 import { SPECIES } from "../creatures/species";
 import type { StageStat, Status } from "../creatures/types";
@@ -59,11 +60,11 @@ export const tell = ({ game }: Fight, ...parts: string[]) => {
 };
 
 const shownOn = ({ shown }: Fight, side: SideId) => (side === "you" ? shown.mate : shown.foe)!;
-const who = (fight: Fight, side: SideId) => {
-  const { name } = SPECIES[shownOn(fight, side).species];
-  return side === "you" ? name : `the wild ${name}`;
+const who = (fight: Fight, side: SideId, the = "the") => {
+  const { name } = shownOn(fight, side);
+  return side === "you" ? name : `${the} wild ${name}`;
 };
-const Who = (fight: Fight, side: SideId) => who(fight, side).replace(/^t/, "T");
+const Who = (fight: Fight, side: SideId) => who(fight, side, "The");
 
 /** What is said after this many shakes, if it got out. */
 const ESCAPES = [
@@ -150,7 +151,7 @@ export const PLAY: { [K in Event["kind"]]: Play<Event & { kind: K }> } = {
     return () => {
       const target = other(side);
       if (caught) {
-        tell(fight, `${SPECIES[shownOn(fight, target).species].name} is caught!`);
+        tell(fight, `${shownOn(fight, target).name} is caught!`);
         fight.music = null;
         fight.game.jingle("caught");
         fight.shown[target === "you" ? "mate" : "foe"] = null;
@@ -159,14 +160,14 @@ export const PLAY: { [K in Event["kind"]]: Play<Event & { kind: K }> } = {
     };
   },
   sent: (fight, { side, creature }) => {
-    const { name } = SPECIES[creature.species];
+    const name = nameOf(creature);
     if (side === "foe") {
       fight.shown.foe = show(creature);
       return tell(fight, `The wild ${name} appeared!`);
     }
     const { mate } = fight.shown;
     fight.shown.mate = show(creature);
-    const back = mate ? [`${SPECIES[mate.species].name}, come back!`] : [];
+    const back = mate ? [`${mate.name}, come back!`] : [];
     tell(fight, ...back, `${name}, you’re up!`);
   },
   over: (fight, { how }) => {
