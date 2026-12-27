@@ -3,6 +3,7 @@
   import { setVolumes, unlock } from "./audio";
   import { backdropAt, FRAME, sample } from "./battle";
   import { BAD_LINKS, Game, QUICK } from "./game";
+  import { cueFor, jingle, want } from "./music";
   import { loadSettings, saveSettings, type Settings } from "./settings";
   import type { Row } from "./screens";
   import { link } from "../link";
@@ -86,6 +87,7 @@
     playSound,
     { ...saved },
     () => show("saves"),
+    jingle,
   );
   function show(name: "tests" | "saves" | "loading") {
     letGo();
@@ -280,6 +282,7 @@
       last = now;
       draw();
       keepSettings();
+      want(cueFor(game.scene));
       const top = game.top;
       if (words.a !== game.a) words.a = game.a;
       if (words.b !== game.b) words.b = game.b;
@@ -301,7 +304,10 @@
       if (spoken !== line) spoken = line;
       request = requestAnimationFrame(loop);
     });
-    return () => cancelAnimationFrame(request);
+    return () => {
+      cancelAnimationFrame(request);
+      want(null);
+    };
   }
 
   const describe = (row?: Row) =>

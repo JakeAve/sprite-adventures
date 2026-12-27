@@ -3,6 +3,7 @@ import type { BattleState } from "./battle";
 import { rowBox, type Box, type ListFrame } from "./panel";
 import { FAINTEST, stepped, type Settings } from "./settings";
 import { INTRO } from "./title";
+import type { TuneName } from "./tunes";
 
 export type Row = { label: string; help: string; go: () => void; value?: () => string };
 type Listed = { frame: ListFrame; rows: Row[]; at: () => number };
@@ -19,6 +20,8 @@ export type Screen = {
   taps: () => [Box, () => void][];
   /** A finger down at a point, then moving. True if it has hold of something. */
   drag?: (x: number, y: number, start: boolean) => boolean;
+  /** Plays while this is open, in place of what is under it. `null` is silence. */
+  readonly music?: TuneName | null;
 } & (
   | { kind: "say"; lines: () => string[]; full: () => boolean }
   | { kind: "battle"; state: () => BattleState; spoken: () => string }
@@ -101,6 +104,7 @@ export function title(
   };
   return {
     kind: "title",
+    music: "Shimmer",
     get a() {
       return open ? "Pick" : "Start";
     },

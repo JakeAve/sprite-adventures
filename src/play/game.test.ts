@@ -2,10 +2,11 @@ import { beforeEach, expect, test } from "vite-plus/test";
 import { ahead, DIRS, keyOf, move, tileAt, type Dir } from "../map/rules";
 import { SPOTS } from "../map/staging";
 import { around, build, wayFrom, wordsAt, ZONES, type ZoneId } from "../map/zones";
-import { sample } from "./battle";
+import { sample, type Driver } from "./battle";
 import { BAD_LINKS, Game } from "./game";
 import source from "./game.ts?raw";
 import { canWrite, LINE_HEIGHT, measure, wrap } from "./lettering";
+import { cueFor } from "./music";
 import { read, toSave } from "./save";
 import { SAVE_TEXT, sliderBox } from "./screens";
 import { camera } from "./view";
@@ -556,4 +557,37 @@ test("a double tap on a message over a battle only closes it", () => {
   wait(300);
   row();
   expect(game.top?.kind).toBe("say");
+});
+
+test("the music follows the place, the title and battles", () => {
+  const tune = () => cueFor(game.scene)?.tune;
+  const outside = { zone: "valley", kind: "outside", surfing: false, when: "day" };
+  game.openTitle();
+  expect(game.scene).toEqual({ ...outside, music: "Shimmer" });
+  for (let i = 0; i < 3; i++) game.pressA();
+  wait(600);
+  expect([game.scene, tune()]).toEqual([outside, "First Steps"]);
+
+  put("valley", 12, 9, "up");
+  walk("up", 200);
+  expect([game.scene, tune()]).toEqual([{ ...outside, zone: "room", kind: "inside" }, "Warm Cup"]);
+  walk("down", 200);
+
+  put("valley", 18, 11, "right");
+  game.pressA();
+  wait(400);
+  expect([game.scene, tune()]).toEqual([{ ...outside, surfing: true }, "Little Boat"]);
+
+  const state = sample("oakub", { hero: "boy", place: "water", when: "day" })!;
+  const driver: Driver = { state, pick: () => {}, back: () => {} };
+  game.openBattle(driver);
+  expect(tune()).toBe("Scuffle");
+  game.say([["Hello."]]);
+  expect(tune()).toBe("Scuffle");
+  driver.music = "Face Off";
+  expect(tune()).toBe("Face Off");
+  driver.music = null;
+  expect([game.scene.music, tune()]).toEqual([null, undefined]);
+  game.screens = [];
+  expect(tune()).toBe("Little Boat");
 });

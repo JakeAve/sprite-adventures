@@ -22,10 +22,12 @@ import {
 import { SPOTS } from "../map/staging";
 import { around, isDark, START, wordsAt, ZONES, type Place } from "../map/zones";
 import { battle, CHOICES, FRAME, type BattleState, type Driver, type Room } from "./battle";
+import type { Scene } from "./music";
 import type { State } from "./save";
 import { menu, options, say, title, type Screen } from "./screens";
 import { newSettings } from "./settings";
 import type { Sound } from "./sounds";
+import type { Jingle } from "./tunes";
 
 export const ABILITIES: Ability[] = ["surf", "cut", "smash", "push", "climb", "whirl", "light"];
 /** Also the names of their sheets. */
@@ -127,6 +129,8 @@ export class Game {
     readonly sound: (name: Sound) => void = () => {},
     readonly settings = newSettings(),
     readonly openSaves = () => {},
+    /** Plays a short tune over the music, which then carries on. */
+    readonly jingle: (name: Jingle) => void = () => {},
   ) {}
 
   can = (ability: Ability) => this.abilities.has(ability);
@@ -138,6 +142,12 @@ export class Game {
   }
   get surfing() {
     return isSurfing(this.world, this.at);
+  }
+  /** What the music is chosen from. */
+  get scene(): Scene {
+    const { kind, surfing, when } = this;
+    const { music } = this.screens.findLast((screen) => screen.music !== undefined) ?? {};
+    return { zone: this.at.zone, kind, surfing, when, music };
   }
   /** Turning and walking on the spot can be interrupted; a real step cannot. */
   private get busy() {
