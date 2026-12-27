@@ -1,6 +1,6 @@
 import { CELLS, FACING } from "../../sprites/contract";
 import { drawBoulder, drawTree, drawZone, INK, TILE } from "../map/draw";
-import { drawPeople, loadPeople, type Cast } from "../map/people";
+import { drawPeople, loadPeople, PEOPLE, type Cast } from "../map/people";
 import { isTallGrass, keyOf, tileAt, type World } from "../map/rules";
 import { ZONES } from "../map/staging";
 import { drawFrame, loadSheet, type Sheet } from "../sheets";
@@ -84,10 +84,12 @@ export function makeView(
   };
   HEROES.forEach(askFor);
   let cast: Cast = new Map();
-  void loadPeople().then((people) => {
-    cast = people;
+  const askForPeople = async () => {
+    cast = await loadPeople();
     painted = "";
-  });
+    if (cast.size < Object.keys(PEOPLE).length) setTimeout(askForPeople, 5000);
+  };
+  void askForPeople();
 
   return () => {
     const { width, height } = ctx.canvas;
