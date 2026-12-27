@@ -1,7 +1,7 @@
 import type { Dir } from "../map/rules";
 import type { BattleState } from "./battle";
 import { rowBox, type Box, type ListFrame } from "./panel";
-import { FAINTEST, visible, type Settings } from "./settings";
+import { FAINTEST, stepped, type Settings } from "./settings";
 import { INTRO } from "./title";
 
 export type Row = { label: string; help: string; go: () => void; value?: () => string };
@@ -242,7 +242,8 @@ export function options(settings: Settings, close: () => void): Screen {
     back: close,
     move: (dir) => {
       if (dir === "up" || dir === "down") at = 1 - at;
-      else if (at) settings.buttons = visible(settings.buttons + (dir === "left" ? -5 : 5));
+      else if (at)
+        settings.buttons = stepped(settings.buttons + (dir === "left" ? -5 : 5), FAINTEST);
     },
     taps: () =>
       rowTaps(OPTIONS, 1, 0, () => {
@@ -255,7 +256,7 @@ export function options(settings: Settings, close: () => void): Screen {
       if (start && (x < left - 8 || x > left + width + 8 || y < top || y >= top + height))
         return false;
       at = 1;
-      settings.buttons = visible(FAINTEST + ((x - left) / width) * (100 - FAINTEST));
+      settings.buttons = stepped(FAINTEST + ((x - left) / width) * (100 - FAINTEST), FAINTEST);
       return true;
     },
   };

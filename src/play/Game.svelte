@@ -1,15 +1,16 @@
 <script lang="ts">
   import type { Dir } from "../map/rules";
+  import { setVolumes, unlock } from "./audio";
   import { backdropAt, FRAME, sample } from "./battle";
   import { BAD_LINKS, Game, QUICK } from "./game";
-  import { loadSettings, saveSettings } from "./settings";
+  import { loadSettings, saveSettings, type Settings } from "./settings";
   import type { Row } from "./screens";
   import { link } from "../link";
   import { recent } from "./recent";
   import { find, read } from "./save";
   import Saves from "./Saves.svelte";
   import { dirOf, Slide } from "./slide";
-  import { play as playSound, unlock } from "./sounds";
+  import { play as playSound } from "./sounds";
   import Tests from "./Tests.svelte";
   import { makeView, VIEW_H, VIEW_W } from "./view";
   import Word from "./Word.svelte";
@@ -54,6 +55,7 @@
   let touch = $state(matchMedia("(pointer: coarse)").matches);
   const saved = loadSettings();
   let options = $state.raw(saved);
+  setVolumes(saved);
   let screen = $state.raw({ w: innerWidth, h: innerHeight });
 
   /** The picture: its size on the page, its size in game pixels, and where menus go in it. */
@@ -249,11 +251,13 @@
     waiting = false;
   }
   function keepSettings() {
-    const { full, buttons } = game.settings;
-    if (full === options.full && buttons === options.buttons) return;
+    const now = game.settings;
+    const { full } = now;
+    if ((Object.keys(now) as (keyof Settings)[]).every((key) => now[key] === options[key])) return;
     const switched = full !== options.full;
-    options = { full, buttons };
+    options = { ...now };
     saveSettings(options);
+    setVolumes(options);
     if (!switched) return;
     waiting = full;
     if (full) hideBars();
