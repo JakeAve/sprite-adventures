@@ -44,6 +44,13 @@ export function create(species: SpeciesId, level: number, random: Random): Creat
 export const statsOf = ({ species, level, hidden, training }: Creature): Stats =>
   statsAt(SPECIES[species].base, level, hidden, training);
 
+/** The same creature with full health and uses. */
+export const healed = (creature: Creature): Creature => ({
+  ...creature,
+  moves: creature.moves.map(({ id }) => ({ id, uses: MOVES[id].uses })),
+  hp: statsOf(creature).hp,
+});
+
 /** The last four moves learned by this level, oldest first. */
 export const movesAt = (species: SpeciesId, level: number): MoveId[] =>
   SPECIES[species].learns

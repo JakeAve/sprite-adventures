@@ -75,4 +75,17 @@ TTTTTTTTTTTTTTTTXTTTTTTTTTTT`,
       ],
     },
   ],
+  wild: {
+    grass: [
+      { who: "nibbin", levels: [2, 4], chance: 40 },
+      { who: "pomlet", levels: [2, 4], chance: 60, when: ["morning"] },
+      { who: "inchlet", levels: [2, 4], chance: 40, when: ["day"] },
+      { who: "puffseed", levels: [2, 3], chance: 20, when: ["day"] },
+      { who: "dewmite", levels: [2, 4], chance: 60, when: ["night"] },
+    ],
+    water: [
+      { who: "minnet", levels: [2, 3], chance: 80 },
+      { who: "gulpet", levels: [2, 2], chance: 20 },
+    ],
+  },
 } satisfies ZoneFile;

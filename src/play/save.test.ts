@@ -1,9 +1,11 @@
 import { expect, test } from "vite-plus/test";
+import { create, healed } from "../creatures/creature";
 import { link } from "../link";
 import { wayOut } from "../map/roam";
 import { keyOf, nearest, newWorld, tileAt } from "../map/rules";
 import { build, ITEMS, START, wayFrom, ZONES, type ZoneFile } from "../map/zones";
 import { Game } from "./game";
+import { starter } from "./party";
 import { BadSave, read, SAVES, toSave, upgrade } from "./save";
 
 const fresh = () => ({ ...toSave(new Game()) });
@@ -90,6 +92,9 @@ test.each<[string, unknown]>([
   ["half a tile in an unknown zone", { version: 1, at: { zone: "moon", x: 1.5, y: 1 } }],
   ["half a tile", { version: 1, at: { zone: "valley", x: 1.5, y: 1 } }],
   ["a boulder that isn't a place", { version: 1, boulders: ["18,17"] }],
+  ["a party that isn't a list", { version: 1, party: { 0: starter() } }],
+  ["nobody in a party", { version: 1, party: [null] }],
+  ["a safe place that isn't one", { version: 1, safe: { zone: "valley", x: 1 } }],
 ])("refuses %s", (_, raw) => {
   expect(() => read(raw)).toThrow(BadSave);
 });
@@ -106,7 +111,9 @@ test("a damaged place is not taken for a newer version", () => {
 
 test("says when a save is from a newer version", () => {
   const lost = ["moon", "toString"].map((zone) => ({ version: 1, at: { zone, x: 1, y: 1 } }));
-  for (const raw of [{ version: 999 }, { version: 1, bag: [] }, ...lost]) {
+  const safe = { version: 1, safe: { zone: "moon", x: 1, y: 1 } };
+  const party = { version: 1, party: [{ ...starter(), species: "moonling" }] };
+  for (const raw of [{ version: 999 }, { version: 1, bag: [] }, ...lost, safe, party]) {
     let error: unknown;
     try {
       read(raw);
@@ -157,6 +164,38 @@ test("puts right what the map no longer allows", () => {
   expect(odd.repairs).toHaveLength(2);
   // An unknown item may be from a newer version, so saving again keeps it.
   expect(toSave(odd.state)).toEqual({ ...staging(), taken: ["gone"] });
+});
+
+test("the party and the safe place come back as they were", () => {
+  const game = new Game();
+  const hurt = { ...create("minnet", 12, () => 0.2), hp: 3 };
+  game.party = [create("cobblet", 7, () => 0.9), hurt];
+  game.safe = { zone: "room", x: 4, y: 6 };
+  const saved = file(game);
+  // A copy, so what happens next in the game can't reach it.
+  const copy = toSave(game);
+  hurt.moves[0].uses = 0;
+  expect(copy).toEqual(saved);
+
+  const { state, repairs } = read(saved);
+  expect(repairs).toEqual([]);
+  const next = new Game();
+  next.load(state);
+  expect(toSave(next)).toEqual(saved);
+  next.restart();
+  expect([next.party, next.safe]).toEqual([[starter()], START]);
+});
+
+test("a damaged creature and a safe place in a wall are put right", () => {
+  const fainted = { ...starter(), hp: 0 };
+  const { state, repairs } = read({
+    ...fresh(),
+    party: [fainted],
+    safe: { zone: "valley", x: 0, y: 0 },
+  });
+  expect(state.party).toEqual([healed(fainted)]);
+  expect(state.safe).toEqual(START);
+  expect(repairs).toEqual(["healed the party", `safe place moved to ${keyOf(START)}`]);
 });
 
 test("every zone that has shipped is still there", () => {
@@ -331,7 +370,7 @@ test("save names work in a link", () => {
 test("everything the game holds is either saved or on this list", () => {
   // Gone once the moment passes, or kept elsewhere. Anything else belongs in `Save`.
   const passing =
-    "calm openTests sound settings openSaves jingle can entries motion fade screens room clock tapsFrom effects foot changes held repeatAt still menuAt bumpedAt warned";
+    "calm openTests sound settings openSaves jingle random can entries motion fade screens room clock tapsFrom effects foot changes held stale quietUntil repeatAt still menuAt bumpedAt warned";
   const { state } = read(fresh());
   expect(Object.keys(new Game()).sort()).toEqual(
     [...passing.split(" "), ...Object.keys(state)].sort(),

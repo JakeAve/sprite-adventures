@@ -1,3 +1,4 @@
+import type { Creature } from "../creatures/creature";
 import type { When } from "../map/draw";
 import {
   DIRS,
@@ -14,6 +15,7 @@ import {
 import { gaveUp, newSearch, wayOut } from "../map/roam";
 import { ITEMS, START, ZONES, type Place, type Spot } from "../map/zones";
 import { ABILITIES, Game, HEROES, type Hero } from "./game";
+import { readParty } from "./party";
 
 export const TIMES: When[] = ["morning", "day", "night"];
 
@@ -38,12 +40,25 @@ export type Save = {
   /** What has moved in the zone the player is in. Every other zone is as it started. */
   cleared: Spot[];
   boulders: Spot[];
+  party: Creature[];
+  /** Where losing takes you. */
+  safe: Place;
 };
 
 /** What a save sets in the game. */
 export type State = Pick<
   Game,
-  "at" | "dir" | "hero" | "when" | "abilities" | "running" | "biking" | "lamp" | "world"
+  | "at"
+  | "dir"
+  | "hero"
+  | "when"
+  | "abilities"
+  | "running"
+  | "biking"
+  | "lamp"
+  | "world"
+  | "party"
+  | "safe"
 >;
 
 type Raw = Record<string, unknown>;
@@ -77,7 +92,7 @@ const cellsOf = (zone: Place["zone"]) =>
   ZONES[zone].rows.flatMap((row, y) => row.split("").map((_, x): Place => ({ zone, x, y })));
 
 export function toSave(game: State): Save {
-  const { at, dir, hero, when, abilities, running, biking, lamp, world } = game;
+  const { at, dir, hero, when, abilities, running, biking, lamp, world, party, safe } = game;
   return {
     version: UPGRADES.length + 1,
     at: { ...at },
@@ -95,6 +110,8 @@ export function toSave(game: State): Save {
     ],
     cleared: spots(cellsOf(at.zone).filter((place) => world.cleared.has(keyOf(place)))),
     boulders: spots(world.boulders.filter((b) => b.zone === at.zone)),
+    party: structuredClone(party),
+    safe: { ...safe },
   };
 }
 
@@ -121,6 +138,8 @@ const CHECKS: Record<keyof Save, (v: unknown) => boolean> = {
   taken: (v) => listOf(v, (id) => typeof id === "string"),
   cleared: (v) => listOf(v, isSpot),
   boulders: (v) => listOf(v, isSpot),
+  party: Array.isArray,
+  safe: isPlace,
 };
 
 /** True if play could have left the zone's bushes, rocks, whirlpools, holes and boulders like this. */
@@ -154,7 +173,8 @@ export function read(raw: unknown): { state: State; repairs: string[] } {
   const { dir, hero, when, running } = save;
   const { zone } = save.at;
   // The page may have been open since before the zone was added.
-  if (!Object.hasOwn(ZONES, zone)) throw new BadSave(`no zone called ${zone}`, true);
+  for (const id of [zone, save.safe.zone])
+    if (!Object.hasOwn(ZONES, id)) throw new BadSave(`no zone called ${id}`, true);
   const repairs: string[] = [];
 
   const world = newWorld();
@@ -200,7 +220,20 @@ export function read(raw: unknown): { state: State; repairs: string[] } {
   if (biking !== save.biking) repairs.push("off the bike");
   if (lamp !== save.lamp) repairs.push("lamp off");
 
-  return { state: { at, dir, hero, when, abilities, running, biking, lamp, world }, repairs };
+  const { party, repairs: healing } = readParty(save.party);
+  repairs.push(...healing);
+
+  const start = newSearch();
+  let safe: Place = { zone: save.safe.zone, x: save.safe.x, y: save.safe.y };
+  if (!wayOut(newWorld(), safe, (ability) => abilities.has(ability), start) || gaveUp(start)) {
+    safe = { ...START };
+    repairs.push(`safe place moved to ${keyOf(safe)}`);
+  }
+
+  return {
+    state: { at, dir, hero, when, abilities, running, biking, lamp, world, party, safe },
+    repairs,
+  };
 }
 
 const files = import.meta.glob<unknown>("../../saves/*.json", { eager: true, import: "default" });
