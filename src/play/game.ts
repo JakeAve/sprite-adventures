@@ -131,7 +131,7 @@ export class Game {
   /** The canvas around the frame, for screens that use all of it. */
   room: Room = FRAME;
   clock = 0;
-  /** Taps on a battle count from here on. */
+  /** Taps on anything but a message count from here on. */
   private tapsFrom = 0;
   effects: Effect[] = [];
   /** What is playing out, during which nothing but turning a page can be pressed. */
@@ -281,7 +281,7 @@ export class Game {
   }
   /** True if there was something there to tap. */
   tap(x: number, y: number) {
-    if (this.top?.kind === "battle" && this.clock < this.tapsFrom) return true;
+    if (this.top && this.top.kind !== "say" && this.clock < this.tapsFrom) return true;
     const hit = this.top
       ?.taps()
       .find(([[l, t, w, h]]) => x >= l && x < l + w && y >= t && y < t + h);
@@ -325,7 +325,8 @@ export class Game {
     this.screens.push(screen);
   }
 
-  say(pages: string[][]) {
+  /** `then` runs once it is closed. */
+  say(pages: string[][], then = () => {}) {
     this.motion = null;
     const screen = say(
       pages,
@@ -334,12 +335,19 @@ export class Game {
         this.close(screen);
         // The second of a double tap on a message must not pick what was under it.
         this.tapsFrom = this.clock + 300;
+        then();
       },
       this.calm,
     );
     this.screens.push(screen);
   }
-  private close(screen: Screen) {
+  open(screen: Screen) {
+    // A direction still held must not move the new cursor, nor a double tap pick from it.
+    this.repeatAt = Infinity;
+    this.tapsFrom = this.clock + 300;
+    this.screens.push(screen);
+  }
+  close(screen: Screen) {
     this.screens = this.screens.filter((s) => s !== screen);
   }
   private openMenu() {
