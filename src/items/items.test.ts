@@ -36,6 +36,11 @@ test.each<[ItemId, Partial<Record<"hurt" | "ill" | "fainted", Partial<Creature>>
   expect({ well, hurt, ill, fainted }).toEqual(before);
 });
 
+test("no item does anything for an egg", () => {
+  const egg: Creature = { ...fainted, egg: 0 };
+  for (const item of Object.keys(GOODS) as ItemId[]) expect(useOn(item, egg)).toBeNull();
+});
+
 test("half of an odd full health is rounded up", () => {
   const odd = [1, 2, 3, 4, 5, 6, 7, 8]
     .map((level) => create("oakub", level, () => 0.5))

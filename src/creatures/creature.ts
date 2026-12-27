@@ -21,6 +21,8 @@ export type Creature = {
   name?: string;
   /** An item's id, and left out if it holds nothing. This version may not know it. */
   held?: string;
+  /** Steps until it hatches, and left out once it has. An egg has 0 health and no status. */
+  egg?: number;
 };
 
 const NONE: Stats = { hp: 0, attack: 0, defense: 0, spAttack: 0, spDefense: 0, speed: 0 };
@@ -50,18 +52,22 @@ export function create(species: SpeciesId, level: number, random: Random): Creat
   return creature;
 }
 
-export const nameOf = ({ name, species }: Creature): string => name ?? SPECIES[species].name;
+export const nameOf = ({ name, species, egg }: Creature): string =>
+  egg === undefined ? (name ?? SPECIES[species].name) : "Egg";
 
 export const statsOf = ({ species, level, hidden, training }: Creature): Stats =>
   statsAt(SPECIES[species].base, level, hidden, training);
 
-/** The same creature with full health and uses. */
-export const healed = (creature: Creature): Creature => ({
-  ...creature,
-  moves: creature.moves.map(({ id }) => ({ id, uses: MOVES[id].uses })),
-  hp: statsOf(creature).hp,
-  status: null,
-});
+/** The same creature with full health and uses. An egg stays as it is. */
+export const healed = (creature: Creature): Creature =>
+  creature.egg === undefined
+    ? {
+        ...creature,
+        moves: creature.moves.map(({ id }) => ({ id, uses: MOVES[id].uses })),
+        hp: statsOf(creature).hp,
+        status: null,
+      }
+    : creature;
 
 /** The last four moves learned by this level, oldest first. */
 export const movesAt = (species: SpeciesId, level: number): MoveId[] =>

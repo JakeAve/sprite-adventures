@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { create, movesAt, statsOf } from "./creature";
+import { create, healed, movesAt, nameOf, statsOf } from "./creature";
 import type { MoveId } from "./moves";
 import type { SpeciesId } from "./species";
 import type { Gender } from "./types";
@@ -77,6 +77,12 @@ test("stats come from the species, level, hidden values and training", () => {
 test("a creature survives being saved", () => {
   const creature = create("boo-let", 30, () => 0.3);
   expect(JSON.parse(JSON.stringify(creature))).toStrictEqual(creature);
+});
+
+test("an egg doesn’t say what is inside, and isn’t healed", () => {
+  const egg = { ...create("oakub", 1, () => 0), hp: 0, egg: 0 };
+  expect(nameOf({ ...egg, name: "Moss" })).toBe("Egg");
+  expect(healed(egg)).toBe(egg);
 });
 
 test.each([0, 101, 2.5, -1, NaN])("level %d throws", (level) => {
