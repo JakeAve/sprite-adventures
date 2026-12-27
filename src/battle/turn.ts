@@ -1,0 +1,81 @@
+import { statsOf } from "../creatures/creature";
+import { staged } from "../creatures/rules";
+import type { Random } from "../creatures/types";
+import { KINDS, type Kind } from "./choices";
+import {
+  activeOf,
+  other,
+  record,
+  type Battle,
+  type Choice,
+  type Event,
+  type SideId,
+  type State,
+} from "./state";
+import { STEPS } from "./steps";
+
+/*
+ * The order of random draws in a turn. Tests count them, so a new draw goes in this list.
+ * 1. Who goes first, only if the order and the speed are both equal.
+ * 2. Running away, only for the slower creature.
+ */
+
+/** Plays one turn. The state given is left as it was. */
+export const turn = (
+  state: State,
+  choices: Record<SideId, Choice>,
+  random: Random,
+): { state: State; events: Event[] } =>
+  record(state, random, (battle) => {
+    const first = firstToAct(battle, choices);
+    // Read now, so a creature sent in for a fainted one doesn't get its action.
+    const actors = [first, other(first)].map((side) => ({
+      side,
+      creature: activeOf(battle.state, side),
+    }));
+    for (const { side, creature } of actors) {
+      if (creature.hp === 0) continue;
+      kindOf(choices[side]).act(battle, side, choices[side]);
+      if (settle(battle)) return;
+    }
+
+    // One step at a time: the faster side, then the other. Equal speeds go to you.
+    for (const step of STEPS.endOfTurn) {
+      const faster = speedOf(battle, "you") >= speedOf(battle, "foe") ? "you" : "foe";
+      for (const side of [faster, other(faster)] as const) {
+        if (activeOf(battle.state, side).hp === 0) continue;
+        step(battle, side);
+        if (settle(battle)) return;
+      }
+    }
+  });
+
+const kindOf = (choice: Choice) => KINDS[choice.kind] as Kind<Choice>;
+
+function firstToAct(battle: Battle, choices: Record<SideId, Choice>): SideId {
+  const order = (side: SideId) =>
+    kindOf(choices[side]).order(activeOf(battle.state, side), choices[side]);
+  const by = order("foe") - order("you") || speedOf(battle, "you") - speedOf(battle, "foe");
+  return by > 0 || (by === 0 && battle.random() < 0.5) ? "you" : "foe";
+}
+
+function speedOf(battle: Battle, side: SideId): number {
+  const { speed } = statsOf(activeOf(battle.state, side));
+  return STEPS.speed.reduce(
+    (now, step) => step(battle, side, now),
+    staged(speed, battle.state.sides[side].stages.speed),
+  );
+}
+
+/** After every action and every end-of-turn step: faints first, then whether it is over. */
+function settle(battle: Battle): boolean {
+  const { state, fell, emit } = battle;
+  for (let side = fell.shift(); side; side = fell.shift())
+    for (const step of STEPS.afterFaint) step(battle, side);
+
+  const beaten = (side: SideId) => state.sides[side].team.every(({ hp }) => hp === 0);
+  // Yours is checked first: with nobody left on either side, you lose.
+  state.over ??= beaten("you") ? "lost" : beaten("foe") ? "won" : null;
+  if (state.over) emit({ kind: "over", how: state.over });
+  return state.over !== null;
+}
