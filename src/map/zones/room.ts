@@ -4,7 +4,7 @@ import type { ZoneFile } from "../zones";
 export default {
   name: "Staging house",
   kind: "inside",
-  standIn: true,
+  room: "house",
   grid: `
 ##########
 #bbV..c..#

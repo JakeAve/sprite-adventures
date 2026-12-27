@@ -3,7 +3,7 @@ import { create, healed, type Creature } from "../creatures/creature";
 import { link } from "../link";
 import type { When } from "../map/draw";
 import { wayOut } from "../map/roam";
-import { keyOf, nearest, newWorld, tileAt } from "../map/rules";
+import { canStand, keyOf, nearest, newWorld, tileAt } from "../map/rules";
 import {
   build,
   ITEMS,
@@ -14,7 +14,7 @@ import {
   type Person,
   type ZoneFile,
 } from "../map/zones";
-import { Game, NAME } from "./game";
+import { ABILITIES, Game, NAME } from "./game";
 import { starter } from "./party";
 import { BadSave, read, SAVES, toSave, upgrade } from "./save";
 
@@ -683,6 +683,65 @@ test("you can save anywhere a door, stair, hole or panel puts you", () => {
   for (const at of landings) {
     const { state, repairs } = read({ version: 1, at });
     expect([keyOf(state.at), repairs]).toEqual([keyOf(at), []]);
+  }
+});
+
+/** Rooms as they were before they were redrawn. A save can be on any tile of these. */
+const REDRAWN: Record<string, string> = {
+  "flyleaf-home": `
+########
+#bV..tt#
+#....tt#
+#......#
+#t.....#
+#......#
+###m####`,
+  "flyleaf-lab": `
+########
+#Vbb.bV#
+#......#
+#.tttt.#
+#......#
+#t....t#
+####m###`,
+  "flyleaf-rival": `
+########
+#tt..bb#
+#......#
+#..tt..#
+#..tt..#
+#......#
+##m#####`,
+  "flyleaf-healing": `
+########
+#cccc.V#
+#......#
+#t....t#
+#......#
+#t....t#
+####m###`,
+};
+test.each(Object.entries(REDRAWN))("nobody saved in the old %s is stuck", (zone, grid) => {
+  const tiles = grid
+    .trim()
+    .split("\n")
+    .flatMap((row, y) => row.split("").map((tile, x) => ({ tile, at: { zone, x, y } })));
+  for (const abilities of [[], ABILITIES]) {
+    let moved = 0;
+    for (const { tile, at } of tiles) {
+      const { state, repairs } = read({ ...fresh(), abilities, at });
+      const here = keyOf(state.at);
+      expect(state.at.zone).toBe(zone);
+      expect(canStand(state.world, state.at), here).toBe(true);
+      expect(
+        wayOut(state.world, state.at, (ability) => state.abilities.has(ability)),
+        here,
+      ).toBe(true);
+      expect(repairs).toEqual(here === keyOf(at) ? [] : [`moved to ${here}`]);
+      if (".m".includes(tile) && repairs.length) moved++;
+    }
+    // Some of the old floor is furniture or wall now.
+    expect(moved).toBeGreaterThan(0);
   }
 });
 

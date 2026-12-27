@@ -40,7 +40,7 @@ TT........~~~~~~~~........TT
   ways: {
     home: { at: [6, 6], to: "flyleaf-home/out" },
     lab: { at: [15, 6], to: "flyleaf-lab/out" },
-    healing: { at: [22, 11], to: "flyleaf-healing/out" },
+    healing: { at: [22, 11], to: "flyleaf-healing/out", emblem: "healing" },
     rival: { at: [22, 18], to: "flyleaf-rival/out" },
   },
   people: {

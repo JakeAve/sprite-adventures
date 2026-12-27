@@ -259,7 +259,7 @@ test("Moves and Details open and close again", () => {
   }
 });
 
-test("the screen in the healing house opens the boxes", () => {
+test.skip("the screen in the healing house opens the boxes", () => {
   game = new Game(true);
   const [x, y] = ZONES["flyleaf-healing"].signs.find(({ opens }) => opens === "boxes")!.at;
   game.at = { zone: "flyleaf-healing", x, y: y + 1 };

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { drawKinds, drawZone, KINDS, TILE, type When } from "./draw";
   import { drawPeople, loadPeople, type Cast } from "./people";
+  import { drawEmblem, drawRoom, loadRooms, type RoomTiles } from "./room-scene";
   import { newWorld } from "./rules";
   import { drawOutdoors, loadTiles, type Tiles } from "./scene";
   import { SPOTS } from "./staging";
@@ -33,24 +34,27 @@
   let cast = $state.raw<Cast>(new Map());
   void loadPeople().then((people) => (cast = people));
 
-  let tiles = $state.raw<Tiles>();
+  let tiles = $state.raw<Tiles & RoomTiles>();
   let failed = $state(false);
-  loadTiles().then(
-    (sheets) => (tiles = sheets),
+  Promise.all([loadTiles(), loadRooms()]).then(
+    ([land, rooms]) => (tiles = { ...land, ...rooms }),
     () => (failed = true),
   );
 
   const draw = (zone: ZoneId) => (canvas: HTMLCanvasElement) => {
     const x = canvas.getContext("2d")!;
     x.reset();
-    const { rows, standIn } = ZONES[zone];
+    const { rows, ways, standIn, room } = ZONES[zone];
     if (kinds) {
       drawKinds(x, world, zone, TILE * SCALE);
     } else if (!standIn) {
       if (!tiles) return;
       x.imageSmoothingEnabled = false;
       x.scale(SCALE, SCALE);
-      drawOutdoors(x, tiles, rows, when);
+      if (room) drawRoom(x, tiles, rows, room);
+      else drawOutdoors(x, tiles, rows, when);
+      for (const { at, emblem } of Object.values(ways))
+        if (emblem) drawEmblem(x, tiles, emblem, ...at, when);
       drawPeople(x, world, zone, when, cast);
     } else {
       // putImageData cannot scale, so draw it onto itself.

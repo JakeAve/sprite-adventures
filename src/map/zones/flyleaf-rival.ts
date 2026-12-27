@@ -3,18 +3,24 @@ import type { ZoneFile } from "../zones";
 export default {
   name: "Rival’s house",
   kind: "inside",
-  standIn: true,
+  room: "house",
   grid: `
-########
-#tt..bb#
-#......#
-#..tt..#
-#..tt..#
-#......#
-##m#####`,
-  ways: { out: { at: [2, 6], to: "flyleaf/rival" } },
+##P##o##P#
+##########
+#el.bb.Vz#
+#e.......#
+#.....tt.#
+#.xxx.tt.#
+#.xxx....#
+#........#
+###mm#####`,
+  ways: {
+    out: { at: [3, 8], to: "flyleaf/rival" },
+    out2: { at: [4, 8], to: "flyleaf/rival" },
+  },
   signs: [
-    { at: [5, 1], says: [["Adventure stories, with", "the best pages marked."]] },
-    { at: [6, 1], says: [["A book about winning.", "It looks new."]] },
+    { at: [4, 2], says: [["Adventure stories, with", "the best pages marked."]] },
+    { at: [5, 2], says: [["A book about winning.", "It looks new."]] },
+    { at: [7, 2], says: [["A game is paused on the", "screen."]] },
   ],
 } satisfies ZoneFile;
