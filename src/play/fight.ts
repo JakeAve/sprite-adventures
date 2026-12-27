@@ -3,11 +3,10 @@ import { turn } from "../battle/turn";
 import { choose } from "../battle/wild";
 import { SPECIES } from "../creatures/species";
 import type { Random } from "../creatures/types";
-import { CHOICES, show, type BattleState, type Driver } from "./battle";
+import { CHOICES, show, type BattleState, type Driver, type Sample } from "./battle";
 import { PLAY, tell, type Play, type Step } from "./fight-events";
 import type { Game } from "./game";
 
-export type Look = Pick<BattleState, "place" | "when" | "hero">;
 export type Fight = {
   game: Game;
   /** After the last turn. `shown` catches up as its events play. */
@@ -34,7 +33,7 @@ export const PICKS: Record<(typeof CHOICES)[number], (fight: Fight) => void> = {
 export function fight(
   game: Game,
   state: State,
-  look: Look,
+  look: Sample["look"],
   random: Random,
   onEnd: (state: State) => void,
 ): Driver {

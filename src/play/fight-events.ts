@@ -24,7 +24,11 @@ const STAT_NAMES: Record<StageStat, string> = {
   evasion: "evasion",
 };
 
-export const tell = ({ game }: Fight, text: string) => game.say([wrap(text, 139)]);
+/** Text that needs two lines breaks between its parts, if it has two. */
+export const tell = ({ game }: Fight, ...parts: string[]) => {
+  const lines = wrap(parts.join(" "), 139);
+  game.say([lines.length > 1 && parts.length > 1 ? parts : lines]);
+};
 
 const shownOn = ({ shown }: Fight, side: SideId) => (side === "you" ? shown.mate : shown.foe)!;
 const who = (fight: Fight, side: SideId) => {
@@ -37,21 +41,14 @@ const Who = (fight: Fight, side: SideId) => who(fight, side).replace(/^t/, "T");
 export const PLAY: { [K in Event["kind"]]: Play<Event & { kind: K }> } = {
   used: (fight, { side, move }) => {
     const { name } = move === LAST_RESORT ? LAST_STRAW : MOVES[move];
-    tell(fight, `${Who(fight, side)} used ${name}!`);
+    tell(fight, `${Who(fight, side)} used`, `${name}!`);
   },
   missed: (fight, { side }) => tell(fight, `It missed ${who(fight, side)}.`),
   noEffect: (fight, { side }) => tell(fight, `It has no effect on ${who(fight, side)}.`),
   critical: (fight) => tell(fight, "A critical hit!"),
   effective: (fight, { side, times }) => {
-    const damage =
-      times > 2
-        ? "Four times the damage!"
-        : times > 1
-          ? "Double damage!"
-          : times < 0.5
-            ? "A quarter of the damage."
-            : "Half the damage.";
-    tell(fight, `${Who(fight, side)} ${times > 1 ? "is weak to" : "resists"} it. ${damage}`);
+    const how = times > 2 ? "4 times the" : times > 1 ? "double" : times < 0.5 ? "quarter" : "half";
+    tell(fight, `It does ${how} damage to`, `${who(fight, side)}${times > 1 ? "!" : "."}`);
   },
   health: drain,
   stage: (fight, { side, stat, by }) => {

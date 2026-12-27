@@ -98,8 +98,8 @@
     if (!wanted.name) return;
     if (wanted.kind === "battle") {
       const { hero, when, at, surfing } = game;
-      const state = sample(wanted.name, { hero, when, place: backdropAt(at.zone, surfing) });
-      if (state) game.openSample(state);
+      const found = sample(wanted.name, { hero, when, place: backdropAt(at.zone, surfing) });
+      if (found) game.openSample(found);
       else game.say(BAD_LINKS.battle);
       return;
     }

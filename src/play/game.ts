@@ -1,4 +1,6 @@
-import { create, type Creature } from "../creatures/creature";
+import { newBattle } from "../battle/state";
+import type { Creature } from "../creatures/creature";
+import type { Random } from "../creatures/types";
 import type { When } from "../map/draw";
 import {
   act,
@@ -21,7 +23,8 @@ import {
 } from "../map/rules";
 import { SPOTS } from "../map/staging";
 import { around, isDark, START, wordsAt, ZONES, type Place } from "../map/zones";
-import { battle, CHOICES, FRAME, type BattleState, type Driver, type Room } from "./battle";
+import { battle, FRAME, type Driver, type Room, type Sample } from "./battle";
+import { fight } from "./fight";
 import { starter } from "./party";
 import type { State } from "./save";
 import { menu, options, say, title, type Screen } from "./screens";
@@ -117,6 +120,10 @@ export class Game {
   changes = 0;
 
   private held: Dir | null = null;
+  /** `held` is left over from a battle, and does nothing until it changes. */
+  private stale = false;
+  /** On the map, buttons count from here on. */
+  private quietUntil = 0;
   private repeatAt = 0;
   private still = true;
   private menuAt = 0;
@@ -170,6 +177,7 @@ export class Game {
   hold(dir: Dir | null) {
     if (dir === this.held) return;
     this.held = dir;
+    this.stale = false;
     this.warned = false;
     this.repeatAt = this.clock + REPEAT_AFTER;
     if (dir) this.steer(dir);
@@ -186,19 +194,25 @@ export class Game {
     if (top.kind === "battle" ? spot() !== was : dir === "up" || dir === "down")
       this.sound("cursor");
   }
+  private get quiet() {
+    return !this.top && this.clock < this.quietUntil;
+  }
   pressA() {
+    if (this.quiet) return;
     if (this.top) {
       this.sound("select");
       this.top.ok();
     } else if (this.offer) this.perform(this.offer);
   }
   pressB() {
+    if (this.quiet) return;
     if (this.top) {
       this.sound("select");
       this.top.back();
     } else this.running = !this.running;
   }
   pressMenu() {
+    if (this.quiet) return;
     if (this.top?.kind === "menu") this.pressB();
     else if (this.free) this.openMenu();
   }
@@ -313,32 +327,29 @@ export class Game {
     this.screens.push(screen);
   }
 
-  openBattle(driver: Driver) {
+  /** Returns what closes it. */
+  openBattle(driver: Driver): () => void {
     this.motion = null;
     this.repeatAt = Infinity;
-    this.screens.push(
-      battle(
-        driver,
-        () => this.room,
-        () => this.clock,
-      ),
+    const screen = battle(
+      driver,
+      () => this.room,
+      () => this.clock,
     );
+    this.screens.push(screen);
+    return () => {
+      this.close(screen);
+      // Whatever is still held, or pressed twice, was meant for the battle.
+      this.stale = true;
+      this.quietUntil = this.clock + 300;
+    };
   }
-  /** Test tool: a battle to look at. Nothing in it can be won or lost. */
-  openSample(state: BattleState) {
+  /** Test tool: a battle that leaves the game as it was. */
+  openSample({ you, foe, look }: Sample, random: Random = Math.random) {
     this.stop();
-    this.openBattle({
-      state,
-      pick: (at) => {
-        const choice = state.ask?.kind === "choices" && CHOICES[at];
-        if (choice === "Run") this.screens = [];
-        else if (choice === "Fight" && state.mate) {
-          const { species, level } = state.mate;
-          state.ask = { kind: "moves", moves: create(species, level, () => 0.5).moves, at: 0 };
-        } else this.say([["Not built yet."]]);
-      },
-      back: () => (state.ask = { kind: "choices", at: 0 }),
-    });
+    const close: () => void = this.openBattle(
+      fight(this, newBattle([you], [foe]), look, random, () => close()),
+    );
   }
 
   private perform(offer: Act) {
@@ -389,14 +400,15 @@ export class Game {
   /** Start the next step, if there is one to take. */
   private begin(): boolean {
     const rolling = this.biking && isSlope(this.world, this.at);
-    const dir = this.held ?? (rolling ? "down" : null);
+    const held = this.stale ? null : this.held;
+    const dir = held ?? (rolling ? "down" : null);
     if (!dir) {
       this.still = true;
       return false;
     }
     const turned = dir !== this.dir;
     this.dir = dir;
-    if (turned && this.still && this.held) {
+    if (turned && this.still && held) {
       this.still = false;
       this.motion = { how: "turn", to: this.at, by: [0, 0], spent: 0, ms: TURN };
       return true;
@@ -404,12 +416,12 @@ export class Game {
     this.still = false;
 
     const step = move(this.world, this.at, dir, this.can);
-    if (step.how === "dark" && this.held && !this.warned) {
+    if (step.how === "dark" && held && !this.warned) {
       this.warned = true;
       this.say([["It’s too dark to go on", "without a light."]]);
     } else if (step.how === "bump" || step.how === "dark") {
       // Rolling into something with no key held should not walk on the spot.
-      if (!this.held) return false;
+      if (!held) return false;
       if (this.clock - this.bumpedAt >= BUMP_EVERY) {
         this.bumpedAt = this.clock;
         this.sound("bump");
