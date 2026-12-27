@@ -2,13 +2,13 @@ import { CAPSULES, type CapsuleId } from "../battle/capsule";
 import type { Fight } from "./fight";
 import { tell } from "./fight-events";
 import type { ListFrame } from "./panel";
-import { list } from "./screens";
+import { HELP, list } from "./screens";
 
 const FRAME: ListFrame = {
-  panel: [40, 52, 118, 62],
-  area: [46, 56, 106, 54],
+  panel: [2, 52, 156, 62],
+  area: [8, 56, 144, 54],
   rowH: 18,
-  help: [2, 118, 156, 24],
+  help: HELP,
 };
 
 /** Test items that never run out, until there is a bag (story 21). */

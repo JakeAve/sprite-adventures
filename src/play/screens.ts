@@ -49,7 +49,8 @@ export type Screen = {
 const LETTERS_A_SECOND = 45;
 
 const ROW = 13;
-const HELP: Box = [2, 118, 156, 24];
+/** The panel under a list, for a line about the picked row. */
+export const HELP: Box = [2, 118, 156, 24];
 const MENU: ListFrame = { panel: [92, 1, 66, 110], area: [98, 5, 56, 104], rowH: ROW, help: HELP };
 const OPTIONS: ListFrame = {
   panel: [2, 1, 156, 110],

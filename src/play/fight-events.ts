@@ -4,7 +4,8 @@ import { nameOf } from "../creatures/creature";
 import { MOVES } from "../creatures/moves";
 import { SPECIES } from "../creatures/species";
 import type { StageStat, Status } from "../creatures/types";
-import { show } from "./battle";
+import { arrange, FRAME, show } from "./battle";
+import { capsuleAt } from "./capsule-view";
 import type { Fight } from "./fight";
 import { wrap } from "./lettering";
 
@@ -148,14 +149,23 @@ export const PLAY: { [K in Event["kind"]]: Play<Event & { kind: K }> } = {
     ),
   capsule: (fight, { side, shakes, caught }) => {
     tell(fight, "You threw a capsule!");
-    return () => {
+    const capsule = { spent: 0, shakes, caught, calm: fight.game.calm };
+    return (ms) => {
+      fight.shown.capsule = capsule;
+      capsule.spent += ms;
+      // When it is done doesn't depend on the layout.
+      if (!capsuleAt(capsule, arrange(FRAME)).done) return false;
       const target = other(side);
       if (caught) {
         tell(fight, `${shownOn(fight, target).name} is caught!`);
         fight.music = null;
         fight.game.jingle("caught");
         fight.shown[target === "you" ? "mate" : "foe"] = null;
-      } else tell(fight, ...ESCAPES[shakes]);
+      } else {
+        // A caught one stays where it lies.
+        fight.shown.capsule = undefined;
+        tell(fight, ...ESCAPES[shakes]);
+      }
       return true;
     };
   },

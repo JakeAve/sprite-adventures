@@ -16,6 +16,7 @@ import {
   type Room,
   type Shown,
 } from "./battle";
+import { capsuleAt, type Spot } from "./capsule-view";
 import { measure, write, type Pen } from "./lettering";
 import { drawList, drawPanel, drawText, PICK, type Box } from "./panel";
 
@@ -79,6 +80,7 @@ function drawChoices(pen: Pen, layout: Layout, mate: Mate | null, at: number) {
 /**
  * Draws a battle from the frame's corner, as `arrange` measures it. It fills the canvas.
  * `backdrop` can put down a kept picture of the background instead of drawing it again.
+ * `drawCapsule` draws a thrown capsule, which needs its sheet.
  */
 export function drawBattle(
   pen: Pen,
@@ -86,17 +88,21 @@ export function drawBattle(
   room: Room,
   stamp: Stamp,
   backdrop?: () => void,
+  drawCapsule?: (spot: Spot) => void,
 ): void {
   const { place, when, hero, mate, foe, ask } = state;
   const layout = arrange(room);
   if (backdrop) backdrop();
   else drawBackdrop(pen, place, when, room, layout);
 
-  if (foe) stamp(foe.looks ?? foe.species, "front", layout.foe[0], layout.foe[1]);
+  const thrown = state.capsule && capsuleAt(state.capsule, layout);
+  if (foe && !thrown?.inside)
+    stamp(foe.looks ?? foe.species, "front", layout.foe[0], layout.foe[1]);
   const [x, y] = layout.mate;
   if (mate) stamp(mate.looks ?? mate.species, "back", x, y);
   else drawBack(pen, hero, x, y, (c) => partGrade(c, timeIn(place, when)), shadowOn(place, when));
 
+  if (thrown) drawCapsule?.(thrown);
   // Move effects go here (story 10): over the creatures, under the panels.
 
   if (foe) drawStatus(pen, layout.foePanel, foe);

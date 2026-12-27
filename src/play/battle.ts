@@ -117,6 +117,8 @@ export type BattleState = {
   foe: Shown | null;
   /** null leaves the bottom panel empty. */
   ask: Ask | null;
+  /** One in play, after `spent` milliseconds. `calm` is for less motion. */
+  capsule?: { spent: number; shakes: number; caught: boolean; calm: boolean };
 };
 
 export function show(creature: Creature): Mate {
@@ -234,7 +236,8 @@ export function battle(driver: Driver, room: () => Room, clock: () => number): S
   };
 }
 
-const SAID: Record<Status, string> = {
+/** How each is said in a sentence. */
+export const SAID: Record<Status, string> = {
   burn: "burned",
   poison: "poisoned",
   paralysis: "numb",

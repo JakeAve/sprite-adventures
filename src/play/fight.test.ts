@@ -47,7 +47,8 @@ const wait = (ms: number) => {
 };
 /** The message on screen, whole. */
 const said = () => {
-  wait(3000);
+  // Longer than a throw.
+  wait(4500);
   return game.top?.kind === "say" ? game.top.lines().join(" ") : null;
 };
 /** Everything said until you can choose again, or it ends. */
@@ -298,6 +299,42 @@ test.each(WAYS)("throw by %s: it gets out and the foe acts, then it is caught", 
   expect(rest()).toEqual(["You threw a capsule!", "Wickling is caught!"]);
   expect([shown.foe, ended?.over, jingles]).toEqual([null, "caught", ["caught"]]);
   expect(ended?.sides.foe.team[0]).toMatchObject({ species: "wickling", hp: foe.hp });
+});
+
+test("the capsule is shown between its messages, and a caught one stays", () => {
+  const shown = open(knows("button-bop", 5), knows("raise-bunting", 5));
+  rest();
+  for (const [draw, last] of [
+    [0.999, undefined],
+    [0, { shakes: 3, caught: true, calm: false }],
+  ] as const) {
+    roll = draw;
+    byKeys(BAG, "Capsule");
+    expect([said(), shown.capsule]).toEqual(["You threw a capsule!", undefined]);
+    game.pressA();
+    wait(1000);
+    expect([game.top?.kind, shown.capsule?.shakes]).toEqual(["battle", last?.shakes ?? 0]);
+    expect(shown.foe).not.toBeNull();
+    // A catch takes the longest: 3800.
+    wait(3000);
+    expect(game.top?.kind).toBe("say");
+    if (last) expect(shown.capsule).toMatchObject(last);
+    else expect(shown.capsule).toBeUndefined();
+    rest();
+  }
+});
+
+test("a battle closed in the middle of a throw just stops", () => {
+  const shown = open(knows("button-bop", 5), knows("raise-bunting", 5));
+  rest();
+  byKeys(BAG, "Capsule");
+  said();
+  game.pressA();
+  wait(600);
+  expect(shown.capsule).toBeDefined();
+  game.restart();
+  wait(5000);
+  expect([game.top, ended]).toEqual([undefined, null]);
 });
 
 test("a double tap on Team or Bag opens it and picks nothing", () => {

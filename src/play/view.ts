@@ -8,6 +8,7 @@ import { makeBackdrop, type Area } from "./backdrop";
 import { drawBackdrop } from "./backdrops";
 import { arrange, type BattleState, type Room } from "./battle";
 import { drawBattle, type Stamp } from "./battle-view";
+import type { Spot } from "./capsule-view";
 import { HEROES, type Game } from "./game";
 import { measure, wrap, write } from "./lettering";
 import { drawNaming } from "./naming";
@@ -244,9 +245,30 @@ function makeBattleView(ctx: CanvasRenderingContext2D) {
     ctx.globalAlpha = 1;
     drawFrame(ctx, sheet, col, 0, x, top, "day");
   };
+  const tiles = makeSheets("tiles");
+  // Always by day, like the creatures. Each mark above it is a shake, for less motion.
+  const drawCapsule = ({ frame, x, y, marks }: Spot) => {
+    const sheet = tiles("capsule");
+    if (!sheet) return;
+    ctx.globalAlpha = 0.3;
+    drawFrame(ctx, sheet, frame, 0, x + 3, y + 2, "day", true);
+    ctx.globalAlpha = 1;
+    drawFrame(ctx, sheet, frame, 0, x, y, "day");
+    for (let i = 0; i < marks; i++) {
+      const left = x - 1 + i * 6;
+      ctx.fillStyle = INK;
+      ctx.globalAlpha = 0.3;
+      ctx.fillRect(left + 1, y - 5, 4, 4);
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = "#f0b840";
+      ctx.fillRect(left, y - 6, 4, 4);
+    }
+  };
   const ground = document.createElement("canvas");
   let painted = "";
   return (state: BattleState, room: Room) => {
+    // Asked for as the battle opens, so it is here before a throw.
+    tiles("capsule");
     const { place, when } = state;
     const key = JSON.stringify([place, when, room]);
     if (key !== painted) {
@@ -259,7 +281,7 @@ function makeBattleView(ctx: CanvasRenderingContext2D) {
     }
     ctx.save();
     ctx.translate(room.x, room.y);
-    drawBattle(ctx, state, room, stamp, () => ctx.drawImage(ground, -room.x, -room.y));
+    drawBattle(ctx, state, room, stamp, () => ctx.drawImage(ground, -room.x, -room.y), drawCapsule);
     ctx.restore();
   };
 }

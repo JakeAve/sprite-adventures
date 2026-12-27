@@ -4,14 +4,12 @@ import { nameOf, statsOf, type Creature } from "../creatures/creature";
 import { MOVES } from "../creatures/moves";
 import { expAt, MAX_LEVEL } from "../creatures/rules";
 import { SPECIES } from "../creatures/species";
-import type { Status } from "../creatures/types";
-import { TAGS } from "./battle";
+import { SAID, TAGS } from "./battle";
 import type { Game } from "./game";
 import { wrap } from "./lettering";
-import type { Box, ListFrame } from "./panel";
-import { list, type Row } from "./screens";
+import type { ListFrame } from "./panel";
+import { HELP, list, type Row } from "./screens";
 
-const HELP: Box = [2, 118, 156, 24];
 /** Rows tall enough for a thumb. All six creatures fit. */
 const ROW = 18;
 const WIDE: ListFrame = {
@@ -29,14 +27,6 @@ const optionsFrame = (count: number): ListFrame => ({
   rowH: ROW,
   help: HELP,
 });
-
-const AILS: Record<Status, string> = {
-  burn: "Burned.",
-  poison: "Poisoned.",
-  paralysis: "Numb.",
-  sleep: "Asleep.",
-  freeze: "Frozen.",
-};
 
 const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
 const typesOf = ({ species }: Creature) => capital(SPECIES[species].types.join(" and "));
@@ -58,7 +48,8 @@ export function openTeam(
       const tag = status ? `${TAGS[status.kind]} ` : "";
       const active = battle?.side.active === at;
       const about = active ? "In battle now." : `${typesOf(creature)}.`;
-      const help = hp === 0 ? "Fainted." : status ? `${AILS[status.kind]} ${about}` : about;
+      const help =
+        hp === 0 ? "Fainted." : status ? `${capital(SAID[status.kind])}. ${about}` : about;
       const row = {
         label: nameOf(creature),
         value: () => `${tag}L${level} ${healthOf(creature)}`,
