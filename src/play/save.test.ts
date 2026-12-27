@@ -14,7 +14,7 @@ import {
   type Person,
   type ZoneFile,
 } from "../map/zones";
-import { ABILITIES, Game } from "./game";
+import { ABILITIES, Game, NAME } from "./game";
 import { starter } from "./party";
 import { BadSave, read, SAVES, toSave, upgrade } from "./save";
 
@@ -40,6 +40,15 @@ test.each([...SAVES])("saves/%s.json loads exactly as written", (_, raw) => {
   expect(repairs).toEqual([]);
   // A field added since the file was made is fine; it takes its default.
   expect(sorted(toSave(state))).toMatchObject(sorted(upgrade(raw)));
+});
+
+test("saves without a party get the stand-in, and only the new game has nobody", () => {
+  const without = [...SAVES].filter(([, raw]) => !(raw as { party?: unknown }).party);
+  expect(without).toHaveLength(5);
+  for (const [name, raw] of without) expect(read(raw).state.party, name).toEqual([starter()]);
+  const { state, repairs } = read(SAVES.get("new-game-no-creature"));
+  expect([state.party, state.kept, repairs]).toEqual([[], [], []]);
+  expect([[...state.seen], [...state.world.flags]]).toEqual([[], ["new-game"]]);
 });
 
 test("a game carries on from its save, boulders and all", () => {
@@ -336,6 +345,51 @@ test.each<[unknown, number]>([
 test.each([0, 1, 999_999])("money of %d needs no repair", (money) => {
   const { state, repairs } = read({ ...fresh(), money });
   expect([state.money, repairs]).toEqual([money, []]);
+});
+
+const kept = create("minnet", 5, () => 0.5);
+const [LENT, GIVEN] = ["a kept creature for an empty party", "a starter for an empty party"];
+test.each<[string, string[], Creature[], Creature[], string[]]>([
+  ["before the choice", ["new-game"], [], [], []],
+  ["before the choice, with one kept", ["new-game"], [kept], [kept], [LENT]],
+  ["in an old save", [], [], [starter()], [GIVEN]],
+  ["in an old save, with one kept", [], [kept], [kept], [LENT]],
+  ...["oakub", "wickling", "stillet"].map(
+    (id): [string, string[], Creature[], Creature[], string[]] => [
+      `after choosing ${id}`,
+      ["new-game", `chose-${id}`],
+      [],
+      [starter()],
+      [GIVEN],
+    ],
+  ),
+])("an empty party %s", (_, flags, kept, party, right) => {
+  const { state, repairs } = read({ ...fresh(), party: [], seen: [], caught: [], flags, kept });
+  expect([state.party, state.kept, repairs]).toEqual([party, [], right]);
+  const saved = toSave(state);
+  const again = read(saved);
+  expect([toSave(again.state), again.repairs]).toEqual([saved, []]);
+});
+
+test("the player's name is saved, and a save from before it has the usual one and no repair", () => {
+  const game = new Game();
+  game.name = "Moss";
+  const { state, repairs } = read(file(game));
+  expect([state.name, repairs]).toEqual(["Moss", []]);
+  game.restart();
+  expect(game.name).toBe(NAME);
+
+  const { name: _, ...old } = fresh();
+  const before = read(old);
+  expect([before.state.name, before.repairs]).toEqual(["Robin", []]);
+});
+
+test.each([5, null, "", "Orchardrake", "a\nb"])("a name of %j is put right once", (name) => {
+  const { state, repairs } = read({ ...fresh(), name });
+  expect([state.name, repairs]).toEqual(["Robin", ["name set to Robin"]]);
+  const saved = toSave(state);
+  const again = read(saved);
+  expect([toSave(again.state), again.repairs]).toEqual([saved, []]);
 });
 
 test("the bag is saved, and a save from before it has five capsules and no repair", () => {

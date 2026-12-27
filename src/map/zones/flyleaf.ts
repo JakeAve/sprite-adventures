@@ -1,3 +1,4 @@
+import { WAITING } from "../story";
 import type { ZoneFile } from "../zones";
 
 /**
@@ -56,6 +57,31 @@ TT........~~~~~~~~........TT
       dir: "down",
       says: [["You can walk on the", "flowers. They don’t mind."]],
       moves: { wander: 1 },
+    },
+  },
+  scenes: {
+    // Every way out of town, on foot and by water.
+    edge: {
+      if: WAITING,
+      at: [
+        [0, 14],
+        [0, 15],
+        [0, 16],
+        [0, 22],
+        [0, 23],
+        [0, 24],
+        [0, 25],
+      ],
+      do: [
+        {
+          do: "say",
+          says: [
+            ["It isn’t safe out there", "without a creature."],
+            ["The professor can help. The", "lab has the blue roof."],
+          ],
+        },
+        { do: "walk", who: "hero", to: [2, 15] },
+      ],
     },
   },
   signs: [

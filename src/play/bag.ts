@@ -10,7 +10,7 @@ import { openSlow } from "./learn";
 import { wrap } from "./lettering";
 import type { ListFrame } from "./panel";
 import { HELP, list } from "./screens";
-import { pickOne, WIDE } from "./team";
+import { NOBODY, pickOne, WIDE } from "./team";
 
 /** Low, so the battle still shows above it. */
 const FRAME: ListFrame = {
@@ -48,6 +48,7 @@ function askWho(
   team: () => Creature[],
   use: (at: number, changed: Creature) => void,
 ) {
+  if (!team().length) return tell({ game }, NOBODY);
   const close = pickOne(
     game,
     team(),

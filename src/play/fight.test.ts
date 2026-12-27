@@ -779,6 +779,14 @@ test("a trainer opens, sends in the next and is beaten in their own words and tu
   expect([ended?.over, heard]).toEqual(["won", ["wonTrainer"]]);
 });
 
+test("a trainer has the tune of their kind, or else the usual one", () => {
+  open(weak(5), weak(5), false, { ...JUNO, tune: "rival" });
+  expect(music()).toBe(BATTLE_TUNES.rival);
+  game.screens = [];
+  duel(weak(5), weak(5));
+  expect(music()).toBe(BATTLE_TUNES.trainer);
+});
+
 test("a trainer picks by skill", () => {
   // Poison can't touch steel, and a wild creature would use it on this draw.
   const foe = {

@@ -1,5 +1,6 @@
 import type { SkillId } from "../battle/trainer";
 import type { SpeciesId } from "../creatures/species";
+import type { BATTLE_TUNES } from "../play/music";
 import { NAMES } from "../sheets";
 import { DIRS, isLoose, keyOf, landings, newWorld, watched, type Dir } from "./rules";
 import { FLAGS } from "./story";
@@ -16,11 +17,17 @@ export type Trainer = {
   team: { who: SpeciesId; level: number }[];
 };
 
-/** By people sheet. A win pays `pay` times the level of the last creature in the team. */
-export const TRAINER_KINDS: Record<string, { title: string; pay: number }> = {
+export type BattleTune = keyof typeof BATTLE_TUNES;
+
+/**
+ * By people sheet. A win pays `pay` times the level of the last creature in the team. Without a
+ * `tune`, battles play `trainer`.
+ */
+export const TRAINER_KINDS: Record<string, { title: string; pay: number; tune?: BattleTune }> = {
   netter: { title: "Netter", pay: 12 },
   youngster: { title: "Youngster", pay: 16 },
   schoolgirl: { title: "Schoolgirl", pay: 16 },
+  rival: { title: "Rival", pay: 16, tune: "rival" },
   camper: { title: "Camper", pay: 16 },
   picnicker: { title: "Picnicker", pay: 16 },
   swimmer: { title: "Swimmer", pay: 16 },

@@ -12,6 +12,7 @@ import { TRAINER_KINDS, type Trainer } from "../map/trainers";
 import {
   around,
   build,
+  HOME,
   wayFrom,
   wordsAt,
   ZONES,
@@ -23,7 +24,7 @@ import { arrange, FRAME, sample, type Driver } from "./battle";
 import { facing, gift } from "./cutscene";
 import { BAD_LINKS, Game } from "./game";
 import source from "./game.ts?raw";
-import { canWrite, LINE_HEIGHT, measure, wrap } from "./lettering";
+import { canWrite, isName, LINE_HEIGHT, measure, wrap } from "./lettering";
 import { cueFor } from "./music";
 import { read, toSave } from "./save";
 import { SAVE_TEXT, sliderBox } from "./screens";
@@ -226,11 +227,24 @@ test("every line can be written and fits its panel", () => {
   expect(inZones(made).flat(2)).toEqual(["a", "Stop.", "b", "c", "You got a Bandage."]);
   const words = inZones(ZONES);
   words.push(wordsAt({ zone: "room", x: 2, y: 3 }));
-  for (const line of [...words, ...Object.values(BAD_LINKS), said].flat(2)) {
+  const widest = "MMMMMMMMa";
+  expect([isName(widest), measure(widest)]).toEqual([true, 52]);
+  for (const raw of [...words, ...Object.values(BAD_LINKS), said].flat(2)) {
+    const line = raw.replaceAll("{name}", widest);
     expect(canWrite(line), line).toBe(true);
     expect(measure(line), line).toBeLessThan(140);
   }
   for (const page of words.flat()) expect(page.length, page[0]).toBeLessThanOrEqual(2);
+});
+
+test("the player's name is said as it is, wherever a line has {name}", () => {
+  game = newGame(true);
+  game.name = "$&";
+  game.say([["Hi, {name}. {name}!", "It’s {name}."], ["Bye, {name}."]]);
+  const lines = () => (game.top?.kind === "say" ? game.top.lines() : []);
+  expect(lines()).toEqual(["Hi, $&. $&!", "It’s $&."]);
+  game.pressA();
+  expect(lines()).toEqual(["Bye, $&."]);
 });
 
 test("every choice, value and help line can be written and fits", () => {
@@ -385,7 +399,11 @@ test("the title: skip the intro, open the choices, start a new game", () => {
   expect([top.open(), top.rows.map((row) => row.label)]).toEqual([true, ["New game", "Load file"]]);
   game.pressA();
   wait(600);
-  expect([game.top, game.free]).toEqual([undefined, true]);
+  expect(game.top?.kind === "list" && game.top.rows.map((row) => row.label)).toEqual([
+    "Boy",
+    "Girl",
+  ]);
+  expect(where()).toBe(keyOf(HOME));
 });
 
 test("Continue loads the recent game behind the fade", () => {
@@ -409,7 +427,7 @@ test("a double tap on the title only opens the choices", () => {
   expect(game.top?.kind).toBe("title");
   game.tap(80, 70);
   wait(600);
-  expect(game.top).toBeUndefined();
+  expect(game.top?.kind).toBe("list");
 });
 
 const trainer: Trainer = {
@@ -863,6 +881,16 @@ test("the music follows the place, the title and battles", () => {
   expect(game.scene).toEqual({ ...outside, music: "Shimmer" });
   for (let i = 0; i < 3; i++) game.pressA();
   wait(600);
+  const home = { ...outside, zone: HOME.zone, kind: "inside" };
+  for (const press of ["pressA", "pressB", "pressA"] as const) {
+    expect([game.scene, tune()]).toEqual([{ ...home, music: "Music Box" }, "Music Box"]);
+    game[press]();
+    wait(400);
+  }
+  expect([game.top?.kind, game.scene, tune()]).toEqual(["say", home, "Warm Cup"]);
+
+  game = newGame();
+  put("valley", 8, 9, "down");
   expect([game.scene, tune()]).toEqual([outside, "First Steps"]);
 
   put("valley", 12, 9, "up");
@@ -944,6 +972,40 @@ test("a step in tall grass can start a battle; a turn, a bump, a door and a fall
   stepInto("right");
   expect([where(), fighting()]).toEqual(["valley,3,12", true]);
   expect(game.screens[0]).toMatchObject({ kind: "battle", music: "Scuffle" });
+});
+
+test("with nobody in the party, nothing wild comes, no trainer sees you, and Team says so", () => {
+  let steps = 0;
+  game = newGame(true, (name) => (steps += Number(name === "grass")));
+  game.party = [];
+  put("valley", 1, 12, "right");
+  roll = 0;
+  for (let i = 0; i < 400 && steps < 200; i++) {
+    walk(i % 2 ? "left" : "right", 300);
+    expect(game.free).toBe(true);
+  }
+  expect(steps).toBeGreaterThanOrEqual(200);
+  game.party = [strong()];
+  stepInto("right");
+  expect(fighting()).toBe(true);
+
+  withPair(() => {
+    game.party = [];
+    put("east", 0, 5, "left");
+    wait(1000);
+    expect([game.free, game.cutscene]).toEqual([true, null]);
+    game.party = [strong()];
+    wait(10);
+    expect(game.cutscene).not.toBeNull();
+  });
+
+  game = newGame(true);
+  game.party = [];
+  game.pressMenu();
+  game.pressA();
+  expect(game.top?.kind === "say" && game.top.lines()).toEqual(["You have no creatures yet."]);
+  game.pressA();
+  expect(game.top?.kind).toBe("menu");
 });
 
 test("a step over a joined edge can start a battle, but not one into a trainer’s view", () => {

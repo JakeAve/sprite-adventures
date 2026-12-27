@@ -169,6 +169,17 @@ test("nobody, or nobody standing", () => {
   expect(readParty([down, oakub()])).toEqual({ party: [down, oakub()], kept: [], repairs: [] });
 });
 
+test("a party may be empty only when told so, with nobody kept", () => {
+  expect(readParty([], [], true)).toStrictEqual({ party: [], kept: [], repairs: [] });
+  expect(readParty([], [oakub()], true)).toStrictEqual({
+    party: [oakub()],
+    kept: [],
+    repairs: ["a kept creature for an empty party"],
+  });
+  const fainted = { ...oakub(), hp: 0 };
+  expect(readParty([fainted], [], true).repairs).toEqual(["healed the party"]);
+});
+
 test("no status, or any status, is no repair", () => {
   const ailments = STATUSES.map((kind): Ailment =>
     kind === "sleep" ? { kind, turns: 2 } : { kind },

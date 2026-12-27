@@ -12,6 +12,7 @@ import {
   type ZoneId,
 } from "../map/zones";
 import type { Game } from "./game";
+import { openStarters } from "./starters";
 import { wrap } from "./lettering";
 
 /** What someone says or does when you talk to them. `id` is their key in the zone's `people`. */
@@ -115,6 +116,7 @@ export class Cutscene {
     else if (step.do === "set") flags.add(step.flag);
     else if (step.do === "wait") this.wait = step.ms;
     else if (step.do === "battle") game.fightTrainer(this.zone, step.who);
+    else if (step.do === "choose") openStarters(game);
     else if (step.do === "heal") game.rest(this.placeOf(step.at));
     else if (!flags.has(step.flag)) {
       flags.add(step.flag);
