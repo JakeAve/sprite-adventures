@@ -1,5 +1,6 @@
 import { drawZone, TILE, type When } from "../map/draw";
 import { DIRS, floorAt, keyOf, type World } from "../map/rules";
+import { drawEmblem, drawRoom, loadRooms, type RoomTiles } from "../map/room-scene";
 import { drawOutdoors, loadTiles, type Tiles } from "../map/scene";
 import { around, look, ZONES, type Spot, type ZoneId } from "../map/zones";
 import type { Game } from "./game";
@@ -68,10 +69,10 @@ type Backdrop = {
 
 /** The still map in one light. Keeps its pictures, and repaints only what has changed. */
 export function makeBackdrop(): Backdrop {
-  let tiles: Tiles | undefined;
+  let tiles: (Tiles & RoomTiles) | undefined;
   const ask = () => {
-    loadTiles().then(
-      (loaded) => (tiles = loaded),
+    Promise.all([loadTiles(), loadRooms()]).then(
+      ([land, rooms]) => (tiles = { ...land, ...rooms }),
       (error: unknown) => {
         console.error(error);
         setTimeout(ask, 5000);
@@ -132,7 +133,14 @@ export function makeBackdrop(): Backdrop {
       square.light === light && square.rows.join() === rows.join();
     const paint = (square: Square, rows: string[]) => {
       const from: Spot = [square.x * SQUARE - MARGIN, square.y * SQUARE - MARGIN];
-      if (!matches(square, rows)) drawOutdoors(square.pen, tiles!, rows, light, from);
+      if (!matches(square, rows)) {
+        drawOutdoors(square.pen, tiles!, rows, light, from);
+        for (const near of around(zone))
+          for (const { at, emblem } of Object.values(ZONES[near.zone].ways)) {
+            const [x, y] = [near.x + at[0] + origin[0], near.y + at[1] + origin[1]];
+            if (emblem) drawEmblem(square.pen, tiles!, emblem, x - from[0], y - from[1], light);
+          }
+      }
       Object.assign(square, { rows, light, checked: now });
     };
     /** Whether a tile that is now different, or anything leaning out of it, is in view. */
@@ -183,13 +191,16 @@ export function makeBackdrop(): Backdrop {
     return !!square;
   }
 
-  /** Paint a stand-in zone, all in one go. Says whether it had to. */
+  /** Paint a room or a stand-in zone, all in one go. Says whether it had to. */
   function prepareWhole({ at, changes, rolling, world }: Game, light: When) {
-    const now = `${at.zone} ${light} ${changes}`;
+    const { rows, room } = ZONES[at.zone];
+    // Nothing in a room changes how it looks.
+    const now = room ? at.zone : `${at.zone} ${light} ${changes}`;
     if (now === painted) return false;
-    const image = drawZone(rolling ? without(world, rolling) : world, at.zone, light);
-    const pen = blank(image.width, image.height);
-    pen.putImageData(image, 0, 0);
+    const pen = blank(rows[0].length * TILE, rows.length * TILE);
+    if (room) drawRoom(pen, tiles!, rows, room);
+    else
+      pen.putImageData(drawZone(rolling ? without(world, rolling) : world, at.zone, light), 0, 0);
     whole = pen.canvas;
     painted = now;
     return true;
@@ -205,12 +216,13 @@ export function makeBackdrop(): Backdrop {
       if (r > l && b > t) ctx.drawImage(from, l - x, t - y, r - l, b - t, l, t, r - l, b - t);
     };
 
-    if (ZONES[game.at.zone].standIn) {
+    const { standIn, room } = ZONES[game.at.zone];
+    if (!standIn && !tiles) return false;
+    if (standIn || room) {
       const busy = prepareWhole(game, light);
       copy(whole, 0, 0);
       return busy;
     }
-    if (!tiles) return false;
     const [ox, oy] = [origin[0] * TILE, origin[1] * TILE];
     // The strip over someone's feet is part of a view that is ready.
     const busy = w > TILE && prepare(game, light, area, ring ? "all" : "view");
@@ -220,8 +232,10 @@ export function makeBackdrop(): Backdrop {
 
   function ready(game: Game, light: When, area: Area) {
     follow(game);
-    if (ZONES[game.at.zone].standIn) return !prepareWhole(game, light);
-    return !!tiles && !prepare(game, light, area, "one");
+    const { standIn, room } = ZONES[game.at.zone];
+    if (!standIn && !tiles) return false;
+    if (standIn || room) return !prepareWhole(game, light);
+    return !prepare(game, light, area, "one");
   }
 
   return { follow, draw, ready };
