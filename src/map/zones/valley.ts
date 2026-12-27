@@ -42,13 +42,34 @@ TTTTTTTTTTTTTTTTXTTTTTTTTTTT`,
       at: [7, 7],
       who: "grown-up",
       dir: "down",
-      says: [["Boulders go back when", "you leave and return."]],
+      says: [["Hello again! Moved any", "boulders today?"]],
+      talks: [
+        {
+          if: { not: ["neighbour-met"] },
+          sets: "neighbour-met",
+          says: [
+            ["Hello! I don’t think", "we’ve met."],
+            ["Boulders go back when", "you leave and return."],
+          ],
+        },
+        {
+          if: { time: ["night"] },
+          says: [["Hello again! You’re out", "late."]],
+        },
+      ],
     },
     walker: {
       at: [10, 11],
       who: "elder",
       dir: "down",
-      says: [["I meant to go for a walk,", "but I can’t move yet."]],
+      says: [["Round and round I go.", "Push past if I’m slow."]],
+      moves: {
+        path: [
+          [14, 11],
+          [14, 12],
+          [10, 12],
+        ],
+      },
     },
     trainer: {
       at: [8, 13],
@@ -56,6 +77,51 @@ TTTTTTTTTTTTTTTTXTTTTTTTTTTT`,
       dir: "right",
       says: [["I look east all day.", "Nobody gets past me."]],
       watches: true,
+    },
+    child: {
+      at: [16, 6],
+      who: "child",
+      dir: "down",
+      says: [["I’m not lost. I’m", "wandering."]],
+      moves: { wander: 1 },
+    },
+    "lamp-keeper": {
+      at: [9, 6],
+      who: "lamp-keeper",
+      dir: "down",
+      says: [["I only come out at", "night."]],
+      if: { time: ["night"] },
+    },
+    gentleman: {
+      at: [6, 6],
+      who: "gentleman",
+      dir: "down",
+      says: [["I have a parcel for", "whoever walks to the cave."]],
+      talks: [
+        {
+          if: { has: ["gentleman-parcel"] },
+          says: [["I hope that parcel is", "still in one piece."]],
+        },
+      ],
+    },
+  },
+  scenes: {
+    parcel: {
+      if: { not: ["gentleman-parcel"] },
+      at: [[3, 8]],
+      do: [
+        { do: "turn", who: "hero", to: "gentleman" },
+        { do: "say", says: [["Wait! You there!"]] },
+        { do: "walk", who: "gentleman", to: "hero" },
+        { do: "turn", who: "gentleman", to: "hero" },
+        { do: "turn", who: "hero", to: "gentleman" },
+        { do: "say", says: [["This parcel is for you."]] },
+        { do: "give", what: "a parcel", flag: "gentleman-parcel" },
+        { do: "wait", ms: 300 },
+        { do: "say", says: [["Take good care of it."]] },
+        { do: "walk", who: "gentleman", to: [6, 6] },
+        { do: "turn", who: "gentleman", to: "down" },
+      ],
     },
   },
   items: {

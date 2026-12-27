@@ -5,15 +5,17 @@ import { act, newWorld } from "./rules";
 import { personAt, ZONES } from "./zones";
 
 test("everyone you can talk to on the maps has a sheet", () => {
-  const world = newWorld();
   const met = new Set<string>();
-  for (const zone of Object.keys(ZONES))
-    ZONES[zone].rows.forEach((row, y) =>
-      row.split("").forEach((_, x) => {
-        const does = act(world, { zone, x, y }, "up", () => true);
-        if (does?.does === "talk") met.add(personAt(world, does.at)!.person.who);
-      }),
-    );
+  for (const when of ["day", "night"] as const) {
+    const world = newWorld({ flags: new Set(), when });
+    for (const zone of Object.keys(ZONES))
+      ZONES[zone].rows.forEach((row, y) =>
+        row.split("").forEach((_, x) => {
+          const does = act(world, { zone, x, y }, "up", () => true);
+          if (does?.does === "talk") met.add(personAt(world, does.at)!.person.who);
+        }),
+      );
+  }
   expect([...met].sort()).toEqual([...everyone()].sort());
   for (const name of everyone()) expect(NAMES.people).toContain(name);
 });

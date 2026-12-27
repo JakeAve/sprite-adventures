@@ -55,6 +55,7 @@ TT........~~~~~~~~........TT
       who: "child",
       dir: "down",
       says: [["You can walk on the", "flowers. They don’t mind."]],
+      moves: { wander: 1 },
     },
   },
   signs: [
