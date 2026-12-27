@@ -134,11 +134,11 @@ function pixels(letter: string, w: number, h: number) {
 }
 
 /** SPRITE: each letter falls in turn and squashes as it lands. Gold with a red and navy edge. */
-function name(pen: Pen, cx: number, top: number, age: number) {
+function name(pen: Pen, cx: number, top: number, age: number, still?: boolean) {
   const [w, h, gap] = [20, 26, 3];
   const left = cx - Math.floor((6 * (w + gap) - gap) / 2);
   // A shine sweeps across once they are down, then again now and then.
-  const since = age - 2250;
+  const since = still ? -1 : age - 2250;
   const shine = since < 0 ? -99 : ((since % 4200) / 450) * 190 - 20;
   "SPRITE".split("").forEach((letter, n) => {
     const t = part(age, 1150 + n * 95, 300);
@@ -368,7 +368,7 @@ export function drawTitle(pen: Pen, w: number, h: number, { age, prompt, still, 
 
   // Short pictures, like the share image, tuck the name up so it clears their hats.
   const top = h < 120 ? 3 : Math.max(6, Math.round(h * 0.07));
-  name(pen, cx, top, age);
+  name(pen, cx, top, age, still);
   ribbon(pen, cx, top + (h < 120 ? 31 : 33), age);
 
   // Blinks slowly, and stays put for people who asked for less motion.
