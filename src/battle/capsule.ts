@@ -1,6 +1,7 @@
 import { statsOf } from "../creatures/creature";
 import { SPECIES, type SpeciesId } from "../creatures/species";
 import { STATS, type Status } from "../creatures/types";
+import { reward } from "./growth";
 import { activeOf, other, type Battle, type Choice, type SideId } from "./state";
 
 export type CapsuleId = "capsule" | "fine-capsule" | "grand-capsule";
@@ -37,10 +38,11 @@ export function catchOdds(
 }
 
 export function throwCapsule(
-  { state, random, emit }: Battle,
+  battle: Battle,
   side: SideId,
   { capsule }: Choice & { kind: "capsule" },
 ): void {
+  const { state, random, emit } = battle;
   if (!state.canRun) throw new RangeError("Can’t catch another trainer’s creature");
 
   const target = activeOf(state, other(side));
@@ -53,5 +55,8 @@ export function throwCapsule(
 
   const caught = held === CHECKS;
   emit({ kind: "capsule", side, shakes: Math.min(held, 3), caught });
-  if (caught) state.over = "caught";
+  if (!caught) return;
+  state.over = "caught";
+  // Only a foe can be caught.
+  reward(battle);
 }

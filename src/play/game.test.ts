@@ -1,5 +1,8 @@
 import { beforeEach, expect, test } from "vite-plus/test";
-import { create, healed } from "../creatures/creature";
+import { create, healed, type Creature } from "../creatures/creature";
+import { MOVES } from "../creatures/moves";
+import { expAt } from "../creatures/rules";
+import { SPECIES, type SpeciesId } from "../creatures/species";
 import { ahead, DIRS, keyOf, move, tileAt, type Dir } from "../map/rules";
 import { SPOTS } from "../map/staging";
 import type { Moves, Step } from "../map/story";
@@ -953,7 +956,7 @@ test("a step over a joined edge can start a battle, but not one into a trainerâ€
 test.each([
   ["move", "You won!", ["wonWild"]],
   ["run", "You got away.", []],
-] as const)("a wild battle: %s, and only who fought changes", (what, last, jingles) => {
+] as const)("a wild battle: %s, and who can grow changes", (what, last, jingles) => {
   const heard: string[] = [];
   game = newGame(false, undefined, (name) => heard.push(name));
   const party = [{ ...strong(), hp: 0 }, { ...strong(), hp: 40 }, doomed()];
@@ -977,10 +980,14 @@ test.each([
   wait(400);
   expect([game.free, game.scene.music, where()]).toEqual([true, undefined, "valley,2,12"]);
   const [first, fought, third] = game.party;
-  expect([first, third]).toEqual([party[0], party[2]]);
+  expect(first).toEqual(party[0]);
+  expect(third).toEqual({ ...party[2], exp: third.exp, training: third.training });
+  expect(third.exp > party[2].exp).toBe(what === "move");
   const used = what === "move" ? 1 : 0;
   expect(fought.moves[0].uses).toBe(party[1].moves[0].uses - used);
-  expect(fought).toEqual({ ...party[1], hp: fought.hp, moves: fought.moves });
+  const { exp, training } = fought;
+  expect(fought).toEqual({ ...party[1], hp: fought.hp, moves: fought.moves, exp, training });
+  expect(exp > party[1].exp).toBe(what === "move");
   expect(fought.hp).toBeLessThanOrEqual(40);
 });
 
@@ -1018,6 +1025,39 @@ test.each([
   game.pressA();
   walk("up", 700);
   expect(where()).not.toBe("valley,17,17");
+});
+
+test("a win after a switch is saved: all of it for two, half for the third", () => {
+  game.party = ["Ash", "Bo", "Cy"].map((name) => ({ ...create("oakub", 14, () => 0.5), name }));
+  const before = game.party;
+  put("valley", 1, 12, "right");
+  stepInto("right");
+  listen();
+  // Team, the second one, then Send in.
+  game.hold("right");
+  game.hold(null);
+  game.pressA();
+  wait(400);
+  game.hold("down");
+  game.hold(null);
+  game.pressA();
+  wait(400);
+  game.pressA();
+  listen();
+  expect(before).toEqual(game.party);
+  for (let i = 0; i < 5 && ask(); i++) {
+    game.pressA();
+    if (ask()?.kind === "moves") game.pressA();
+    listen("You won!");
+  }
+  game.pressA();
+  wait(600);
+  const { party } = read(JSON.parse(JSON.stringify(toSave(game)))).state;
+  expect(party).toEqual(game.party);
+  const [ash, bo, cy] = party.map(({ exp }, at) => exp - before[at].exp);
+  expect(ash).toBeGreaterThan(cy);
+  expect([bo, cy > 0]).toEqual([ash, true]);
+  expect(party.map(({ name }) => name)).toEqual(["Ash", "Bo", "Cy"]);
 });
 
 test("the whole team fights, and comes back in its own order", () => {
@@ -1069,7 +1109,11 @@ const catchOne = () => {
   listen("Nibbin is caught!");
   expect(toSave(game)).toEqual(before);
   game.pressA();
-  game.tick(10);
+  // Then who grew.
+  while (!game.darkness && game.top?.kind !== "name") {
+    game.tick(10);
+    if (game.top?.kind === "say") game.pressA();
+  }
 };
 const counts = () => [game.party.length, game.kept.length];
 const newest = () => (game.kept.length ? game.kept : game.party).at(-1)!;
@@ -1125,6 +1169,184 @@ test.each([
     }
     expect(game.free).toBe(true);
     safe();
+  }
+});
+
+/** Any win or catch takes it to the next level. Its first move always does damage. */
+const almost = (species: SpeciesId, level: number, more: Partial<Creature> = {}): Creature => {
+  const creature = create(species, level, () => 0.5);
+  const moves = creature.moves.with(0, { id: "button-bop", uses: MOVES["button-bop"].uses });
+  return { ...creature, moves, exp: expAt(SPECIES[species].curve, level + 1) - 1, ...more };
+};
+/** Beats something wild with first moves, up to `last`, and closes it. */
+const beat = (last = "You won!") => {
+  put("valley", 1, 12, "right");
+  stepInto("right");
+  do {
+    choose("move");
+    listen(last);
+  } while (ask());
+  expect(game.top?.kind === "say" && game.top.lines().join(" ")).toBe(last);
+};
+const loaded = () => {
+  const { state, repairs } = read(JSON.parse(JSON.stringify(toSave(game))));
+  expect(repairs).toEqual([]);
+  return state;
+};
+const kinds = () => game.screens.map(({ kind }) => kind);
+
+test.each([false, true])(
+  "a win evolves who levelled, or asks again next time, calm: %s",
+  (calm) => {
+    game = newGame(calm);
+    const other = create("minnet", 9, () => 0.5);
+    game.party = [other, almost("oakub", 15, { name: "Moss" })].reverse();
+    beat();
+    game.pressA();
+    listen("Moss is changing shape!");
+    expect(loaded().party[0]).toMatchObject({ species: "oakub", level: 16 });
+    game.pressA();
+    wait(400);
+    game.pressB();
+    wait(600);
+    expect([game.free, loaded().party[0].species]).toEqual([true, "oakub"]);
+
+    game.party[0] = { ...game.party[0], exp: expAt("mediumSlow", 17) - 1 };
+    beat();
+    game.pressA();
+    listen("Moss is changing shape!");
+    game.pressA();
+    wait(400);
+    game.pressA();
+    listen("Moss became Bruinut!");
+    game.pressA();
+    wait(600);
+    expect(game.free).toBe(true);
+    expect(loaded().party[0]).toMatchObject({ species: "bruinut", level: 17, name: "Moss" });
+  },
+);
+
+test("at level 100 a stopped one is asked after every win, but not after running", () => {
+  game.party = [create("oakub", 100, () => 0.5)];
+  for (let i = 0; i < 2; i++) {
+    beat();
+    game.pressA();
+    listen("Oakub is changing shape!");
+    game.pressA();
+    wait(400);
+    game.pressB();
+    wait(600);
+    expect(game.free).toBe(true);
+  }
+  put("valley", 1, 12, "right");
+  stepInto("right");
+  choose("run");
+  listen("You got away.");
+  game.pressA();
+  wait(600);
+  expect(game.free).toBe(true);
+});
+
+test("nobody evolves after a loss", () => {
+  game.party = [doomed(), { ...create("oakub", 100, () => 0.5), hp: 0 }];
+  beat("You lost the battle.");
+  game.pressA();
+  listen("You hurry back to safety.");
+  game.pressA();
+  wait(600);
+  expect(game.free).toBe(true);
+});
+
+test.each([1, 6])("after a catch with %i in the team, naming comes before evolution", (team) => {
+  game.party = [almost("oakub", 15), ...Array.from({ length: team - 1 }, strong)];
+  catchOne();
+  wait(600);
+  expect(kinds()).toEqual(["name"]);
+  expect(loaded().party[0]).toMatchObject({ species: "oakub", level: 16 });
+  const { top } = game;
+  if (top?.kind !== "name") throw new Error("not asked for a name");
+  top.type("M");
+  top.type("Enter");
+  game.pressA();
+  if (team === 6) {
+    expect(kinds()).toEqual(["say"]);
+    listen("Your team is full.");
+    game.pressA();
+    listen("M will wait somewhere safe.");
+    expect(kinds()).toEqual(["say"]);
+    game.pressA();
+  }
+  expect(kinds()).toEqual(["battle"]);
+  listen("Oakub is changing shape!");
+  game.pressA();
+  wait(400);
+  game.pressA();
+  listen("Oakub became Bruinut!");
+  game.pressA();
+  // Nobody else gained a level, and the caught one is never asked.
+  wait(600);
+  expect(game.free).toBe(true);
+  const { party, kept } = loaded();
+  expect([party.length, kept.length]).toEqual(team === 6 ? [6, 1] : [2, 0]);
+  expect(party[0]).toMatchObject({ species: "bruinut", level: 16 });
+  expect((team === 6 ? kept : party).at(-1)).toMatchObject({ species: "nibbin", name: "M" });
+});
+
+test("a jump while naming skips the evolution until the next level", () => {
+  game.party = [almost("oakub", 15)];
+  catchOne();
+  wait(400);
+  game.jump(0);
+  wait(1000);
+  expect(kinds()).toEqual([]);
+  expect(loaded().party.map(({ species }) => species)).toEqual(["oakub", "nibbin"]);
+  game.party[0] = { ...game.party[0], exp: expAt("mediumSlow", 17) - 1 };
+  beat();
+  game.pressA();
+  listen("Oakub is changing shape!");
+  expect(kinds()).toEqual(["battle", "say"]);
+});
+
+test("a jump from a move choice in battle leaves the one from before it", () => {
+  const you = almost("linenshade", 31);
+  expect(you.moves.length).toBe(4);
+  game.party = [you];
+  const before = structuredClone(game.party);
+  beat("Linenshade can learn Sheet Snap.");
+  game.pressA();
+  wait(3000);
+  game.pressA();
+  wait(400);
+  expect(kinds()).toEqual(["battle", "list"]);
+  expect(loaded().party).toEqual(before);
+  game.jump(0);
+  wait(1000);
+  expect([kinds(), loaded().party]).toEqual([[], before]);
+});
+
+test("a scene that comes due in a battle waits for the evolution, and none has a battle in it", () => {
+  const { scenes } = ZONES.valley;
+  const due: Step[] = [{ do: "say", says: [["Hello there."]] }];
+  try {
+    game.party = [almost("oakub", 15)];
+    put("valley", 1, 12, "right");
+    roll = 0;
+    game.play([{ do: "walk", who: "hero", to: [3, 12] }]);
+    wait(3000);
+    expect([where(), kinds(), game.cutscene]).toEqual(["valley,3,12", [], null]);
+
+    beat();
+    scenes.due = { if: {}, do: due };
+    game.pressA();
+    listen("Oakub is changing shape!");
+    game.pressA();
+    wait(400);
+    expect([kinds(), game.cutscene]).toEqual([["battle", "list"], null]);
+    game.pressB();
+    listen("Hello there.");
+    expect([kinds(), game.cutscene !== null]).toEqual([["say"], true]);
+  } finally {
+    delete scenes.due;
   }
 });
 

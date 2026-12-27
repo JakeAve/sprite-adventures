@@ -123,6 +123,8 @@ export type BattleState = {
   capsule?: { spent: number; shakes: number; caught: boolean; calm: boolean };
   /** The move being used now, and how long it has shown. */
   look?: { look: Look; by: SideId; spent: number; calm: boolean };
+  /** One changing shape where the foe stands. `next` is the other shape, and `dark` is all ink. */
+  changing?: { species: SpeciesId; next: SpeciesId; dark: boolean };
 };
 
 export function show(creature: Creature): Mate {

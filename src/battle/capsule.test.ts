@@ -79,7 +79,7 @@ test("one draw for each check, up to the first that fails", () => {
     expect([over, left]).toEqual([null, 0]);
   }
   const { over, events, left } = thrown(foe, [0, 0, 0, 0]);
-  expect(events).toEqual([{ kind: "capsule", side: "you", shakes: 3, caught: true }]);
+  expect(events[0]).toEqual({ kind: "capsule", side: "you", shakes: 3, caught: true });
   expect([over, left]).toEqual(["caught", 0]);
 });
 
@@ -126,7 +126,7 @@ test("a creature that looks like another is caught as itself", () => {
 
 test("a sure catch draws nothing", () => {
   const { over, events } = thrown(make("nibbin", 3, 1), [], "grand-capsule");
-  expect(events).toEqual([{ kind: "capsule", side: "you", shakes: 3, caught: true }]);
+  expect(events[0]).toEqual({ kind: "capsule", side: "you", shakes: 3, caught: true });
   expect(over).toBe("caught");
 });
 
@@ -139,10 +139,8 @@ test("a catch ends the battle before the foe acts, and leaves it as it was", () 
   const foe = make("zapquill", 60, 7);
   foe.moves[0].uses = 2;
   const { state, events } = turn(battle(foe), THROW, () => 0);
-  expect(events).toEqual([
-    { kind: "capsule", side: "you", shakes: 3, caught: true },
-    { kind: "over", how: "caught" },
-  ]);
+  expect(events.map(({ kind }) => kind)).toEqual(["capsule", "gained", "exp", "over"]);
+  expect(events[0]).toEqual({ kind: "capsule", side: "you", shakes: 3, caught: true });
   expect(state.over).toBe("caught");
   expect(activeOf(state, "foe")).toEqual(foe);
 });
