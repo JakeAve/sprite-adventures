@@ -242,7 +242,7 @@ test("moving around makes its sounds", () => {
   expect(heard).toContain("bump");
 });
 
-test("cutting and smashing play out on the tile, unless calm", () => {
+test("cutting plays out on the tile, unless calm", () => {
   put("valley", 3, 16, "up");
   game.pressA();
   expect(game.effects).toMatchObject([{ kind: "cut", at: { x: 3, y: 15 } }]);
