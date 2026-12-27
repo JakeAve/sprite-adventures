@@ -1,5 +1,5 @@
 import { CELLS, FACING, type Kind } from "../../sprites/contract";
-import { drawBoulder, drawTree, INK, TILE } from "../map/draw";
+import { drawBoulder, drawTree, INK, TILE, type When } from "../map/draw";
 import { drawPerson } from "../map/people";
 import { floorAt } from "../map/rules";
 import { around, look, onGrid, ZONES } from "../map/zones";
@@ -8,6 +8,7 @@ import { makeBackdrop, type Area } from "./backdrop";
 import { drawBackdrop } from "./backdrops";
 import { arrange, type BattleState, type Room } from "./battle";
 import { drawBattle, type Stamp } from "./battle-view";
+import { makeDusk } from "./dusk";
 import { HEROES, type Game } from "./game";
 import { measure, wrap, write } from "./lettering";
 import { drawList, drawMore, drawPanel, drawText, PICK, type Box } from "./panel";
@@ -60,9 +61,20 @@ function makeSheets(kind: Kind) {
   };
 }
 
+/** The pictures of the map in one light, kept between frames. */
+type Kept = {
+  backdrop: ReturnType<typeof makeBackdrop>;
+  light?: When;
+  /** What the stand-in tree and boulder were painted for. */
+  painted: string;
+  tree?: HTMLCanvasElement;
+  boulder?: HTMLCanvasElement;
+};
+
 /** What stands in front of people: the still map, and a tree with where it goes from its tile. */
 type Front = {
-  backdrop: ReturnType<typeof makeBackdrop>;
+  backdrop: Kept["backdrop"];
+  light: When;
   tree?: { image: HTMLCanvasElement; dx: number; dy: number };
 };
 
@@ -76,14 +88,97 @@ export function makeView(
   corner: () => [x: number, y: number],
   touch: () => boolean = () => false,
 ) {
-  let tree: HTMLCanvasElement;
-  let boulder: HTMLCanvasElement;
-  let painted = "";
-  const backdrop = makeBackdrop();
+  const keep = (): Kept => ({ backdrop: makeBackdrop(), painted: "" });
+  /** The light that shows, and the one that is coming or has gone. */
+  let [kept, other] = [keep(), keep()];
+  const dusk = makeDusk();
+  let ready: When | undefined;
+  /** The map in the light that is coming, while it fades in. */
+  const over = document.createElement("canvas").getContext("2d")!;
   const figures = makeSheets("people");
   HEROES.forEach(figures);
   const tiles = makeSheets("tiles");
   const drawFight = makeBattleView(ctx);
+
+  /** The map and all that stands on it. Says whether there was a square to paint. */
+  function drawMap(
+    ctx: CanvasRenderingContext2D,
+    kept: Kept,
+    light: When,
+    area: Area,
+    ring: boolean,
+  ) {
+    const { at } = game;
+    const { standIn } = ZONES[at.zone];
+    const key = `${at.zone} ${light}`;
+    if (key !== kept.painted) {
+      kept.boulder = picture(drawBoulder(at.zone, light));
+      kept.tree = picture(drawTree(light));
+      kept.painted = key;
+    }
+    kept.light = light;
+    const { tree, boulder, backdrop } = kept;
+    const finished = standIn ? undefined : tiles("tree");
+    const front: Front = {
+      backdrop,
+      light,
+      tree: standIn
+        ? { image: tree!, dx: -2, dy: -11 }
+        : finished && { image: sheetPicture(finished, light), dx: -8, dy: -16 },
+    };
+    const { x, y, lift, lean, frame } = game.spot;
+    const [hx, hy] = [Math.round(x * TILE), Math.round(y * TILE)];
+    const [cx, cy, width, height] = area;
+
+    ctx.fillStyle = VOID;
+    ctx.fillRect(0, 0, width, height);
+    ctx.save();
+    ctx.translate(-cx, -cy);
+    const busy = kept.backdrop.draw(ctx, game, light, area, ring);
+    drawWater(ctx, game, light, area);
+    const land = around(at.zone);
+    for (const effect of game.effects) {
+      const near = land.find(({ zone }) => zone === effect.at.zone);
+      if (!near) continue;
+      const shown = { ...effect, at: { ...at, x: effect.at.x + near.x, y: effect.at.y + near.y } };
+      (effect.kind === "whirl" ? drawCalming : drawSmash)(ctx, shown, light);
+    }
+    const { rolling } = game;
+    if (rolling) {
+      const [bx, by] = [Math.round(rolling.x * TILE), Math.round(rolling.y * TILE)];
+      ctx.drawImage(boulder!, bx, by);
+      treesInFront(ctx, game, front, bx, by);
+    }
+    const { boarding } = game;
+    if (boarding) raft(ctx, boarding.x * TILE, boarding.y * TILE, game.dir);
+
+    const inView: { y: number; draw: () => void }[] = [];
+    for (const one of game.people) {
+      // Asked for before they come into view.
+      const sheet = figures(one.who);
+      const [px, py] = [Math.round(one.x * TILE), Math.round(one.y * TILE)];
+      const seen = px < cx + width && px + TILE > cx && py - TILE < cy + height && py + TILE > cy;
+      if (!sheet || !seen) continue;
+      const draw = () => {
+        drawPerson(ctx, sheet, one.dir, one.frame, px, py, light);
+        cover(ctx, game, front, px, py);
+      };
+      inView.push({ y: py, draw });
+    }
+    const drawPlayer = () => {
+      // The raft gives a little as he lands on it.
+      const dip = game.surfing && game.effects.some((e) => e.kind === "splash" && e.spent < 100);
+      const [px, py] = [hx + Math.round(lean[0]), hy + Math.round(lean[1]) + (dip ? 1 : 0)];
+      drawHero(ctx, figures(game.hero), game, px, py, Math.round(lift), frame, light);
+      if (!lift) cover(ctx, game, front, px, py);
+    };
+    inView.push({ y: hy, draw: drawPlayer });
+    // From the top, so whoever is nearer goes in front.
+    for (const { draw } of inView.sort((a, b) => a.y - b.y)) draw();
+    ctx.restore();
+    if (game.unlit) darken(ctx, hx + TILE / 2 - cx, hy + TILE / 2 - cy);
+    return busy;
+  }
 
   return () => {
     const { width, height } = ctx.canvas;
@@ -119,76 +214,35 @@ export function makeView(
       dim(ctx, game.darkness);
       return;
     }
-    const { at, when } = game;
-    const light = ZONES[at.zone].kind === "outside" ? when : "day";
-    const { standIn, joins, rows } = ZONES[at.zone];
-    const key = `${at.zone} ${light}`;
-    if (key !== painted) {
-      boulder = picture(drawBoulder(at.zone, when));
-      tree = picture(drawTree(light));
-      painted = key;
-    }
-    const finished = standIn ? undefined : tiles("tree");
-    const front: Front = {
-      backdrop,
-      tree: standIn
-        ? { image: tree, dx: -2, dy: -11 }
-        : finished && { image: sheetPicture(finished, light), dx: -8, dy: -16 },
-    };
-    const { x, y, lift, lean, frame } = game.spot;
-    const [hx, hy] = [Math.round(x * TILE), Math.round(y * TILE)];
+    const { at, when, entries, clock, calm, spot } = game;
+    const { kind, joins, rows } = ZONES[at.zone];
     const open = joins.length > 0;
-    const cx = camera(hx, rows[0].length * TILE, width, open);
-    const cy = camera(hy, rows.length * TILE, height, open);
-    const area: Area = [cx, cy, width, height];
-
-    ctx.fillStyle = VOID;
-    ctx.fillRect(0, 0, width, height);
-    ctx.save();
-    ctx.translate(-cx, -cy);
-    backdrop(ctx, game, area);
-    drawWater(ctx, game, light, area);
-    const land = around(at.zone);
-    for (const effect of game.effects) {
-      const near = land.find(({ zone }) => zone === effect.at.zone);
-      if (!near) continue;
-      const shown = { ...effect, at: { ...at, x: effect.at.x + near.x, y: effect.at.y + near.y } };
-      (effect.kind === "whirl" ? drawCalming : drawSmash)(ctx, shown, light);
+    const area: Area = [
+      camera(Math.round(spot.x * TILE), rows[0].length * TILE, width, open),
+      camera(Math.round(spot.y * TILE), rows.length * TILE, height, open),
+      width,
+      height,
+    ];
+    const want = kind === "outside" ? when : "day";
+    const { light, next, part } = dusk({ want, entries, clock, calm, ready });
+    if (light !== kept.light && light === other.light) [kept, other] = [other, kept];
+    other.backdrop.follow(game);
+    const busy = drawMap(ctx, kept, light, area, true);
+    if (next && part) {
+      const { canvas } = over;
+      if (canvas.width !== width || canvas.height !== height)
+        Object.assign(canvas, { width, height });
+      // Only one of the two paints ahead in a frame.
+      drawMap(over, other, next, area, !busy);
+      ctx.globalAlpha = part;
+      ctx.drawImage(canvas, 0, 0);
+      ctx.globalAlpha = 1;
     }
-    const { rolling } = game;
-    if (rolling) {
-      const [bx, by] = [Math.round(rolling.x * TILE), Math.round(rolling.y * TILE)];
-      ctx.drawImage(boulder, bx, by);
-      treesInFront(ctx, game, front, bx, by);
+    ready = undefined;
+    if (next && !part && !busy) {
+      other.light = next;
+      if (other.backdrop.ready(game, next, area)) ready = next;
     }
-    const { boarding } = game;
-    if (boarding) raft(ctx, boarding.x * TILE, boarding.y * TILE, game.dir);
-
-    const inView: { y: number; draw: () => void }[] = [];
-    for (const one of game.people) {
-      // Asked for before they come into view.
-      const sheet = figures(one.who);
-      const [px, py] = [Math.round(one.x * TILE), Math.round(one.y * TILE)];
-      const seen = px < cx + width && px + TILE > cx && py - TILE < cy + height && py + TILE > cy;
-      if (!sheet || !seen) continue;
-      const draw = () => {
-        drawPerson(ctx, sheet, one.dir, one.frame, px, py, light);
-        cover(ctx, game, front, px, py);
-      };
-      inView.push({ y: py, draw });
-    }
-    const drawPlayer = () => {
-      // The raft gives a little as he lands on it.
-      const dip = game.surfing && game.effects.some((e) => e.kind === "splash" && e.spent < 100);
-      const [px, py] = [hx + Math.round(lean[0]), hy + Math.round(lean[1]) + (dip ? 1 : 0)];
-      drawHero(ctx, figures(game.hero), game, px, py, Math.round(lift), frame, light);
-      if (!lift) cover(ctx, game, front, px, py);
-    };
-    inView.push({ y: hy, draw: drawPlayer });
-    // From the top, so whoever is nearer goes in front.
-    for (const { draw } of inView.sort((a, b) => a.y - b.y)) draw();
-    ctx.restore();
-    if (game.unlit) darken(ctx, hx + TILE / 2 - cx, hy + TILE / 2 - cy);
 
     drawScreens(ctx, game, game.screens, corner(), [2, 104, 156, 38]);
     dim(ctx, game.darkness);
@@ -364,7 +418,7 @@ function cover(ctx: CanvasRenderingContext2D, game: Game, front: Front, px: numb
       const left = Math.max(x, px);
       const right = Math.min(x + TILE, px + TILE);
       if (to > from && right > left && letter(game, tx + dx, ty + dy) === "w")
-        front.backdrop(ctx, game, [left, from, right - left, to - from]);
+        front.backdrop.draw(ctx, game, front.light, [left, from, right - left, to - from]);
     }
   treesInFront(ctx, game, front, px, py);
 }

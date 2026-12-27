@@ -55,7 +55,8 @@ async function screen(game: Game, [w, h]: [number, number]) {
       at.set(from, [n[4] - left - n[0], n[5] - top - n[1]]);
       filled += n[6] * n[7];
     };
-    backdrop({ drawImage } as unknown as CanvasRenderingContext2D, game, [left, top, w, h]);
+    const ctx = { drawImage } as unknown as CanvasRenderingContext2D;
+    backdrop.draw(ctx, game, game.when, [left, top, w, h]);
     expect(filled).toBe(w * h);
     return at;
   };
@@ -99,4 +100,63 @@ test.each([
   game.jump(30);
   draw();
   expect(vi.mocked(drawOutdoors).mock.calls.map((call) => call[4])).toContainEqual([-2, -2]);
+});
+
+test("the next light is painted a square at a time, and then there is nothing left", async () => {
+  const game = new Game();
+  Object.assign(game, { at: { zone: "fold1", x: 58, y: 8 }, dir: "right", biking: true });
+  const [now, later] = [makeBackdrop(), makeBackdrop()];
+  await Promise.resolve();
+  await Promise.resolve();
+  const painted = vi.mocked(drawOutdoors).mock.calls;
+  const ctx = { drawImage() {} } as unknown as CanvasRenderingContext2D;
+  const area = (): [number, number, number, number] => {
+    const { rows } = ZONES[game.at.zone];
+    const left = camera(Math.round(game.spot.x * 16), rows[0].length * 16, 360, true);
+    return [left, camera(Math.round(game.spot.y * 16), rows.length * 16, 800, true), 360, 800];
+  };
+  /** Gives how many frames it took. */
+  const getReady = () => {
+    for (let frames = 1; frames < 200; frames++) {
+      if (now.draw(ctx, game, "day", area())) continue;
+      const before = painted.length;
+      const done = later.ready(game, "night", area());
+      expect(painted.length - before).toBeLessThanOrEqual(done ? 0 : 1);
+      if (done) return frames;
+    }
+    throw new Error("never ready");
+  };
+  const nothingLeft = () => {
+    const before = painted.length;
+    expect(later.draw(ctx, game, "night", area())).toBe(false);
+    expect(painted.length).toBe(before);
+  };
+  expect(getReady()).toBeGreaterThan(10);
+  nothingLeft();
+
+  // Across the edge, with only the first one drawn.
+  painted.length = 0;
+  game.hold("right");
+  for (let t = 0; t < 1500; t += 16) {
+    game.tick(16);
+    now.draw(ctx, game, "day", area());
+    later.follow(game);
+  }
+  expect(game.at.zone).toBe("flyleaf");
+  getReady();
+  nothingLeft();
+  // Both place their grass by the same land, so it does not move as one fades into the other.
+  const from = (light: string) =>
+    painted.filter((call) => call[3] === light).map((call) => call[4]!.join());
+  expect(from("night").length).toBeGreaterThan(0);
+  expect(from("day")).toEqual(expect.arrayContaining(from("night")));
+  // Something in view changes.
+  const { zone, x, y } = game.at;
+  game.world.boulders.push({ zone, x: x + 1, y });
+  game.changes++;
+  painted.length = 0;
+  getReady();
+  expect(from("night").length).toBeGreaterThan(0);
+  nothingLeft();
+  expect(made.length).toBeLessThanOrEqual(72);
 });
