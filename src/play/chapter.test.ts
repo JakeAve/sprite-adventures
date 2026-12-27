@@ -1,0 +1,528 @@
+import { expect, test } from "vite-plus/test";
+import { create, healed, type Creature } from "../creatures/creature";
+import { EGG_STEPS } from "../creatures/breeding";
+import { explore, steps, withoutLoose } from "../map/roam";
+import {
+  act,
+  ahead,
+  canStand,
+  DIRS,
+  floorAt,
+  keyOf,
+  move,
+  newWorld,
+  same,
+  watched,
+  type Ability,
+  type Dir,
+} from "../map/rules";
+import type { Flag, Step } from "../map/story";
+import { HOME, START, ZONES, type Place, type ZoneId } from "../map/zones";
+import { STARTERS } from "./battle";
+import { ABILITIES, Game } from "./game";
+import { read, SAVES, TIMES, toSave, type State } from "./save";
+
+/*
+ * Nobody can get stuck in chapter 1. For a new part, add rows to `STAGES`, `TRAINERS`, `SCENES` and
+ * `EDGES`, and to `OLD` for a new kind of old save. Healing places are found by themselves.
+ */
+
+const SLOW = 300_000;
+const dirs = Object.keys(DIRS) as Dir[];
+const place = (zone: ZoneId, x: number, y: number): Place => ({ zone, x, y });
+
+/** Made for trying things, and not joined to the story. */
+const STAGING = ["valley", "room", "cave"];
+const STORY = Object.values(ZONES).filter(({ id }) => !STAGING.includes(id));
+
+type Spot = { at: Place; dir: Dir };
+const HUT: Spot = { at: place("fold2-papermaker", 5, 5), dir: "up" };
+const PROFESSOR: Spot = { at: place("flyleaf-lab", 6, 3), dir: "up" };
+const ANGLER: Spot = { at: place("jotterby-angler", 5, 5), dir: "up" };
+const TOP = place("fold2", 11, 2);
+const JOTTERBY = place("jotterby-healing", 8, 5);
+
+/** In order. What has happened, and where to go next. The last one that holds is where a game is. */
+const STAGES: { name: string; flags: Flag[]; goal: Place }[] = [
+  { name: "before the packet", flags: [], goal: HUT.at },
+  { name: "with the packet", flags: ["packet-got"], goal: PROFESSOR.at },
+  { name: "after giving it", flags: ["packet-got", "packet-given"], goal: TOP },
+];
+
+/** Every trainer on the way. `to` is the next place past them. */
+const TRAINERS: { id: string; forced: boolean; to: Place }[] = [
+  { id: "fold1-pip", forced: false, to: JOTTERBY },
+  { id: "fold1-wren", forced: false, to: JOTTERBY },
+  { id: "fold2-poppy", forced: true, to: HUT.at },
+  { id: "fold2-bram", forced: false, to: TOP },
+  { id: "fold2-otis", forced: true, to: TOP },
+  { id: "fold2-lottie", forced: false, to: TOP },
+  { id: "fold2-mabel", forced: true, to: TOP },
+];
+
+/** A side of a zone that is shut for now, and the only zones you can go to from there. */
+const EDGES: { zone: ZoneId; side: Dir; to: ZoneId[]; hows: string[] }[] = [
+  {
+    zone: "fold2",
+    side: "up",
+    to: ["fold2-papermaker", "jotterby"],
+    hows: ["biking", "surfing", "walking"],
+  },
+];
+
+const WON: Flag[] = ["new-game", "chose-oakub", "rival-1-fought", "rival-1-won"];
+const LOST = WON.slice(0, 3);
+/** Talks and scenes that change something. Each ends with one of `done`. */
+const SCENES: { name: string; flags: Flag[]; from: Spot; done: Flag[] }[] = [
+  {
+    name: "the first battle, then the errand",
+    flags: LOST.slice(0, 2),
+    from: PROFESSOR,
+    // The professor asks later if the game was closed during the battle.
+    done: ["rival-1-won", "rival-1-professor"],
+  },
+  { name: "the errand after a loss", flags: LOST, from: PROFESSOR, done: ["rival-1-professor"] },
+  { name: "the errand in an old save", flags: [], from: PROFESSOR, done: ["rival-1-professor"] },
+  { name: "the angler’s rod", flags: WON, from: ANGLER, done: ["rod"] },
+  { name: "the papermaker’s packet", flags: WON, from: HUT, done: ["packet-got"] },
+  {
+    name: "giving the packet",
+    flags: [...WON, "packet-got"],
+    from: PROFESSOR,
+    done: ["packet-given"],
+  },
+];
+/** What comes with a flag, once. */
+const GIFTS: [Flag, string][] = [
+  ["rod", "fishing-rod"],
+  ["packet-given", "crumb-tin"],
+];
+
+/** Saves from before the story, and the abilities each keeps. */
+const OLD: { name: string; raw: object; can: Ability[] }[] = [
+  { name: "before the opening", raw: { flags: [], abilities: ABILITIES }, can: ABILITIES },
+  { name: "after the opening, won", raw: { flags: WON, abilities: ABILITIES }, can: ABILITIES },
+  { name: "after the opening, lost", raw: { flags: LOST, abilities: ABILITIES }, can: ABILITIES },
+  { name: "no field for abilities", raw: {}, can: ABILITIES },
+  { name: "no abilities", raw: { abilities: [] }, can: [] },
+  {
+    name: "on the sea by Fold 2",
+    raw: { at: place("fold2", 0, 20), abilities: ABILITIES },
+    can: ABILITIES,
+  },
+];
+
+const inSteps = (all: Step[], zone: ZoneId): Place[] =>
+  all.flatMap((step) => (step.do === "heal" ? [place(zone, ...step.at)] : []));
+/** Everywhere losing can take you. */
+const HEALS: Place[] = [
+  HOME,
+  START,
+  ...STORY.flatMap(({ id, people, scenes }) => [
+    ...Object.values(people).flatMap(({ talks = [], trainer }) => [
+      ...talks.flatMap((talk) => ("do" in talk ? inSteps(talk.do, id) : [])),
+      ...inSteps(trainer?.wins ?? [], id),
+    ]),
+    ...Object.values(scenes).flatMap((scene) => inSteps(scene.do, id)),
+  ]),
+];
+
+type Reached = ReturnType<typeof explore>[number];
+type Known = {
+  found: Reached[];
+  places: Set<string>;
+  /** Where some layout has no way home. */
+  stuck: Set<string>;
+};
+const known = new Map<string, Known>();
+/** Everywhere you can get to from the start, worked out once for the same people and abilities. */
+function reach(flags: Iterable<string>, when: State["when"], can: Iterable<Ability>): Known {
+  const facts = { flags: new Set(flags), when };
+  const list = ABILITIES.filter((ability) => new Set(can).has(ability));
+  const { people } = withoutLoose(newWorld(facts));
+  const key = JSON.stringify([people, list, facts.flags.has("rod")]);
+  let all = known.get(key);
+  if (!all) {
+    const found = explore([START], (ability) => list.includes(ability), undefined, facts);
+    const home = new Set([found[0]]);
+    for (const state of home) for (const before of state.from) home.add(before);
+    const stuck = found.filter((state) => !home.has(state));
+    const keys = (states: Reached[]) => new Set(states.map(({ at }) => keyOf(at)));
+    known.set(key, (all = { found, places: keys(found), stuck: keys(stuck) }));
+  }
+  return all;
+}
+
+/** What is wrong with going on from these places. A way home is also a way to all that home reaches. */
+function noWayOn({ places, stuck }: Known, from: Place[], goals: Place[]): string[] {
+  return [
+    ...[...from, ...goals]
+      .map(keyOf)
+      .filter((at) => !places.has(at))
+      .map((at) => `no way to ${at}`),
+    ...[...stuck].map((at) => `no way home from ${at}`),
+  ];
+}
+
+// 1. A way on and a way home.
+
+const NEW = STARTERS.flatMap((yours) => {
+  const lost: Flag[] = ["new-game", `chose-${yours}` as Flag, "rival-1-fought"];
+  return [
+    { name: `${yours}, won`, flags: [...lost, "rival-1-won" as Flag] },
+    { name: `${yours}, lost`, flags: lost },
+  ].map((one) => ({ ...one, can: [] as Ability[], from: [] as Place[] }));
+});
+const opened = OLD.map(({ name, raw, can }) => {
+  const { state, repairs } = read({ version: 1, ...raw });
+  const { at, safe, world, abilities } = state;
+  return { name, can, repairs, abilities, flags: [...world.flags], from: [at, safe] };
+});
+
+test("old saves open as they are, and keep their abilities", () => {
+  for (const { name, repairs, abilities, can } of opened)
+    expect([name, repairs, [...abilities]]).toEqual([name, [], can]);
+});
+
+const GAMES = [...NEW, ...opened];
+test.each(GAMES.flatMap((game) => STAGES.map((stage) => ({ game, stage, name: game.name }))))(
+  "$name, $stage.name: from every healing place there is a way on and a way home",
+  ({ game, stage }) => {
+    for (const when of TIMES)
+      for (const rod of [[], ["rod"]]) {
+        const all = reach([...game.flags, ...stage.flags, ...rod], when, game.can);
+        expect(noWayOn(all, [...HEALS, ...game.from], [stage.goal, ANGLER.at]), when).toEqual([]);
+      }
+  },
+  SLOW,
+);
+
+test("before the first battle there is a way to the lab", () => {
+  const { state, repairs } = read(SAVES.get("new-game-no-creature"));
+  expect([repairs, [...state.abilities], state.party]).toEqual([[], ABILITIES, []]);
+  // Without a creature, you are turned back at the edge of town.
+  const town = [...HEALS, state.at].filter(({ zone }) => zone.startsWith("flyleaf"));
+  const chosen = STARTERS.map((yours) => ["new-game", `chose-${yours}`]);
+  for (const flags of [[...state.world.flags], ...chosen])
+    for (const can of [[], ABILITIES])
+      for (const when of TIMES)
+        expect(noWayOn(reach(flags, when, can), town, [PROFESSOR.at])).toEqual([]);
+});
+
+// A real game.
+
+/** The same numbers every time during a battle, and nothing met on the way there. */
+let seed = 0;
+const random = () => {
+  if (!seed) return 0.99;
+  seed = (seed * 48271) % 2147483647;
+  return seed / 2147483647;
+};
+const game = (flags: Iterable<string>, { at, dir }: Spot, calm = true) => {
+  const one = new Game(calm, undefined, undefined, undefined, undefined, undefined, random);
+  one.abilities = new Set();
+  for (const flag of flags) one.world.flags.add(flag);
+  one.world = newWorld({ flags: one.world.flags, when: one.when });
+  one.party = [FIGHTER];
+  Object.assign(one, { at, dir, safe: JOTTERBY });
+  return one;
+};
+/** Too strong to lose by attacking, and short of the level it changes at. */
+const FIGHTER: Creature = {
+  ...create("oakub", 14, () => 0.5),
+  moves: [
+    { id: "button-bop", uses: 35 },
+    { id: "sleeves-up", uses: 30 },
+  ],
+};
+const EGG: Creature = { ...create("nibbin", 1, () => 0.5), hp: 0, egg: EGG_STEPS };
+
+/** Walks there by the shortest way, or until something starts. */
+function walk(one: Game, to: Place) {
+  const world = withoutLoose(one.world);
+  const ways = new Map([[keyOf(one.at), { at: one.at, way: [] as Dir[] }]]);
+  for (const { at, way } of ways.values())
+    for (const dir of dirs) {
+      const step = move(world, at, dir, one.can);
+      if ("to" in step && !ways.has(keyOf(step.to)))
+        ways.set(keyOf(step.to), { at: step.to, way: [...way, dir] });
+    }
+  const found = ways.get(keyOf(to));
+  if (!found) throw new Error(`No way from ${keyOf(one.at)} to ${keyOf(to)}`);
+  one.running = true;
+  for (const dir of found.way) {
+    const from = one.at;
+    for (let t = 0; same(one.at, from) && !one.cutscene; t += 20) {
+      if (t > 20_000) throw new Error(`Stopped at ${keyOf(from)}, going ${dir}`);
+      const how = one.motion?.how;
+      // Let go once a turn or a step has begun, so there is only one. A mat takes you at once.
+      one.hold(!how || how === "bump" ? dir : null);
+      if (same(one.at, from)) one.tick(20);
+    }
+    one.hold(null);
+    if (one.cutscene) return;
+  }
+}
+/** Presses on until the game is free. Loses by never attacking. */
+function play(one: Game, win: boolean, each = () => {}) {
+  seed = 7;
+  for (let t = 0; t < 600_000; t += 10) {
+    one.tick(10);
+    each();
+    const { top } = one;
+    if (!top && one.free) {
+      seed = 0;
+      return;
+    }
+    if (top?.kind === "say") one.pressA();
+    else if (top?.kind === "battle") {
+      const { ask } = top.state();
+      if (ask?.kind === "choices") one.pressA();
+      if (ask?.kind === "moves") {
+        const want = ask.moves.findIndex(({ id }) => id === (win ? "button-bop" : "sleeves-up"));
+        while (ask.at !== want) top.move!("down");
+        one.pressA();
+      }
+    } else if (top) throw new Error(`${top.kind} is open`);
+    each();
+  }
+  throw new Error("It never ended");
+}
+
+const everyTrainer = STORY.flatMap(({ id: zone, people }) =>
+  Object.entries(people).flatMap(([key, person]) =>
+    person.trainer ? [{ zone, key, person, id: person.trainer.id }] : [],
+  ),
+);
+/** The trainer, and every tile they can watch. */
+function trainerOf(id: string) {
+  const { zone, person } = everyTrainer.find((one) => one.id === id)!;
+  const { moves, dir } = person;
+  const at = place(zone, ...person.at);
+  const looks = moves && ("turn" in moves ? moves.turn : dirs);
+  const seen = new Set([dir, ...(looks ?? [])].flatMap((way) => watched(newWorld(), at, way)));
+  return { at, moves, seen: [...seen] };
+}
+
+// The first battle is fought once, won or lost, as `opening.test.ts` shows.
+test("every trainer but the first rival has a row here", () => {
+  const ids = everyTrainer.map(({ id }) => id).filter((id) => !id.startsWith("rival-1-"));
+  expect(TRAINERS.map(({ id }) => id).sort()).toEqual(ids.sort());
+});
+
+// 2. Losing, then trying again.
+
+const EGGS: [string, Creature[]][] = [
+  ["alone", []],
+  ["with an egg", [EGG]],
+];
+test.each(
+  TRAINERS.flatMap(({ id }) =>
+    EGGS.flatMap(([name, eggs]) => ["sight", "talk"].map((by) => ({ id, name, eggs, by }))),
+  ),
+)(
+  "$id by $by, $name: a loss is healed, and winning later ends the same",
+  ({ id, eggs, by }) => {
+    const { at: trainer, seen, moves } = trainerOf(id);
+    const others = TRAINERS.map((one) => one.id).filter((one) => one !== id);
+    const beside = dirs.flatMap((dir) => {
+      const at = ahead(trainer, dir);
+      const isSeen = seen.some((spot) => same(spot, at));
+      const back = dirs.find((way) => same(ahead(at, way), trainer))!;
+      return canStand(newWorld(), at) && !isSeen ? [{ at, dir: back }] : [];
+    });
+    const start = () => {
+      const one = game([...WON, ...others], { at: JOTTERBY, dir: "down" });
+      // Eggs first, so the battle has to skip them.
+      one.party = [...eggs, FIGHTER];
+      return one;
+    };
+    const meet = (one: Game) => {
+      // Nothing can be pressed right after a battle.
+      one.tick(400);
+      if (by === "sight") {
+        walk(one, seen[0]);
+        // Until they look this way.
+        for (let t = 0; t < 10_000 && !one.cutscene; t += 20) one.tick(20);
+      } else {
+        Object.assign(one, beside[0]);
+        one.pressA();
+      }
+      expect(one.cutscene).not.toBeNull();
+    };
+
+    const first = start();
+    meet(first);
+    play(first, true);
+    expect(first.world.flags).toContain(id);
+
+    const again = start();
+    again.party = again.party.map((one) => (one.egg === undefined ? { ...one, hp: 1 } : one));
+    meet(again);
+    play(again, false);
+    expect(again.world.flags).not.toContain(id);
+    expect([keyOf(again.at), again.money]).toEqual([keyOf(JOTTERBY), 2700]);
+    expect(steady(again.party)).toEqual(steady([...eggs, healed(FIGHTER)]));
+    expect(read(toSave(again)).repairs).toEqual([]);
+    meet(again);
+    play(again, true);
+
+    const [a, b] = [first, again].map((one) => {
+      const save = toSave(one);
+      // Someone who looks about can see you sooner or later on the way.
+      const { at, dir } = moves ? first : save;
+      return { ...save, party: steady(save.party), at, dir };
+    });
+    expect({ ...b, money: b.money + 300 }).toEqual(a);
+  },
+  SLOW,
+);
+/** An egg counts steps, and a second try takes more. */
+function steady(party: Creature[]) {
+  return party.map((one) => (one.egg === undefined ? one : { ...one, egg: EGG_STEPS }));
+}
+
+test.each([
+  { from: TOP, to: HUT },
+  { from: place("fold1", 40, 9), to: { at: JOTTERBY, dir: "up" as Dir } },
+])("a fainted creature and an egg get to $to.at.zone, and go on", ({ from, to }) => {
+  for (const eggFirst of [false, true]) {
+    const fainted = { ...FIGHTER, hp: 0 };
+    const one = game(WON, { at: from, dir: "down" });
+    one.party = eggFirst ? [EGG, fainted] : [fainted, EGG];
+    // Past trainers, who let you by.
+    walk(one, to.at);
+    expect([keyOf(one.at), one.cutscene]).toEqual([keyOf(to.at), null]);
+    one.dir = to.dir;
+    one.pressA();
+    play(one, true);
+    expect(steady(one.party)).toEqual(eggFirst ? [EGG, healed(FIGHTER)] : [healed(FIGHTER), EGG]);
+    expect(keyOf(one.safe)).toBe(keyOf(to.at));
+    expect(read(toSave(one)).repairs).toEqual([]);
+    const next = to === HUT ? "fold2-otis" : "fold2-poppy";
+    if (to !== HUT) one.world.flags.add("fold2-bram");
+    walk(one, trainerOf(next).seen[0]);
+    play(one, true);
+    expect(one.world.flags).toContain(next);
+  }
+});
+
+// 3. Saving at any moment.
+
+test.each(SCENES)(
+  "$name: a save from any moment opens whole and leads on",
+  ({ flags, from, done }) => {
+    /** Talks to whoever is there, unless a scene starts by itself. */
+    const begin = (one: Game, each?: () => void) => {
+      Object.assign(one, from);
+      one.tick(10);
+      if (!one.cutscene) one.pressA();
+      play(one, true, each);
+    };
+    const saves = new Set<string>();
+    const one = game(flags, from, false);
+    const keep = () => saves.add(JSON.stringify(toSave(one)));
+    keep();
+    begin(one, keep);
+    expect(done.some((flag) => one.world.flags.has(flag))).toBe(true);
+    // Before and after, at least.
+    expect(saves.size).toBeGreaterThan(1);
+
+    const whole = ({ world, bag }: Pick<State, "world" | "bag">) => {
+      for (const [flag, item] of GIFTS)
+        expect(bag.get(item) ?? 0, item).toBe(world.flags.has(flag) ? 1 : 0);
+    };
+    for (const save of saves) {
+      const { state, repairs } = read(JSON.parse(save));
+      expect(repairs).toEqual([]);
+      whole(state);
+      const { world, when, abilities, at, safe } = state;
+      const stage = STAGES.findLast((row) => row.flags.every((flag) => world.flags.has(flag)))!;
+      const all = reach(world.flags, when, abilities);
+      expect(noWayOn(all, [at, safe], [stage.goal])).toEqual([]);
+
+      const later = game([], from);
+      later.load(state);
+      begin(later);
+      expect(
+        done.some((flag) => later.world.flags.has(flag)),
+        save,
+      ).toBe(true);
+      whole(later);
+    }
+  },
+  SLOW,
+);
+
+// 4. Closed edges.
+
+test.each(EDGES)("$zone is shut ($side), whatever you can do", ({ zone, side, to, hows }) => {
+  const can = () => true;
+  const here = reach(WON, "day", ABILITIES).found.filter(({ at }) => at.zone === zone);
+  const next = here.flatMap(({ at, world }) => steps(world, at, can).map((step) => step.at.zone));
+  expect([...new Set(next)].filter((id) => id !== zone).sort()).toEqual(to);
+
+  // The furthest you can get, along every row or column.
+  const [dx, dy] = DIRS[side];
+  const far = new Map<number, Place>();
+  for (const { at } of here) {
+    const line = dx ? at.y : at.x;
+    const last = far.get(line);
+    if (!last || (at.x - last.x) * dx + (at.y - last.y) * dy > 0) far.set(line, at);
+  }
+  const tried = new Set<string>();
+  for (const at of far.values()) {
+    const onWater = floorAt(newWorld(), at) === "~";
+    for (const how of onWater ? ["surfing"] : ["walking", "biking"]) {
+      const one = game([...WON, ...TRAINERS.map(({ id }) => id)], { at, dir: side });
+      one.abilities = new Set(ABILITIES);
+      one.biking = how === "biking";
+      expect(one.surfing).toBe(onWater);
+      one.hold(side);
+      for (let t = 0; t < 3000; t += 20) {
+        if (t % 400 === 0) one.pressA();
+        one.tick(20);
+        expect(keyOf(one.at), how).toBe(keyOf(at));
+      }
+      tried.add(how);
+    }
+  }
+  expect([...tried].sort()).toEqual(hows);
+});
+
+// 5. Forced trainers, and the others.
+
+/** True if you can get there without stopping on any of these tiles. */
+function gets({ found }: Known, to: Place, without: Place[]): boolean {
+  const shut = new Set(without.map(keyOf));
+  // Back from there, since each state knows what it was reached from.
+  const back = new Set(found.filter(({ at }) => same(at, to)));
+  for (const state of back)
+    for (const before of state.from) if (!shut.has(keyOf(before.at))) back.add(before);
+  return back.has(found[0]);
+}
+
+test.each(TRAINERS)("$id: forced is $forced", ({ id, forced, to }) => {
+  const { moves, seen } = trainerOf(id);
+  for (const can of [[], ABILITIES])
+    for (const when of TIMES) {
+      const all = reach(WON, when, can);
+      expect(gets(all, to, [])).toBe(true);
+      expect(gets(all, to, seen), `${when}, with ${can.join(" ") || "nothing"}`).toBe(!forced);
+    }
+  if (!forced) return;
+  // Looking away would let you past, and so would a tile where they can't walk up to you.
+  expect(moves).toBeUndefined();
+  for (const at of seen) {
+    const one = game(WON, { at, dir: "up" });
+    one.tick(10);
+    expect(one.cutscene, keyOf(at)).not.toBeNull();
+  }
+});
+
+test("each goal is a tile you can stand on, facing who you came for", () => {
+  for (const { from } of SCENES)
+    expect(act(newWorld(), from.at, from.dir, () => false)?.does).toBe("talk");
+  for (const at of [...HEALS, ...STAGES.map(({ goal }) => goal)])
+    expect(canStand(newWorld(), at), keyOf(at)).toBe(true);
+});
