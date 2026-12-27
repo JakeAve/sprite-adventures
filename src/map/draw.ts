@@ -7,6 +7,9 @@ import { isDark, ZONES, type Place, type Zone, type ZoneId } from "./zones";
  * own art is approved. `people.ts` adds the people.
  */
 export type When = "morning" | "day" | "night";
+/** Warm light at night falls in two hard steps. This is how near each brings a colour to the day's. */
+const STEPS = { outer: 0.45, inner: 0.85 };
+export type Light = When | keyof typeof STEPS;
 export const TILE = 16;
 
 type Sprite = { w: number; h: number; p: (string | null)[] };
@@ -43,7 +46,9 @@ const mix = (a: string, b: string, t: number) => {
   return hex(rgb(a).map((v, i) => v + (to[i] - v) * t));
 };
 /** Morning and night are colour shifts of the day art. Lit windows keep their brightness. */
-export function grade(c: string, when: When) {
+export function grade(c: string, when: Light): string {
+  if (when === "outer" || when === "inner")
+    return mix(grade(c, "night"), mix(c, "#ffb850", 0.3), STEPS[when]);
   if (when === "day" || c === LIT) return c;
   const [scale, lift] =
     when === "night"
@@ -59,7 +64,7 @@ export function grade(c: string, when: When) {
 }
 
 /** People take only part of the time-of-day shift, so they stay easy to see. */
-export const partGrade = (c: string, when: When) => mix(c, grade(c, when), 0.4);
+export const partGrade = (c: string, when: Light) => mix(c, grade(c, when), 0.4);
 
 function set(b: Sprite, x: number, y: number, c: string) {
   if (x >= 0 && y >= 0 && x < b.w && y < b.h) b.p[y * b.w + x] = c;

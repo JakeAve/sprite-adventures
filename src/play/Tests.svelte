@@ -12,7 +12,14 @@
     game,
     close,
     openSave,
-  }: { game: Game; close: () => void; openSave: (hash: string) => void } = $props();
+    byHand = $bindable(),
+  }: {
+    game: Game;
+    close: () => void;
+    openSave: (hash: string) => void;
+    /** True once a time of day is picked, until the game follows the clock again. */
+    byHand: boolean;
+  } = $props();
 
   const NAMES: Record<Ability, string> = {
     surf: "Surf",
@@ -61,13 +68,20 @@
     </fieldset>
     <fieldset>
       <legend>Time of day</legend>
+      <label>
+        <input type="radio" name="when" checked={!byHand} onchange={() => (byHand = false)} />
+        Follow the clock
+      </label>
       {#each TIMES as time (time)}
         <label>
           <input
             type="radio"
             name="when"
-            checked={game.when === time}
-            onchange={() => (game.when = time)}
+            checked={byHand && game.when === time}
+            onchange={() => {
+              game.when = time;
+              byHand = true;
+            }}
           />
           {time[0].toUpperCase() + time.slice(1)}
         </label>
