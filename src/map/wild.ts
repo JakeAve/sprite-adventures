@@ -121,7 +121,11 @@ export function placeWild(
     const y = stamp.y / TILE;
     if (stamp.sheet === "grass") floor.push({ ...stamp, sheet: FLOOR[land] });
     else if (stamp.sheet === "water" && beside(x, y, beach))
-      laid.push({ ...stamp, sheet: "surf", ...edges(x, y, (i, j) => !beach(i, j)) });
+      laid.push({
+        ...stamp,
+        sheet: "surf",
+        ...edges(x, y, (i, j) => at(i, j) === "=" || !beach(i, j)),
+      });
     // Water runs on under a bridge.
     else if (stamp.sheet === "water") laid.push({ ...stamp, ...edges(x, y, wet) });
     // The path under these was only there for its neighbours to join.

@@ -49,6 +49,8 @@ test("a path runs into a bridge, which has rails on its open sides", () => {
   expect(cells([".", "=", "."], "bridge")).toEqual(["0,1: 0,3"]);
   // The stream has no bank against the bridge.
   expect(cells(["~", "=", "~"], "water")).toEqual(["0,0: 0,0", "0,2: 0,0"]);
+  // Nor foam, where the bridge starts on a beach.
+  expect(cells([",~", ",=", ",~"], "surf")).toEqual(["1,0: 1,0", "1,2: 1,0"]);
 });
 
 test("a ledge has an end each way", () => {
