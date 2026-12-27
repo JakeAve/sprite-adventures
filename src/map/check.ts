@@ -447,11 +447,12 @@ function scenes(zone: Zone, walked: World, cleared: World): string[] {
     ];
   };
   return [
-    ...Object.entries(zone.people).flatMap(([name, { talks = [] }]) =>
-      talks.flatMap((talk) =>
+    ...Object.entries(zone.people).flatMap(([name, { talks = [], trainer }]) => [
+      ...talks.flatMap((talk) =>
         "do" in talk ? inSteps(`A talk with ${zone.id}/${name}`, talk.do) : [],
       ),
-    ),
+      ...inSteps(`A win over ${zone.id}/${name}`, trainer?.wins ?? []),
+    ]),
     ...Object.entries(zone.scenes).flatMap(([name, scene]) => {
       const says = `The scene ${zone.id}/${name}`;
       const sets = scene.do.flatMap((step) => ("flag" in step ? [step.flag] : []));

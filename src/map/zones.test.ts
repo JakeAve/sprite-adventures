@@ -568,6 +568,14 @@ const BROKEN: Record<string, [files: Record<string, ZoneFile>, problem: string]>
     withTrainer({}, { says: [] }),
     `${AL} has no words for once they are beaten.`,
   ],
+  "a win with someone from elsewhere": [
+    withTrainer({ wins: [{ do: "leave", who: "bo" }] }),
+    "A win over a/al names bo, who is not in a.",
+  ],
+  "a win that ends in a wall": [
+    withTrainer({ wins: [{ do: "walk", who: "al", to: [0, 0] }] }),
+    "A win over a/al puts al on a,0,0, which nobody can stop on.",
+  ],
   "a trainer id used in another zone": [
     withTrainer({ id: "valley-juno" }),
     `${AL} has the id valley-juno, which another trainer has.`,
