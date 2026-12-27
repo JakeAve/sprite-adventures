@@ -408,6 +408,10 @@ const BROKEN: Record<string, [files: Record<string, ZoneFile>, problem: string]>
     withScene({ do: "leave", who: "bo" }),
     "The scene a/meet names bo, who is not in a.",
   ],
+  "a scene with a battle against someone who isn't a trainer": [
+    withScene({ do: "battle", who: "al" }),
+    "The scene a/meet has a battle with al, who is not a trainer.",
+  ],
   "a talk that turns to nobody": [
     field({
       people: { al: person(1, 2, { talks: [{ do: [{ do: "turn", who: "al", to: "north" }] }] }) },

@@ -379,6 +379,9 @@ function scenes(zone: Zone, walked: World, cleared: World): string[] {
         ...names
           .filter((who) => !isPerson(who))
           .map((who) => `${says} names ${who}, who is not in ${zone.id}.`),
+        ...(step.do === "battle" && !zone.people[step.who]?.trainer
+          ? [`${says} has a battle with ${step.who}, who is not a trainer.`]
+          : []),
         ...(spot === "hero" || !("who" in step) ? [] : ends(says, step.who, placeIn(zone, spot))),
       ];
     });
