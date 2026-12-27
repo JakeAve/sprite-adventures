@@ -37,6 +37,14 @@ export const ROUTE: Stop[] = [
   { id: "fold2-poppy", rest: true, level: { oakub: 5, wickling: 5, stillet: 5 } },
   { id: "fold2-otis", rest: true, level: { oakub: 6, wickling: 5.9, stillet: 6 } },
   { id: "fold2-mabel", level: { oakub: 7, wickling: 6.9, stillet: 7 } },
+  { id: "gusset-gym-fern", rest: true, level: { oakub: 7.1, wickling: 7.1, stillet: 7.1 } },
+  { id: "gusset-gym-jude", rest: true, level: { oakub: 8, wickling: 8, stillet: 8 } },
+  {
+    id: "gusset-twill",
+    rest: true,
+    gives: { move: "rolling-pin", badges: 1 },
+    level: { oakub: 8.1, wickling: 8.1, stillet: 8.1 },
+  },
 ];
 
 const SEEDS = 100;

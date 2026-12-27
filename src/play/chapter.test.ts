@@ -17,7 +17,7 @@ import {
   type Dir,
 } from "../map/rules";
 import type { Flag, Step } from "../map/story";
-import { HOME, START, ZONES, type Place, type ZoneId } from "../map/zones";
+import { HOME, signAt, START, wayFrom, ZONES, type Place, type ZoneId } from "../map/zones";
 import { STARTERS } from "./battle";
 import { ABILITIES, Game } from "./game";
 import { read, SAVES, TIMES, toSave, type State } from "./save";
@@ -42,13 +42,21 @@ const ANGLER: Spot = { at: place("jotterby-angler", 5, 5), dir: "up" };
 const KEEPER: Spot = { at: place("kitestring3", 5, 6), dir: "left" };
 const TOP = place("fold2", 11, 2);
 const GUSSET = place("gusset", 17, 1);
+const GYM_DOOR = place("gusset-gym", 7, 13);
+const STAIRS = place("gusset-gym", 5, 3);
+const TWILL: Spot = { at: place("gusset-loft", 7, 3), dir: "up" };
 const JOTTERBY = place("jotterby-healing", 8, 5);
 
 /** In order. What has happened, and where to go next. The last one that holds is where a game is. */
 const STAGES: { name: string; flags: Flag[]; goal: Place }[] = [
   { name: "before the packet", flags: [], goal: HUT.at },
   { name: "with the packet", flags: ["packet-got"], goal: PROFESSOR.at },
-  { name: "after giving it", flags: ["packet-got", "packet-given"], goal: GUSSET },
+  { name: "after giving it", flags: ["packet-got", "packet-given"], goal: TWILL.at },
+  {
+    name: "with the first badge",
+    flags: ["packet-got", "packet-given", "badge-1"],
+    goal: GUSSET,
+  },
 ];
 
 /** Every trainer on the way. `to` is the next place past them. */
@@ -63,6 +71,10 @@ const TRAINERS: { id: string; forced: boolean; to: Place }[] = [
   { id: "tower-hal", forced: false, to: KEEPER.at },
   { id: "tower-june", forced: false, to: KEEPER.at },
   { id: "tower-odd", forced: false, to: KEEPER.at },
+  { id: "gusset-gym-fern", forced: true, to: STAIRS },
+  { id: "gusset-gym-jude", forced: true, to: STAIRS },
+  // Nothing is past Twill, so this is only the way back.
+  { id: "gusset-twill", forced: false, to: STAIRS },
 ];
 
 /** A side of a zone that is shut for now, and the only zones you can go to from there. */
@@ -70,7 +82,7 @@ const EDGES: { zone: ZoneId; side: Dir; to: ZoneId[]; hows: string[] }[] = [
   {
     zone: "gusset",
     side: "up",
-    to: ["fold2", "gusset-healing", "gusset-shop", "kitestring"],
+    to: ["fold2", "gusset-gym", "gusset-healing", "gusset-shop", "kitestring"],
     hows: ["biking", "walking"],
   },
 ];
@@ -97,12 +109,21 @@ const SCENES: { name: string; flags: Flag[]; from: Spot; done: Flag[] }[] = [
     done: ["packet-given"],
   },
   { name: "the tower keeper’s disc", flags: WON, from: KEEPER, done: ["tower-disc"] },
+  { name: "beating Twill", flags: WON, from: TWILL, done: ["gym-1-disc"] },
+  ...[[], ["badge-1" as Flag]].map((had) => ({
+    name: `a beaten Twill${had.length ? " who still has the disc" : ", with no badge"}`,
+    // A trainer's id is kept with the flags.
+    flags: [...WON, "gusset-twill" as string as Flag, ...had],
+    from: TWILL,
+    done: ["gym-1-disc" as Flag],
+  })),
 ];
 /** What comes with a flag, once. */
 const GIFTS: [Flag, string][] = [
   ["rod", "fishing-rod"],
   ["packet-given", "crumb-tin"],
   ["tower-disc", "broom-swat-disc"],
+  ["gym-1-disc", "rolling-pin-disc"],
 ];
 
 /** Saves from before the story, and the abilities each keeps. */
@@ -305,14 +326,20 @@ const everyTrainer = STORY.flatMap(({ id: zone, people }) =>
     person.trainer ? [{ zone, key, person, id: person.trainer.id }] : [],
   ),
 );
-/** The trainer, and every tile they can watch. */
+/** The trainer, every tile they can watch, and where else you can talk to them from. */
 function trainerOf(id: string) {
   const { zone, person } = everyTrainer.find((one) => one.id === id)!;
   const { moves, dir } = person;
   const at = place(zone, ...person.at);
   const looks = moves && ("turn" in moves ? moves.turn : dirs);
   const seen = new Set([dir, ...(looks ?? [])].flatMap((way) => watched(newWorld(), at, way)));
-  return { at, moves, seen: [...seen] };
+  const beside = dirs.flatMap((dir) => {
+    const next = ahead(at, dir);
+    const isSeen = [...seen].some((spot) => same(spot, next));
+    const back = dirs.find((way) => same(ahead(next, way), at))!;
+    return canStand(newWorld(), next) && !isSeen ? [{ at: next, dir: back }] : [];
+  });
+  return { at, moves, seen: [...seen], beside };
 }
 
 // The first battle is fought once, won or lost, as `opening.test.ts` shows.
@@ -329,19 +356,21 @@ const EGGS: [string, Creature[]][] = [
 ];
 test.each(
   TRAINERS.flatMap(({ id }) =>
-    EGGS.flatMap(([name, eggs]) => ["sight", "talk"].map((by) => ({ id, name, eggs, by }))),
+    EGGS.flatMap(([name, eggs]) =>
+      // Twill sees the only tile you can talk from.
+      (trainerOf(id).beside.length ? ["sight", "talk"] : ["sight"]).map((by) => ({
+        id,
+        name,
+        eggs,
+        by,
+      })),
+    ),
   ),
 )(
   "$id by $by, $name: a loss is healed, and winning later ends the same",
   ({ id, eggs, by }) => {
-    const { at: trainer, seen, moves } = trainerOf(id);
+    const { seen, moves, beside } = trainerOf(id);
     const others = TRAINERS.map((one) => one.id).filter((one) => one !== id);
-    const beside = dirs.flatMap((dir) => {
-      const at = ahead(trainer, dir);
-      const isSeen = seen.some((spot) => same(spot, at));
-      const back = dirs.find((way) => same(ahead(at, way), trainer))!;
-      return canStand(newWorld(), at) && !isSeen ? [{ at, dir: back }] : [];
-    });
     const start = () => {
       const one = game([...WON, ...others], { at: JOTTERBY, dir: "down" });
       // Eggs first, so the battle has to skip them.
@@ -548,4 +577,85 @@ test("each goal is a tile you can stand on, facing who you came for", () => {
     expect(act(newWorld(), from.at, from.dir, () => false)?.does).toBe("talk");
   for (const at of [...HEALS, ...STAGES.map(({ goal }) => goal)])
     expect(canStand(newWorld(), at), keyOf(at)).toBe(true);
+});
+
+// 6. The first gym.
+
+test("one stair goes to Twill, by the straight tail, and three only lead back", () => {
+  const stairs = Object.values(ZONES["gusset-gym"].ways).filter(({ to }) => to?.includes("stairs"));
+  const right = stairs.filter(({ at: [x, y], front }) => {
+    const up = wayFrom(place("gusset-gym", x, y))!;
+    const found = explore([up], () => true, "gusset-loft");
+    const back = found.flatMap(({ world, at }) => steps(world, at, () => true));
+    const out = back.map(({ at }) => at).filter(({ zone }) => zone !== "gusset-loft");
+    expect(new Set(out.map(keyOf))).toEqual(new Set([keyOf(place("gusset-gym", ...front!))]));
+    const isRight = found.some(({ at }) => same(at, TWILL.at));
+    const tail = signAt(place("gusset-gym", x - 1, y))!
+      .says.flat()
+      .join(" ");
+    expect(tail.includes("straight"), tail).toBe(isRight);
+    return isRight;
+  });
+  expect([stairs.length, right.length]).toEqual([4, 1]);
+});
+
+test("the gym from the door: each loss puts you back by the last trainer, and a win gives it all", () => {
+  const one = game(WON, { at: GYM_DOOR, dir: "up" });
+  const safe = [JOTTERBY];
+  for (const id of ["gusset-gym-fern", "gusset-gym-jude", "gusset-twill"]) {
+    for (const win of [false, true]) {
+      one.tick(400);
+      if (one.at.zone === JOTTERBY.zone) Object.assign(one, { at: GYM_DOOR });
+      walk(one, TWILL.at);
+      if (!one.cutscene) one.tick(20);
+      if (!win) one.party = one.party.map((hurt) => ({ ...hurt, hp: 1 }));
+      play(one, win);
+      expect([id, one.world.flags.has(id)]).toEqual([id, win]);
+      if (win) safe.push(one.safe);
+      else {
+        expect(keyOf(one.at)).toBe(keyOf(safe.at(-1)!));
+        expect([one.gyms, one.abilities.size, one.bag.get("rolling-pin-disc") ?? 0]).toEqual([
+          0, 0, 0,
+        ]);
+      }
+    }
+  }
+  expect([one.gyms, [...one.abilities], one.bag.get("rolling-pin-disc")]).toEqual([
+    1,
+    ["light"],
+    1,
+  ]);
+  expect(one.party).toEqual(one.party.map(healed));
+  expect(new Set(safe.map(({ zone }) => zone)).size).toBe(3);
+  // The way out is open.
+  walk(one, GYM_DOOR);
+  expect(keyOf(one.at)).toBe(keyOf(GYM_DOOR));
+});
+
+test.each([
+  { had: [], gyms: 1, discs: 1 },
+  { had: ["badge-1"], gyms: 1, discs: 1 },
+  { had: ["gym-1-disc"], gyms: 1, discs: 0 },
+])("a beaten Twill gives only what is missing, with $had", ({ had, gyms, discs }) => {
+  const one = game([...WON, "gusset-twill", ...had], TWILL);
+  one.tick(10);
+  expect(one.cutscene).toBeNull();
+  one.pressA();
+  play(one, true);
+  expect([one.gyms, one.bag.get("rolling-pin-disc") ?? 0]).toEqual([gyms, discs]);
+  one.tick(400);
+  const after = [one.gyms, one.bag];
+  one.pressA();
+  play(one, true);
+  expect([one.gyms, one.bag]).toEqual(after);
+});
+
+test("Twill gives nothing to someone who can’t battle", () => {
+  const one = game(WON, TWILL);
+  one.party = [EGG, { ...FIGHTER, hp: 0 }];
+  one.tick(10);
+  one.pressA();
+  play(one, true);
+  expect([one.gyms, one.bag.get("rolling-pin-disc") ?? 0]).toEqual([0, 0]);
+  expect([...one.world.flags]).toEqual(WON);
 });

@@ -695,8 +695,10 @@ export class Game {
     if (offer.does === "talk") {
       this.sound("select");
       const { id, person } = personAt(this.world, offer.at)!;
-      // Nobody announces a battle that can't start.
-      const who = this.canFight ? person : { ...person, trainer: undefined };
+      // Nobody announces a battle that can't start, or acts as if it was won.
+      const unbeaten = person.trainer && !this.world.flags.has(person.trainer.id);
+      const who =
+        unbeaten && !this.canFight ? { ...person, trainer: undefined, talks: [] } : person;
       this.play(talkTo(who, this.facts, id), id, offer.at.zone);
     } else if (offer.does === "read") {
       this.sound("select");
