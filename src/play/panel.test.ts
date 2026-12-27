@@ -1,7 +1,7 @@
 import { beforeEach, expect, test } from "vite-plus/test";
 import { Game } from "./game";
 import { LINE_HEIGHT, measure, wrap } from "./lettering";
-import { drawList, rowBox, type ListFrame } from "./panel";
+import { drawList, rowBox, type Box, type ListFrame } from "./panel";
 import { list, SAVE_TEXT, saveFrame } from "./screens";
 
 const FRAME: ListFrame = { panel: [2, 1, 156, 110], area: [8, 6, 144, 100], rowH: 13 };
@@ -32,11 +32,11 @@ const press = (dir: "up" | "down" | "left" | "right") => {
   game.hold(null);
 };
 /** Every rectangle a list paints. */
-function painted(count: number, at: number) {
+function painted(count: number, at: number, over?: Box) {
   const rects: number[][] = [];
   const rows = Array.from({ length: count }, () => ({ label: "Row", value: () => "10" }));
   const pen = { fillStyle: "", fillRect: (...rect: number[]) => void rects.push(rect) };
-  drawList(pen, FRAME, rows, at);
+  drawList(pen, FRAME, rows, at, over);
   return rects;
 }
 
@@ -65,6 +65,17 @@ test("a long list keeps the picked row in view, inside its area", () => {
     press("down");
   }
   expect(screen.at()).toBe(0);
+});
+
+test("a message on top never cuts a row in half", () => {
+  const [panel, whole] = [painted(0, 0).length, painted(7, 0)];
+  for (let y = 0; y < 90; y++) {
+    const over: Box = [2, y, 156, 38];
+    const letters = painted(7, 0, over).slice(panel);
+    for (const [, top, , h] of letters) expect(top + h <= y || top >= y + 38, `${y}`).toBe(true);
+    expect(letters.length).toBeLessThan(whole.length - panel);
+    expect(letters.length).toBeGreaterThan(0);
+  }
 });
 
 test("arrows show only where more rows lie", () => {

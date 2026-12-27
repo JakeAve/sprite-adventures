@@ -237,6 +237,7 @@ function drawScreens(
 ) {
   ctx.save();
   ctx.translate(...corner);
+  const over = screens.at(-1)?.kind === "say" ? talk : undefined;
   for (const screen of screens) {
     if (screen.kind === "say") {
       const [x, y, , h] = talk;
@@ -247,7 +248,7 @@ function drawScreens(
     } else if (screen.kind === "options") {
       // Its values line up with the slider, not the right edge.
       const labels = screen.rows.map(({ label }) => ({ label }));
-      drawList(ctx, screen.frame, labels, screen.at());
+      drawList(ctx, screen.frame, labels, screen.at(), over);
       const [x, y] = sliderBox(0);
       drawText(ctx, [screen.rows[0].value!()], x, y);
       for (const { row, least, value } of screen.sliders)
@@ -255,7 +256,7 @@ function drawScreens(
       help(ctx, screen);
     } else if (screen.kind === "name") drawNaming(ctx, screen);
     else if (screen.kind !== "title" && screen.kind !== "battle") {
-      drawList(ctx, screen.frame, screen.rows, screen.at());
+      drawList(ctx, screen.frame, screen.rows, screen.at(), over);
       help(ctx, screen);
       if (screen.page) {
         const { species, facts, about } = screen.page;
