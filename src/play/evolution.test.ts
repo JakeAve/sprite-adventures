@@ -137,7 +137,8 @@ test("quick presses, double taps and a held direction answer nothing", () => {
   }
 });
 
-test.each([7, 16, 33, 100])("the shapes take turns slowly enough, at %i ms a frame", (frame) => {
+// Game.svelte never ticks more than 50 at once.
+test.each([7, 16, 33, 40, 50])("the shapes take turns slowly enough, at %i ms a frame", (frame) => {
   game.party = [make("oakub", 16)];
   game.evolve([0]);
   listen();
@@ -159,9 +160,8 @@ test.each([7, 16, 33, 100])("the shapes take turns slowly enough, at %i ms a fra
     ...turns,
   ]);
   expect(seen[1].at).toBeGreaterThanOrEqual(800);
-  // A frame can show a turn late, so give or take one.
   const gaps = seen.slice(1).map(({ at }, i) => at - seen[i].at);
-  expect(Math.min(...gaps)).toBeGreaterThan(Math.min(250, 300 - frame));
+  expect(Math.min(...gaps)).toBeGreaterThanOrEqual(250);
   expect(Math.abs(spent - 3200)).toBeLessThanOrEqual(frame);
 });
 

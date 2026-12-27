@@ -9,7 +9,7 @@ import { wrap } from "./lettering";
 
 /** How long it is seen as it was. */
 const BEFORE = 800;
-/** Then the two shapes take turns. Never less than 250 each, so it can't flash too fast. */
+/** Then the two shapes take turns. A frame of up to 50 can cut one short, and 250 is the least. */
 const TURN = 300;
 /** Even, so the old shape goes first and the new one last. */
 const TURNS = 8;
