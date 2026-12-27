@@ -4,17 +4,16 @@ import type { ZoneFile } from "../zones";
 export default {
   name: "Staging map",
   kind: "outside",
-  standIn: true,
   grid: `
 TTTTTTTTTTTTTTTTTT##########
 T........>.<...#TT##.~~.####
 T........>.<...#TT##.~~.####
 T........#.##E##TT###YY#####
 T#####vvE.......TT###YY#####
-T##M##....f........~~~~r~~~T
-T..p.......HHHH....~~~~r~.~T
+T##M##....f1111....~~~~r~~~T
+T..p.......1111....~~~~r~.~T
 T..p.......HHHH....~~~~@~~~T
-T..p......SHDHH....~~~~rrrrT
+T..p......SHDoH....~~~~rrrrT
 Tpppppppppppppppppp========X
 T.f.............p..~~~~~~~~T
 Twwwww..........p..~~~~~~~~T

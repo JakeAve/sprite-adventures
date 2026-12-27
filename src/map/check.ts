@@ -1,7 +1,7 @@
 import { NAMES } from "../sheets";
 import type { When } from "./draw";
 import { wildProblems } from "./encounters";
-import { place } from "./outdoors";
+import { placeRoom } from "./rooms";
 import { explore, openWorld, steps, wayOut } from "./roam";
 import {
   act,
@@ -21,6 +21,7 @@ import {
 } from "./rules";
 import { holds, type Cond, type Facts, type Step } from "./story";
 import { trainerProblems } from "./trainers";
+import { placeWild } from "./wild";
 import {
   around,
   corner,
@@ -29,11 +30,13 @@ import {
   SIGHT,
   START,
   wayFrom,
+  withItems,
   ZONES,
   type Join,
   type Person,
   type Place,
   type Spot,
+  type Way,
   type Zone,
   type ZoneId,
 } from "./zones";
@@ -41,8 +44,10 @@ import {
 /** Made for trying obstacles, so their ledges and boulders may trap you until you leave. */
 const STAGING = ["valley", "room", "cave"];
 
-const LETTERS = ".,xfpw=Es_~@YT#BrHc123ov<>CROgDMXmudq%0SbVtL";
+const LETTERS = ".,xfpw=Es_~@YT#BrHc123ov<>CROgDMXmudq%0SbVtLPaelzy";
 const WAYS = "DMXmudq%0";
+/** What has to say something when you read it. A table without words is a plain table. */
+const READ: Record<string, string> = { S: "sign", b: "shelf", V: "screen" };
 /** What a zone may end in: the edge tile is drawn again and again beyond it. */
 const EDGES = "T#~Xm";
 const OPPOSITE: Record<Dir, Dir> = { up: "down", down: "up", left: "right", right: "left" };
@@ -109,10 +114,13 @@ function shape(zone: Zone): string[] {
   ];
 }
 
-function drawn({ id, rows, standIn }: Zone): string[] {
+function drawn(zone: Zone): string[] {
+  const { id, kind, rows, standIn, room, land } = zone;
   if (standIn) return [];
+  if (kind === "inside" && !room) return [`${id} is inside and finished, so it needs a \`room\`.`];
   try {
-    place(rows, "day");
+    if (room) placeRoom(rows, room);
+    else placeWild(withItems(zone), "night", land);
     return [];
   } catch (error) {
     return [`${id} cannot be drawn: ${(error as Error).message}.`];
@@ -136,6 +144,9 @@ function joined(zone: Zone, join: Join, world: World): string[] {
   const found: string[] = [];
   if (!other.joins.some((j) => j.side === OPPOSITE[side] && j.to === zone.id && j.by === -by))
     found.push(`${name}, but ${to} does not join back (${OPPOSITE[side]}, by ${-by}).`);
+
+  if (other.land !== zone.land)
+    found.push(`${name}, but ${zone.id} is ${zone.land} and ${to} is ${other.land}.`);
 
   const crosses = shared.some(({ at: from }) => {
     if (!canStand(world, from)) return false;
@@ -188,7 +199,7 @@ function seen(zone: ZoneId, x: number, y: number): string {
 const edges = (zone: Zone) =>
   cells(zone).flatMap(({ tile, at }) => {
     const open = dirs.filter((dir) => !onGrid(ahead(at, dir)));
-    return open.length && !EDGES.includes(tile)
+    return open.length && !`${EDGES}${zone.room ? "oPa" : ""}`.includes(tile)
       ? [`${keyOf(at)} is "${tile}" on an edge with no join (${open.join(", ")}).`]
       : [];
   });
@@ -221,7 +232,22 @@ function ways(zone: Zone): string[] {
           : [`${says} leads to ${way.to}, which leads back to ${home}.`]),
       ];
     }),
+    ...list.flatMap(([name, way]) => emblem(zone, name, way)),
   ];
+}
+
+function emblem(zone: Zone, name: string, { at: [x, y], emblem: kind }: Way): string[] {
+  if (!kind) return [];
+  const says = `The ${kind} emblem of ${zone.id}/${name}`;
+  const up = (by: number) => zone.rows[y - by]?.[x] ?? "";
+  if (up(0) !== "D") return [`${says} is on "${up(0)}", not on a door.`];
+  const isRoof = (tile: string) => tile !== "" && "123".includes(tile);
+  if (up(2) !== "H" && !(isRoof(up(2)) && up(1) !== up(2)))
+    return [`${says} is over "${up(2)}", not on a wall or the last row of a roof.`];
+  let top = 2;
+  while (up(top) === "H" || up(top) === "o") top++;
+  const roof = { healing: "1", shop: "2", gym: "" }[kind];
+  return roof && up(top) === roof ? [`${says} is under roof ${roof}, which it never has.`] : [];
 }
 
 function things(zone: Zone, world: World): string[] {
@@ -239,14 +265,23 @@ function things(zone: Zone, world: World): string[] {
       ];
     }),
     ...cells(zone).flatMap(({ tile, at }) =>
-      tile !== "S" ||
+      !Object.hasOwn(READ, tile) ||
       zone.signs.some(
         ({ at: spot, says }) =>
           keyOf(placeIn(zone, spot)) === keyOf(at) && says.flat().some((line) => line.trim()),
       )
         ? []
-        : [`The sign at ${keyOf(at)} has no words.`],
+        : [`The ${READ[tile]} at ${keyOf(at)} has no words.`],
     ),
+    ...Object.entries(zone.items).flatMap(([item, spot]) => {
+      const at = placeIn(zone, spot);
+      const says = `The item ${item} at ${keyOf(at)}`;
+      if (zone.room) return [`${says} is in a room, where items are not drawn yet.`];
+      const tile = zone.rows[at.y]?.[at.x] ?? "";
+      return tile && ".,".includes(tile)
+        ? []
+        : [`${says} is on "${tile}", but it can only lie on "." or ",".`];
+    }),
     ...Object.entries(zone.items).flatMap(([item, spot]) =>
       Object.values(ZONES)
         .filter((other) => other !== zone && Object.hasOwn(other.items, item))

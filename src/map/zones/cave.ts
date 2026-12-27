@@ -3,7 +3,6 @@ import type { ZoneFile } from "../zones";
 export default {
   name: "Staging cave",
   kind: "cave",
-  standIn: true,
   grid: `
 ################
 #u..#______#..0#

@@ -1,7 +1,9 @@
 import type { Ground, Wild } from "./encounters";
+import type { Emblem, RoomKind } from "./rooms";
 import type { Dir } from "./rules";
 import type { Cond, Moves, Scene, Talk } from "./story";
 import type { Trainer } from "./trainers";
+import type { Land } from "./wild";
 
 /*
  * The maps. Each file in `zones/` is one zone, and its file name is the zone's lasting id: saves use
@@ -13,6 +15,7 @@ import type { Trainer } from "./trainers";
  * Water    ~ water  @ whirlpool  Y waterfall
  * Solid    T tree  # cliff or wall  B fence  r rock  H house  c counter  L lamp
  *          1 2 3 roof  o window, in finished tiles only
+ *          P picture  a emblem  e bed  l plant  z stove  y pennant, in a `room` only
  * Ledges   v < > hop over in that direction
  * Cleared  C bush  R cracked rock  O boulder  g hole a boulder fills
  * Ways     D door  M cave mouth  X map edge  m exit mat  u stairs  d stairs down  q ladder  % hole
@@ -34,6 +37,8 @@ export type Way = {
    * `0`. Every other tile needs one.
    */
   front?: Spot;
+  /** Shown over this door, on the eave two tiles up. */
+  emblem?: Emblem;
 };
 /** `who` is a people sheet. */
 export type Person = {
@@ -64,6 +69,10 @@ export type ZoneFile = {
   kind: "outside" | "inside" | "cave";
   /** Draw with `draw.ts` until the finished tiles are ready. */
   standIn?: true;
+  /** Every finished zone that is inside needs this. It picks the floor, the walls and the rug. */
+  room?: RoomKind;
+  /** The floor under everything. By default a cave has its own, and the rest is grass. */
+  land?: Land;
   grid: string;
   joins?: Join[];
   ways?: Record<string, Way>;
@@ -82,8 +91,8 @@ export type ZoneFile = {
   /** The creatures that live here, by the ground they are met on. */
   wild?: Partial<Record<Ground, Wild[]>>;
 };
-export type Zone = Omit<Required<ZoneFile>, "grid" | "standIn"> &
-  Pick<ZoneFile, "standIn"> & { id: ZoneId; rows: string[] };
+export type Zone = Omit<Required<ZoneFile>, "grid" | "standIn" | "room"> &
+  Pick<ZoneFile, "standIn" | "room"> & { id: ZoneId; rows: string[] };
 
 const BATTLE = { outside: "field", inside: "indoors", cave: "cave" } as const;
 
@@ -100,6 +109,7 @@ export const build = (files: Record<ZoneId, ZoneFile>): Record<ZoneId, Zone> =>
         signs: [],
         dark: [],
         battle: BATTLE[file.kind],
+        land: file.kind === "cave" ? "cave" : "grass",
         wild: {},
         ...file,
         id,
@@ -179,6 +189,15 @@ export function look(zone: ZoneId, x: number, y: number): Place {
   const within = (n: number, size: number) => Math.max(0, Math.min(size - 1, n));
   return { zone, x: within(x, rows[0].length), y: within(y, rows.length) };
 }
+
+/** The grid with its items in it, as the letter `i`. */
+export const withItems = ({ rows, items }: Zone): string[] =>
+  rows.map((row, y) =>
+    row
+      .split("")
+      .map((tile, x) => (Object.values(items).some(([i, j]) => i === x && j === y) ? "i" : tile))
+      .join(""),
+  );
 
 const isAt = ([x, y]: Spot, at: Place) => x === at.x && y === at.y;
 

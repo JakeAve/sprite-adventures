@@ -1,16 +1,25 @@
 import { drawZone, TILE, type When } from "../map/draw";
-import { DIRS, floorAt, keyOf, type World } from "../map/rules";
-import { drawOutdoors, loadTiles, type Tiles } from "../map/scene";
+import { DIRS, keyOf, tileAt, type World } from "../map/rules";
+import { drawEmblem, drawRoom, loadRooms, type RoomTiles } from "../map/room-scene";
+import { drawWild, loadWild, type WildTiles } from "../map/wild-scene";
 import { around, look, ZONES, type Spot, type ZoneId } from "../map/zones";
 import type { Game } from "./game";
 
 /** In pixels of the hero's zone. */
 export type Area = [left: number, top: number, w: number, h: number];
 
-/** The land is painted in squares this many tiles wide, each with a margin for what leans into it. */
+/** Every finished tile sheet that the map needs. */
+export type Sheets = WildTiles & RoomTiles;
+
+/**
+ * The land is painted in squares this many tiles wide, each with a margin for what leans into it. How
+ * sand meets water depends on tiles three away.
+ */
 const SQUARE = 16;
-const MARGIN = 2;
+const MARGIN = 3;
 const SIZE = SQUARE * TILE;
+/** A square out of view is painted this many rows of tiles a frame, so that no frame takes long. */
+const BAND = 4;
 /** Enough for 513 by 1025 pixels and one ring around it. The game shows less than that. */
 const MOST = 36;
 
@@ -26,10 +35,10 @@ function without(world: World, { to, fills }: NonNullable<Game["rolling"]>): Wor
 
 /** The letters of the square whose top left tile is here, and of its margin. */
 export function squareRows(world: World, zone: ZoneId, x: number, y: number): string[] {
+  // Items are part of the picture. People are not.
+  const still = { ...world, people: {} };
   const across = Array.from({ length: SQUARE + 2 * MARGIN }, (_, i) => i - MARGIN);
-  return across.map((dy) =>
-    across.map((dx) => floorAt(world, look(zone, x + dx, y + dy))).join(""),
-  );
+  return across.map((dy) => across.map((dx) => tileAt(still, look(zone, x + dx, y + dy))).join(""));
 }
 
 type Square = {
@@ -40,6 +49,8 @@ type Square = {
   /** What it shows, with the margin. */
   rows: string[];
   light?: When;
+  /** How many of its rows of tiles are painted. */
+  done: number;
   /** When it was last compared with the world. */
   checked: string;
 };
@@ -59,19 +70,34 @@ type Backdrop = {
   follow(game: Game): void;
   /**
    * Draw the still map inside an area. It paints what is in view and out of date, or else, with
-   * `ring`, one square around that. Says whether there was anything to paint.
+   * `ring`, a band of one square around that. Says whether there was anything to paint.
    */
   draw(ctx: CanvasRenderingContext2D, game: Game, light: When, area: Area, ring?: boolean): boolean;
-  /** Paint at most one square, those in view first. Says whether there was none left to paint. */
+  /** Paint at most a band of one square, those in view first. Says whether there was none left to paint. */
   ready(game: Game, light: When, area: Area): boolean;
+  /** The sheets it draws from, once they are here. */
+  sheets(): Sheets | undefined;
 };
+
+/** An area without what is beyond a zone that has no joins. Nothing shows there. */
+function inside({ at }: Game, [left, top, w, h]: Area): Area {
+  const { joins, rows } = ZONES[at.zone];
+  if (joins.length) return [left, top, w, h];
+  const [l, t] = [Math.max(0, left), Math.max(0, top)];
+  return [
+    l,
+    t,
+    Math.min(left + w, rows[0].length * TILE) - l,
+    Math.min(top + h, rows.length * TILE) - t,
+  ];
+}
 
 /** The still map in one light. Keeps its pictures, and repaints only what has changed. */
 export function makeBackdrop(): Backdrop {
-  let tiles: Tiles | undefined;
+  let tiles: Sheets | undefined;
   const ask = () => {
-    loadTiles().then(
-      (loaded) => (tiles = loaded),
+    Promise.all([loadWild(), loadRooms()]).then(
+      ([land, rooms]) => (tiles = { ...land, ...rooms }),
       (error: unknown) => {
         console.error(error);
         setTimeout(ask, 5000);
@@ -83,6 +109,8 @@ export function makeBackdrop(): Backdrop {
   let whole: HTMLCanvasElement;
   let painted = "";
   const squares: Square[] = [];
+  /** Where a part of a square is painted, before it is copied in. */
+  const part = blank(1, 1);
   let zone: ZoneId = "";
   let entries = -1;
   /** The land's first tile is the corner of the zone last entered by a way. This is the hero's zone's corner. */
@@ -101,8 +129,8 @@ export function makeBackdrop(): Backdrop {
   }
 
   /**
-   * Paint all that is in view now, or else one square that is not, or not yet. "view" leaves that one
-   * out, and "one" stops after any square. Says whether there was anything to do.
+   * Paint all that is in view now, or else a band of one square that is not, or not yet. "view" leaves
+   * that one out, and "one" stops after any band. Says whether there was anything to do.
    */
   function prepare(game: Game, light: When, area: Area, paints: "all" | "view" | "one") {
     const [left, top] = [area[0] + origin[0] * TILE, area[1] + origin[1] * TILE];
@@ -118,9 +146,7 @@ export function makeBackdrop(): Backdrop {
     const take = (x: number, y: number) => {
       let square = squares.find((s) => far(s.x, s.y, 1));
       if (!square && squares.length < MOST) {
-        const pen = blank(SIZE, SIZE);
-        pen.translate(-MARGIN * TILE, -MARGIN * TILE);
-        square = { pen, x, y, rows: [], checked: "" };
+        square = { pen: blank(SIZE, SIZE), x, y, rows: [], done: 0, checked: "" };
         squares.push(square);
       }
       if (!far(x, y, 0)) square ??= squares.find((s) => far(s.x, s.y, 0));
@@ -129,15 +155,49 @@ export function makeBackdrop(): Backdrop {
     const rowsAt = (x: number, y: number) =>
       squareRows(world, zone, x * SQUARE - origin[0], y * SQUARE - origin[1]);
     const matches = (square: Square, rows: string[]) =>
-      square.light === light && square.rows.join() === rows.join();
-    const paint = (square: Square, rows: string[]) => {
-      const from: Spot = [square.x * SQUARE - MARGIN, square.y * SQUARE - MARGIN];
-      if (!matches(square, rows)) drawOutdoors(square.pen, tiles!, rows, light, from);
-      Object.assign(square, { rows, light, checked: now });
+      square.light === light && square.done === SQUARE && square.rows.join() === rows.join();
+    /** Paint the tiles of a square from `l`, `t` up to `r`, `b`. They need their own margin. */
+    const patch = (square: Square, l: number, t: number, r: number, b: number) => {
+      const { canvas } = part;
+      canvas.width = (r - l) * TILE;
+      canvas.height = (b - t) * TILE;
+      part.translate(-MARGIN * TILE, -MARGIN * TILE);
+      const from: Spot = [square.x * SQUARE + l - MARGIN, square.y * SQUARE + t - MARGIN];
+      const rows = square.rows.slice(t, b + 2 * MARGIN).map((row) => row.slice(l, r + 2 * MARGIN));
+      drawWild(part, tiles!, rows, light, ZONES[zone].land, from);
+      for (const near of around(zone))
+        for (const { at, emblem } of Object.values(ZONES[near.zone].ways)) {
+          const [x, y] = [near.x + at[0] + origin[0], near.y + at[1] + origin[1]];
+          if (emblem) drawEmblem(part, tiles!, emblem, x - from[0], y - from[1], light);
+        }
+      square.pen.drawImage(canvas, l * TILE, t * TILE);
+    };
+    /** Bring a square up to date: what has changed, and then the rest of it or only the next band. */
+    const paint = (square: Square, rows: string[], all: boolean) => {
+      const { rows: old } = square;
+      const fresh = square.light !== light;
+      Object.assign(square, { rows, light });
+      if (fresh) square.done = 0;
+      else {
+        const spots = rows.flatMap((row, y) =>
+          row.split("").flatMap((tile, x): Spot[] => (tile === old[y][x] ? [] : [[x, y]])),
+        );
+        const [xs, ys] = [spots.map(([x]) => x), spots.map(([, y]) => y)];
+        // A tile changes how those within a margin of it look.
+        const first = (n: number[]) => Math.max(0, Math.min(...n) - 2 * MARGIN);
+        const end = (n: number[]) => Math.min(SQUARE, Math.max(...n) + 1);
+        if (spots.length) patch(square, first(xs), first(ys), end(xs), end(ys));
+      }
+      while (square.done < SQUARE) {
+        patch(square, 0, square.done, SQUARE, square.done + BAND);
+        square.done += BAND;
+        if (!all) break;
+      }
+      square.checked = square.done < SQUARE ? "" : now;
     };
     /** Whether a tile that is now different, or anything leaning out of it, is in view. */
     const shows = (square: Square, rows: string[]) => {
-      if (square.light !== light) return true;
+      if (square.light !== light || square.done < SQUARE) return true;
       const near = (tile: number, start: number, size: number) =>
         (tile + 1 + MARGIN) * TILE > start && (tile - MARGIN) * TILE < start + size;
       return rows.some(
@@ -167,7 +227,7 @@ export function makeBackdrop(): Backdrop {
           }
           if (!square || shows(square, rows)) {
             square ??= take(x, y);
-            if (square) paint(square, rows);
+            if (square) paint(square, rows, paints !== "one");
             busy = true;
             if (paints === "one") return true;
             continue;
@@ -179,17 +239,20 @@ export function makeBackdrop(): Backdrop {
     if (!next || busy || paints === "view") return busy;
     const [x, y] = next;
     const square = find(x, y) ?? take(x, y);
-    if (square) paint(square, rowsAt(x, y));
+    if (square) paint(square, rowsAt(x, y), false);
     return !!square;
   }
 
-  /** Paint a stand-in zone, all in one go. Says whether it had to. */
+  /** Paint a room or a stand-in zone, all in one go. Says whether it had to. */
   function prepareWhole({ at, changes, rolling, world }: Game, light: When) {
-    const now = `${at.zone} ${light} ${changes}`;
+    const { rows, room } = ZONES[at.zone];
+    // Nothing in a room changes how it looks.
+    const now = room ? at.zone : `${at.zone} ${light} ${changes}`;
     if (now === painted) return false;
-    const image = drawZone(rolling ? without(world, rolling) : world, at.zone, light);
-    const pen = blank(image.width, image.height);
-    pen.putImageData(image, 0, 0);
+    const pen = blank(rows[0].length * TILE, rows.length * TILE);
+    if (room) drawRoom(pen, tiles!, rows, room);
+    else
+      pen.putImageData(drawZone(rolling ? without(world, rolling) : world, at.zone, light), 0, 0);
     whole = pen.canvas;
     painted = now;
     return true;
@@ -197,7 +260,7 @@ export function makeBackdrop(): Backdrop {
 
   function draw(...[ctx, game, light, area, ring = true]: Parameters<Backdrop["draw"]>) {
     follow(game);
-    const [left, top, w, h] = area;
+    const [left, top, w, h] = inside(game, area);
     /** Copy the part of a picture that is in the area. Its corner goes at `x`, `y`. */
     const copy = (from: HTMLCanvasElement, x: number, y: number) => {
       const [l, t] = [Math.max(left, x), Math.max(top, y)];
@@ -205,24 +268,27 @@ export function makeBackdrop(): Backdrop {
       if (r > l && b > t) ctx.drawImage(from, l - x, t - y, r - l, b - t, l, t, r - l, b - t);
     };
 
-    if (ZONES[game.at.zone].standIn) {
+    const { standIn, room } = ZONES[game.at.zone];
+    if (!standIn && !tiles) return false;
+    if (standIn || room) {
       const busy = prepareWhole(game, light);
       copy(whole, 0, 0);
       return busy;
     }
-    if (!tiles) return false;
     const [ox, oy] = [origin[0] * TILE, origin[1] * TILE];
     // The strip over someone's feet is part of a view that is ready.
-    const busy = w > TILE && prepare(game, light, area, ring ? "all" : "view");
+    const busy = w > TILE && prepare(game, light, inside(game, area), ring ? "all" : "view");
     for (const { pen, x, y } of squares) copy(pen.canvas, x * SIZE - ox, y * SIZE - oy);
     return busy;
   }
 
   function ready(game: Game, light: When, area: Area) {
     follow(game);
-    if (ZONES[game.at.zone].standIn) return !prepareWhole(game, light);
-    return !!tiles && !prepare(game, light, area, "one");
+    const { standIn, room } = ZONES[game.at.zone];
+    if (!standIn && !tiles) return false;
+    if (standIn || room) return !prepareWhole(game, light);
+    return !prepare(game, light, inside(game, area), "one");
   }
 
-  return { follow, draw, ready };
+  return { follow, draw, ready, sheets: () => tiles };
 }
