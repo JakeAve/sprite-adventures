@@ -1,6 +1,6 @@
 import { grade, INK, TILE, WATER, WHITE, type When } from "../map/draw";
 import { tileAt } from "../map/rules";
-import { ZONES } from "../map/staging";
+import { ZONES } from "../map/zones";
 import { EFFECT, type Effect, type Game } from "./game";
 
 /** Milliseconds for one turn of a whirlpool, and for a waterfall to fall one pixel. */
@@ -19,12 +19,13 @@ export function drawWater(ctx: CanvasRenderingContext2D, game: Game, when: When)
   still = game.calm;
   if (still) return;
   const { zone } = game.at;
-  ZONES[zone].forEach((row, y) => {
+  const { rows } = ZONES[zone];
+  rows.forEach((row, y) => {
     for (let x = 0; x < row.length; x++) {
       const tile = tileAt(game.world, { zone, x, y });
       if (tile === "@") whirl(ctx, x * TILE, y * TILE, clock / TURN, 1, when);
       else if (tile === "Y") {
-        const below = y + 1 < ZONES[zone].length ? tileAt(game.world, { zone, x, y: y + 1 }) : "";
+        const below = y + 1 < rows.length ? tileAt(game.world, { zone, x, y: y + 1 }) : "";
         fall(ctx, x * TILE, y * TILE, below, when);
       }
     }

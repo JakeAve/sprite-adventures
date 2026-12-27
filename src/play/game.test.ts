@@ -1,8 +1,9 @@
 import { beforeEach, expect, test } from "vite-plus/test";
 import { ahead, DIRS, keyOf, move, tileAt, type Dir } from "../map/rules";
-import { SPOTS, WAYS, type ZoneId } from "../map/staging";
+import { SPOTS } from "../map/staging";
+import { around, build, wayFrom, wordsAt, ZONES, type ZoneId } from "../map/zones";
 import { sample } from "./battle";
-import { BAD_LINKS, Game, LINES } from "./game";
+import { BAD_LINKS, Game } from "./game";
 import source from "./game.ts?raw";
 import { canWrite, LINE_HEIGHT, measure, wrap } from "./lettering";
 import { read, toSave } from "./save";
@@ -172,7 +173,12 @@ test("every line can be written and fits its panel", () => {
     Array.from(call.matchAll(/"([^"]*)"/g), ([, line]) => line),
   );
   expect(said).toContain("No bikes indoors.");
-  for (const line of [...Object.values(LINES), ...Object.values(BAD_LINKS), said].flat(2)) {
+  expect(said).toContain("without a light.");
+  const words = Object.values(ZONES).flatMap(({ people, signs }) =>
+    [...Object.values(people), ...signs].map(({ says }) => says),
+  );
+  words.push(wordsAt({ zone: "room", x: 2, y: 3 }));
+  for (const line of [...words, ...Object.values(BAD_LINKS), said].flat(2)) {
     expect(canWrite(line), line).toBe(true);
     expect(measure(line), line).toBeLessThan(140);
   }
@@ -223,9 +229,13 @@ test("the camera stops at the edges and centres a small map", () => {
 });
 
 test("every door, stair, hole, panel and edge leads where it should", () => {
-  for (const [key, to] of Object.entries(WAYS)) {
-    const [zone, x, y] = key.split(",");
-    const way = { zone: zone as ZoneId, x: Number(x), y: Number(y) };
+  const ways = Object.entries(ZONES).flatMap(([zone, z]) =>
+    Object.values(z.ways).map(({ at: [x, y] }) => ({ zone, x, y })),
+  );
+  for (const way of ways) {
+    const to = wayFrom(way);
+    if (!to) continue;
+    const key = keyOf(way);
     const tries = (Object.keys(DIRS) as Dir[]).flatMap((dir) =>
       [way, ...(Object.keys(DIRS) as Dir[]).map((side) => ahead(way, side))].map((from) => ({
         from,
@@ -333,6 +343,170 @@ test("a double tap on the title only opens the choices", () => {
   game.tap(80, 70);
   wait(600);
   expect(game.top).toBeUndefined();
+});
+
+/** West's row y is east's row y - 1. */
+function withPair(run: () => void) {
+  Object.assign(
+    ZONES,
+    build({
+      west: {
+        name: "",
+        kind: "outside",
+        grid: `
+#####
+#C...
+#.~~~
+#...>
+#..__
+#...~
+#....`,
+        joins: [{ side: "right", to: "east", by: 1 }],
+      },
+      east: {
+        name: "",
+        kind: "outside",
+        grid: `
+...##
+~~~~#
+...##
+__..#
+~~~~#
+....#`,
+        joins: [{ side: "left", to: "west", by: -1 }],
+        people: { guard: { at: [3, 5], who: "netter", dir: "left", says: [], watches: true } },
+      },
+    }),
+  );
+  game = new Game();
+  try {
+    run();
+  } finally {
+    delete ZONES.west;
+    delete ZONES.east;
+  }
+}
+/** Tick until the hero stops, checking that the picture never jumps and never fades. */
+function glide(dir: Dir | null, stop: string) {
+  const frame = around("west");
+  const seen = () => {
+    const corner = frame.find(({ zone }) => zone === game.at.zone)!;
+    return [game.spot.x + corner.x, game.spot.y + corner.y];
+  };
+  let last = seen();
+  game.hold(dir);
+  for (let t = 0; t < 3000; t += 10) {
+    game.tick(10);
+    const now = seen();
+    // The fastest here is a slide, at 67 ms a tile.
+    expect(Math.hypot(now[0] - last[0], now[1] - last[1])).toBeLessThan(0.2);
+    expect(game.fade).toBeNull();
+    last = now;
+    // Let go on the way there, so this is the last step.
+    if (game.motion && keyOf(game.motion.to) === stop) game.hold(null);
+    if (where() === stop && !game.motion) break;
+  }
+  expect(where()).toBe(stop);
+}
+
+test("walking, surfing, hopping and sliding carry on over a joined edge", () => {
+  withPair(() => {
+    put("west", 3, 1, "right");
+    glide("right", "east,1,0");
+    glide("left", "west,3,1");
+
+    put("west", 3, 2, "right");
+    glide("right", "east,2,1");
+    glide("left", "west,2,2");
+
+    put("west", 3, 3, "right");
+    glide("right", "east,0,2");
+
+    put("west", 2, 4, "right");
+    glide("right", "east,2,3");
+    glide("left", "west,2,4");
+  });
+});
+
+test("jumping onto water over the edge keeps its raft and its splash", () => {
+  withPair(() => {
+    Object.assign(ZONES.west, { rows: ZONES.west.rows.with(5, "#....") });
+    put("west", 4, 5, "right");
+    game.pressA();
+    game.tick(200);
+    expect(game.boarding).toEqual({ x: 5, y: 5 });
+    glide(null, "east,0,4");
+    expect(game.effects).toMatchObject([{ kind: "splash", at: { zone: "east", x: 0, y: 4 } }]);
+  });
+});
+
+test("crossing an edge is leaving: a cut bush is back", () => {
+  withPair(() => {
+    put("west", 2, 1, "left");
+    game.pressA();
+    const bush = { zone: "west", x: 1, y: 1 };
+    expect(tileAt(game.world, bush)).toBe(".");
+    game.dir = "right";
+    glide("right", "east,0,0");
+    expect(tileAt(game.world, bush)).toBe("C");
+  });
+});
+
+test("a trainer sees you from over the edge", () => {
+  withPair(() => {
+    put("west", 3, 6, "right");
+    walk("right", 100);
+    expect([where(), game.top?.kind]).toEqual(["west,4,6", "say"]);
+  });
+});
+
+test("the dark is refused once a press, and can be closed and walked away from", () => {
+  game.abilities.delete("light");
+  put("valley", 3, 6, "up");
+  game.hold("up");
+  wait(1000);
+  const { top } = game;
+  if (top?.kind !== "say") throw new Error("nothing said");
+  expect([where(), top.lines()]).toEqual([
+    "valley,3,6",
+    ["It’s too dark to go on", "without a light."],
+  ]);
+  game.pressA();
+  // Still held.
+  wait(1000);
+  expect([where(), game.top]).toEqual(["valley,3,6", undefined]);
+  game.hold("down");
+  wait(400);
+  expect(game.at.y).toBeGreaterThan(6);
+  game.hold(null);
+  wait(600);
+
+  put("valley", 3, 6, "up");
+  game.hold("up");
+  expect(game.top?.kind).toBe("say");
+});
+
+test("a bike rolls to a stop at the dark, and says nothing", () => {
+  const grid = "s\ns\n.";
+  Object.assign(ZONES, build({ hill: { name: "", kind: "outside", grid, dark: [[0, 2, 1, 1]] } }));
+  try {
+    game.abilities.delete("light");
+    put("hill", 0, 0, "down");
+    game.biking = true;
+    wait(1000);
+    expect([where(), game.top, game.motion]).toEqual(["hill,0,1", undefined, null]);
+  } finally {
+    delete ZONES.hill;
+  }
+});
+
+test("in the dark without a light, you can still walk to the mat and leave", () => {
+  game.abilities.delete("light");
+  put("cave", 3, 11, "down");
+  walk("down", 100);
+  expect(where()).toBe("cave,3,12");
+  walk("down", 100);
+  expect(where()).toBe("valley,3,6");
 });
 
 test("a battle opens over the map, takes input, and changes nothing", () => {

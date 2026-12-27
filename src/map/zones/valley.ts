@@ -1,0 +1,78 @@
+import type { ZoneFile } from "../zones";
+
+/** The staging map: every obstacle in one small place, for building the controls. */
+export default {
+  name: "Outside",
+  kind: "outside",
+  standIn: true,
+  grid: `
+TTTTTTTTTTTTTTTTTT##########
+T........>.<...#TT##.~~.####
+T........>.<...#TT##.~~.####
+T........#.##E##TT###YY#####
+T#####vvE.......TT###YY#####
+T##M##....f........~~~~r~~~T
+T..p.......HHHH....~~~~r~.~T
+T..p.......HHHH....~~~~@~~~T
+T..p......SHDHH....~~~~rrrrT
+Tpppppppppppppppppp========X
+T.f.............p..~~~~~~~~T
+Twwwww..........p..~~~~~~~~T
+Twwwww..........p..~~~~~~~~T
+Twwwwww.........p...~~~~~~.T
+Twwwwww.........p..........T
+TTTCTTTBBBBBBBBBp.#####sss#T
+T.....TBppppppppp.#...#sss#T
+T.....TBpBBBBBBBp.O...#sss#T
+T.....TBpppppppBp.#...#sss#T
+TTRTTTTBBBBBBBpBp.#####sss#T
+T.....TBpppppppBp......sss.T
+T.....TBpBBBBBBBp..........T
+T.....TBppppppppp..........T
+TTTTTTTTTTTTTTTTXTTTTTTTTTTT`,
+  ways: {
+    door: { at: [12, 8], to: "room/mat" },
+    cave: { at: [3, 5], to: "cave/mouth" },
+    // With no next map yet, each edge leads to the other one.
+    east: { at: [27, 9], to: "valley/south", front: [26, 9] },
+    south: { at: [16, 23], to: "valley/east", front: [16, 22] },
+  },
+  people: {
+    neighbour: {
+      at: [7, 7],
+      who: "grown-up",
+      dir: "down",
+      says: [["Boulders go back when", "you leave and return."]],
+    },
+    walker: {
+      at: [10, 11],
+      who: "elder",
+      dir: "down",
+      says: [["I meant to go for a walk,", "but I can’t move yet."]],
+    },
+    trainer: {
+      at: [8, 13],
+      who: "netter",
+      dir: "right",
+      says: [["I look east all day.", "Nobody gets past me."]],
+      watches: true,
+    },
+  },
+  items: {
+    "valley-above-waterfall": [20, 1],
+    "valley-lake": [25, 6],
+    "valley-by-path": [13, 14],
+    "valley-behind-boulder": [20, 16],
+    "valley-behind-bush": [2, 17],
+    "valley-behind-rock": [3, 21],
+  },
+  signs: [
+    {
+      at: [10, 8],
+      says: [
+        ["Cave to the west.", "Lake to the east."],
+        ["The edges of this map", "lead to each other."],
+      ],
+    },
+  ],
+} satisfies ZoneFile;

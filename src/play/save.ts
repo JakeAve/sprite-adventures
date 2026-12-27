@@ -1,26 +1,27 @@
 import type { When } from "../map/draw";
 import {
-  canStand,
   DIRS,
   isSurfing,
   keyOf,
   nearest,
   newWorld,
+  reset,
   tileAt,
   type Ability,
   type Dir,
   type World,
 } from "../map/rules";
-import { ITEMS, ZONES, type Place } from "../map/staging";
+import { gaveUp, newSearch, wayOut } from "../map/roam";
+import { ITEMS, START, ZONES, type Place, type Spot } from "../map/zones";
 import { ABILITIES, Game, HEROES, type Hero } from "./game";
 
 export const TIMES: When[] = ["morning", "day", "night"];
 
-type Spot = [x: number, y: number];
 /**
  * Where a player is in the game, as written to a file. To change it:
  * - Something new: add it with a default in `read`. The version stays the same.
  * - Something renamed, removed or with a new meaning: add a step to the end of `UPGRADES`.
+ * - A zone: its id is in saves too. Add ids, never remove or rename one. What is in it can change.
  */
 export type Save = {
   version: number;
@@ -73,7 +74,7 @@ export function upgrade(raw: unknown, steps = UPGRADES): Raw {
 const spots = (places: Iterable<Place>): Spot[] =>
   [...places].map(({ x, y }): Spot => [x, y]).sort((a, b) => a[1] - b[1] || a[0] - b[0]);
 const cellsOf = (zone: Place["zone"]) =>
-  ZONES[zone].flatMap((row, y) => row.split("").map((_, x): Place => ({ zone, x, y })));
+  ZONES[zone].rows.flatMap((row, y) => row.split("").map((_, x): Place => ({ zone, x, y })));
 
 export function toSave(game: State): Save {
   const { at, dir, hero, when, abilities, running, biking, lamp, world } = game;
@@ -104,7 +105,7 @@ const isFlag = (v: unknown) => typeof v === "boolean";
 const isPlace = (v: unknown) => {
   if (typeof v !== "object" || v === null) return false;
   const { zone, x, y } = v as Raw;
-  return Object.hasOwn(ZONES, String(zone)) && isSpot([x, y]);
+  return typeof zone === "string" && isSpot([x, y]);
 };
 
 const CHECKS: Record<keyof Save, (v: unknown) => boolean> = {
@@ -125,13 +126,13 @@ const CHECKS: Record<keyof Save, (v: unknown) => boolean> = {
 /** True if play could have left the zone's bushes, rocks, whirlpools, holes and boulders like this. */
 function fits(world: World, { zone }: Place, cleared: Place[], boulders: Place[]) {
   const count = (tiles: string, places: Place[]) =>
-    places.filter(({ x, y }) => tiles.includes(ZONES[zone][y]?.[x] || "?")).length;
+    places.filter(({ x, y }) => tiles.includes(ZONES[zone].rows[y]?.[x] || "?")).length;
   const bare = { ...world, boulders: [] };
   return (
     count("CR@g", cleared) === cleared.length &&
     count("O", cellsOf(zone)) === boulders.length + count("g", cleared) &&
     new Set(boulders.map(keyOf)).size === boulders.length &&
-    boulders.every((b) => ".fp".includes(tileAt(bare, b)))
+    boulders.every((b) => ".,fp".includes(tileAt(bare, b)))
   );
 }
 
@@ -152,6 +153,8 @@ export function read(raw: unknown): { state: State; repairs: string[] } {
   const save = { ...toSave(fresh), ...given };
   const { dir, hero, when, running } = save;
   const { zone } = save.at;
+  // The page may have been open since before the zone was added.
+  if (!Object.hasOwn(ZONES, zone)) throw new BadSave(`no zone called ${zone}`, true);
   const repairs: string[] = [];
 
   const world = newWorld();
@@ -177,18 +180,26 @@ export function read(raw: unknown): { state: State; repairs: string[] } {
   if (ok) Object.assign(world, changed);
   else repairs.push(`${zone} put back as it started`);
 
-  // ponytail: the nearest standable tile could be walled in; use the last healing center once there is one.
-  const at = canStand(world, save.at)
-    ? { zone, x: save.at.x, y: save.at.y }
-    : nearest(world, save.at);
+  const abilities = new Set(save.abilities);
+  const search = newSearch();
+  let at: Place | undefined = { zone, x: save.at.x, y: save.at.y };
+  if (!wayOut(world, at, (ability) => abilities.has(ability), search) || gaveUp(search)) {
+    // With no pushing the search is small, and sure.
+    const calm = newSearch();
+    const can = (ability: Ability) => ability !== "push" && abilities.has(ability);
+    at = nearest(world, at, (spot) => wayOut(world, spot, can, calm) && !gaveUp(calm));
+  }
+  if (!at) {
+    at = { ...START };
+    reset(world, zone);
+  }
   if (keyOf(at) !== keyOf(save.at)) repairs.push(`moved to ${keyOf(at)}`);
 
-  const biking = save.biking && zone !== "room" && !isSurfing(world, at);
-  const lamp = save.lamp && zone === "cave";
+  const biking = save.biking && ZONES[at.zone].kind !== "inside" && !isSurfing(world, at);
+  const lamp = save.lamp && ZONES[at.zone].kind === "cave";
   if (biking !== save.biking) repairs.push("off the bike");
   if (lamp !== save.lamp) repairs.push("lamp off");
 
-  const abilities = new Set(save.abilities);
   return { state: { at, dir, hero, when, abilities, running, biking, lamp, world }, repairs };
 }
 

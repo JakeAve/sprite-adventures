@@ -1,4 +1,16 @@
-import { WAYS, ZONES, type Place, type ZoneId } from "./staging";
+import {
+  corner,
+  isDark,
+  keyOf,
+  onGrid,
+  personAt,
+  wayFrom,
+  ZONES,
+  type Place,
+  type ZoneId,
+} from "./zones";
+
+export { keyOf };
 
 /** What each tile does. The map only answers questions; the caller owns input, animation and text. */
 export type Dir = "down" | "up" | "left" | "right";
@@ -21,23 +33,29 @@ export type World = {
   boulders: Place[];
 };
 
-export const keyOf = ({ zone, x, y }: Place) => `${zone},${x},${y}`;
-const same = (a: Place, b: Place) => a.x === b.x && a.y === b.y && a.zone === b.zone;
-export const ahead = ({ zone, x, y }: Place, dir: Dir): Place => ({
-  zone,
-  x: x + DIRS[dir][0],
-  y: y + DIRS[dir][1],
-});
+export const same = (a: Place, b: Place) => a.x === b.x && a.y === b.y && a.zone === b.zone;
+/** The next tile this way, in the joined zone if that is over the edge. With no join it is off the grid. */
+export function ahead({ zone, x, y }: Place, dir: Dir): Place {
+  const next = { zone, x: x + DIRS[dir][0], y: y + DIRS[dir][1] };
+  if (onGrid(next)) return next;
+  for (const join of ZONES[zone].joins) {
+    const at = join.side === dir && corner(ZONES[zone], join);
+    if (!at) continue;
+    const over = { zone: join.to, x: next.x - at[0], y: next.y - at[1] };
+    if (onGrid(over)) return over;
+  }
+  return next;
+}
 
 const bouldersIn = (zone: ZoneId): Place[] =>
-  ZONES[zone].flatMap((row, y) =>
+  ZONES[zone].rows.flatMap((row, y) =>
     row.split("").flatMap((c, x) => (c === "O" ? [{ zone, x, y }] : [])),
   );
 
 export const newWorld = (): World => ({
   cleared: new Set(),
   taken: new Set(),
-  boulders: (Object.keys(ZONES) as ZoneId[]).flatMap(bouldersIn),
+  boulders: Object.keys(ZONES).flatMap(bouldersIn),
 });
 
 /** Put a zone back as it was. Call it when the player leaves; items stay taken. */
@@ -46,17 +64,32 @@ export function reset(world: World, zone: ZoneId) {
   world.boulders = [...world.boulders.filter((b) => b.zone !== zone), ...bouldersIn(zone)];
 }
 
-/** The tile at a place, with this world's changes applied. */
+const gridAt = ({ zone, x, y }: Place) => ZONES[zone].rows[y]?.[x] ?? "#";
+/** What an obstacle leaves behind: sand if there is any beside it. */
+const under = (place: Place) =>
+  (Object.keys(DIRS) as Dir[]).some((dir) => gridAt(ahead(place, dir)) === ",") ? "," : ".";
+
+/** The tile at a place, with this world's changes applied. "N" is a person and "i" an item. */
 export function tileAt(world: World, place: Place): string {
+  if (personAt(place)) return "N";
+  const { items } = ZONES[place.zone];
+  let item = false;
+  for (const id in items) item ||= items[id][0] === place.x && items[id][1] === place.y;
+  return item && !world.taken.has(keyOf(place)) ? "i" : floorAt(world, place);
+}
+
+/** The same without people and items. */
+export function floorAt(world: World, place: Place): string {
   if (world.boulders.some((b) => same(b, place))) return "O";
-  const tile = ZONES[place.zone][place.y]?.[place.x] ?? "#";
-  if (tile === "O") return ".";
-  if (tile === "i") return world.taken.has(keyOf(place)) ? "." : tile;
-  if ("CR@g".includes(tile) && world.cleared.has(keyOf(place))) return tile === "@" ? "~" : ".";
+  const tile = gridAt(place);
+  if (tile === "O") return under(place);
+  if ("CR@g".includes(tile) && world.cleared.has(keyOf(place)))
+    return tile === "@" ? "~" : under(place);
   return tile;
 }
 
-const WALK = ".fpwEs=_";
+/** What you can walk on. */
+export const WALK = ".,xfpwEs=_";
 const WATER = "~@Y";
 const LEDGE: Record<string, Dir> = { v: "down", "<": "left", ">": "right" };
 const isWater = (tile: string) => WATER.includes(tile);
@@ -67,9 +100,16 @@ export const isSurfing = (world: World, at: Place) => isWater(tileAt(world, at))
 export const isSlope = (world: World, at: Place) => tileAt(world, at) === "s";
 /** True where the player can stop, on foot or surfing. A warp panel lands you on another. */
 export const canStand = (world: World, at: Place) => `${WALK}~m0`.includes(tileAt(world, at));
-/** The closest tile to stand on in the same zone. Not ice or a warp panel, and dry land before water. */
-export function nearest(world: World, { zone, x, y }: Place): Place {
-  const places = ZONES[zone].flatMap((row, j) =>
+/**
+ * The closest tile to stand on in the same zone that is also `ok`, if there is one. Not ice or a warp
+ * panel, and dry land before water. `ok` can be slow: it is asked closest first, until it says yes.
+ */
+export function nearest(
+  world: World,
+  { zone, x, y }: Place,
+  ok: (at: Place) => boolean = () => true,
+): Place | undefined {
+  const places = ZONES[zone].rows.flatMap((row, j) =>
     row.split("").flatMap((_, i) => {
       const place = { zone, x: i, y: j };
       const tile = tileAt(world, place);
@@ -77,22 +117,33 @@ export function nearest(world: World, { zone, x, y }: Place): Place {
       return canStand(world, place) && !"_0".includes(tile) ? [{ place, far }] : [];
     }),
   );
-  return places.reduce((best, next) => (next.far < best.far ? next : best)).place;
+  return places.sort((a, b) => a.far - b.far).find(({ place }) => ok(place))?.place;
 }
 export const isTallGrass = (world: World, at: Place) => tileAt(world, at) === "w";
 
 export type Move =
   | { how: "bump" }
+  /** Too dark to go on without the Light ability. */
+  | { how: "dark" }
   | { how: "walk" | "hop" | "slide" | "way" | "edge"; to: Place }
   /** The boulder has moved; the player follows it into `from`. */
   | { how: "push"; from: Place; to: Place };
 
 const BUMP: Move = { how: "bump" };
+const DARK: Move = { how: "dark" };
+/** Someone already in the dark can always keep going, so they can get out. */
+const tooDark = (from: Place, to: Place, can: Can) => !can("light") && isDark(to) && !isDark(from);
 
 /** What happens when the player steps this way. Changes the world only for a push. */
 export function move(world: World, from: Place, dir: Dir, can: Can): Move {
+  const step = stepTo(world, from, dir, can);
+  // A push has checked already, before it moved the boulder.
+  return "to" in step && step.how !== "push" && tooDark(from, step.to, can) ? DARK : step;
+}
+
+function stepTo(world: World, from: Place, dir: Dir, can: Can): Move {
   const here = tileAt(world, from);
-  if (here === "m" && dir === "down") return { how: "way", to: WAYS[keyOf(from)] };
+  if (here === "m" && dir === "down") return through("way", from);
 
   const next = ahead(from, dir);
   const tile = tileAt(world, next);
@@ -105,10 +156,11 @@ export function move(world: World, from: Place, dir: Dir, can: Can): Move {
       ? { how: "hop", to: land }
       : BUMP;
   }
-  if (tile === "O") return push(world, next, dir, can);
+  if (tile === "O") return push(world, from, next, dir, can);
   if (tile === "Y") {
     if (dir !== "down") return BUMP;
-    return { how: "slide", to: pastWaterfall(world, next, dir) };
+    const to = pastWaterfall(world, next, dir);
+    return canStand(world, to) ? { how: "slide", to } : BUMP;
   }
   if (tile === "~") return isWater(here) ? { how: "walk", to: next } : BUMP;
   if (tile === "_") {
@@ -120,10 +172,15 @@ export function move(world: World, from: Place, dir: Dir, can: Can): Move {
     }
     return { how: "slide", to };
   }
-  if (tile === "X") return { how: "edge", to: WAYS[keyOf(next)] };
-  if ("DMuq%0".includes(tile)) return { how: "way", to: WAYS[keyOf(next)] };
+  if (tile === "X") return through("edge", next);
+  if ("DMudq%0".includes(tile)) return through("way", next);
   if (tile === "m" || WALK.includes(tile)) return { how: "walk", to: next };
   return BUMP;
+}
+
+function through(how: "way" | "edge", at: Place): Move {
+  const to = wayFrom(at);
+  return to ? { how, to } : BUMP;
 }
 
 function pastWaterfall(world: World, at: Place, dir: Dir) {
@@ -131,10 +188,13 @@ function pastWaterfall(world: World, at: Place, dir: Dir) {
   return at;
 }
 
-function push(world: World, from: Place, dir: Dir, can: Can): Move {
+function push(world: World, player: Place, from: Place, dir: Dir, can: Can): Move {
   const to = ahead(from, dir);
   const tile = tileAt(world, to);
-  if (!can("push") || !".fpg".includes(tile)) return BUMP;
+  if (!can("push") || !".,fpg".includes(tile)) return BUMP;
+  // Boulders stay in their zone, and are not pushed from outside it.
+  if (player.zone !== from.zone || to.zone !== from.zone) return BUMP;
+  if (tooDark(player, from, can)) return DARK;
   world.boulders = world.boulders.filter((b) => !same(b, from));
   if (tile === "g") world.cleared.add(keyOf(to));
   else world.boulders.push(to);
@@ -156,18 +216,20 @@ export function act(world: World, from: Place, dir: Dir, can: Can): Act | null {
     // Talk across a counter.
     at = ahead(at, dir);
     tile = tileAt(world, at);
-    return tile === "K" ? { does: "talk", at } : null;
+    return tile === "N" ? { does: "talk", at } : null;
   }
-  if ("NWKL".includes(tile)) return { does: "talk", at };
+  if (tile === "N") return { does: "talk", at };
   if ("SbVt".includes(tile)) return { does: "read", at };
   if (tile === "i") return { does: "take", at };
   if (tile === "C" && can("cut")) return { does: "cut", at };
   if (tile === "R" && can("smash")) return { does: "smash", at };
   if (tile === "@" && isWater(here) && can("whirl")) return { does: "whirl", at };
   if (tile === "~" && !isWater(here) && here !== "=" && can("surf"))
-    return { does: "surf", to: at };
-  if (tile === "Y" && dir === "up" && isWater(here) && can("climb"))
-    return { does: "climb", to: pastWaterfall(world, at, dir) };
+    return tooDark(from, at, can) ? null : { does: "surf", to: at };
+  if (tile === "Y" && dir === "up" && isWater(here) && can("climb")) {
+    const to = pastWaterfall(world, at, dir);
+    return canStand(world, to) && !tooDark(from, to, can) ? { does: "climb", to } : null;
+  }
   return null;
 }
 
@@ -178,13 +240,13 @@ export function clear(world: World, act: Act) {
     world.cleared.add(keyOf(act.at));
 }
 
-/** Tiles a trainer watches: up to four to the right, until something is in the way. */
-export function watched(world: World, trainer: Place): Place[] {
+/** Tiles a trainer watches: up to four ahead, until something is in the way. */
+export function watched(world: World, trainer: Place, dir: Dir): Place[] {
   const seen: Place[] = [];
-  let at = ahead(trainer, "right");
+  let at = ahead(trainer, dir);
   while (seen.length < 4 && WALK.includes(tileAt(world, at))) {
     seen.push(at);
-    at = ahead(at, "right");
+    at = ahead(at, dir);
   }
   return seen;
 }

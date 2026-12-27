@@ -5,7 +5,7 @@ import { SPECIES, type SpeciesId } from "../creatures/species";
 import type { Gender } from "../creatures/types";
 import type { When } from "../map/draw";
 import type { Dir } from "../map/rules";
-import type { ZoneId } from "../map/staging";
+import type { ZoneId } from "../map/zones";
 import { NAMES } from "../sheets";
 import type { Hero } from "./game";
 import type { Box, ListFrame } from "./panel";
