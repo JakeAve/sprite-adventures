@@ -22,7 +22,7 @@ export const WIDE: ListFrame = {
   rowH: ROW,
   help: HELP,
 };
-const DETAILS: ListFrame = { panel: [2, 1, 156, 141], area: [8, 5, 144, 130], rowH: 13 };
+const DETAILS: ListFrame = { panel: [2, 1, 156, 141], area: [8, 5, 144, 132], rowH: 12 };
 /** At the bottom right, so the cursor in the list behind it still shows. */
 const optionsFrame = (count: number): ListFrame => ({
   panel: [80, 107 - count * ROW, 78, count * ROW + 8],
@@ -178,7 +178,7 @@ export function openTeam(
       })),
     );
   function openDetails(creature: Creature) {
-    const { species, gender, level, exp } = creature;
+    const { species, gender, level, exp, held } = creature;
     const { name, curve } = SPECIES[species];
     const { attack, defense, spAttack, spDefense, speed } = statsOf(creature);
     const facts: [string, string | number][] = [
@@ -186,6 +186,7 @@ export function openTeam(
       ["Type", typesOf(creature)],
       ["Gender", capital(gender)],
       ["Health", healthOf(creature)],
+      ["Holding", held === undefined ? "Nothing" : itemName(held)],
       ["Attack", attack],
       ["Defense", defense],
       ["Special attack", spAttack],
