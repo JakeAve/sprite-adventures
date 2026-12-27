@@ -181,9 +181,10 @@
     if (options.full && touch && !document.fullscreenElement)
       document.documentElement.requestFullscreen?.().catch(() => {});
   }
-  // A page may only fill the screen after a touch, so a saved setting waits for the first one.
+  // A page may only fill the screen once a finger lifts. A saved setting waits for the first
+  // touch, and switching it on tries again as the finger that did it lifts.
   let waiting = saved.full;
-  function firstTouch() {
+  function lifted() {
     if (waiting) hideBars();
     waiting = false;
   }
@@ -194,6 +195,7 @@
     options = { full, buttons };
     saveSettings(options);
     if (!switched) return;
+    waiting = full;
     if (full) hideBars();
     else if (document.fullscreenElement) void document.exitFullscreen();
   }
@@ -307,7 +309,7 @@
   onresize={() => (screen = { w: innerWidth, h: innerHeight })}
   onpointerupcapture={() => {
     unlock();
-    firstTouch();
+    lifted();
   }}
   onpointerdowncapture={(e) => {
     unlock();
