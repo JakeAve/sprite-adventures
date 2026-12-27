@@ -1,0 +1,198 @@
+import { beforeEach, expect, test } from "vite-plus/test";
+import { ahead, DIRS, keyOf, move, tileAt, type Dir } from "../map/rules";
+import { SPOTS, WAYS, type ZoneId } from "../map/staging";
+import { Game, LINES } from "./game";
+import { canWrite, measure } from "./lettering";
+import { camera } from "./view";
+
+let game: Game;
+beforeEach(() => (game = new Game()));
+
+const put = (zone: ZoneId, x: number, y: number, dir: Dir) => {
+  game.at = { zone, x, y };
+  game.dir = dir;
+};
+const wait = (ms: number) => {
+  for (let t = 0; t < ms; t += 10) game.tick(10);
+};
+const walk = (dir: Dir, ms: number) => {
+  game.hold(dir);
+  wait(ms);
+  game.hold(null);
+  wait(600);
+};
+const where = () => keyOf(game.at);
+
+test("a tap turns, a hold walks", () => {
+  game.hold("right");
+  wait(50);
+  game.hold(null);
+  wait(500);
+  expect([where(), game.dir]).toEqual(["valley,8,9", "right"]);
+  walk("right", 300);
+  expect(where()).toBe("valley,10,9");
+});
+
+test("speed does not depend on the frame rate", () => {
+  const far = [7, 16, 33].map((frame) => {
+    const g = new Game();
+    g.dir = "right";
+    g.running = true;
+    g.hold("right");
+    for (let t = 0; t < 1000; t += frame) g.tick(frame);
+    return g.spot.x;
+  });
+  expect(Math.max(...far) - Math.min(...far)).toBeLessThan(0.3);
+});
+
+test("the door leads in, and the mat leads out", () => {
+  put("valley", 12, 9, "up");
+  walk("up", 200);
+  expect(where()).toBe("room,4,7");
+  walk("down", 200);
+  expect(where()).toBe("valley,12,9");
+});
+
+test("bikes stay out of the house and off the water", () => {
+  put("valley", 12, 9, "up");
+  game.pressQuick(0);
+  expect(game.biking).toBe(true);
+  walk("up", 50);
+  expect(game.biking).toBe(false);
+  put("valley", 18, 11, "right");
+  game.pressQuick(0);
+  expect(game.a).toBe("Surf");
+  game.pressA();
+  wait(400);
+  expect([game.surfing, game.biking]).toEqual([true, false]);
+});
+
+test("a bike rolls down the slope with no key held, and a walker does not", () => {
+  put("valley", 24, 15, "down");
+  wait(1000);
+  expect(where()).toBe("valley,24,15");
+  game.pressQuick(0);
+  wait(1000);
+  expect(where()).toBe("valley,24,21");
+});
+
+test("reading a sign types out, turns the page and closes", () => {
+  put("valley", 10, 9, "up");
+  expect(game.a).toBe("Read");
+  game.pressA();
+  expect(game.a).toBe("Next");
+  walk("left", 300);
+  expect(where()).toBe("valley,10,9");
+  // The first page is already typed out: turn it, finish the second, close.
+  for (let i = 0; i < 3; i++) game.pressA();
+  expect(game.top).toBeUndefined();
+});
+
+test("the menu takes the directions, wraps, and remembers its place", () => {
+  game.pressMenu();
+  game.hold("up");
+  game.hold(null);
+  game.pressMenu();
+  game.pressMenu();
+  expect(game.top?.kind === "menu" && game.top.at()).toBe(6);
+  expect(where()).toBe("valley,8,9");
+});
+
+test("holding against a boulder pushes it once a stride", () => {
+  put("valley", 17, 17, "right");
+  walk("right", 100);
+  expect(tileAt(game.world, { zone: "valley", x: 19, y: 17 })).toBe("O");
+  expect(where()).toBe("valley,17,17");
+});
+
+test("the trainer stops you once, as you step into view", () => {
+  put("valley", 10, 12, "down");
+  walk("down", 100);
+  expect(game.top?.kind).toBe("say");
+});
+
+test("every spot can be jumped to", () => {
+  SPOTS.forEach(([name, zone, x, y], i) => {
+    game.jump(i);
+    expect(game.at.zone, name).toBe(zone);
+    expect(Math.hypot(game.at.x - x, game.at.y - y), name).toBeLessThan(4);
+  });
+});
+
+test("every line can be written and fits its panel", () => {
+  for (const line of Object.values(LINES).flat(2)) {
+    expect(canWrite(line), line).toBe(true);
+    expect(measure(line), line).toBeLessThan(140);
+  }
+});
+
+test("the camera stops at the edges and centres a small map", () => {
+  expect(camera(0, 448, 160)).toBe(0);
+  expect(camera(440, 448, 160)).toBe(288);
+  expect(camera(64, 128, 144)).toBe(-8);
+});
+
+test("every door, stair, hole, panel and edge leads where it should", () => {
+  for (const [key, to] of Object.entries(WAYS)) {
+    const [zone, x, y] = key.split(",");
+    const way = { zone: zone as ZoneId, x: Number(x), y: Number(y) };
+    const tries = (Object.keys(DIRS) as Dir[]).flatMap((dir) =>
+      [way, ...(Object.keys(DIRS) as Dir[]).map((side) => ahead(way, side))].map((from) => ({
+        from,
+        dir,
+      })),
+    );
+    const found = tries.find(({ from, dir }) => {
+      if (tileAt(game.world, from) === undefined) return false;
+      const step = move(game.world, from, dir, game.can);
+      return (step.how === "way" || step.how === "edge") && keyOf(step.to) === keyOf(to);
+    });
+    expect(found, key).toBeDefined();
+    put(found!.from.zone, found!.from.x, found!.from.y, found!.dir);
+    walk(found!.dir, 50);
+    expect(where(), key).toBe(keyOf(to));
+  }
+});
+
+test("boulders go back when the player leaves by the edge", () => {
+  put("valley", 17, 17, "right");
+  walk("right", 100);
+  put("valley", 26, 9, "right");
+  walk("right", 50);
+  expect(where()).toBe("valley,16,22");
+  expect(tileAt(game.world, { zone: "valley", x: 18, y: 17 })).toBe("O");
+});
+
+test("a direction held while the menu opens does not move the cursor", () => {
+  put("valley", 8, 9, "down");
+  game.hold("down");
+  wait(20);
+  game.motion = null;
+  game.pressMenu();
+  wait(1000);
+  expect(game.top?.kind === "menu" && game.top.at()).toBe(0);
+});
+
+test("moving around makes its sounds", () => {
+  const heard: string[] = [];
+  game = new Game(false, undefined, (name) => heard.push(name));
+  put("valley", 12, 9, "up");
+  walk("up", 200);
+  expect(heard).toEqual(["door"]);
+
+  heard.length = 0;
+  game.jump(4); // Ledges
+  walk(game.dir, 200);
+  expect(heard).toEqual(["jump", "land"]);
+
+  heard.length = 0;
+  put("valley", 1, 12, "right");
+  walk("right", 200);
+  expect(heard).toEqual(["grass"]);
+
+  heard.length = 0;
+  put("valley", 1, 9, "left");
+  walk("left", 1000);
+  expect(heard.filter((name) => name === "bump").length).toBeLessThanOrEqual(3);
+  expect(heard).toContain("bump");
+});
