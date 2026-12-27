@@ -18,7 +18,7 @@ export default {
 #.c....c.#
 #.c.xx.c.#
 #.c.xx...#
-#.ccccc..#
+#..cccc..#
 #d.......#
 ##########`,
   ways: { down: { at: [1, 9], to: "kitestring2/up", front: [1, 8] } },

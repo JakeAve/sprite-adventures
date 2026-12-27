@@ -11,8 +11,8 @@ export const wild: ZoneFile["wild"] = {
 };
 
 /**
- * Kitestring Tower, which nobody has to climb. Each floor has a short way that a trainer watches and
- * a longer one that nobody does. Here the short way is on the right.
+ * Kitestring Tower, which nobody has to climb. Each floor has two ways through: a trainer watches one
+ * and nobody watches the other. Here Hal watches the right.
  */
 export default {
   name: "Kitestring Tower 1",
