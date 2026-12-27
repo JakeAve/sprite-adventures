@@ -8,7 +8,7 @@ import type { ZoneFile } from "../zones";
  * - The trees at the top, columns 15 and 16, and on the right, rows 16 and 17.
  *
  * The hive hall is shut until the mill is settled. The scene `hive-shut` covers the only tile its door
- * opens from.
+ * opens from. The fence keeps those who walk past off that tile.
  */
 export default {
   name: "Waxham",
@@ -23,7 +23,7 @@ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
 ####M##...ccc..pp.f.2222222f..TT
 TT..pS.........pp...HoHHHoH...TT
 TT..ppppppppppppp...HoHDHoHS..TT
-TT..ppppppppppppppppppppppp...TT
+TT..ppppppppppppppppBBBpBBB...TT
 TT.............pppppppppppp...TT
 TT.f....33333..pp..11111......TT
 TThLhf..33333..pp..11111..fhLhTT
