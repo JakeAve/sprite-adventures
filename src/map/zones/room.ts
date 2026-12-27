@@ -55,6 +55,20 @@ export default {
         },
       ],
     },
+    keeper: {
+      at: [6, 6],
+      who: "elder",
+      dir: "left",
+      says: [],
+      talks: [
+        {
+          do: [
+            { do: "say", says: [["Welcome! I look after", "creatures for a while."]] },
+            { do: "dayCare" },
+          ],
+        },
+      ],
+    },
   },
   signs: [
     { at: [1, 1], says: [["Books about bridges."]] },

@@ -20,6 +20,7 @@ import { FLAGS, holds, WAITING, type Flag } from "../map/story";
 import { isTrainerId } from "../map/trainers";
 import { ITEMS, START, ZONES, type Place, type Spot } from "../map/zones";
 import { readBoxes } from "./boxes";
+import { readDayCare, type DayCare } from "./day-care";
 import { foundBy, readFound } from "./found";
 import { ABILITIES, Game, HEROES, NAME, type Hero } from "./game";
 import { isName } from "./lettering";
@@ -58,6 +59,7 @@ export type Save = {
   party: Creature[];
   /** Creatures there was no room for in the party. */
   kept: Creature[];
+  dayCare: DayCare;
   money: number;
   /** How many of each item, by the ids in `GOODS`. */
   bag: Record<string, number>;
@@ -65,7 +67,7 @@ export type Save = {
   safe: Place;
   /** Names of the boxes `kept` is shown in, "" for none. */
   boxes: string[];
-  /** Species ids. What is in `party` and `kept` is always in both. */
+  /** Species ids. What is in `party` and `kept` is always in both, except eggs. */
   seen: string[];
   caught: string[];
 };
@@ -85,6 +87,7 @@ export type State = Pick<
   | "world"
   | "party"
   | "kept"
+  | "dayCare"
   | "money"
   | "bag"
   | "safe"
@@ -162,6 +165,7 @@ export function toSave(game: State): Save {
     boulders: spots(world.boulders.filter((b) => b.zone === at.zone)),
     party: structuredClone(party),
     kept: structuredClone(kept),
+    dayCare: structuredClone(game.dayCare),
     money,
     bag: Object.fromEntries(bag),
     safe: { ...safe },
@@ -200,6 +204,7 @@ const CHECKS: Record<keyof Save, (v: unknown) => boolean> = {
   boulders: (v) => listOf(v, isSpot),
   party: Array.isArray,
   kept: Array.isArray,
+  dayCare: (v) => Array.isArray((v as Partial<DayCare> | null)?.left),
   // `read` puts right anything that isn't an amount.
   money: () => true,
   // `read` puts right anything that isn't a set of counts.
@@ -320,11 +325,12 @@ export function read(raw: unknown, now?: When): { state: State; repairs: string[
   if (biking !== save.biking) repairs.push("off the bike");
   if (lamp !== save.lamp) repairs.push("lamp off");
 
+  const { dayCare, extra } = readDayCare(save.dayCare, repairs);
   const {
     party,
     kept,
     repairs: healing,
-  } = readParty(save.party, save.kept, holds(WAITING, { flags: world.flags, when }));
+  } = readParty(save.party, save.kept, holds(WAITING, { flags: world.flags, when }), extra);
   repairs.push(...healing);
   // From the file, not `save`: a fresh game has found its starter.
   const { boxes, repairs: naming } = readBoxes(given.boxes);
@@ -363,6 +369,7 @@ export function read(raw: unknown, now?: When): { state: State; repairs: string[
       world,
       party,
       kept,
+      dayCare,
       money,
       bag,
       safe,

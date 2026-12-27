@@ -1,5 +1,7 @@
 import { beforeEach, expect, test } from "vite-plus/test";
 import { newBattle, type Side } from "../battle/state";
+import { turn } from "../battle/turn";
+import { EGG_STEPS } from "../creatures/breeding";
 import { create, statsOf, type Creature } from "../creatures/creature";
 import { MOVES, type MoveId } from "../creatures/moves";
 import { SPECIES, type SpeciesId } from "../creatures/species";
@@ -10,7 +12,7 @@ import { Game } from "./game";
 import { canWrite, isName, measure, wrap } from "./lettering";
 import { rowBox } from "./panel";
 import { read, toSave } from "./save";
-import { openTeam } from "./team";
+import { eggHelp, openTeam, pickOne } from "./team";
 
 let game: Game;
 let sent: number[];
@@ -365,4 +367,108 @@ test("every move fits", () => {
     fits();
     game.screens = [];
   }
+});
+
+/** Two that differ in all they could give away, and must look the same. */
+const eggs = (egg: number): Creature[] => [
+  { ...create("oakub", 1, () => 0.1), hp: 0, egg },
+  { ...create("wickling", 40, () => 0.9), hp: 0, egg, name: "Tess", held: "whetstone" },
+];
+const rowsShown = () => top().rows.map(({ label, value, help }) => [label, value?.(), help]);
+
+test("an egg says how near it is to hatching, in three steps", () => {
+  const help = (egg: number) => eggHelp({ ...game.party[0], hp: 0, egg });
+  const steps = [EGG_STEPS, EGG_STEPS / 2, EGG_STEPS / 8];
+  expect(new Set(steps.map(help)).size).toBe(3);
+  expect([help(EGG_STEPS / 2 + 1), help(EGG_STEPS / 8 + 1), help(0)]).toEqual(steps.map(help));
+});
+
+test.each([EGG_STEPS, EGG_STEPS / 2, 0])(
+  "with %i steps left, an egg gives nothing away",
+  (left) => {
+    const [oakub, wickling] = game.party;
+    const seen = eggs(left).map((egg) => {
+      const all: unknown[] = [];
+      const look = () => {
+        fits();
+        all.push(rowsShown());
+      };
+      game.party = [oakub, egg, wickling];
+      openTeam(game, game.party);
+      look();
+      byKeys("Egg");
+      look();
+      expect(labels()).toEqual(["Swap places"]);
+      byKeys("Swap places");
+      look();
+      byKeys("Wickling");
+      expect(game.party).toEqual([oakub, wickling, egg]);
+      game.screens = [];
+
+      inBattle();
+      look();
+      byKeys("Egg");
+      look();
+      game.screens = [];
+      return all;
+    });
+    expect(seen[0]).toEqual(seen[1]);
+    const [team, , swap] = seen[0] as string[][][];
+    expect(team[1]).toEqual(["Egg", undefined, eggHelp(eggs(left)[0])]);
+    expect(swap[0][2]).toBe("Swap with the egg.");
+  },
+);
+
+test("one egg alone opens no empty list", () => {
+  openTeam(game, eggs(1).slice(0, 1));
+  game.pressA();
+  expect(said()).toBe("It’s still an egg.");
+  saidFits();
+  expect(labels()).toEqual(["Egg"]);
+});
+
+test.each([false, true])("an egg isn’t sent in, also when someone must be: %s", (must) => {
+  game.party[1] = eggs(1)[0];
+  if (must) game.party[0].hp = 0;
+  inBattle(must).active = 0;
+  byKeys("Egg");
+  expect(labels()).toEqual(["Send in"]);
+  byKeys("Send in");
+  expect(said()).toBe("An egg can’t battle.");
+  saidFits();
+  expect([picked(), sent]).toEqual(["Send in", []]);
+  game.pressB();
+  byKeys("Stillet");
+  byKeys("Send in");
+  expect([sent, game.screens]).toEqual([[2], []]);
+});
+
+test("with only an egg and the fainted left, a battle is lost", () => {
+  const hit = (level: number): Creature => ({
+    ...create("oakub", level, () => 0.5),
+    moves: [{ id: "button-bop", uses: 5 }],
+  });
+  const state = newBattle([{ ...hit(3), hp: 0 }, eggs(1)[0], hit(3)], [hit(50)]);
+  expect(state.sides.you.active).toBe(2);
+  const move = { kind: "move", at: 0 } as const;
+  expect(turn(state, { you: move, foe: move }, () => 0.5).state.over).toBe("lost");
+});
+
+test("an egg is never picked, and the one who asks isn’t told of it", () => {
+  const [egg] = eggs(1);
+  const asked: Creature[] = [];
+  const picks: number[] = [];
+  const help = (creature: Creature) => {
+    asked.push(creature);
+    return "Pick me.";
+  };
+  pickOne(game, [egg, game.party[0]], help, (at) => picks.push(at));
+  fits();
+  expect(rowsShown()[0]).toEqual(["Egg", undefined, "It’s still an egg."]);
+  wait();
+  byKeys("Egg");
+  expect(said()).toBe("It’s still an egg.");
+  saidFits();
+  byKeys("Oakub");
+  expect([asked, picks]).toEqual([[game.party[0]], [1]]);
 });

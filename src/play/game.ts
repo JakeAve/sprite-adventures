@@ -1,4 +1,5 @@
 import { newBattle, type State as BattleEnd } from "../battle/state";
+import { hatched } from "../creatures/breeding";
 import { create, healed, nameOf, type Creature } from "../creatures/creature";
 import { becomes, evolutionOf } from "../creatures/growth";
 import { SPECIES } from "../creatures/species";
@@ -49,9 +50,11 @@ import { backdropAt, battle, FRAME, type Driver, type Room, type Sample } from "
 import { BOX, boxName } from "./boxes";
 import { openIndex } from "./creature-index";
 import { Cutscene, facing, sceneAt, talkTo } from "./cutscene";
+import { countStep, noDayCare } from "./day-care";
 import { evolution, ready } from "./evolution";
 import { fight, type Opponent } from "./fight";
 import { mark } from "./found";
+import { hatching } from "./hatching";
 import type { Scene as MusicScene } from "./music";
 import { wrap } from "./lettering";
 import { naming } from "./naming";
@@ -147,6 +150,7 @@ export class Game {
   party: Creature[] = [starter()];
   /** Creatures there was no room for in the party. */
   kept: Creature[] = [];
+  dayCare = noDayCare();
   /** Whole, and never below 0 or above `MONEY.most`. */
   money = MONEY.start;
   bag: Bag = new Map(BAG.start);
@@ -574,22 +578,39 @@ export class Game {
   /** It is yours before it is named, so nothing that happens then can lose it. `then` runs last. */
   keep(creature: Creature, then: () => void) {
     const to = addCaught(this, creature);
+    this.askName(creature, () => {
+      if (to === "kept") {
+        const box = boxName(this.boxes, Math.floor((this.kept.length - 1) / BOX));
+        this.say([["Your team is full."], wrap(`${nameOf(creature)} went to ${box}.`, 139)], then);
+      } else then();
+    });
+  }
+  /** Names this very object, so it must be the one in the party or a box. */
+  private askName(creature: Creature, then: () => void) {
     const screen = naming(
       `Name your ${SPECIES[creature.species].name}?`,
       (name) => {
         if (name) creature.name = name;
         this.toMap(screen);
-        if (to === "kept") {
-          const box = boxName(this.boxes, Math.floor((this.kept.length - 1) / BOX));
-          this.say(
-            [["Your team is full."], wrap(`${nameOf(creature)} went to ${box}.`, 139)],
-            then,
-          );
-        } else then();
+        then();
       },
       () => this.clock,
     );
     this.open(screen);
+  }
+  /** As with `keep`, it is yours before any of this is shown. */
+  private hatch(at: number) {
+    const creature = hatched(this.party[at]);
+    this.party = this.party.with(at, creature);
+    mark(this, creature.species, "caught");
+    const close: () => void = this.openBattle(
+      hatching(this, creature, this.look, () =>
+        this.dip(() => {
+          close();
+          this.askName(creature, () => {});
+        }),
+      ),
+    );
   }
   /** For a scene. Heals the team, and makes this the safe place. */
   rest(safe: Place) {
@@ -812,8 +833,13 @@ export class Game {
     if (motion.how === "push") this.changes++;
     if (motion.boulder?.fills) this.sound("fill");
     if (moved && isTallGrass(this.world, this.at)) this.sound("grass");
+    if (moved) countStep(this, this.random);
     if (motion.after) motion.after();
-    else if (moved && !this.staged) this.wildBattle();
+    else if (moved && !this.staged) {
+      const due = this.party.findIndex(({ egg }) => egg === 0);
+      if (due < 0) this.wildBattle();
+      else this.hatch(due);
+    }
   }
 
   tick(ms: number) {
@@ -991,6 +1017,7 @@ export class Game {
     this.at = this.safe = START;
     this.party = [starter()];
     this.kept = [];
+    this.dayCare = noDayCare();
     this.boxes = [];
     this.seen = new Set();
     this.caught = new Set();

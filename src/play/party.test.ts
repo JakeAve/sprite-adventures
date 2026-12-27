@@ -1,4 +1,5 @@
 import { expect, test } from "vite-plus/test";
+import { EGG_STEPS, eggChance, layEgg } from "../creatures/breeding";
 import {
   create,
   healed,
@@ -285,6 +286,115 @@ test("a fainted party is healed, and the kept are not touched", () => {
   again(seven);
 });
 
+const egg = (steps = 9): Creature => ({ ...oakub(1), hp: 0, egg: steps });
+
+test.each<[string, object, number, string[]]>([
+  ["is whole", {}, 9, []],
+  ["is due", { egg: 0 }, 0, []],
+  ["has health", { hp: 5 }, 9, ["hp of oakub"]],
+  ["has no health field", { hp: undefined }, 9, ["hp of oakub"]],
+  ["has a status", { status: { kind: "burn" } }, 9, ["status of oakub"]],
+  ["has steps in words", { egg: "9" }, EGG_STEPS, ["egg of oakub"]],
+  ["has null steps", { egg: null }, EGG_STEPS, ["egg of oakub"]],
+  ["has too many steps", { egg: 1e9 }, EGG_STEPS, ["egg of oakub"]],
+  ["has steps below 0", { egg: -4 }, 0, ["egg of oakub"]],
+  ["has a fraction of a step", { egg: 8.6 }, 9, ["egg of oakub"]],
+])("an egg that %s", (_, change, steps, repairs) => {
+  const read = readParty([oakub(), { ...egg(), ...change }]);
+  expect(read).toStrictEqual({ party: [oakub(), egg(steps)], kept: [], repairs });
+  again(read);
+});
+
+test("every pair that can breed lays an egg that needs no repair", () => {
+  const all = (Object.keys(SPECIES) as SpeciesId[]).flatMap((id) => {
+    const { femaleIn8 } = SPECIES[id];
+    const genders =
+      femaleIn8 === null
+        ? (["none"] as const)
+        : (["female", "male"] as const).filter((g) => femaleIn8 !== (g === "female" ? 0 : 8));
+    return genders.map((gender) => ({ ...create(id, 50, () => 0.5), gender }));
+  });
+  let seed = 1;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const eggs = all.flatMap((a, i) =>
+    all.slice(i).flatMap((b) => (eggChance(a, b) ? [layEgg(a, b, random)] : [])),
+  );
+  expect(eggs.length).toBeGreaterThan(all.length);
+  const read = readParty([oakub()], JSON.parse(JSON.stringify(eggs)));
+  expect(read.repairs).toEqual([]);
+  expect(read.kept).toEqual(eggs);
+});
+
+test("a fainted creature beside an egg is healed, and the egg stays at 0", () => {
+  const read = readParty([down(10), egg()]);
+  expect(read).toStrictEqual({
+    party: [healed(down(10)), egg()],
+    kept: [],
+    repairs: ["healed the party"],
+  });
+  again(read);
+});
+
+const eggs = (count: number) => Array.from({ length: count }, (_, i) => egg(i + 1));
+const [LENT, GIVEN] = ["kept creature", "starter"].map(
+  (who) => `a ${who} for a party of only eggs`,
+);
+
+test.each<[string, Creature[], Creature[], Creature[], Creature[], string[]]>([
+  ["two", eggs(2), [], [...eggs(2), starter()], [], [GIVEN]],
+  [
+    "two, one kept",
+    eggs(2),
+    [egg(), oakub(), oakub(3)],
+    [...eggs(2), oakub()],
+    [egg(), oakub(3)],
+    [LENT],
+  ],
+  ["six", eggs(6), [], [...eggs(5), starter()], [egg(6)], [GIVEN]],
+  ["six, only eggs kept", eggs(6), [egg()], [...eggs(5), starter()], [egg(), egg(6)], [GIVEN]],
+  ["six, one kept", eggs(6), [oakub()], [...eggs(5), oakub()], [egg(6)], [LENT]],
+  [
+    "six, a fainted one kept",
+    eggs(6),
+    [down(10)],
+    [...eggs(5), healed(down(10))],
+    [egg(6)],
+    [LENT, "healed the party"],
+  ],
+  [
+    "six and a seventh that isn’t",
+    [...eggs(6), oakub()],
+    [],
+    [...eggs(5), oakub()],
+    [egg(6)],
+    ["kept those past the sixth in the party", LENT],
+  ],
+  [
+    "none, an egg kept first",
+    [],
+    [egg(), oakub()],
+    [oakub()],
+    [egg()],
+    ["a kept creature for an empty party"],
+  ],
+  ["none, only eggs kept", [], eggs(2), [starter()], eggs(2), ["a starter for an empty party"]],
+])("a party of only eggs: %s", (_, rawParty, rawKept, party, kept, repairs) => {
+  for (const mayBeEmpty of [false, true]) {
+    const read = readParty(rawParty, rawKept, mayBeEmpty);
+    expect(read).toStrictEqual({ party, kept, repairs });
+    again(read);
+  }
+});
+
+test("extras go to the end of the kept, before the other repairs", () => {
+  expect(readParty([oakub()], [oakub(2)], false, [egg()]).kept).toStrictEqual([oakub(2), egg()]);
+  expect(readParty(eggs(1), [], false, [oakub(2)])).toStrictEqual({
+    party: [...eggs(1), oakub(2)],
+    kept: [],
+    repairs: [LENT],
+  });
+});
+
 test("a name is kept, and none is no repair", () => {
   const moss = { ...oakub(), name: "Moss" };
   for (const creature of [moss, oakub()])
@@ -395,7 +505,7 @@ test("anything in any field is put right for good, or refused", () => {
   };
   for (const value of values) {
     go(value);
-    for (const key of [...Object.keys(oakub()), "name"]) go({ ...oakub(), [key]: value });
+    for (const key of [...Object.keys(oakub()), "name", "egg"]) go({ ...oakub(), [key]: value });
     for (const key of ["hidden", "training"]) go({ ...oakub(), [key]: { ...all(1), hp: value } });
     go({ ...oakub(), moves: [{ ...move, uses: value }] });
     go({ ...oakub(), moves: [{ ...move, id: value }] });

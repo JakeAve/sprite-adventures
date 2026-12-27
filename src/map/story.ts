@@ -55,6 +55,8 @@ export type Step =
   | { do: "heal"; at: Spot }
   /** Goes on once the player leaves the shop. */
   | { do: "shop"; sells: ItemId[] }
+  /** Goes on once the player is done with the day care’s keeper. */
+  | { do: "dayCare" }
   | { do: "wait"; ms: number }
   /** Does nothing if they are beaten, or if nobody in the party has health. */
   | { do: "battle"; who: string }

@@ -671,4 +671,4 @@ test("a way out is a real route to another zone", () => {
     wayOut(world, { zone: "corner", x: 0, y: 1 }, all);
     expect(world).toEqual(newWorld());
   });
-}, 20_000);
+});

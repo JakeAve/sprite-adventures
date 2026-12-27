@@ -11,7 +11,17 @@ import { naming } from "./naming";
 import type { ListFrame } from "./panel";
 import { PARTY_MAX } from "./party";
 import { list, type Row, type Screen } from "./screens";
-import { NOBODY, noRoom, openDetails, openMoves, optionsFrame, typesOf, WIDE } from "./team";
+import {
+  eggHelp,
+  inWords,
+  NOBODY,
+  noRoom,
+  openDetails,
+  openMoves,
+  optionsFrame,
+  typesOf,
+  WIDE,
+} from "./team";
 
 /** A little wider than in the team, for "Take with you". */
 const choices = (count: number): ListFrame => {
@@ -23,11 +33,14 @@ const choices = (count: number): ListFrame => {
   };
 };
 
-const rowOf = (creature: Creature): Omit<Row, "go"> => ({
-  label: nameOf(creature),
-  value: () => `${creature.status ? `${TAGS[creature.status.kind]} ` : ""}L${creature.level}`,
-  help: creature.hp === 0 ? "Fainted." : `${typesOf(creature)}.`,
-});
+const rowOf = (creature: Creature): Omit<Row, "go"> =>
+  creature.egg === undefined
+    ? {
+        label: nameOf(creature),
+        value: () => `${creature.status ? `${TAGS[creature.status.kind]} ` : ""}L${creature.level}`,
+        help: creature.hp === 0 ? "Fainted." : `${typesOf(creature)}.`,
+      }
+    : { label: nameOf(creature), help: eggHelp(creature) };
 
 /**
  * The computer: the team and the boxes, to move creatures between them. A list is closed while one
@@ -98,9 +111,12 @@ export function openBoxes(game: Game): void {
     }
 
     function openOptions(creature: Creature, at: number) {
-      const name = nameOf(creature);
+      const isEgg = creature.egg !== undefined;
+      const name = inWords(creature);
+      /** To start a sentence. */
+      const subject = isEgg ? "The egg" : name;
       const full = game.party.length >= PARTY_MAX;
-      const joined = () => `${name} joined your team.`;
+      const joined = () => `${subject} joined your team.`;
       const move: Row = inTeam
         ? {
             label: "Put in a box",
@@ -108,7 +124,7 @@ export function openBoxes(game: Game): void {
             go: () =>
               apply(putAway(game, at), [options], () => {
                 const box = Math.floor((game.kept.length - 1) / BOX);
-                return `${name} went to ${boxName(game.boxes, box)}.`;
+                return `${subject} went to ${boxName(game.boxes, box)}.`;
               }),
           }
         : full
@@ -120,9 +136,17 @@ export function openBoxes(game: Game): void {
             };
       const rows: Row[] = [
         move,
-        { label: "Moves", help: `What ${name} can do.`, go: () => openMoves(game, creature) },
-        { label: "Details", help: `More about ${name}.`, go: () => openDetails(game, creature) },
-        { label: "Release", help: `Let ${name} go for good.`, go: () => letGo() },
+        ...(isEgg
+          ? []
+          : [
+              { label: "Moves", help: `What ${name} can do.`, go: () => openMoves(game, creature) },
+              {
+                label: "Details",
+                help: `More about ${name}.`,
+                go: () => openDetails(game, creature),
+              },
+              { label: "Release", help: `Let ${name} go for good.`, go: () => letGo() },
+            ]),
       ];
       const options = list(choices(rows.length), rows, () => game.close(options));
       game.open(options);

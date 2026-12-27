@@ -1,4 +1,5 @@
 import { beforeEach, expect, test } from "vite-plus/test";
+import { hatched, layEgg } from "../creatures/breeding";
 import { create, healed, type Creature } from "../creatures/creature";
 import { MOVES } from "../creatures/moves";
 import { expAt } from "../creatures/rules";
@@ -92,6 +93,25 @@ test("the door leads in, and the mat leads out", () => {
   expect(where()).toBe("room,4,7");
   walk("down", 200);
   expect(where()).toBe("valley,12,9");
+});
+
+test("steps count at the day care, through a door too, but not turns and bumps", () => {
+  const steps = () => game.dayCare.left[0].steps;
+  game.dayCare.left = [{ creature: create("minnet", 5, () => 0.5), steps: 0 }];
+  game.party.push({ ...create("minnet", 1, () => 0.5), hp: 0, egg: 9 });
+  game.hold("right");
+  wait(50);
+  game.hold(null);
+  wait(500);
+  expect([where(), game.dir, steps()]).toEqual(["valley,8,9", "right", 0]);
+  walk("right", 300);
+  expect([where(), steps()]).toEqual(["valley,10,9", 2]);
+  // A sign is in the way.
+  walk("up", 500);
+  expect([where(), steps()]).toEqual(["valley,10,9", 2]);
+  put("valley", 12, 9, "up");
+  walk("up", 200);
+  expect([where(), steps(), game.party[1].egg]).toEqual(["room,4,7", 3, 6]);
 });
 
 test("bikes stay out of the house and off the water", () => {
@@ -2094,3 +2114,137 @@ test("losing on Fold 1 takes you back to the healer, and what was used stays use
   expect(game.party[0]).toEqual(healed(game.party[0]));
   reload();
 });
+
+/** Due after this many steps. */
+const eggDue = (steps: number): Creature => {
+  const [a, b] = (["female", "male"] as const).map((gender) => ({
+    ...create("minnet", 20, () => 0.5),
+    gender,
+  }));
+  return { ...layEgg(a, b, () => 0.5), egg: steps };
+};
+const hatching = () => game.screens[0]?.kind === "battle" && game.screens[0].music === "Shimmer";
+/** Presses through the scene, up to the dip after it. */
+const watchHatching = () => {
+  listen("Something is stirring in the egg!");
+  game.pressA();
+  listen("Minnet hatched from the egg!");
+  game.pressA();
+};
+/** Types a name, or none, and closes the screen. */
+const giveName = (name: string) => {
+  const { top } = game;
+  if (top?.kind !== "name") throw new Error(`${top?.kind} is open`);
+  if (!name) return top.type("Escape");
+  top.type(name);
+  top.type("Enter");
+  game.pressA();
+};
+
+test.each([false, true])(
+  "eggs hatch one a step, in place of anything wild, and can be named, calm: %s",
+  (calm) => {
+    game = newGame(calm);
+    game.party = [eggDue(1), strong(), eggDue(1)];
+    const [first, , second] = game.party;
+    put("valley", 1, 12, "right");
+    stepInto("right");
+    // All of it is done before anything is shown.
+    expect([where(), hatching(), game.caught.has("minnet")]).toEqual(["valley,2,12", true, true]);
+    expect(game.party).toEqual([hatched(first), strong(), { ...second, egg: 0 }]);
+    expect(game.party[0]).toMatchObject({ level: 1, hp: healed(game.party[0]).hp });
+    expect(game.party[0].hp).toBeGreaterThan(0);
+    const after = loaded();
+    watchHatching();
+    expect(loaded()).toEqual(after);
+    wait(600);
+    expect([kinds(), loaded()]).toEqual([["name"], after]);
+    game.party = [...game.party];
+    giveName("M");
+    expect([kinds(), game.party[0].name, game.party.length]).toEqual([[], "M", 3]);
+    expect(loaded().party.map(({ name }) => name)).toEqual(["M", undefined, undefined]);
+
+    wait(400);
+    stepInto("right");
+    expect([where(), hatching()]).toEqual(["valley,3,12", true]);
+    watchHatching();
+    wait(600);
+    giveName("");
+    expect(loaded().party).toEqual([{ ...hatched(first), name: "M" }, strong(), hatched(second)]);
+
+    wait(400);
+    stepInto("right");
+    expect([where(), fighting(), hatching()]).toEqual(["valley,4,12", true, false]);
+  },
+);
+
+test("an egg that comes due as a scene starts waits for a later step", () => {
+  game.party = [strong(), eggDue(1)];
+  put("valley", 4, 8, "left");
+  stepInto("left");
+  expect([where(), game.party[1].egg]).toEqual(["valley,3,8", 0]);
+  for (let t = 0; !game.free || t < 100; t += 10) {
+    if (t > 60_000) throw new Error("the scene never ends");
+    game.tick(10);
+    expect(hatching()).toBe(false);
+    if (game.top?.kind === "say") game.pressA();
+  }
+  expect([game.world.flags.has("gentleman-parcel"), game.party[1].egg]).toEqual([true, 0]);
+  walk("right", 300);
+  expect([hatching(), game.party[1].egg]).toEqual([true, undefined]);
+});
+
+test("an egg that comes due in a trainer’s view, or on a door, waits for a later step", () => {
+  withPair(() => {
+    game.party = [strong(), eggDue(1)];
+    put("west", 4, 6, "right");
+    stepInto("right");
+    wait(3000);
+    expect([game.cutscene !== null, hatching(), game.party[1].egg]).toEqual([true, false, 0]);
+    // As if beaten.
+    game.world.flags.add("east-guard");
+    game.cutscene = null;
+    game.screens = [];
+    walk("left", 300);
+    expect([hatching(), game.party[1].egg]).toEqual([true, undefined]);
+  });
+
+  game.restart();
+  game.party = [strong(), eggDue(1)];
+  put("valley", 12, 9, "up");
+  walk("up", 200);
+  expect([where(), game.screens, game.party[1].egg]).toEqual(["room,4,7", [], 0]);
+  walk("up", 200);
+  expect([where(), hatching(), game.party[1].egg]).toEqual(["room,4,6", true, undefined]);
+});
+
+test.each(["scene", "dip", "naming"])(
+  "leaving a hatching in the middle, at the %s, keeps the creature once",
+  (point) => {
+    const stop = () => {
+      game.restart();
+      game.party = [strong(), eggDue(1)];
+      put("valley", 1, 12, "right");
+      stepInto("right");
+      if (point === "scene") return listen("Something is stirring in the egg!");
+      watchHatching();
+      wait(point === "dip" ? 50 : 400);
+      expect([game.darkness > 0, kinds()]).toEqual(
+        point === "dip" ? [true, ["battle"]] : [false, ["name"]],
+      );
+    };
+    stop();
+    const state = loaded();
+    const party = [strong(), hatched(eggDue(1))];
+    game.load(state);
+    wait(1000);
+    expect([game.free, game.party, game.kept]).toEqual([true, party, []]);
+
+    stop();
+    game.restart();
+    const fresh = toSave(game);
+    wait(1000);
+    expect([game.free, toSave(game)]).toEqual([true, fresh]);
+    expect(game.party.map(({ species }) => species)).toEqual(["oakub"]);
+  },
+);

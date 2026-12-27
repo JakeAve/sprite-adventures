@@ -25,6 +25,17 @@ test("what you have is caught, and what is caught is seen", () => {
   expect([[...again.seen], [...again.caught]]).toEqual([[...seen], [...caught]]);
 });
 
+test("an egg isn’t in the index", () => {
+  const egg = { ...one("minnet"), hp: 0, egg: 9 };
+  const { seen, caught } = foundBy({
+    seen: new Set(),
+    caught: new Set(),
+    party: [one("oakub"), egg],
+    kept: [egg],
+  });
+  expect([[...seen], [...caught]]).toEqual([["oakub"], ["oakub"]]);
+});
+
 test("marks one as seen or caught", () => {
   const game = { seen: new Set<string>(), caught: new Set<string>() };
   mark(game, "minnet", "seen");

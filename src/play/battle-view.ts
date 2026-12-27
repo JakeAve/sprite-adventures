@@ -84,10 +84,14 @@ function drawChoices(pen: Pen, layout: Layout, mate: Mate | null, at: number) {
   });
 }
 
+/** How far row `y` of a leaning egg moves. It rocks on its base, so only the top goes all the way. */
+export const leanAt = (by: number, y: number) =>
+  Math.sign(by) * Math.round((Math.abs(by) * (31 - y)) / 30.5);
+
 /**
  * Draws a battle from the frame's corner, as `arrange` measures it. It fills the canvas.
  * `backdrop` can put down a kept picture of the background instead of drawing it again.
- * `drawCapsule` draws a thrown capsule, which needs its sheet.
+ * `drawCapsule` and `drawEgg` draw what needs its own sheet.
  */
 export function drawBattle(
   pen: Pen,
@@ -96,8 +100,9 @@ export function drawBattle(
   stamp: Stamp,
   backdrop?: () => void,
   drawCapsule?: (spot: Spot) => void,
+  drawEgg?: (frame: number, x: number, y: number, by: number) => void,
 ): void {
-  const { place, when, hero, mate, foe, ask, look, changing } = state;
+  const { place, when, hero, mate, foe, ask, look, changing, egg } = state;
   const layout = arrange(room);
   if (backdrop) backdrop();
   else drawBackdrop(pen, place, when, room, layout);
@@ -109,6 +114,10 @@ export function drawBattle(
     stamp(changing.species, "front", layout.foe[0], layout.foe[1], changing.dark);
     // Out of sight, so its sheet is here before its turn.
     stamp(changing.next, "front", -1000, -1000);
+  }
+  if (egg) {
+    stamp(egg.species, "front", -1000, -1000);
+    drawEgg?.(egg.frame, layout.foe[0] + 13, layout.foe[1] + 24, egg.by);
   }
   const [x, y] = layout.mate;
   if (mate) stamp(mate.looks ?? mate.species, "back", x, y);

@@ -7,14 +7,15 @@ export type Found = { seen: Set<string>; caught: Set<string> };
 const inOrder = (ids: Set<string>) =>
   new Set([...Object.keys(SPECIES).filter((id) => ids.has(id)), ...ids]);
 
-/** Whatever you have counts as caught, and whatever is caught as seen. */
+/** Whatever you have, except eggs, counts as caught, and whatever is caught as seen. */
 export function foundBy({
   seen,
   caught,
   party,
   kept,
 }: Found & { party: Creature[]; kept: Creature[] }): Found {
-  const had = new Set([...caught, ...[...party, ...kept].map(({ species }) => species)]);
+  const own = [...party, ...kept].filter(({ egg }) => egg === undefined);
+  const had = new Set([...caught, ...own.map(({ species }) => species)]);
   return { seen: inOrder(new Set([...seen, ...had])), caught: inOrder(had) };
 }
 

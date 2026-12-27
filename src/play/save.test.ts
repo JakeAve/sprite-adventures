@@ -131,6 +131,10 @@ test.each<[string, unknown]>([
   ["kept creatures that aren't a list", { version: 1, kept: { 0: starter() } }],
   ["null for the kept creatures", { version: 1, kept: null }],
   ["nobody among the kept", { version: 1, kept: [null] }],
+  ["null for the day care", { version: 1, dayCare: null }],
+  ["a day care that isn't an object", { version: 1, dayCare: [] }],
+  ["a day care with no list", { version: 1, dayCare: { egg: null } }],
+  ["nobody at the day care", { version: 1, dayCare: { left: [null], egg: null } }],
   ["a safe place that isn't one", { version: 1, safe: { zone: "valley", x: 1 } }],
 ])("refuses %s", (_, raw) => {
   expect(() => read(raw)).toThrow(BadSave);
@@ -162,6 +166,7 @@ test("says when a save is from a newer version", () => {
     safe,
     party,
     ...kept,
+    { version: 1, dayCare: { left: [], egg: null, price: 1 } },
   ]) {
     let error: unknown;
     try {
@@ -308,6 +313,106 @@ test.each(
   const again = read(saved);
   expect(again.repairs).toEqual([]);
   expect(toSave(again.state)).toEqual(saved);
+});
+
+const egg = (steps: number): Creature => ({
+  ...create("cobblet", 1, () => 0.5),
+  hp: 0,
+  egg: steps,
+});
+const pair = () => ({
+  left: [
+    { creature: { ...create("minnet", 12, () => 0.2), name: "Moss" }, steps: 300 },
+    { creature: { ...create("minnet", 9, () => 0.7), hp: 0 }, steps: 256 },
+  ],
+  egg: egg(5120),
+});
+
+test("the day care is saved, and old saves, a new game and starting again have an empty one", () => {
+  const none = { left: [], egg: null };
+  const game = new Game();
+  game.dayCare = pair();
+  game.caught.add("minnet");
+  const saved = file(game);
+  const copy = toSave(game);
+  game.dayCare.left[0].creature.moves[0].uses = 0;
+  expect(copy).toEqual(saved);
+
+  const { state, repairs } = read(saved);
+  expect([state.dayCare, repairs]).toStrictEqual([pair(), []]);
+  // Those left stay in the index, and the egg isn't in it.
+  expect([...state.caught].sort()).toEqual(["minnet", "oakub"]);
+
+  const { dayCare: _, ...old } = fresh();
+  const before = read(old);
+  expect([before.state.dayCare, before.repairs]).toEqual([none, []]);
+
+  const next = new Game();
+  const full = () => next.load(read(saved).state);
+  full();
+  expect(toSave(next)).toEqual(saved);
+  next.restart();
+  expect(next.dayCare).toEqual(none);
+  full();
+  next.newGame();
+  expect(next.dayCare).toEqual(none);
+  full();
+  next.load(before.state);
+  expect(next.dayCare).toEqual(none);
+});
+
+/** Everyone in a save, each with a name or steps of its own. */
+const everyone = ({ party, kept, dayCare }: Pick<Game, "party" | "kept" | "dayCare">) =>
+  [...party, ...kept, ...dayCare.left.map(({ creature }) => creature), dayCare.egg]
+    .filter((creature) => creature !== null)
+    .map(({ species, level, name, egg }) => JSON.stringify([species, level, name, egg]))
+    .sort();
+const named = (name: string): Creature => ({ ...starter(), name });
+const left = (...creatures: Creature[]) => creatures.map((creature) => ({ creature, steps: 5 }));
+const six = [1, 2, 3, 4, 5, 6].map(egg);
+
+test.each<[string, Pick<Game, "party" | "kept" | "dayCare">, given: boolean]>([
+  [
+    "three at the day care",
+    {
+      party: [named("A")],
+      kept: [named("B")],
+      dayCare: { left: left(named("C"), named("D"), named("E")), egg: egg(7) },
+    },
+    false,
+  ],
+  [
+    "eggs in the wrong places",
+    {
+      party: [named("A"), egg(8)],
+      kept: [egg(9)],
+      dayCare: { left: left(egg(7), named("C")), egg: named("D") },
+    },
+    false,
+  ],
+  [
+    "six eggs and help from the day care",
+    { party: six, kept: [egg(7)], dayCare: { left: [], egg: named("A") } },
+    false,
+  ],
+  [
+    "six eggs and no help",
+    { party: six, kept: [], dayCare: { left: left(egg(7)), egg: null } },
+    true,
+  ],
+  ["two eggs and no help", { party: [egg(1), egg(2)], kept: [], dayCare: pair() }, true],
+  ["seven, the last one real", { party: [...six, named("A")], kept: [], dayCare: pair() }, false],
+  ["nobody, and an egg kept", { party: [], kept: [egg(1)], dayCare: pair() }, true],
+])("no repair loses or doubles a creature: %s", (_, places, given) => {
+  for (const flags of [[], ["new-game"]]) {
+    const { state, repairs } = read({ ...fresh(), ...places, flags });
+    expect(repairs.length).toBeGreaterThan(0);
+    const more = given ? [JSON.stringify(["oakub", 5, undefined, undefined])] : [];
+    expect(everyone(state)).toEqual([...everyone(places), ...more].sort());
+    const saved: unknown = JSON.parse(JSON.stringify(toSave(state)));
+    const again = read(saved);
+    expect([toSave(again.state), again.repairs]).toEqual([saved, []]);
+  }
 });
 
 test("money is saved, and a save from before it has the starting amount and no repair", () => {
@@ -704,7 +809,7 @@ test("a big shut puzzle is searched once, and never picked", () => {
   const { at, repairs } = open({ grid: `${"T".repeat(10)}\n${room}`, ways: {} }, 0, 1);
   expect(at).toBe(keyOf(START));
   expect(repairs).toHaveLength(2);
-}, 20_000);
+});
 
 test("walled in with a puzzle too big to search, the player is moved out", () => {
   const wall = "T".repeat(43);
@@ -723,7 +828,7 @@ test("walled in with a puzzle too big to search, the player is moved out", () =>
   expect(at).toBe("edited,2,5");
   expect(out).toBe(true);
   expect(repairs).toEqual(["moved to edited,2,5"]);
-}, 20_000);
+});
 
 test("nearest asks the closest first and stops at the first yes", () => {
   const asked: string[] = [];

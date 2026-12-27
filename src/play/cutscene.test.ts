@@ -256,6 +256,39 @@ test("a scene goes on only once a creature is chosen and named, and offers it on
   }
 });
 
+test("a scene goes on only once the player is done at the day care", () => {
+  for (const calm of [false, true]) {
+    const talks = [{ do: [{ do: "dayCare" }, { do: "set", flag: "neighbour-met" }] as Step[] }];
+    const game = start({ grid: "..", people: { a: person(1, 0, { talks }) } }, [0, 0], { calm });
+    game.party = [create("oakub", 5, () => 0.5), create("minnet", 5, () => 0.5)];
+    game.dir = "right";
+    game.pressA();
+    const next = (press: () => void) => {
+      wait(game, 1500);
+      expect(game.top).toBeDefined();
+      expect(game.world.flags.has("neighbour-met")).toBe(false);
+      press();
+    };
+    // Leave the first, close the words, then the list.
+    for (let i = 0; i < 3; i++) next(() => game.pressA());
+    expect([game.party.length, game.dayCare.left.length]).toEqual([1, 1]);
+    next(() => game.pressB());
+    wait(game, 100);
+    expect([game.world.flags.has("neighbour-met"), game.free]).toEqual([true, true]);
+  }
+});
+
+test("being walked about by a scene counts no steps at the day care", () => {
+  const game = start({ grid: "...." }, [0, 0]);
+  game.dayCare.left = [{ creature: create("minnet", 5, () => 0.5), steps: 0 }];
+  game.play([{ do: "walk", who: "hero", to: [2, 0] }]);
+  finish(game);
+  expect([game.at.x, game.dayCare.left[0].steps]).toEqual([2, 0]);
+  game.hold("right");
+  wait(game, 400);
+  expect([game.at.x, game.dayCare.left[0].steps]).toEqual([3, 1]);
+});
+
 test.each(Object.keys(GOODS) as ItemId[])("%s fits when it is found or given", (item) => {
   const game = start({ grid: "..", items: { shell: [1, 0, item] } }, [0, 0]);
   game.dir = "right";
