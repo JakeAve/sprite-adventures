@@ -693,7 +693,7 @@
   .full {
     position: relative;
     isolation: isolate;
-    grid-template: "slots menu" auto ". ab" 1fr / 1fr auto;
+    grid-template: "slots menu" auto ". ab" 1fr / minmax(0, 1fr) auto;
     padding-top: max(var(--space-3), env(safe-area-inset-top));
   }
   .full .view {
@@ -704,6 +704,9 @@
   }
   .full .pad {
     display: none;
+  }
+  .full .slots {
+    width: max-content;
   }
   .full .slots,
   .full .ab {
