@@ -15,7 +15,7 @@ const INDEX: ListFrame = {
   help: HELP,
 };
 /** Under the picture and the entry. The page draws the picked row's help itself. */
-const PAGE: ListFrame = { panel: [2, 1, 156, 141], area: [8, 104, 144, 26], rowH: 13 };
+export const PAGE: ListFrame = { panel: [2, 1, 156, 141], area: [8, 104, 144, 26], rowH: 13 };
 
 const TIMES: Record<When, string> = {
   morning: "in the morning",
@@ -28,7 +28,7 @@ function timesOf(when: When[]) {
   return missing ? `Not here ${TIMES[missing]}.` : "Here at any time.";
 }
 
-const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
+export const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
 const numberOf = (id: SpeciesId) => `${SPECIES[id].no}`.padStart(3, "0");
 
 /** Every creature in number order, with a page for each one seen. */

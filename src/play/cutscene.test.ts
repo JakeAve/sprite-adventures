@@ -221,6 +221,37 @@ test("no press, hold or tap changes how a scene with every kind of step ends", (
   ]);
 });
 
+test("a scene goes on only once a creature is chosen and named, and offers it once", () => {
+  for (const calm of [false, true]) {
+    const game = start({ grid: "..." }, [0, 0], { calm });
+    game.party = [];
+    game.world.flags.add("new-game");
+    const steps: Step[] = [{ do: "choose" }, { do: "set", flag: "neighbour-met" }];
+    game.play(steps);
+    const next = (press: () => void) => {
+      wait(game, 400);
+      expect(game.world.flags.has("neighbour-met")).toBe(false);
+      press();
+    };
+    const second = () => {
+      game.hold("down");
+      game.hold(null);
+      game.pressA();
+    };
+    next(() => game.pressA());
+    next(second);
+    next(second);
+    expect(game.top?.kind).toBe("name");
+    next(() => game.pressB());
+    finish(game);
+    expect([...game.world.flags]).toEqual(["new-game", "chose-oakub", "neighbour-met"]);
+
+    game.play(steps);
+    wait(game, 100);
+    expect([game.cutscene, game.top, game.party.length]).toEqual([null, undefined, 1]);
+  }
+});
+
 test("a walk with no way through ends all the same", () => {
   const people = { a: person(0, 0), b: person(2, 0) };
   const scene = (steps: Step[], hero: [number, number] = [4, 0]): Record<string, unknown> => {

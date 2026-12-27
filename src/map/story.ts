@@ -47,7 +47,9 @@ export type Step =
   | { do: "give"; what: string; flag: Flag }
   | { do: "wait"; ms: number }
   /** Does nothing if they are beaten, or if nobody in the party has health. */
-  | { do: "battle"; who: string };
+  | { do: "battle"; who: string }
+  /** Shows the three starters, to take one. Does nothing if one was chosen already. */
+  | { do: "choose" };
 
 /** `sets` is set as the talk starts. */
 export type Talk = { if?: Cond; sets?: Flag } & ({ says: string[][] } | { do: Step[] });
