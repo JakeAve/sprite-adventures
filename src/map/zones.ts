@@ -2,6 +2,7 @@ import type { Ground, Wild } from "./encounters";
 import type { Emblem, RoomKind } from "./rooms";
 import type { Dir } from "./rules";
 import type { Cond, Moves, Scene, Talk } from "./story";
+import type { Land } from "./wild";
 
 /*
  * The maps. Each file in `zones/` is one zone, and its file name is the zone's lasting id: saves use
@@ -68,6 +69,8 @@ export type ZoneFile = {
   standIn?: true;
   /** Every finished zone that is inside needs this. It picks the floor, the walls and the rug. */
   room?: RoomKind;
+  /** The floor under everything. By default a cave has its own, and the rest is grass. */
+  land?: Land;
   grid: string;
   joins?: Join[];
   ways?: Record<string, Way>;
@@ -104,6 +107,7 @@ export const build = (files: Record<ZoneId, ZoneFile>): Record<ZoneId, Zone> =>
         signs: [],
         dark: [],
         battle: BATTLE[file.kind],
+        land: file.kind === "cave" ? "cave" : "grass",
         wild: {},
         ...file,
         id,
@@ -183,6 +187,15 @@ export function look(zone: ZoneId, x: number, y: number): Place {
   const within = (n: number, size: number) => Math.max(0, Math.min(size - 1, n));
   return { zone, x: within(x, rows[0].length), y: within(y, rows.length) };
 }
+
+/** The grid with its items in it, as the letter `i`. */
+export const withItems = ({ rows, items }: Zone): string[] =>
+  rows.map((row, y) =>
+    row
+      .split("")
+      .map((tile, x) => (Object.values(items).some(([i, j]) => i === x && j === y) ? "i" : tile))
+      .join(""),
+  );
 
 const isAt = ([x, y]: Spot, at: Place) => x === at.x && y === at.y;
 

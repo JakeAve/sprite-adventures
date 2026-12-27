@@ -538,8 +538,33 @@ test("you can save anywhere a door, stair, hole or panel puts you", () => {
   }
 });
 
-/** Rooms as they were before they were redrawn. A save can be on any tile of these. */
+/** Zones as they were before they were redrawn. A save can be on any tile of these. */
 const REDRAWN: Record<string, string> = {
+  valley: `
+TTTTTTTTTTTTTTTTTT##########
+T........>.<...#TT##.~~.####
+T........>.<...#TT##.~~.####
+T........#.##E##TT###YY#####
+T#####vvE.......TT###YY#####
+T##M##....f........~~~~r~~~T
+T..p.......HHHH....~~~~r~.~T
+T..p.......HHHH....~~~~@~~~T
+T..p......SHDHH....~~~~rrrrT
+Tpppppppppppppppppp========X
+T.f.............p..~~~~~~~~T
+Twwwww..........p..~~~~~~~~T
+Twwwww..........p..~~~~~~~~T
+Twwwwww.........p...~~~~~~.T
+Twwwwww.........p..........T
+TTTCTTTBBBBBBBBBp.#####sss#T
+T.....TBppppppppp.#...#sss#T
+T.....TBpBBBBBBBp.O...#sss#T
+T.....TBpppppppBp.#...#sss#T
+TTRTTTTBBBBBBBpBp.#####sss#T
+T.....TBpppppppBp......sss.T
+T.....TBpBBBBBBBp..........T
+T.....TBppppppppp..........T
+TTTTTTTTTTTTTTTTXTTTTTTTTTTT`,
   "flyleaf-home": `
 ########
 #bV..tt#
@@ -573,29 +598,35 @@ const REDRAWN: Record<string, string> = {
 #t....t#
 ####m###`,
 };
-test.each(Object.entries(REDRAWN))("nobody saved in the old %s is stuck", (zone, grid) => {
-  const tiles = grid
-    .trim()
-    .split("\n")
-    .flatMap((row, y) => row.split("").map((tile, x) => ({ tile, at: { zone, x, y } })));
-  for (const abilities of [[], ABILITIES]) {
-    let moved = 0;
-    for (const { tile, at } of tiles) {
-      const { state, repairs } = read({ ...fresh(), abilities, at });
-      const here = keyOf(state.at);
-      expect(state.at.zone).toBe(zone);
-      expect(canStand(state.world, state.at), here).toBe(true);
-      expect(
-        wayOut(state.world, state.at, (ability) => state.abilities.has(ability)),
-        here,
-      ).toBe(true);
-      expect(repairs).toEqual(here === keyOf(at) ? [] : [`moved to ${here}`]);
-      if (".m".includes(tile) && repairs.length) moved++;
+// Slow, since it reads a save on every tile.
+test.each(Object.entries(REDRAWN))(
+  "nobody saved in the old %s is stuck",
+  (zone, grid) => {
+    const tiles = grid
+      .trim()
+      .split("\n")
+      .flatMap((row, y) => row.split("").map((tile, x) => ({ tile, at: { zone, x, y } })));
+    const boulders = tiles.flatMap(({ tile, at: { x, y } }) => (tile === "O" ? [[x, y]] : []));
+    for (const abilities of [[], ABILITIES]) {
+      let moved = 0;
+      for (const { tile, at } of tiles) {
+        const { state, repairs } = read({ ...fresh(), abilities, boulders, at });
+        const here = keyOf(state.at);
+        expect(state.at.zone).toBe(zone);
+        expect(canStand(state.world, state.at), here).toBe(true);
+        expect(
+          wayOut(state.world, state.at, (ability) => state.abilities.has(ability)),
+          here,
+        ).toBe(true);
+        expect(repairs).toEqual(here === keyOf(at) ? [] : [`moved to ${here}`]);
+        if (".m".includes(tile) && repairs.length) moved++;
+      }
+      // Some of the old floor is furniture or wall now.
+      expect(moved).toBeGreaterThan(0);
     }
-    // Some of the old floor is furniture or wall now.
-    expect(moved).toBeGreaterThan(0);
-  }
-});
+  },
+  20_000,
+);
 
 test("reads links", () => {
   expect(link("#save=night-lake")).toEqual({ kind: "save", name: "night-lake" });

@@ -1,6 +1,6 @@
 import { drawFrame, loadSheet, type Sheet } from "../sheets";
 import { TILE, type Light, type When } from "./draw";
-import { place, SHADE, type Stamp, type TileSheet } from "./outdoors";
+import { place, SHADE, type Pool, type Stamp, type TileSheet } from "./outdoors";
 import type { Spot } from "./zones";
 
 /*
@@ -28,13 +28,32 @@ export async function loadTiles(): Promise<Tiles> {
   return Object.fromEntries(sheets) as Tiles;
 }
 
+/** The ground, the light on it, and what stands on it, in cells of the sheets `S`. */
+export type Placed<S extends string> = {
+  ground: (Omit<Stamp, "sheet"> & { sheet: S })[];
+  pools: Pool[];
+  standing: (Omit<Stamp, "sheet"> & { sheet: S })[];
+};
+
+/** Draws a whole town. The rest is as in `paint`. */
+export function drawOutdoors(
+  ctx: CanvasRenderingContext2D,
+  tiles: Tiles,
+  rows: string[],
+  when: When,
+  from?: Spot,
+): void {
+  paint(ctx, tiles, place(rows, when, from), rows, when, from);
+}
+
 /**
  * Draws a whole map from 0,0, one unit per game pixel. Scale the context to make it bigger. For part
  * of a bigger map, `from` is the tile it starts at. That is never scaled.
  */
-export function drawOutdoors(
+export function paint<S extends string>(
   ctx: CanvasRenderingContext2D,
-  tiles: Tiles,
+  tiles: Record<S, Sheet>,
+  { ground, pools, standing }: Placed<S>,
   rows: string[],
   when: When,
   from?: Spot,
@@ -45,7 +64,7 @@ export function drawOutdoors(
     n + wide + start <= 0 || n + start >= size;
   const draw = (
     to: CanvasRenderingContext2D,
-    { sheet: name, col, row, x, y }: Stamp,
+    { sheet: name, col, row, x, y }: Placed<S>["ground"][number],
     light: Light = when,
     shadow = false,
   ) => {
@@ -55,7 +74,6 @@ export function drawOutdoors(
       throw new Error(`${name} has no cell at column ${col}, row ${row}`);
     drawFrame(to, sheet, col, row, x + (shadow ? 2 : 0), y + (shadow ? 1 : 0), light, shadow);
   };
-  const { ground, pools, standing } = place(rows, when, from);
   for (const stamp of ground) draw(ctx, stamp);
 
   const blank = () => {

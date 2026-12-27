@@ -3,10 +3,10 @@
   import { drawPeople, loadPeople, type Cast } from "./people";
   import { drawEmblem, drawRoom, loadRooms, type RoomTiles } from "./room-scene";
   import { newWorld } from "./rules";
-  import { drawOutdoors, loadTiles, type Tiles } from "./scene";
   import { SPOTS } from "./staging";
+  import { drawFlowing, drawWild, loadWild, type WildTiles } from "./wild-scene";
   import Wild from "./Wild.svelte";
-  import { ZONES, type ZoneId } from "./zones";
+  import { withItems, ZONES, type ZoneId } from "./zones";
 
   const SCALE = 2;
   // Finished zones first.
@@ -34,9 +34,9 @@
   let cast = $state.raw<Cast>(new Map());
   void loadPeople().then((people) => (cast = people));
 
-  let tiles = $state.raw<Tiles & RoomTiles>();
+  let tiles = $state.raw<WildTiles & RoomTiles>();
   let failed = $state(false);
-  Promise.all([loadTiles(), loadRooms()]).then(
+  Promise.all([loadWild(), loadRooms()]).then(
     ([land, rooms]) => (tiles = { ...land, ...rooms }),
     () => (failed = true),
   );
@@ -44,7 +44,7 @@
   const draw = (zone: ZoneId) => (canvas: HTMLCanvasElement) => {
     const x = canvas.getContext("2d")!;
     x.reset();
-    const { rows, ways, standIn, room } = ZONES[zone];
+    const { rows, ways, standIn, room, land } = ZONES[zone];
     if (kinds) {
       drawKinds(x, world, zone, TILE * SCALE);
     } else if (!standIn) {
@@ -52,7 +52,10 @@
       x.imageSmoothingEnabled = false;
       x.scale(SCALE, SCALE);
       if (room) drawRoom(x, tiles, rows, room);
-      else drawOutdoors(x, tiles, rows, when);
+      else {
+        drawWild(x, tiles, withItems(ZONES[zone]), when, land);
+        drawFlowing(x, tiles, rows, when, land, 0);
+      }
       for (const { at, emblem } of Object.values(ways))
         if (emblem) drawEmblem(x, tiles, emblem, ...at, when);
       drawPeople(x, world, zone, when, cast);

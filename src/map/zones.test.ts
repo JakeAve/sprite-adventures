@@ -96,9 +96,9 @@ const pair = (west: string, east = EAST) => ({
 
 test("a sound pair of zones has no problems", () => {
   expect(check(pair(WEST))).toEqual([]);
-  // With a way round the ledge, which has no finished tile yet.
-  const { west, east } = pair("TTTTTT\nT.v...\nT.....\nT.....\nTTTTTT", `${EAST}\nTTTTTT\nTTTTTT`);
-  expect(check({ west: { ...west, standIn: true }, east })).toEqual([]);
+  // With a way round the ledge.
+  const files = pair("TTTTTT\nT.v...\nT.....\nT.....\nTTTTTT", `${EAST}\nTTTTTT\nTTTTTT`);
+  expect(check(files)).toEqual([]);
 });
 
 const person = (x: number, y: number, more: Partial<Person> = {}): Person => ({
@@ -275,6 +275,25 @@ const BROKEN: Record<string, [files: Record<string, ZoneFile>, problem: string]>
   "a one-way join": [
     { west: outside(WEST, toEast), east: outside(EAST) },
     "west joins east (right, by 0), but east does not join back (left, by 0).",
+  ],
+  "a join between two lands": [
+    (() => {
+      const { west, east } = pair(WEST);
+      return { west: { ...west, land: "forest" as const }, east };
+    })(),
+    "west joins east (right, by 0), but west is forest and east is grass.",
+  ],
+  "a finished cave with a tile that has no picture": [
+    { a: outside("###\n#f#\n###", { kind: "cave" }) },
+    'a cannot be drawn: No tile for "f" at column 1, row 1.',
+  ],
+  "an item on a path": [
+    { a: outside("TTT\nTpT\nTTT", { items: { pebble: [1, 1] } }) },
+    'The item pebble at a,1,1 is on "p", but it can only lie on "." or ",".',
+  ],
+  "an item in a room": [
+    { a: inside("###\n###\n#.#\n###", { items: { pebble: [1, 2] } }) },
+    "The item pebble at a,1,2 is in a room, where items are not drawn yet.",
   ],
   "a join to nowhere": [
     { west: outside(WEST, toEast) },
