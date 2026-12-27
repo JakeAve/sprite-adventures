@@ -15,12 +15,12 @@ export default {
       at: KEEPER.healing,
       who: "healer",
       dir: "down",
-      says: [["Hello! I’m still setting up."]],
+      says: [["Welcome to Flyleaf’s", "healing house."], ["I’m still setting up."]],
     },
   },
   signs: [
     // The healer stands in front of this one.
-    { at: [8, 2], says: [["Books about looking after", "creatures."]] },
-    { at: [9, 2], says: [["Welcome to Flyleaf’s", "healing house."]] },
+    { at: [8, 2], says: [["Jars of dried leaves."]] },
+    { at: [9, 2], says: [["Jars of berries and seeds."]] },
   ],
 } satisfies ZoneFile;
