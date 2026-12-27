@@ -1,4 +1,7 @@
+import { priced } from "../../items/items";
 import type { ZoneFile } from "../zones";
+
+const MIND_THE_ICE = [["The stairs go down to", "the cave. Mind the ice."]];
 
 /** Shorter than the 10 by 9 screen on purpose. */
 export default {
@@ -24,13 +27,33 @@ export default {
       at: [7, 1],
       who: "shopkeeper",
       dir: "down",
-      says: [["Good, you can hear me", "across the counter."]],
+      says: [],
+      talks: [
+        {
+          do: [
+            { do: "say", says: [["Good, you can hear me", "across the counter."]] },
+            { do: "shop", sells: priced() },
+            { do: "say", says: [["Come again!"]] },
+          ],
+        },
+      ],
     },
     visitor: {
       at: [3, 5],
       who: "grown-up",
       dir: "down",
-      says: [["The stairs go down to", "the cave. Mind the ice."]],
+      says: MIND_THE_ICE,
+      talks: [
+        {
+          if: { not: ["visitor-geode-disc"] },
+          do: [
+            { do: "say", says: [["Take these two discs.", "Each one teaches a move."]] },
+            { do: "give", item: "broom-swat-disc", flag: "visitor-broom-disc" },
+            { do: "give", item: "geode-gleam-disc", flag: "visitor-geode-disc" },
+            { do: "say", says: MIND_THE_ICE },
+          ],
+        },
+      ],
     },
   },
   signs: [

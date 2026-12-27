@@ -50,6 +50,12 @@ test("the battle remembers every item, and draws nothing for any", () => {
   expect(use(once, "big-bandage").state.spent).toEqual(["bandage", "big-bandage"]);
 });
 
+test("discs and what changes a shape can't be used in a battle", () => {
+  const ringcap: Creature = { ...create("ringcap", 30, () => 0.5), hp: 1 };
+  for (const item of ["broom-swat-disc", "moss-lump"] as const)
+    expect(() => use(newBattle([ringcap], [knows(IDLE)]), item)).toThrow(RangeError);
+});
+
 test("a transformed creature is healed by its own full health and stays transformed", () => {
   const state = newBattle([knows(IDLE, 30, { hp: full - 10 })], [knows(IDLE, 20)]);
   const copy = knows(IDLE, 3);
@@ -97,8 +103,10 @@ test.each<[string, ItemId, number]>([
   ["nobody", "bandage", 2],
   ["nobody, before the first", "bandage", -1],
   ["a capsule", "capsule", 0],
+  ["something to hold", "dried-plum", 3],
 ])("%s: throws and spends nothing", (_, item, at) => {
   const state = newBattle([knows(IDLE), knows(IDLE, 30, { hp: 0 })], [knows(IDLE, 20)]);
+  state.sides.you.team[3] = knows(IDLE, 30, { hp: 1 });
   const before = structuredClone(state);
   expect(() => use(state, item, at)).toThrow(RangeError);
   // Straight at the state, since a turn changes a copy.

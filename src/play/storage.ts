@@ -1,4 +1,6 @@
 import { nameOf, type Creature } from "../creatures/creature";
+import { itemName } from "../items/items";
+import { hold } from "../items/use";
 import { TAGS } from "./battle";
 import { BOX, boxCount, boxName, putAway, release, renamed, takeOut, type Owned } from "./boxes";
 import { mark } from "./found";
@@ -9,7 +11,7 @@ import { naming } from "./naming";
 import type { ListFrame } from "./panel";
 import { PARTY_MAX } from "./party";
 import { list, type Row, type Screen } from "./screens";
-import { NOBODY, openDetails, openMoves, optionsFrame, typesOf, WIDE } from "./team";
+import { NOBODY, noRoom, openDetails, openMoves, optionsFrame, typesOf, WIDE } from "./team";
 
 /** A little wider than in the team, for "Take with you". */
 const choices = (count: number): ListFrame => {
@@ -140,10 +142,15 @@ export function openBoxes(game: Game): void {
         const after = () => release(game, from, at);
         // Said before asking, not after a yes.
         if (!after()) return refuse();
+        const { held } = creature;
+        if (!hold(game.bag, creature)) return tell(noRoom(held!));
         const back = () => game.close(sure);
         const yes = () => {
           mark(game, creature.species, "caught");
+          game.bag = hold(game.bag, creature)!.bag;
           apply(after(), [sure, options], () => `You released ${name}.`);
+          // On top, so it is read first.
+          if (held !== undefined) tell(`You took back ${itemName(held)}.`);
         };
         const sure = openSlow(
           game,

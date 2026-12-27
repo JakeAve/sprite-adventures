@@ -18,6 +18,8 @@ export const FLAGS = [
   "rival-1-won",
   "rival-1-mom",
   "rival-1-professor",
+  "visitor-broom-disc",
+  "visitor-geode-disc",
 ] as const;
 export type Flag = (typeof FLAGS)[number];
 
@@ -51,6 +53,8 @@ export type Step =
   | { do: "give"; item: ItemId; flag: Flag }
   /** Makes the team whole. Losing puts you `at` from then on. */
   | { do: "heal"; at: Spot }
+  /** Goes on once the player leaves the shop. */
+  | { do: "shop"; sells: ItemId[] }
   | { do: "wait"; ms: number }
   /** Does nothing if they are beaten, or if nobody in the party has health. */
   | { do: "battle"; who: string }

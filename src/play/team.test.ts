@@ -4,6 +4,7 @@ import { create, statsOf, type Creature } from "../creatures/creature";
 import { MOVES, type MoveId } from "../creatures/moves";
 import { SPECIES, type SpeciesId } from "../creatures/species";
 import { STATUSES } from "../creatures/types";
+import { GOODS } from "../items/items";
 import { TAGS } from "./battle";
 import { Game } from "./game";
 import { canWrite, isName, measure, wrap } from "./lettering";
@@ -95,6 +96,64 @@ test("a swap can be left, or made with itself, and changes nothing", () => {
   }
 });
 
+test("an item is taken back, and a swap of places after it is kept", () => {
+  const { party } = game;
+  const [oakub, wickling, stillet] = party;
+  wickling.held = "whetstone";
+  fromMenu();
+  byKeys("Oakub");
+  expect(labels()).not.toContain("Take item");
+  game.pressB();
+  byKeys("Wickling");
+  expect(labels()).toEqual(["Moves", "Details", "Swap places", "Take item"]);
+  expect(top().rows[3].help).toBe("Take back Whetstone.");
+  byKeys("Take item");
+  expect(said()).toBe("You took back Whetstone from Wickling.");
+  const { held, ...bare } = wickling;
+  expect(held).toBe("whetstone");
+  // Together, before the message is closed.
+  expect(game.party).toStrictEqual([oakub, bare, stillet]);
+  expect(game.bag.get("whetstone")).toBe(1);
+  game.pressA();
+  expect(picked()).toBe("Wickling");
+  byKeys("Wickling");
+  expect(labels()).not.toContain("Take item");
+  byKeys("Swap places");
+  byKeys("Oakub");
+  expect(game.party).toBe(party);
+  expect(game.party).toStrictEqual([bare, oakub, stillet]);
+  game.pressB();
+  game.pressA();
+  expect(labels()).toEqual(["Wickling", "Oakub", "Stillet"]);
+  expect(read(toSave(game)).state.party).toStrictEqual(game.party);
+});
+
+test("taking back works past 99 and with an unknown item, and is refused at 999", () => {
+  game.party.length = 1;
+  for (const [held, name, count, after] of [
+    ["whetstone", "Whetstone", 99, 100],
+    ["new-thing", "something new", 0, 1],
+    ["new-thing", "something new", 999, 999],
+  ] as const) {
+    game.party[0].held = held;
+    game.bag = new Map([[held, count]]);
+    const before = toSave(game);
+    openTeam(game, game.party);
+    game.pressA();
+    byKeys("Take item");
+    expect(game.bag.get(held)).toBe(after);
+    if (count === 999) {
+      expect(said()).toBe(`Your bag has no room for ${name}.`);
+      expect(toSave(game)).toEqual(before);
+    } else
+      expect([said(), "held" in game.party[0]]).toEqual([
+        `You took back ${name} from Oakub.`,
+        false,
+      ]);
+    game.screens = [];
+  }
+});
+
 test("one alone has nobody to swap with", () => {
   game.party.length = 1;
   fromMenu();
@@ -135,7 +194,8 @@ test("the list says how each one is", () => {
   expect(top().rows[0].value!()).toBe("Stillet");
 });
 
-test("in a battle one is sent in, and nobody swaps", () => {
+test("in a battle one is sent in, and nobody swaps or gives anything back", () => {
+  game.party[2].held = "whetstone";
   inBattle();
   expect(top().rows[0].help).toBe("In battle now.");
   byKeys("Stillet");
@@ -280,6 +340,20 @@ test("everything fits, for every species at level 100 with the longest name", ()
     saidFits();
     game.screens = [];
   }
+});
+
+test("everything about taking an item back fits", () => {
+  for (const held of [...Object.keys(GOODS), "new-thing"])
+    for (const count of [0, 999]) {
+      game.party = [{ ...game.party[0], name: "Mmmaaaaaaa", held }, game.party[0]];
+      game.bag = new Map([[held, count]]);
+      openTeam(game, game.party);
+      game.pressA();
+      fits();
+      byKeys("Take item");
+      saidFits();
+      game.screens = [];
+    }
 });
 
 test("every move fits", () => {

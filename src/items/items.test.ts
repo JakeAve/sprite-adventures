@@ -1,8 +1,9 @@
 import { expect, test } from "vite-plus/test";
 import { create, statsOf, type Creature } from "../creatures/creature";
+import { SPECIES } from "../creatures/species";
 import { BAG, withMore, without, type Bag } from "./bag";
 import { GOODS, isItem, itemName, type ItemId } from "./items";
-import { useOn } from "./use";
+import { hold, useOn } from "./use";
 
 const well = create("oakub", 50, () => 0.5);
 const full = statsOf(well).hp;
@@ -14,6 +15,13 @@ test.each<[ItemId, Partial<Record<"hurt" | "ill" | "fainted", Partial<Creature>>
   ["capsule", {}],
   ["fine-capsule", {}],
   ["grand-capsule", {}],
+  ["dried-plum", {}],
+  ["whetstone", {}],
+  ["crumb-tin", {}],
+  ["broom-swat-disc", {}],
+  ["geode-gleam-disc", {}],
+  ["moss-lump", {}],
+  ["storm-glass", {}],
   ["bandage", { hurt: { hp: full - 10 } }],
   ["big-bandage", { hurt: { hp: full } }],
   ["tea-bag", { ill: { status: null } }],
@@ -39,6 +47,14 @@ test("every name fits after “a”", () => {
   for (const { name } of Object.values(GOODS)) expect(name).toMatch(/^[B-DF-HJ-NP-TV-Z]/);
 });
 
+test("every item a species changes with is one, and each such item changes one", () => {
+  const wanted = Object.values(SPECIES).flatMap(({ evolves }) =>
+    evolves && "item" in evolves ? [evolves.item] : [],
+  );
+  const change = Object.keys(GOODS).filter((id) => GOODS[id as ItemId].kind === "change");
+  expect(wanted.toSorted()).toEqual(change.toSorted());
+});
+
 test("only real items are items", () => {
   expect(itemName("tea-bag")).toBe("Tea Bag");
   for (const id of ["new-thing", "toString", "__proto__"]) {
@@ -62,4 +78,30 @@ test("counts go up to the most and down to nothing, in a new bag each time", () 
   expect(without(bag, ["bandage", "bandage"]).size).toBe(0);
   expect(() => without(bag, ["bandage", "tea-bag"])).toThrow(RangeError);
   expect([...bag]).toEqual([["bandage", 2]]);
+});
+
+test("giving, swapping and taking back lose and copy nothing", () => {
+  const start: Bag = new Map([
+    ["whetstone", 1],
+    ["crumb-tin", BAG.buy],
+  ]);
+  const given = hold(start, well, "whetstone")!;
+  expect(given.creature).toStrictEqual({ ...well, held: "whetstone" });
+  expect([...given.bag]).toEqual([["crumb-tin", 99]]);
+  const swapped = hold(given.bag, given.creature, "crumb-tin")!;
+  expect(swapped.creature.held).toBe("crumb-tin");
+  expect(Object.fromEntries(swapped.bag)).toEqual({ "crumb-tin": 98, whetstone: 1 });
+  const taken = hold(swapped.bag, swapped.creature)!;
+  expect(taken.creature).toStrictEqual(well);
+  expect(Object.fromEntries(taken.bag)).toEqual({ "crumb-tin": 99, whetstone: 1 });
+  expect(hold(start, { ...well, held: "crumb-tin" })?.bag.get("crumb-tin")).toBe(100);
+  expect(() => hold(start, well, "dried-plum")).toThrow(RangeError);
+});
+
+test("an unknown item comes back too, and nothing comes back to a full bag", () => {
+  const odd = { ...well, held: "new-thing" };
+  const bag: Bag = new Map([["whetstone", 1]]);
+  expect(hold(bag, odd, "whetstone")?.bag).toEqual(new Map([["new-thing", 1]]));
+  const full: Bag = new Map([...bag, ["new-thing", BAG.most]]);
+  expect([hold(full, odd), hold(full, odd, "whetstone")]).toEqual([null, null]);
 });

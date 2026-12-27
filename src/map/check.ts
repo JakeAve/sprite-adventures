@@ -1,3 +1,4 @@
+import { GOODS, type ItemId } from "../items/items";
 import { NAMES } from "../sheets";
 import type { When } from "./draw";
 import { wildProblems } from "./encounters";
@@ -423,11 +424,18 @@ function scenes(zone: Zone, walked: World, cleared: World): string[] {
         ...(step.do === "battle" && !zone.people[step.who]?.trainer
           ? [`${says} has a battle with ${step.who}, who is not a trainer.`]
           : []),
+        ...(step.do === "shop" ? shop(says, step.sells) : []),
         ...(spot === "hero"
           ? []
           : ends(says, "who" in step ? step.who : "hero", placeIn(zone, spot))),
       ];
     });
+  const shop = (says: string, sells: ItemId[]) =>
+    sells.length
+      ? sells
+          .filter((item) => !GOODS[item].price)
+          .map((item) => `${says} has a shop that sells ${item}, which has no price.`)
+      : [`${says} has a shop that sells nothing.`];
   const ends = (says: string, who: string, at: Place) => {
     const tile = floorAt(walked, at);
     return [

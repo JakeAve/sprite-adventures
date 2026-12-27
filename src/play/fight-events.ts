@@ -143,6 +143,12 @@ export const PLAY: { [K in Event["kind"]]: Play<Event & { kind: K }> } = {
   hurt: (fight, { side, by }) => tell(fight, Who(fight, side), HURT[by]),
   healed: (fight, { side, by }) =>
     tell(fight, Who(fight, side), by === "drain" ? "soaked up some health!" : "feels better!"),
+  eats: (fight, { side, item }) =>
+    tell(
+      fight,
+      Who(fight, side),
+      item === "dried-plum" ? "ate its Dried Plum!" : "ate some crumbs.",
+    ),
   hits: (fight, { count }) => tell(fight, `It hit ${count} times!`),
   protected: (fight, { side }) => tell(fight, Who(fight, side), "is safe for this turn!"),
   blocked: (fight, { side }) => tell(fight, Who(fight, side), "blocked it!"),

@@ -4,6 +4,8 @@ import { nameOf, statsOf, type Creature } from "../creatures/creature";
 import { MOVES } from "../creatures/moves";
 import { expAt, MAX_LEVEL } from "../creatures/rules";
 import { SPECIES } from "../creatures/species";
+import { itemName } from "../items/items";
+import { hold } from "../items/use";
 import { SAID, TAGS } from "./battle";
 import type { Game } from "./game";
 import { openSlow } from "./learn";
@@ -23,7 +25,7 @@ export const WIDE: ListFrame = {
   rowH: ROW,
   help: HELP,
 };
-const DETAILS: ListFrame = { panel: [2, 1, 156, 141], area: [8, 5, 144, 130], rowH: 13 };
+const DETAILS: ListFrame = { panel: [2, 1, 156, 141], area: [8, 5, 144, 132], rowH: 12 };
 /** At the bottom right, so the cursor in the list behind it still shows. */
 export const optionsFrame = (count: number): ListFrame => ({
   panel: [80, 107 - count * ROW, 78, count * ROW + 8],
@@ -43,6 +45,9 @@ const rowOf = (creature: Creature) => {
   return { label: nameOf(creature), value: () => `${tag}L${level} ${healthOf(creature)}` };
 };
 
+/** Why what it holds can't go back in the bag. */
+export const noRoom = (held: string) => `Your bag has no room for ${itemName(held)}.`;
+
 /** Asks for one of them, and stays open. Returns what closes it. */
 export function pickOne(
   game: Game,
@@ -50,6 +55,10 @@ export function pickOne(
   help: (creature: Creature) => string,
   pick: (at: number) => void,
 ): () => void {
+  if (!team.length) {
+    game.say([[NOBODY]]);
+    return () => {};
+  }
   const rows = team.map((creature, at) => ({
     ...rowOf(creature),
     help: help(creature),
@@ -76,12 +85,12 @@ export const openMoves = (game: Game, { moves }: Creature) =>
     WIDE,
     moves.map(({ id, uses }) => ({
       label: MOVES[id].name,
-      value: () => `${uses}/${MOVES[id].uses}`,
+      value: () => `${capital(MOVES[id].kind)} ${uses}/${MOVES[id].uses}`,
       help: MOVES[id].text,
     })),
   );
 export function openDetails(game: Game, creature: Creature) {
-  const { species, gender, level, exp } = creature;
+  const { species, gender, level, exp, held } = creature;
   const { name, curve } = SPECIES[species];
   const { attack, defense, spAttack, spDefense, speed } = statsOf(creature);
   const facts: [string, string | number][] = [
@@ -89,6 +98,7 @@ export function openDetails(game: Game, creature: Creature) {
     ["Type", typesOf(creature)],
     ["Gender", capital(gender)],
     ["Health", healthOf(creature)],
+    ["Holding", held === undefined ? "Nothing" : itemName(held)],
     ["Attack", attack],
     ["Defense", defense],
     ["Special attack", spAttack],
@@ -178,6 +188,22 @@ export function openTeam(
           go: () => {
             leave();
             openList(at, at);
+          },
+        });
+      const { held } = creature;
+      if (!battle && held !== undefined)
+        rows.push({
+          label: "Take item",
+          help: `Take back ${itemName(held)}.`,
+          go: () => {
+            const taken = hold(game.bag, creature);
+            if (!taken) return tell(noRoom(held));
+            leave();
+            // In place, like a swap: this list and the game share one array.
+            team[at] = taken.creature;
+            game.bag = taken.bag;
+            openList(at);
+            tell(`You took back ${itemName(held)} from ${name}.`);
           },
         });
       const options = list(optionsFrame(rows.length), rows, () => game.close(options));

@@ -199,6 +199,25 @@ describe.each([
     expect(game.screens).toEqual([]);
   });
 
+  test("what a released one holds goes back in the bag, if there is room", () => {
+    start([make("oakub", "Moss"), { ...make("wickling", "Ash"), held: "dried-plum" }], []);
+    game.bag = new Map([["dried-plum", 999]]);
+    pick("Your team");
+    pick("Ash");
+    pick("Release");
+    expect(said()).toBe("Your bag has no room for Dried Plum.");
+    whole();
+    game.bag = new Map();
+    pick("Release");
+    pick("Go back");
+    expect(game.bag.size).toBe(0);
+    pick("Release");
+    pick("Release Ash");
+    expect(said()).toBe("You took back Dried Plum.");
+    expect(said()).toBe("You released Ash.");
+    expect([names(game.party), game.bag]).toEqual([["Moss"], new Map([["dried-plum", 1]])]);
+  });
+
   test("a box is named, and skipping keeps the name", () => {
     /** The cells of the naming screen: H, i, then Done. */
     const enter = (cell: number) => {

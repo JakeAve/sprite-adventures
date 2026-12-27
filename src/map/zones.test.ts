@@ -1,5 +1,6 @@
 import { expect, test } from "vite-plus/test";
 import type { SpeciesId } from "../creatures/species";
+import { GOODS } from "../items/items";
 import { NAMES } from "../sheets";
 import { problems } from "./check";
 import { explore, roam, steps, wayOut } from "./roam";
@@ -246,6 +247,21 @@ const withTrainer = (...about: Parameters<typeof trainer>) =>
 const AL = "The trainer al at a,1,2";
 const LANDING = "where the game, a way, a ledge or a waterfall puts you.";
 
+test("a shop can only sell what has a price", () => {
+  const { price } = GOODS.bandage;
+  const files = withScene({ do: "shop", sells: ["capsule", "bandage"] });
+  const inShop = () => check(files).filter((one) => one.includes("shop"));
+  expect(inShop()).toEqual([]);
+  try {
+    GOODS.bandage.price = 0;
+    expect(inShop()).toEqual([
+      "The scene a/meet has a shop that sells bandage, which has no price.",
+    ]);
+  } finally {
+    GOODS.bandage.price = price;
+  }
+});
+
 test("sound trainers have no problems, and are known by title, prize and id", () => {
   const six = Array.from({ length: 6 }, () => ({ who: "nibbin" as const, level: 100 }));
   // The door is on an edge, which has a problem of its own.
@@ -427,6 +443,10 @@ const BROKEN: Record<string, [files: Record<string, ZoneFile>, problem: string]>
   "healing that puts you in a wall": [
     withScene({ do: "heal", at: [0, 1] }),
     "The scene a/meet puts hero on a,0,1, which nobody can stop on.",
+  ],
+  "a shop with nothing to sell": [
+    withScene({ do: "shop", sells: [] }),
+    "The scene a/meet has a shop that sells nothing.",
   ],
   "a person who shuts a corridor at night": [
     (() => {

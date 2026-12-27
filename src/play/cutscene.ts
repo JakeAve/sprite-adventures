@@ -14,6 +14,7 @@ import {
 import type { Game } from "./game";
 import { openStarters } from "./starters";
 import { wrap } from "./lettering";
+import { openShop } from "./shop";
 
 /** What someone says or does when you talk to them. `id` is their key in the zone's `people`. */
 export function talkTo({ talks = [], says, trainer }: Person, facts: Facts, id: string): Step[] {
@@ -118,6 +119,7 @@ export class Cutscene {
     else if (step.do === "battle") game.fightTrainer(this.zone, step.who);
     else if (step.do === "choose") openStarters(game);
     else if (step.do === "heal") game.rest(this.placeOf(step.at));
+    else if (step.do === "shop") openShop(game, step.sells);
     else if (!flags.has(step.flag)) {
       flags.add(step.flag);
       game.bag = withMore(game.bag, step.item, 1);

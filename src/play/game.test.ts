@@ -1283,6 +1283,8 @@ test.each(
 )("%s, calm %s: what was used and who was healed are saved together", (how, calm) => {
   game = newGame(calm);
   game.party = how === "lost" ? [{ ...doomed(), level: 1, exp: 0 }] : [{ ...strong(), hp: 40 }];
+  // Eaten at the end of the first turn.
+  game.party[0].held = "dried-plum";
   game.bag = new Map([
     ["capsule", 3],
     ["bandage", 1],
@@ -1326,6 +1328,7 @@ test.each(
   expect(before.bag).toEqual({ capsule: 3, bandage: 1 });
   expect(after.bag).toEqual({ capsule: how === "caught" ? 1 : 2 });
   expect(after.party.length).toBe(how === "caught" ? 2 : 1);
+  expect([before.party[0].held, "held" in after.party[0]]).toEqual(["dried-plum", false]);
   expect(after.money < before.money).toBe(how === "lost");
   if (how !== "lost") expect(after.party[0].hp).toBeGreaterThan(before.party[0].hp);
 });
@@ -1949,6 +1952,35 @@ test.each([
     true,
     { "big-bandage": after },
   ]);
+});
+
+test("the visitor gives both discs once, and still warns of the ice", () => {
+  game.bag = new Map();
+  const talk = () => {
+    put("room", 3, 6, "up");
+    expect(game.a).toBe("Talk");
+    game.pressA();
+    return rows();
+  };
+  const ice = "The stairs go down to the cave. Mind the ice.";
+  const { said, held } = talk();
+  expect(said).toEqual([
+    "Take these two discs. Each one teaches a move.",
+    "You got a Broom Swat Disc.",
+    "You got a Geode Gleam Disc.",
+    ice,
+  ]);
+  const [broom, geode] = ["visitor-broom-disc", "visitor-geode-disc"];
+  expect(held.map(({ flags, bag }) => [flags, bag])).toEqual([
+    [[], {}],
+    [[broom], { "broom-swat-disc": 1 }],
+    [[broom, geode], { "broom-swat-disc": 1, "geode-gleam-disc": 1 }],
+  ]);
+  for (let i = 0; i < 2; i++) {
+    expect(talk().said).toEqual([ice]);
+    expect(toSave(game).bag).toEqual({ "broom-swat-disc": 1, "geode-gleam-disc": 1 });
+    reload();
+  }
 });
 
 /** Hurt, ill, fainted and out of uses. */

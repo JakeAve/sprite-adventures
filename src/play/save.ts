@@ -27,6 +27,8 @@ import { readParty, whole } from "./party";
 
 export const TIMES: When[] = ["morning", "day", "night"];
 export const MONEY = { start: 3000, most: 999_999 };
+/** Money as it is written everywhere. */
+export const amount = (money: number) => `¤${money.toLocaleString("en")}`;
 
 /**
  * Where a player is in the game, as written to a file. To change it:

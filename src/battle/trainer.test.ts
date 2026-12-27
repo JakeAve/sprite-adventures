@@ -151,6 +151,7 @@ test("what you can't see changes nothing", () => {
     training: { hp: 252, attack: 252, defense: 0, spAttack: 0, spDefense: 0, speed: 0 },
   };
   strong.hp = statsOf(strong).hp;
+  strong.held = "whetstone";
   // A copy has your moves, so only a trainer that hasn't copied you is given other ones.
   const other = structuredClone(strong);
   other.moves = [{ id: "mop-slap", uses: 1 }];

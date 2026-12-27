@@ -3,6 +3,7 @@ import { MOVES, type MoveId } from "../creatures/moves";
 import { expAt, HIDDEN_MAX, MAX_LEVEL, train, TRAINING_MAX } from "../creatures/rules";
 import { SPECIES, type SpeciesId } from "../creatures/species";
 import { STATS, STATUSES, type Stats, type Status } from "../creatures/types";
+import { isItem } from "../items/items";
 import { isName } from "./lettering";
 import { BadSave } from "./save";
 
@@ -103,6 +104,7 @@ const FIELDS: {
   },
   status: readStatus,
   name: (value) => (isName(value) ? value : undefined),
+  held: (value) => (typeof value === "string" ? value : undefined),
 };
 
 /** Only as deep as `made`, so nothing in a file can be too deep for it. */
@@ -125,11 +127,13 @@ function readCreature(raw: unknown, repairs: string[]): Creature {
   const made = create(species as SpeciesId, 1, () => 0);
   for (const key of Object.keys(FIELDS) as (keyof Creature)[]) {
     const value = FIELDS[key](raw[key], made, raw);
-    // No name is no field at all: one holding undefined would not match its own save.
+    // No name or item is no field at all: one holding undefined would not match its own save.
     if (value !== undefined) Object.assign(made, { [key]: value });
     // Saves from before statuses have none, which is healthy and not damage.
     if (value !== raw[key] && !same(value, raw[key] ?? null)) repairs.push(`${key} of ${species}`);
   }
+  // Kept even if unknown, as in the bag.
+  if (made.held !== undefined && !isItem(made.held)) repairs.push(`no item called ${made.held}`);
   return made;
 }
 
