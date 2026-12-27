@@ -4,10 +4,12 @@ import { ZONES } from "../map/staging";
 import type { Game } from "./game";
 import { HERO_H, heroPicture } from "./hero";
 import { measure, write } from "./lettering";
-import { MENU, menuRow, type Box } from "./screens";
+import { MENU, menuRow, OPTIONS, optionRow, SLIDER, type Box } from "./screens";
+import { FAINTEST } from "./settings";
 import { drawSmash } from "./smash";
 import { drawCalming, drawWater } from "./water";
 
+/** The least the screen shows. Menus and dialog are laid out in a frame this size. */
 export const VIEW_W = 160;
 export const VIEW_H = 144;
 
@@ -25,10 +27,13 @@ function picture(image: ImageData) {
   return canvas;
 }
 
-/** Keep the hero in the middle, stop at the edges, and centre a map smaller than the screen. */
+/**
+ * Keep the hero in the middle, stop at the edges, and centre a map smaller than the screen.
+ * Always a whole pixel, or the map blurs.
+ */
 export function camera(hero: number, map: number, view: number) {
   if (map <= view) return Math.floor((map - view) / 2);
-  return Math.max(0, Math.min(map - view, hero + TILE / 2 - view / 2));
+  return Math.max(0, Math.min(map - view, hero + TILE / 2 - Math.floor(view / 2)));
 }
 
 /** The world as it looks mid-push: the boulder not yet arrived, and its hole still open. */
@@ -41,26 +46,22 @@ function without(world: World, { to, fills }: NonNullable<Game["rolling"]>): Wor
   };
 }
 
-/** Draws the game. Keeps its pictures between frames and repaints them only on a change. */
-export function makeView(ctx: CanvasRenderingContext2D, game: Game) {
+/**
+ * Draws the game, filling the canvas. `corner` is where the frame for menus and dialog goes.
+ * Keeps its pictures between frames and repaints them only on a change.
+ */
+export function makeView(
+  ctx: CanvasRenderingContext2D,
+  game: Game,
+  corner: () => [x: number, y: number],
+) {
   let zone: HTMLCanvasElement;
   let tree: HTMLCanvasElement;
   let boulder: HTMLCanvasElement;
   let painted = "";
-  // The dark with a hole in it, twice the screen so the hole can follow the hero.
-  const dark = document.createElement("canvas");
-  dark.width = VIEW_W * 2;
-  dark.height = VIEW_H * 2;
-  const night = dark.getContext("2d")!;
-  night.fillStyle = "#101424";
-  for (let y = 0; y < dark.height; y++) {
-    const dy = y + 0.5 - VIEW_H;
-    const half = Math.abs(dy) < 26 ? Math.round(Math.sqrt(26 * 26 - dy * dy)) : 0;
-    night.fillRect(0, y, VIEW_W - half, 1);
-    night.fillRect(VIEW_W + half, y, VIEW_W - half, 1);
-  }
 
   return () => {
+    const { width, height } = ctx.canvas;
     const { at, when } = game;
     const light = at.zone === "valley" ? when : "day";
     const key = `${at.zone} ${light} ${game.changes}`;
@@ -73,11 +74,11 @@ export function makeView(ctx: CanvasRenderingContext2D, game: Game) {
     }
     const { x, y, lift, lean, frame } = game.spot;
     const [hx, hy] = [Math.round(x * TILE), Math.round(y * TILE)];
-    const cx = camera(hx, zone.width, VIEW_W);
-    const cy = camera(hy, zone.height, VIEW_H);
+    const cx = camera(hx, zone.width, width);
+    const cy = camera(hy, zone.height, height);
 
     ctx.fillStyle = VOID;
-    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    ctx.fillRect(0, 0, width, height);
     ctx.save();
     ctx.translate(-cx, -cy);
     ctx.drawImage(zone, 0, 0);
@@ -97,14 +98,27 @@ export function makeView(ctx: CanvasRenderingContext2D, game: Game) {
     const [px, py] = [hx + Math.round(lean[0]), hy + Math.round(lean[1]) + (dip ? 1 : 0)];
     drawHero(ctx, game, px, py, Math.round(lift), frame, light);
     if (!lift) cover(ctx, game, zone, tree, px, py);
-    if (game.unlit) ctx.drawImage(dark, hx + TILE / 2 - VIEW_W, hy + TILE / 2 - VIEW_H);
     ctx.restore();
+    if (game.unlit) darken(ctx, hx + TILE / 2 - cx, hy + TILE / 2 - cy);
 
+    ctx.save();
+    ctx.translate(...corner());
     for (const screen of game.screens) {
       if (screen.kind === "say") {
         panel(ctx, [2, 104, 156, 38]);
         screen.lines().forEach((line, i) => write(ctx, line, 12, 111 + i * 14, INK));
         if (screen.full() && (game.calm || game.clock % 900 < 600)) nextMark(ctx, 144, 132);
+      } else if (screen.kind === "options") {
+        panel(ctx, OPTIONS);
+        screen.rows.forEach(({ label }, i) => {
+          const [left, top] = optionRow(i);
+          if (i === screen.at()) cursor(ctx, left, top + 6);
+          write(ctx, label, left + 9, top + 6, INK);
+        });
+        write(ctx, screen.rows[0].value!(), SLIDER[0], optionRow(0)[1] + 6, INK);
+        slider(ctx, game.settings.buttons);
+        panel(ctx, [2, 118, 156, 24]);
+        write(ctx, screen.rows[screen.at()].help, 12, 125, INK);
       } else {
         panel(ctx, MENU);
         screen.rows.forEach(({ label }, i) => {
@@ -116,13 +130,26 @@ export function makeView(ctx: CanvasRenderingContext2D, game: Game) {
         write(ctx, screen.rows[screen.at()].help, 12, 125, INK);
       }
     }
+    ctx.restore();
     if (game.darkness) {
       ctx.globalAlpha = game.darkness;
       ctx.fillStyle = VOID;
-      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+      ctx.fillRect(0, 0, width, height);
       ctx.globalAlpha = 1;
     }
   };
+}
+
+/** Cover everything but a circle around the hero. */
+function darken(ctx: CanvasRenderingContext2D, x: number, y: number) {
+  const { width, height } = ctx.canvas;
+  ctx.fillStyle = "#101424";
+  for (let row = 0; row < height; row++) {
+    const dy = row + 0.5 - y;
+    const half = Math.abs(dy) < 26 ? Math.round(Math.sqrt(26 * 26 - dy * dy)) : 0;
+    ctx.fillRect(0, row, x - half, 1);
+    ctx.fillRect(x + half, row, width - x - half, 1);
+  }
 }
 
 function drawHero(
@@ -247,6 +274,15 @@ function panel(ctx: CanvasRenderingContext2D, [x, y, w, h]: Box) {
 function cursor(ctx: CanvasRenderingContext2D, x: number, y: number) {
   ctx.fillStyle = PICK;
   [1, 2, 3, 4, 3, 2, 1].forEach((w, i) => ctx.fillRect(x, y + i, w, 1));
+}
+function slider(ctx: CanvasRenderingContext2D, percent: number) {
+  const [x, y, w, h] = SLIDER;
+  const at = Math.round(((percent - FAINTEST) / (100 - FAINTEST)) * w);
+  ctx.fillStyle = INK;
+  ctx.fillRect(x, y + 2, w, 3);
+  ctx.fillStyle = PICK;
+  ctx.fillRect(x, y + 2, at, 3);
+  ctx.fillRect(x + at - 2, y - 1, 5, h + 2);
 }
 function nextMark(ctx: CanvasRenderingContext2D, x: number, y: number) {
   ctx.fillStyle = PICK;

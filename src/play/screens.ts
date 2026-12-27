@@ -1,8 +1,9 @@
 import type { Dir } from "../map/rules";
+import { FAINTEST, visible, type Settings } from "./settings";
 
 /** Something on top of the map that takes the input. The game keeps a stack of them. */
 export type Box = [x: number, y: number, w: number, h: number];
-export type Row = { label: string; help: string; go: () => void };
+export type Row = { label: string; help: string; go: () => void; value?: () => string };
 export type Screen = {
   /** What the A and B buttons do now. */
   a: string;
@@ -12,9 +13,11 @@ export type Screen = {
   move?: (dir: Dir) => void;
   /** Areas that can be tapped. */
   taps: () => [Box, () => void][];
+  /** A finger down at a point, then moving. True if it has hold of something. */
+  drag?: (x: number, y: number, start: boolean) => boolean;
 } & (
   | { kind: "say"; lines: () => string[]; full: () => boolean }
-  | { kind: "menu"; rows: Row[]; at: () => number }
+  | { kind: "menu" | "options"; rows: Row[]; at: () => number }
 );
 
 const LETTERS_A_SECOND = 45;
@@ -57,8 +60,8 @@ export function say(
   };
 }
 
-export const MENU: Box = [92, 1, 66, 104];
-const ROW = 14;
+export const MENU: Box = [92, 1, 66, 110];
+const ROW = 13;
 export const menuRow = (i: number): Box => [98, 5 + i * ROW, 56, ROW];
 
 export function menu(rows: Row[], start: number, close: (at: number) => void): Screen {
@@ -84,5 +87,63 @@ export function menu(rows: Row[], start: number, close: (at: number) => void): S
           pick();
         },
       ]),
+  };
+}
+
+export const OPTIONS: Box = [2, 1, 156, 110];
+export const optionRow = (i: number): Box => [8, 10 + i * 24, 144, 20];
+/** The slider's track, inside the second row. */
+export const SLIDER: Box = [82, 40, 64, 7];
+
+/** The settings. Left and right move the slider; a held direction repeats, so they never flip the switch. */
+export function options(settings: Settings, close: () => void): Screen {
+  let at = 0;
+  const flip = () => (settings.full = !settings.full);
+  const rows: Row[] = [
+    {
+      label: "Full screen",
+      help: "Fill a touch screen.",
+      go: flip,
+      value: () => (settings.full ? "On" : "Off"),
+    },
+    {
+      label: "Buttons",
+      help: "How clearly they show.",
+      go: () => {},
+      value: () => `${settings.buttons}%`,
+    },
+  ];
+  return {
+    kind: "options",
+    get a() {
+      return at ? "" : "Switch";
+    },
+    b: "Back",
+    rows,
+    at: () => at,
+    ok: () => rows[at].go(),
+    back: close,
+    move: (dir) => {
+      if (dir === "up" || dir === "down") at = 1 - at;
+      else if (at) settings.buttons = visible(settings.buttons + (dir === "left" ? -5 : 5));
+    },
+    taps: () => [
+      [
+        optionRow(0),
+        () => {
+          at = 0;
+          flip();
+        },
+      ],
+    ],
+    drag: (x, y, start) => {
+      const [, top, , height] = optionRow(1);
+      const [left, , width] = SLIDER;
+      if (start && (x < left - 8 || x > left + width + 8 || y < top || y >= top + height))
+        return false;
+      at = 1;
+      settings.buttons = visible(FAINTEST + ((x - left) / width) * (100 - FAINTEST));
+      return true;
+    },
   };
 }

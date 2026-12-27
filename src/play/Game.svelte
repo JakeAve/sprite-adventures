@@ -1,6 +1,9 @@
 <script lang="ts">
   import type { Dir } from "../map/rules";
   import { Game, QUICK } from "./game";
+  import { loadSettings, saveSettings } from "./settings";
+  import type { Row } from "./screens";
+  import { dirOf, Slide } from "./slide";
   import { play as playSound, unlock } from "./sounds";
   import Tests from "./Tests.svelte";
   import { makeView, VIEW_H, VIEW_W } from "./view";
@@ -43,13 +46,22 @@
 
   let testing = $state(false);
   let touch = $state(matchMedia("(pointer: coarse)").matches);
-  let mode = $state<"keys" | "portrait" | "landscape">("keys");
-  let size = $state({ w: VIEW_W, h: VIEW_H, dpr: 1 });
+  const saved = loadSettings();
+  let options = $state.raw(saved);
+  let screen = $state.raw({ w: innerWidth, h: innerHeight });
+  const mode = $derived(
+    !touch ? "keys" : options.full ? "full" : screen.w > screen.h ? "landscape" : "portrait",
+  );
+  /** The picture: its size on the page, its size in game pixels, and where menus go in it. */
+  let size = $state.raw({ w: VIEW_W, h: VIEW_H, dpr: 1, across: VIEW_W, down: VIEW_H, x: 0, y: 0 });
   let lit = $state<Press | null>(null);
   let pushed = $state<Dir | null>(null);
   let words = $state({ a: "", b: "Run", free: true, menu: false });
   let spoken = $state("");
   let frame: HTMLElement;
+  let round: HTMLElement;
+  /** Where the thumb is while it slides over the picture. */
+  let mark = $state.raw<{ x: number; y: number } | null>(null);
 
   const game = new Game(
     matchMedia("(prefers-reduced-motion: reduce)").matches,
@@ -58,6 +70,7 @@
       testing = true;
     },
     playSound,
+    { ...saved },
   );
 
   const PRESS: Record<Press, () => void> = {
@@ -81,6 +94,8 @@
   }
   function letGo() {
     held = [];
+    finger = null;
+    mark = null;
     aim(null);
   }
 
@@ -117,32 +132,82 @@
   function fit() {
     const dpr = devicePixelRatio || 1;
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
-    mode = !touch ? "keys" : innerWidth > innerHeight ? "landscape" : "portrait";
+    if (mode === "full") {
+      const [w, h] = [frame.clientWidth * dpr, frame.clientHeight * dpr];
+      const k = Math.max(1, Math.floor(Math.min(w / VIEW_W, h / VIEW_H) + 1e-6));
+      const [across, down] = [Math.ceil(w / k), Math.ceil(h / k)];
+      // Upright, menus and dialog stay above the round buttons. Sideways, they go between them.
+      const highest = round.lastElementChild as HTMLElement;
+      const floor = screen.w > screen.h ? down : Math.floor((highest.offsetTop * dpr) / k);
+      size = {
+        w: (across * k) / dpr,
+        h: (down * k) / dpr,
+        dpr,
+        across,
+        down,
+        x: Math.floor((across - VIEW_W) / 2),
+        y: Math.max(0, Math.min(down, floor) - VIEW_H),
+      };
+      return;
+    }
     const style = getComputedStyle(frame);
     const pad = (...sides: string[]) =>
       sides.reduce((sum, side) => sum + parseFloat(style.getPropertyValue(`padding-${side}`)), 0);
     const across = mode === "portrait" ? 0 : pad("left", "right");
-    const w = innerWidth - across - (mode === "landscape" ? LANDSCAPE_ROOM * rem : 0);
+    const w = screen.w - across - (mode === "landscape" ? LANDSCAPE_ROOM * rem : 0);
     const taken =
       {
-        keys: innerWidth < NARROW * rem ? NARROW_KEYS_ROOM : KEYS_ROOM,
+        keys: screen.w < NARROW * rem ? NARROW_KEYS_ROOM : KEYS_ROOM,
         portrait: PORTRAIT_ROOM,
         landscape: 0,
       }[mode] * rem;
     // Sideways, the picture may use the full height; the buttons keep clear of the edges.
     const h = frame.clientHeight - (mode === "landscape" ? 0 : pad("top", "bottom")) - taken;
     const k = Math.max(1, Math.floor(Math.min((w * dpr) / VIEW_W, (h * dpr) / VIEW_H) + 1e-6));
-    size = { w: (VIEW_W * k) / dpr, h: (VIEW_H * k) / dpr, dpr };
+    size = {
+      w: (VIEW_W * k) / dpr,
+      h: (VIEW_H * k) / dpr,
+      dpr,
+      across: VIEW_W,
+      down: VIEW_H,
+      x: 0,
+      y: 0,
+    };
   }
   $effect(fit);
 
+  /** Hide the browser's own bars. An iPhone can't: there, add the game to the Home Screen. */
+  function hideBars() {
+    if (options.full && touch && !document.fullscreenElement)
+      document.documentElement.requestFullscreen?.().catch(() => {});
+  }
+  // A page may only fill the screen once a finger lifts. A saved setting waits for the first
+  // touch, and switching it on tries again as the finger that did it lifts.
+  let waiting = saved.full;
+  function lifted() {
+    if (waiting) hideBars();
+    waiting = false;
+  }
+  function keepSettings() {
+    const { full, buttons } = game.settings;
+    if (full === options.full && buttons === options.buttons) return;
+    const switched = full !== options.full;
+    options = { full, buttons };
+    saveSettings(options);
+    if (!switched) return;
+    waiting = full;
+    if (full) hideBars();
+    else if (document.fullscreenElement) void document.exitFullscreen();
+  }
+
   function play(canvas: HTMLCanvasElement) {
-    const draw = makeView(canvas.getContext("2d")!, game);
+    const draw = makeView(canvas.getContext("2d")!, game, () => [size.x, size.y]);
     let last = performance.now();
     let request = requestAnimationFrame(function loop(now) {
       if (!testing) game.tick(Math.min(50, now - last));
       last = now;
       draw();
+      keepSettings();
       const top = game.top;
       if (words.a !== game.a) words.a = game.a;
       if (words.b !== game.b) words.b = game.b;
@@ -154,7 +219,7 @@
             ? top.lines().join(" ")
             : spoken
           : top
-            ? `${top.rows[top.at()].label}. ${top.rows[top.at()].help}`
+            ? describe(top.rows[top.at()])
             : "";
       if (spoken !== line) spoken = line;
       request = requestAnimationFrame(loop);
@@ -162,12 +227,51 @@
     return () => cancelAnimationFrame(request);
   }
 
-  function tapScreen(e: PointerEvent & { currentTarget: HTMLElement }) {
+  const describe = ({ label, value, help }: Row) =>
+    `${label}${value ? `, ${value()}` : ""}. ${help}`;
+
+  // One finger on the picture: it holds a slider, or slides to walk, or taps.
+  let finger: { id: number; at: number; slide: Slide | null } | null = null;
+  const TAP = 300;
+  function point(e: PointerEvent & { currentTarget: HTMLElement }): [number, number] {
     const box = e.currentTarget.getBoundingClientRect();
-    game.tap(
-      ((e.clientX - box.left) * VIEW_W) / box.width,
-      ((e.clientY - box.top) * VIEW_H) / box.height,
-    );
+    return [
+      ((e.clientX - box.left) * size.across) / box.width - size.x,
+      ((e.clientY - box.top) * size.down) / box.height - size.y,
+    ];
+  }
+  function touchScreen(e: PointerEvent & { currentTarget: HTMLElement }) {
+    if (finger || e.button) return;
+    const [x, y] = point(e);
+    const holds = game.drag(x, y, true);
+    if (!holds && mode !== "full") {
+      game.tap(x, y);
+      return;
+    }
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const slide = holds ? null : new Slide(e.clientX, e.clientY);
+    finger = { id: e.pointerId, at: e.timeStamp, slide };
+  }
+  function moveScreen(e: PointerEvent & { currentTarget: HTMLElement }) {
+    if (e.pointerId !== finger?.id) return;
+    if (!finger.slide) {
+      game.drag(...point(e), false);
+      return;
+    }
+    if (finger.slide.to(e.clientX, e.clientY)) aim(finger.slide.dir);
+    if (finger.slide.dir) mark = { x: e.clientX, y: e.clientY };
+  }
+  function leaveScreen(e: PointerEvent & { currentTarget: HTMLElement }) {
+    if (e.pointerId !== finger?.id) return;
+    const { slide, at } = finger;
+    finger = mark = null;
+    if (!slide) return;
+    if (slide.dir) aim(null);
+    else if (e.type === "pointerup" && e.timeStamp - at < TAP) {
+      // A tap on nothing in particular is A, but it must not pick from an open menu.
+      const picking = game.top && game.top.kind !== "say";
+      if (!game.tap(...point(e)) && !picking) game.pressA();
+    }
   }
 
   // The pad is one surface: the thumb slides between directions without lifting.
@@ -177,16 +281,8 @@
     const box = e.currentTarget.getBoundingClientRect();
     const x = e.clientX - box.left - box.width / 2;
     const y = e.clientY - box.top - box.height / 2;
-    const [ax, ay] = [Math.abs(x), Math.abs(y)];
-    if (Math.max(ax, ay) < box.width * 0.09) return;
-    const across: Dir = x < 0 ? "left" : "right";
-    const along: Dir = y < 0 ? "up" : "down";
-    // The other axis has to win clearly, so it never flickers on a diagonal.
-    const wasAcross = pushed === "left" || pushed === "right";
-    const wasAlong = pushed === "up" || pushed === "down";
-    if (wasAcross) aim(ay > ax * 1.25 ? along : across);
-    else if (wasAlong) aim(ax > ay * 1.25 ? across : along);
-    else aim(ax > ay ? across : along);
+    if (Math.max(Math.abs(x), Math.abs(y)) < box.width * 0.09) return;
+    aim(dirOf(x, y, pushed));
   }
   function lift(e: PointerEvent) {
     if (e.pointerId !== thumb) return;
@@ -210,8 +306,11 @@
   onkeydown={keydown}
   onkeyup={keyup}
   onblur={letGo}
-  onresize={fit}
-  onpointerupcapture={unlock}
+  onresize={() => (screen = { w: innerWidth, h: innerHeight })}
+  onpointerupcapture={() => {
+    unlock();
+    lifted();
+  }}
   onpointerdowncapture={(e) => {
     unlock();
     if (e.pointerType === "touch") touch = true;
@@ -248,15 +347,24 @@
   </button>
 {/snippet}
 
-<div class={["game", mode, { touch }]} bind:this={frame} {@attach quiet}>
+<div
+  class={["game", mode, { touch }]}
+  style:--see="{options.buttons}%"
+  bind:this={frame}
+  {@attach quiet}
+>
   <canvas
     class="view"
-    width={VIEW_W}
-    height={VIEW_H}
+    width={size.across}
+    height={size.down}
     style:width="{size.w}px"
     style:height="{size.h}px"
     aria-label="Game screen"
-    onpointerdown={tapScreen}
+    onpointerdown={touchScreen}
+    onpointermove={moveScreen}
+    onpointerup={leaveScreen}
+    onpointercancel={leaveScreen}
+    onlostpointercapture={leaveScreen}
     {@attach play}
   ></canvas>
   <div class="slots">
@@ -304,7 +412,7 @@
       <path class="tip" d="M24 5l4 5h-8zM24 43l4-5h-8zM5 24l5-4v8zM43 24l-5-4v8z" />
     </svg>
   </div>
-  <div class="ab">
+  <div class="ab" bind:this={round}>
     {@render button("b", touch ? "B" : "X", words.b, `B: ${words.b}`, false)}
     {@render button(
       "a",
@@ -314,6 +422,18 @@
       !words.a,
     )}
   </div>
+  {#if mark && pushed}
+    <svg
+      class="mark {pushed}"
+      viewBox="0 0 9 5"
+      style:left="{mark.x}px"
+      style:top="{mark.y}px"
+      shape-rendering="crispEdges"
+      aria-hidden="true"
+    >
+      <path d="M4 0h1v1h1v1h1v1h1v1h1v1H0V4h1V3h1V2h1V1h1z" />
+    </svg>
+  {/if}
   <p class="spoken" aria-live="polite">{spoken}</p>
 </div>
 
@@ -404,7 +524,7 @@
     filter: drop-shadow(var(--drop) var(--drop) 0 var(--color-shadow));
     touch-action: none;
   }
-  svg {
+  .pad svg {
     display: block;
     width: 100%;
     height: 100%;
@@ -509,5 +629,57 @@
   .landscape .pad,
   .landscape .ab {
     margin-bottom: max(var(--space-4), env(safe-area-inset-bottom));
+  }
+
+  /* Full screen: the map fills the phone and the buttons lie over it. */
+  .full {
+    position: relative;
+    isolation: isolate;
+    grid-template: "slots menu" auto ". ab" 1fr / 1fr auto;
+    padding-top: max(var(--space-3), env(safe-area-inset-top));
+  }
+  .full .view {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: -1;
+  }
+  .full .pad {
+    display: none;
+  }
+  .full .slots,
+  .full .ab {
+    pointer-events: none;
+  }
+  .full button {
+    opacity: var(--see);
+    pointer-events: auto;
+  }
+  .full button.on,
+  .full button:focus-visible {
+    opacity: 1;
+  }
+  .full button[aria-disabled="true"] {
+    opacity: 0;
+    pointer-events: none;
+  }
+  /* An arrow ahead of the thumb, where the thumb does not hide it. */
+  .mark {
+    position: absolute;
+    width: var(--space-6);
+    margin: calc(var(--space-6) * -0.28) 0 0 calc(var(--space-6) * -0.5);
+    fill: var(--color-surface);
+    opacity: var(--faint);
+    pointer-events: none;
+    transform: rotate(var(--turn, 0deg)) translateY(calc(var(--round) * -0.75));
+  }
+  .mark.right {
+    --turn: 90deg;
+  }
+  .mark.down {
+    --turn: 180deg;
+  }
+  .mark.left {
+    --turn: 270deg;
   }
 </style>

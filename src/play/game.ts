@@ -17,7 +17,8 @@ import {
   type Dir,
 } from "../map/rules";
 import { isDark, SPOTS, START, ZONES, type Place } from "../map/staging";
-import { menu, say, type Screen } from "./screens";
+import { menu, options, say, type Screen } from "./screens";
+import { newSettings } from "./settings";
 import type { Sound } from "./sounds";
 
 export const ABILITIES: Ability[] = ["surf", "cut", "smash", "push", "climb", "whirl", "light"];
@@ -116,6 +117,7 @@ export class Game {
     readonly calm = false,
     readonly openTests = () => {},
     readonly sound: (name: Sound) => void = () => {},
+    readonly settings = newSettings(),
   ) {}
 
   can = (ability: Ability) => this.abilities.has(ability);
@@ -154,6 +156,8 @@ export class Game {
     this.held = dir;
     this.repeatAt = this.clock + REPEAT_AFTER;
     if (dir) this.steer(dir);
+    // Start at once: a quick flick can be over before the next tick.
+    if (dir && !this.top && !this.fade && !this.motion) this.begin();
   }
   /** Move the cursor, if a menu is open. */
   private steer(dir: Dir) {
@@ -193,13 +197,20 @@ export class Game {
       this.sound("lamp");
     }
   }
+  /** True if there was something there to tap. */
   tap(x: number, y: number) {
     const hit = this.top
       ?.taps()
       .find(([[l, t, w, h]]) => x >= l && x < l + w && y >= t && y < t + h);
-    if (!hit) return;
+    if (!hit) return false;
     this.sound("select");
     hit[1]();
+    return true;
+  }
+
+  /** True while a finger has hold of something on the open screen. */
+  drag(x: number, y: number, start: boolean) {
+    return this.top?.drag?.(x, y, start) ?? false;
   }
 
   say(pages: string[][]) {
@@ -229,6 +240,7 @@ export class Game {
         later("Map", "Where you are."),
         later("Player", "Badges, money and time."),
         later("Save", "Keep your progress."),
+        { label: "Options", help: "Screen and buttons.", go: () => this.openOptions() },
         { label: "Testing", help: "Tools for this map.", go: this.openTests },
       ],
       this.menuAt,
@@ -242,6 +254,12 @@ export class Game {
     this.repeatAt = Infinity;
     this.screens.push(screen);
     this.sound("menu");
+  }
+
+  private openOptions() {
+    const screen = options(this.settings, () => this.close(screen));
+    this.repeatAt = Infinity;
+    this.screens.push(screen);
   }
 
   private perform(offer: Act) {

@@ -33,6 +33,13 @@ test("a tap turns, a hold walks", () => {
   expect(where()).toBe("valley,10,9");
 });
 
+test("a flick shorter than a frame still turns", () => {
+  game.hold("right");
+  game.hold(null);
+  wait(500);
+  expect([where(), game.dir]).toEqual(["valley,8,9", "right"]);
+});
+
 test("speed does not depend on the frame rate", () => {
   const far = [7, 16, 33].map((frame) => {
     const g = new Game();
@@ -94,7 +101,7 @@ test("the menu takes the directions, wraps, and remembers its place", () => {
   game.hold(null);
   game.pressMenu();
   game.pressMenu();
-  expect(game.top?.kind === "menu" && game.top.at()).toBe(6);
+  expect(game.top?.kind === "menu" && game.top.at()).toBe(7);
   expect(where()).toBe("valley,8,9");
 });
 
@@ -166,6 +173,8 @@ test("the camera stops at the edges and centres a small map", () => {
   expect(camera(0, 448, 160)).toBe(0);
   expect(camera(440, 448, 160)).toBe(288);
   expect(camera(64, 128, 144)).toBe(-8);
+  // An odd screen size must not leave the map half a pixel off.
+  expect(camera(200, 448, 167)).toBe(125);
 });
 
 test("every door, stair, hole, panel and edge leads where it should", () => {
