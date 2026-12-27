@@ -31,3 +31,6 @@ dist-ssr
 .claude/plans/
 .claude/settings.local.json
 CLAUDE.local.md
+
+# Third-party reference art, never commit
+art/reference/
