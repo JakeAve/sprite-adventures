@@ -46,7 +46,7 @@ export function openBoxes(game: Game): void {
         label: "Your team",
         value: () => `${party.length}/${PARTY_MAX}`,
         help: "Put one in a box.",
-        go: go("team"),
+        go: party.length ? go("team") : () => tell("You have no creatures yet."),
       },
       ...Array.from({ length: boxCount(kept) }, (_, box) => ({
         label: boxName(game.boxes, box),

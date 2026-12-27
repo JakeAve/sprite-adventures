@@ -89,6 +89,13 @@ describe.each([
     start([make("oakub", "Moss"), make("wickling", "Ash")], [make("stillet", "Tess")]),
   );
 
+  test("with nobody in the team, it says so and stays where it was", () => {
+    start([], []);
+    pick("Your team");
+    expect(said()).toBe("You have no creatures yet.");
+    expect([rows(), picked()]).toEqual([["Your team 0/6", "Box 1 0/20"], "Your team"]);
+  });
+
   test("one is put away, and goes to the last box", () => {
     expect(rows()).toEqual(["Your team 2/6", "Box 1 1/20"]);
     pick("Your team");
