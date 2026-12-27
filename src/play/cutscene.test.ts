@@ -27,7 +27,8 @@ function start(
   { calm = false, others = {} as Record<string, ZoneFile>, heard = [] as string[] } = {},
 ) {
   Object.assign(ZONES, build({ street: { name: "", kind: "outside", ...zone }, ...others }));
-  const game = new Game(calm, undefined, (name) => heard.push(name));
+  const hear = (name: string) => heard.push(name);
+  const game = new Game(calm, undefined, hear, undefined, undefined, hear);
   game.at = { zone: "street", x, y };
   return game;
 }
@@ -38,7 +39,7 @@ const wait = (game: Game, ms: number) => {
 function finish(game: Game, press: (game: Game) => void = () => {}) {
   const said: string[] = [];
   let last = game.top;
-  for (let t = 0; game.scene; t++) {
+  for (let t = 0; game.cutscene; t++) {
     if (t > 6000) throw new Error("the scene hangs");
     press(game);
     if (t % 20 === 0) game.pressA();
@@ -121,7 +122,7 @@ test("someone stepping up is waited for, and someone leaving can't be talked to"
   game.crowd.step(game.world, "street", "a", "right", []);
   expect(game.a).toBe("");
   game.pressA();
-  expect(game.scene).toBeNull();
+  expect(game.cutscene).toBeNull();
 });
 
 const EVERYTHING: Step[] = [
@@ -185,13 +186,13 @@ test("no press, hold or tap changes how a scene with every kind of step ends", (
       while (game.motion) game.tick(10);
       press();
       wait(game, 10);
-      expect(game.scene).not.toBeNull();
+      expect(game.cutscene).not.toBeNull();
       const said = finish(game, press);
       if (!seed) expect(said).toEqual(["One.", "You got a parcel.", "Bye."]);
       ends.add(JSON.stringify(end(game)));
-      expect(heard).not.toContain("alert");
+      expect(heard).not.toContain("spotted");
       expect(heard).not.toContain("grass");
-      expect(heard.filter((name) => name === "item")).toHaveLength(1);
+      expect(heard.filter((name) => name === "found")).toHaveLength(1);
     }
   expect([...ends].map((one) => JSON.parse(one) as object)).toEqual([
     {
@@ -382,7 +383,7 @@ test("a flag set in a scene starts the next one when it ends, never inside it", 
   game.tick(10);
   expect(finish(game)).toEqual(["You got a parcel."]);
   wait(game, 100);
-  expect([game.scene, game.free]).toEqual([null, true]);
+  expect([game.cutscene, game.free]).toEqual([null, true]);
 });
 
 test("loading, jumping and starting again end a scene half way", () => {
@@ -396,9 +397,14 @@ test("loading, jumping and starting again end a scene half way", () => {
       const game = start({ grid: "....", people: { a: person(3, 0) } }, [0, 0]);
       game.play([{ do: "walk", who: "a", to: [2, 0] }, ...steps]);
       wait(game, half);
-      expect(game.scene).not.toBeNull();
+      expect(game.cutscene).not.toBeNull();
       leave(game);
-      expect([game.scene, game.top, game.motion, game.free]).toEqual([null, undefined, null, true]);
+      expect([game.cutscene, game.top, game.motion, game.free]).toEqual([
+        null,
+        undefined,
+        null,
+        true,
+      ]);
       wait(game, 1000);
       expect(toSave(game).flags).toEqual([]);
       expect(game.at.zone).not.toBe("street");

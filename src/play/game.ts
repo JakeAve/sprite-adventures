@@ -36,10 +36,12 @@ import {
 } from "../map/zones";
 import { battle, CHOICES, FRAME, type BattleState, type Driver, type Room } from "./battle";
 import { Cutscene, facing, sceneAt, talkTo } from "./cutscene";
+import type { Scene as MusicScene } from "./music";
 import type { State } from "./save";
 import { menu, options, say, title, type Screen } from "./screens";
 import { newSettings } from "./settings";
 import type { Sound } from "./sounds";
+import type { Jingle } from "./tunes";
 
 export const ABILITIES: Ability[] = ["surf", "cut", "smash", "push", "climb", "whirl", "light"];
 /** Also the names of their sheets. */
@@ -125,7 +127,7 @@ export class Game {
   private tapsFrom = 0;
   effects: Effect[] = [];
   /** What is playing out, during which nothing but turning a page can be pressed. */
-  scene: Cutscene | null = null;
+  cutscene: Cutscene | null = null;
   foot = 0;
   /** Goes up when the map looks different, so the drawing knows to repaint. */
   changes = 0;
@@ -152,6 +154,8 @@ export class Game {
     readonly sound: (name: Sound) => void = () => {},
     readonly settings = newSettings(),
     readonly openSaves = () => {},
+    /** Plays a short tune over the music, which then carries on. */
+    readonly jingle: (name: Jingle) => void = () => {},
   ) {}
 
   can = (ability: Ability) => this.abilities.has(ability);
@@ -169,7 +173,13 @@ export class Game {
   }
   /** True from the moment a scene is due. */
   private get staged() {
-    return this.scene !== null || sceneAt(this.at, this.facts, this.ran) !== undefined;
+    return this.cutscene !== null || sceneAt(this.at, this.facts, this.ran) !== undefined;
+  }
+  /** What the music is chosen from. */
+  get scene(): MusicScene {
+    const { kind, surfing, when } = this;
+    const { music } = this.screens.findLast((screen) => screen.music !== undefined) ?? {};
+    return { zone: this.at.zone, kind, surfing, when, music };
   }
   /** Turning and walking on the spot can be interrupted; a real step cannot. */
   private get busy() {
@@ -204,7 +214,7 @@ export class Game {
     this.repeatAt = this.clock + REPEAT_AFTER;
     if (dir) this.steer(dir);
     // Start at once: a quick flick can be over before the next tick.
-    if (dir && !this.top && !this.fade && !this.motion && !this.scene) this.begin();
+    if (dir && !this.top && !this.fade && !this.motion && !this.cutscene) this.begin();
   }
   /** Move the cursor, if a menu is open. */
   private steer(dir: Dir) {
@@ -321,7 +331,7 @@ export class Game {
         later("Map", "Where you are."),
         later("Player", "Badges, money and time."),
         { label: "Save", help: "Save or open a file.", go: this.openSaves },
-        { label: "Options", help: "Screen and buttons.", go: () => this.openOptions() },
+        { label: "Options", help: "Screen, buttons and sound.", go: () => this.openOptions() },
         { label: "Testing", help: "Tools for this map.", go: this.openTests },
       ],
       this.menuAt,
@@ -376,7 +386,7 @@ export class Game {
    * turns to the hero, and `zone` is where the people in it are, if not where the hero is.
    */
   play(steps: Step[], talker?: string, zone?: ZoneId) {
-    this.scene = new Cutscene(this, steps, talker, zone);
+    this.cutscene = new Cutscene(this, steps, talker, zone);
   }
 
   private perform(offer: Act) {
@@ -401,8 +411,10 @@ export class Game {
       const breaks = offer.does === "cut" || offer.does === "smash";
       if ((breaks && !this.calm) || offer.does === "whirl")
         this.effects.push({ kind: offer.does, at: offer.at, spent: 0 });
-      this.sound(offer.does === "take" ? "item" : offer.does);
-      if (offer.does === "take") this.say([["You found a parcel."]]);
+      if (offer.does === "take") {
+        this.jingle("found");
+        this.say([["You found a parcel."]]);
+      } else this.sound(offer.does);
     }
   }
 
@@ -540,7 +552,7 @@ export class Game {
     // First, because it clears the effects of the zone left behind.
     this.moveTo(motion.to);
     // Being walked about by a scene sets nothing off.
-    const moved = !this.scene && keyOf(before) !== keyOf(this.at);
+    const moved = !this.cutscene && keyOf(before) !== keyOf(this.at);
     if (moved) this.ran.clear();
     if (motion.how === "hop") this.sound("land");
     if (motion.how === "board") {
@@ -552,7 +564,7 @@ export class Game {
     if (moved && isTallGrass(this.world, this.at)) this.sound("grass");
     if (motion.after) motion.after();
     else if (moved && this.isWatched(this.at) && !wasWatched) {
-      this.sound("alert");
+      this.jingle("spotted");
       this.say([["Hey! I saw you there."], ["We would battle now, but", "that part isn’t built."]]);
     }
   }
@@ -602,10 +614,10 @@ export class Game {
     }
     // Spare time carries into the next step, so speed does not depend on the frame rate.
     for (let left = ms; left > 0 && !this.top && !this.fade;) {
-      if (!this.motion && this.scene) {
-        this.scene.tick(left);
+      if (!this.motion && this.cutscene) {
+        this.cutscene.tick(left);
         // The hero is let go on the next tick.
-        if (this.scene.done) this.scene = null;
+        if (this.cutscene.done) this.cutscene = null;
       } else if (!this.motion && !this.begin()) return;
       const motion = this.motion as Motion | null;
       if (!motion) return;
@@ -724,7 +736,7 @@ export class Game {
     this.changes++;
   }
   private stop() {
-    this.motion = this.fade = this.scene = null;
+    this.motion = this.fade = this.cutscene = null;
     this.ran.clear();
     // A push cut short leaves the picture without its boulder.
     this.changes++;

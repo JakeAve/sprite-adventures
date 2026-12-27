@@ -108,7 +108,7 @@ export class Cutscene {
     else if (step.do === "wait") this.wait = step.ms;
     else if (!flags.has(step.flag)) {
       flags.add(step.flag);
-      game.sound("item");
+      game.jingle("found");
       game.say(gift(step.what));
     }
     yield;

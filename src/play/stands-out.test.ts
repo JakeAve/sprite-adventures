@@ -1,5 +1,6 @@
 import { expect, test } from "vite-plus/test";
 import { CELLS, readPng } from "../../sprites/contract";
+import { SPECIES } from "../creatures/species";
 import type { When } from "../map/draw";
 import { drawBackdrop } from "./backdrops";
 import { arrange, BACKDROPS, FRAME, type Backdrop, type Room } from "./battle";
@@ -97,7 +98,8 @@ test("backgrounds fill the canvas, and every creature stands out on them", async
       })),
     ),
   );
-  expect(creatures.length).toBeGreaterThanOrEqual(18);
+  const ids = creatures.filter(({ view }) => view === "front").map(({ id }) => id);
+  expect(ids.sort()).toEqual(Object.keys(SPECIES).sort());
   const lost = new Set<string>();
   for (const place of BACKDROPS)
     for (const when of timesOf(place))
