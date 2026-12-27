@@ -110,8 +110,7 @@ function shape(zone: Zone): string[] {
 }
 
 function drawn(zone: Zone): string[] {
-  const { id, kind, rows, standIn, room, land } = zone;
-  if (standIn) return [];
+  const { id, kind, rows, room, land } = zone;
   if (kind === "inside" && !room) return [`${id} is inside and finished, so it needs a \`room\`.`];
   try {
     if (room) placeRoom(rows, room);

@@ -71,7 +71,7 @@ export function drawRoom(
   for (const stamp of standing) draw(ctx, tiles, stamp, "day");
 }
 
-/** Draws the emblem over a door, given the tile of its D. Call it after `drawOutdoors`. */
+/** Draws the emblem over a door, given the tile of its D. Call it after `drawWild`. */
 export function drawEmblem(
   ctx: CanvasRenderingContext2D,
   tiles: RoomTiles,

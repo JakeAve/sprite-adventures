@@ -1,6 +1,6 @@
 import { drawFrame, loadSheet, type Sheet } from "../sheets";
 import { TILE, type Light, type When } from "./draw";
-import { place, SHADE, type Pool, type Stamp, type TileSheet } from "./outdoors";
+import { SHADE, type Pool, type Stamp, type TileSheet } from "./outdoors";
 import type { Spot } from "./zones";
 
 /*
@@ -34,17 +34,6 @@ export type Placed<S extends string> = {
   pools: Pool[];
   standing: (Omit<Stamp, "sheet"> & { sheet: S })[];
 };
-
-/** Draws a whole town. The rest is as in `paint`. */
-export function drawOutdoors(
-  ctx: CanvasRenderingContext2D,
-  tiles: Tiles,
-  rows: string[],
-  when: When,
-  from?: Spot,
-): void {
-  paint(ctx, tiles, place(rows, when, from), rows, when, from);
-}
 
 /**
  * Draws a whole map from 0,0, one unit per game pixel. Scale the context to make it bigger. For part
