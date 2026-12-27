@@ -3,7 +3,7 @@ import { create, healed, nameOf, type Creature } from "../creatures/creature";
 import { evolutionOf } from "../creatures/growth";
 import { SPECIES } from "../creatures/species";
 import type { Random } from "../creatures/types";
-import { BAG, type Bag } from "../items/bag";
+import { BAG, without, type Bag } from "../items/bag";
 import { Crowd } from "../map/crowd";
 import type { When } from "../map/draw";
 import { meet } from "../map/encounters";
@@ -41,6 +41,7 @@ import {
   type Place,
   type ZoneId,
 } from "../map/zones";
+import { openBag } from "./bag";
 import { backdropAt, battle, FRAME, type Driver, type Room, type Sample } from "./battle";
 import { Cutscene, facing, sceneAt, talkTo } from "./cutscene";
 import { evolution, ready } from "./evolution";
@@ -406,7 +407,7 @@ export class Game {
     const screen = menu(
       [
         { label: "Team", help: "Your creatures.", go: () => openTeam(this, this.party) },
-        later("Bag", "Items and quick slots."),
+        { label: "Bag", help: "What you carry.", go: () => openBag(this) },
         later("Index", "Creatures you have seen."),
         later("Map", "Where you are."),
         later("Player", "Badges, money and time."),
@@ -469,12 +470,13 @@ export class Game {
         this.look,
         this.random,
         (end) =>
-          // The party changes only here, all at once, so half a battle can't be saved.
+          // The party and bag change only here, all at once, so half a battle can't be saved.
           this.dip(() => {
             close();
             const { team } = end.sides.you;
             const places = ready(this.party, team);
             this.party = team;
+            this.bag = without(this.bag, end.spent);
             if (end.over === "lost") this.retreat();
             else then(places, end);
           }),

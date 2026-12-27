@@ -6,13 +6,14 @@ import { expAt, MAX_LEVEL } from "../creatures/rules";
 import { SPECIES } from "../creatures/species";
 import { SAID, TAGS } from "./battle";
 import type { Game } from "./game";
+import { openSlow } from "./learn";
 import { wrap } from "./lettering";
 import type { ListFrame } from "./panel";
 import { HELP, list, type Row } from "./screens";
 
 /** Rows tall enough for a thumb. All six creatures fit. */
 const ROW = 18;
-const WIDE: ListFrame = {
+export const WIDE: ListFrame = {
   panel: [2, 1, 156, 114],
   // Wider than other lists, for a long name, a tag, the level and the health.
   area: [7, 4, 147, 6 * ROW],
@@ -32,6 +33,30 @@ const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
 const typesOf = ({ species }: Creature) => capital(SPECIES[species].types.join(" and "));
 const healthOf = (creature: Creature) => `${creature.hp}/${statsOf(creature).hp}`;
 
+/** How each is listed: name, status, level and health. */
+const rowOf = (creature: Creature) => {
+  const { level, status } = creature;
+  const tag = status ? `${TAGS[status.kind]} ` : "";
+  return { label: nameOf(creature), value: () => `${tag}L${level} ${healthOf(creature)}` };
+};
+
+/** Asks for one of them, and stays open. Returns what closes it. */
+export function pickOne(
+  game: Game,
+  team: Creature[],
+  help: (creature: Creature) => string,
+  pick: (at: number) => void,
+): () => void {
+  const rows = team.map((creature, at) => ({
+    ...rowOf(creature),
+    help: help(creature),
+    go: () => pick(at),
+  }));
+  const close = () => game.close(screen);
+  const screen = openSlow(game, WIDE, rows, close);
+  return close;
+}
+
 /** The party, to look through and put in order. In a battle, to send one in instead. */
 export function openTeam(
   game: Game,
@@ -44,16 +69,12 @@ export function openTeam(
   /** `moving` is the one that will swap with the next one picked. */
   function openList(start: number, moving?: number) {
     const rows = team.map((creature, at): Row => {
-      const { level, status, hp } = creature;
-      const tag = status ? `${TAGS[status.kind]} ` : "";
+      const { status, hp } = creature;
       const active = battle?.side.active === at;
       const about = active ? "In battle now." : `${typesOf(creature)}.`;
       const help =
         hp === 0 ? "Fainted." : status ? `${capital(SAID[status.kind])}. ${about}` : about;
-      const row = {
-        label: nameOf(creature),
-        value: () => `${tag}L${level} ${healthOf(creature)}`,
-      };
+      const row = rowOf(creature);
       if (moving === undefined) return { ...row, help, go: () => openOptions(at) };
       return {
         ...row,

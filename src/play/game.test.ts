@@ -1189,6 +1189,101 @@ test.each([
   }
 });
 
+/** Down to a row of the list on top, then A, once it can be read. */
+const pickRow = (label: string) => {
+  wait(310);
+  const { top } = game;
+  if (top?.kind !== "list") throw new Error(`${top?.kind} is open`);
+  for (let i = top.rows.findIndex((row) => row.label === label) - top.at(); i > 0; i--) {
+    game.hold("down");
+    game.hold(null);
+  }
+  game.pressA();
+};
+/** From the first choice in a battle. */
+const useItem = (...rows: string[]) => {
+  listen();
+  game.hold("up");
+  game.hold("left");
+  game.hold("down");
+  game.hold(null);
+  game.pressA();
+  rows.forEach(pickRow);
+};
+
+test.each(
+  (["won", "lost", "ran", "caught"] as const).flatMap((how) =>
+    [false, true].map((calm) => [how, calm] as const),
+  ),
+)("%s, calm %s: what was used and who was healed are saved together", (how, calm) => {
+  game = newGame(calm);
+  game.party = how === "lost" ? [{ ...doomed(), level: 1, exp: 0 }] : [{ ...strong(), hp: 40 }];
+  game.bag = new Map([
+    ["capsule", 3],
+    ["bandage", 1],
+  ]);
+  put("valley", 1, 12, "right");
+  stepInto("right");
+  const held = new Set([JSON.stringify(toSave(game))]);
+  const tick = game.tick.bind(game);
+  game.tick = (ms) => {
+    tick(ms);
+    held.add(JSON.stringify(toSave(game)));
+  };
+  roll = 0.999;
+  useItem("Capsule");
+  roll = 0.5;
+  useItem("Bandage", "Oakub");
+  listen();
+  expect(held.size).toBe(1);
+
+  if (how === "caught") {
+    roll = 0;
+    useItem("Capsule");
+  } else {
+    if (how === "ran") choose("run");
+    for (let i = 0; i < 40 && ask(); i++) {
+      game.hold("up");
+      game.hold("left");
+      game.hold(null);
+      choose("move");
+      listen();
+    }
+  }
+  for (let i = 0; i < 2000 && !game.free; i++) {
+    game.tick(10);
+    if (game.top?.kind === "name") game.top.type("Escape");
+    else if (game.top?.kind === "say") game.pressA();
+  }
+  expect(game.free).toBe(true);
+  const [before, after] = Array.from(held, (one) => JSON.parse(one) as ReturnType<typeof toSave>);
+  expect(held.size).toBe(2);
+  expect(before.bag).toEqual({ capsule: 3, bandage: 1 });
+  expect(after.bag).toEqual({ capsule: how === "caught" ? 1 : 2 });
+  expect(after.party.length).toBe(how === "caught" ? 2 : 1);
+  expect(after.money < before.money).toBe(how === "lost");
+  if (how !== "lost") expect(after.party[0].hp).toBeGreaterThan(before.party[0].hp);
+});
+
+test("a sample battle shows the bag, and using it changes nothing", () => {
+  game.bag = new Map([
+    ["capsule", 2],
+    ["bandage", 1],
+  ]);
+  const before = toSave(game);
+  const { you, ...others } = against(50, 2);
+  game.openSample({ ...others, you: { ...you, hp: 40 } }, () => 0);
+  useItem("Bandage", "Oakub");
+  useItem("Capsule");
+  listen("Wickling is caught!");
+  expect(game.top?.kind).toBe("say");
+  while (game.top) {
+    game.pressA();
+    game.tick(10);
+  }
+  expect(toSave(game)).toEqual(before);
+});
+
 /** Any win or catch takes it to the next level. Its first move always does damage. */
 const almost = (species: SpeciesId, level: number, more: Partial<Creature> = {}): Creature => {
   const creature = create(species, level, () => 0.5);

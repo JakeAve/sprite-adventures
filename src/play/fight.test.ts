@@ -14,7 +14,7 @@ import { choiceBox, arrange, FRAME, show, type BattleState } from "./battle";
 import { fight, type Fight, type Opponent } from "./fight";
 import { PLAY, type Play } from "./fight-events";
 import { Game } from "./game";
-import { canWrite, isName, measure, wrap } from "./lettering";
+import { canWrite, isName, measure } from "./lettering";
 import { BATTLE_TUNES } from "./music";
 import { rowBox } from "./panel";
 
@@ -257,7 +257,13 @@ test("a creature that must rest isn’t asked, and is asked again after", () => 
   rest();
   keys();
   keys();
-  const all = rest();
+  const asked: unknown[] = [];
+  const all = rest(() => {
+    asked.push(shown.ask);
+    game.pressA();
+  });
+  // So the Bag can't be opened either.
+  expect(new Set(asked)).toEqual(new Set([null]));
   expect(all).toContain("Oakub must rest this turn.");
   expect(all.filter((line) => line === "The wild Wickling used Sleeves Up!")).toHaveLength(2);
   expect(shown.ask).toEqual({ kind: "choices", at: 0 });
@@ -289,8 +295,10 @@ const [TEAM, BAG] = [1, 2];
 /** Two ways to choose Team or Bag from the first choice, then rows of the lists that open. */
 const byKeys = (choice: number, ...rows: string[]) => {
   keys(choice === TEAM ? "right" : "down");
-  for (const label of rows)
+  for (const label of rows) {
+    wait(310);
     keys(...Array<"down">(labels().indexOf(label) - top().at()).fill("down"));
+  }
 };
 const byTaps = (choice: number, ...rows: string[]) => {
   wait(310);
@@ -329,6 +337,10 @@ test.each(WAYS)("switch by %s: the foe hits the newcomer, and messages follow", 
 test.each(WAYS)("throw by %s: it gets out and the foe acts, then it is caught", (_, pick) => {
   const jingles: string[] = [];
   game = new Game(false, undefined, undefined, undefined, undefined, (name) => jingles.push(name));
+  game.bag = new Map([
+    ["capsule", 1],
+    ["grand-capsule", 1],
+  ]);
   const foe = knows("raise-bunting", 5, "wickling");
   const shown = open(knows("button-bop", 5), foe);
   rest();
@@ -342,6 +354,10 @@ test.each(WAYS)("throw by %s: it gets out and the foe acts, then it is caught", 
   expect(shown.foe?.species).toBe("wickling");
   expect(shown.ask).toEqual({ kind: "choices", at: 0 });
   roll = 0;
+  pick(BAG);
+  // The only capsule is spent, though the game still holds it.
+  expect([labels(), game.bag.get("capsule")]).toEqual([["Grand Capsule"], 1]);
+  game.pressB();
   pick(BAG, "Grand Capsule");
   expect(rest()).toEqual([
     "You threw a capsule!",
@@ -405,23 +421,71 @@ test("a double tap on Team or Bag opens it and picks nothing", () => {
   }
 });
 
-test("another trainer’s creature can’t be caught, and trying costs no turn", () => {
-  const shown = open(knows("button-bop", 5), knows("button-bop", 5), false);
+test.each(WAYS)(
+  "against a trainer, by %s: a capsule is refused for free, a bandage works",
+  (_, pick) => {
+    game.bag = new Map([
+      ["capsule", 1],
+      ["bandage", 1],
+    ]);
+    const you = { ...knows("button-bop", 30), hp: 1 };
+    const shown = duel([you, knows("button-bop", 5)], knows("raise-bunting", 5));
+    rest();
+    pick(BAG, "Capsule");
+    expect(rest()).toEqual(["You can’t catch another trainer’s creature."]);
+    expect(labels()).toEqual(["Capsule", "Bandage"]);
+    game.pressB();
+    expect(shown.ask).toEqual({ kind: "choices", at: BAG });
+    pick(BAG, "Bandage", "Oakub");
+    expect(rest().slice(0, 2)).toEqual([
+      "You used Bandage on Oakub.",
+      "Their Oakub used Raise Bunting!",
+    ]);
+    expect(shown.mate?.hp).toBe(21);
+    // It was the last one.
+    pick(BAG);
+    expect(labels()).toEqual(["Capsule"]);
+  },
+);
+
+test("an item that would do nothing costs no turn, and B goes back one list at a time", () => {
+  game.bag = new Map([["bandage", 1]]);
+  const shown = open(knows("button-bop", 5), knows("button-bop", 5));
   rest();
-  byKeys(BAG);
-  expect(rest()).toEqual(["You can’t catch another trainer’s creature."]);
-  expect(shown.ask).toEqual({ kind: "choices", at: 2 });
+  byKeys(BAG, "Bandage", "Oakub");
+  expect(rest()).toEqual(["It would do nothing for Oakub."]);
+  expect(labels()).toEqual(["Oakub"]);
+  game.pressB();
+  expect(labels()).toEqual(["Bandage"]);
+  game.pressB();
+  expect(shown.ask).toEqual({ kind: "choices", at: BAG });
 });
 
-test("the capsules say they are test items, and that fits", () => {
-  open(knows("button-bop", 5), knows("button-bop", 5));
+test("in battle too, a second press at once uses and throws nothing", () => {
+  game.bag = new Map([
+    ["capsule", 1],
+    ["bandage", 1],
+  ]);
+  const shown = open({ ...knows("button-bop", 5), hp: 1 }, knows("button-bop", 5));
   rest();
   byKeys(BAG);
-  for (const { help } of top().rows) {
-    expect(help).toMatch(/^Test item\. /);
-    expect(canWrite(help)).toBe(true);
-    expect(wrap(help, 136).length).toBeLessThan(3);
-  }
+  wait(200);
+  game.pressA();
+  expect(labels()).toEqual(["Capsule", "Bandage"]);
+  wait(110);
+  keys("down");
+  wait(200);
+  game.pressA();
+  expect([labels(), shown.mate?.hp]).toEqual([["Oakub"], 1]);
+});
+
+test("with nothing in it, the bag says so and the choices stay", () => {
+  game.bag = new Map([["new-thing", 3]]);
+  const shown = open(knows("button-bop", 5), knows("button-bop", 5));
+  rest();
+  byKeys(BAG);
+  expect(rest()).toEqual(["Your bag is empty."]);
+  expect(shown.ask).toEqual({ kind: "choices", at: BAG });
 });
 
 /** Someone has to go in: B is no way out, then the second one goes. Gives what is said. */
@@ -464,7 +528,13 @@ test("one that faints as it rests doesn’t act for the next one", () => {
   rest();
   keys();
   keys();
-  const all = rest();
+  const asked: unknown[] = [];
+  const all = rest(() => {
+    asked.push(shown.ask);
+    game.pressA();
+  });
+  // So the Bag can't be opened either.
+  expect(new Set(asked)).toEqual(new Set([null]));
   expect(all).toContain("Oakub must rest this turn.");
   expect(all.at(-1)).toBe("Oakub fainted!");
   expect(sendSecond()).toEqual(["Oakub, you’re up!"]);
