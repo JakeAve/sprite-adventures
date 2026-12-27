@@ -505,4 +505,52 @@ export const SHEETS = {
         ..sssssss...
         ..sssssss...`,
     }),
+  camper: () =>
+    walker({
+      body: BODIES.dress,
+      colours: {
+        h: "#c86830",
+        H: "#984830",
+        s: SKIN.fair,
+        c: "#3c8c50",
+        C: "#1c5c48",
+        j: "#4c90dc",
+        J: "#2858a8",
+        y: "#cc4030",
+      },
+      swing: true,
+      front: `
+        ............
+        ....cccc....
+        ...ccccCC...
+        ..ccccccCC..
+        cccccccccCCC
+        .hhhhhhhhhh.
+        hhHssssssHhh
+        hHsessssesHh
+        Hhsesssses.h
+        ..ssssssss..`,
+      back: `
+        ............
+        ....cccc....
+        ...ccccCC...
+        ..ccccccCC..
+        cccccccccCCC
+        .hhhhhhhhhh.
+        hhhhhHHhhhhh
+        hHhhhHHhhhHh
+        Hh.hhhhhh.hH
+        ...sHHHHs...`,
+      side: `
+        ............
+        ....cccc....
+        ...ccccCC...
+        ..ccccccCC..
+        cccccccccCCC
+        .hhhhhhhhhh.
+        .sssHhhhhhh.
+        .sesssHhhhhh
+        ..sssssHhHhh
+        ..sssssss.HH`,
+    }),
 };
