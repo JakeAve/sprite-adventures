@@ -43,7 +43,7 @@ TT,,,,,,,,~~~~~~~~,,,~~~~,TT
   people: {
     mender: {
       at: [7, 10],
-      who: "veteran-woman",
+      who: "veteran-man",
       dir: "left",
       says: [
         ["I mend the nets. A net is", "mostly holes, you know."],

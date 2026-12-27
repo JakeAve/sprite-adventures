@@ -1931,7 +1931,7 @@ const reload = () => {
   game.load(state);
 };
 
-test.each<[ZoneId, string, ItemId]>([
+const ON_THE_GROUND: [ZoneId, string, ItemId][] = [
   ["valley", "valley-above-waterfall", "grand-capsule"],
   ["valley", "valley-lake", "fine-capsule"],
   ["valley", "valley-by-path", "bandage"],
@@ -1939,8 +1939,15 @@ test.each<[ZoneId, string, ItemId]>([
   ["valley", "valley-behind-bush", "tea-bag"],
   ["valley", "valley-behind-rock", "big-bandage"],
   ["cave", "cave-behind-hole", "grand-capsule"],
-])("in the %s, %s gives one %s, once", (zone, id, item) => {
+  ["fold2", "fold2-behind-grass", "bandage"],
+  ["fold2", "fold2-lookout", "capsule"],
+];
+
+test.each(ON_THE_GROUND)("in the %s, %s gives one %s, once", (zone, id, item) => {
   game.bag = new Map();
+  // Nobody there is left to battle.
+  for (const { trainer } of Object.values(ZONES[zone].people))
+    if (trainer) game.world.flags.add(trainer.id);
   besideItem(zone, id);
   expect(game.a).toBe("Take");
   game.pressA();
@@ -1964,8 +1971,9 @@ test.each<[ZoneId, string, ItemId]>([
   again();
 });
 
-test("the seven on the ground are all there are", () => {
-  expect(Object.values(ZONES).flatMap(({ items }) => Object.keys(items))).toHaveLength(7);
+test("those are all the items on the ground", () => {
+  const ids = Object.values(ZONES).flatMap(({ items }) => Object.keys(items));
+  expect(ids.sort()).toEqual(ON_THE_GROUND.map(([, id]) => id).sort());
 });
 
 test.each([
