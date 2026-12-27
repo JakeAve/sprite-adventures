@@ -40,7 +40,7 @@ import {
 /** Made for trying obstacles, so their ledges and boulders may trap you until you leave. */
 const STAGING = ["valley", "room", "cave"];
 
-const LETTERS = ".,xfpw=Es_~@YT#BrHc123ov<>CROgDMXmudq%0SbVt";
+const LETTERS = ".,xfpw=Es_~@YT#BrHc123ov<>CROgDMXmudq%0SbVtL";
 const WAYS = "DMXmudq%0";
 /** What a zone may end in: the edge tile is drawn again and again beyond it. */
 const EDGES = "T#~Xm";

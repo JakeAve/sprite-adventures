@@ -5,15 +5,31 @@ import type { Spot } from "./zones";
  * Picks the finished outdoor tiles for a map made of letters.
  *
  * Ground   . grass  f flowers  w tall grass  p path  X path at the map's edge  ~ water
- * Standing T tree  B fence  S sign
+ * Standing T tree  B fence  S sign  L lamp, two tiles tall, on grass
  * Building 1 red roof  2 blue roof  3 brown roof  H wall  o window  D door
  *
  * A roof is at least two rows. A door is two tiles tall, so put an H above each D. Keep windows
  * and doors off the ends of a wall.
+ *
+ * At night, lamps and the bottom windows of a wall light the ground.
  */
-export type TileSheet = "grass" | "path" | "water" | "fence" | "tree" | "roof" | "wall" | "sign";
+export type TileSheet =
+  | "grass"
+  | "path"
+  | "water"
+  | "fence"
+  | "tree"
+  | "roof"
+  | "wall"
+  | "sign"
+  | "lamp";
 /** One 16x16 cell of a sheet, and where it goes in map pixels. */
 export type Stamp = { sheet: TileSheet; col: number; row: number; x: number; y: number };
+
+/** A round light on the ground, in map pixels, and how far each of its steps reaches. */
+export type Pool = { x: number; y: number; outer: number; inner: number };
+/** No light reaches further. A part of a map has a margin this wide, so it knows of all light on it. */
+export const REACH = 32;
 
 /** How dark a shadow is, as the opacity of INK over the ground. */
 export const SHADE = 0.3;
@@ -22,15 +38,16 @@ const WALLS = "HoD";
 const ROOFS = "123";
 
 /**
- * The ground, and everything on it that casts a shadow, each in the order to draw it. `from` is where
- * these rows start in a bigger map, so that the grass differs from one part to the next.
+ * The ground, the light on it, and everything on it that casts a shadow, each in the order to draw it.
+ * `from` is where these rows start in a bigger map, so that the grass differs from one part to the next.
  */
 export function place(
   rows: string[],
   when: When,
   from: Spot = [0, 0],
-): { ground: Stamp[]; standing: Stamp[] } {
+): { ground: Stamp[]; pools: Pool[]; standing: Stamp[] } {
   const ground: Stamp[] = [];
+  const pools: Pool[] = [];
   const standing: Stamp[] = [];
 
   const put = (letter: string, tx: number, ty: number) => {
@@ -60,7 +77,12 @@ export function place(
     else if (letter === "~") ground.push({ sheet: "water", ...edges("~", true) });
     else if (letter === "B") standing.push({ sheet: "fence", ...edges("B") });
     else if (letter === "S") standing.push({ sheet: "sign", col: 0, row: 0, x, y });
-    else if (letter === "T")
+    else if (letter === "L") {
+      const col = when === "night" ? 1 : 0;
+      for (const row of [0, 1])
+        standing.push({ sheet: "lamp", col, row, x, y: y - TILE + row * TILE });
+      if (col) pools.push({ x: x + 8, y: y + 14, outer: 28, inner: 18 });
+    } else if (letter === "T")
       for (const row of [0, 1])
         for (const col of [0, 1])
           standing.push({
@@ -79,9 +101,12 @@ export function place(
       const pane = when === "night" ? 4 : 3;
       const col = door ? 5 : letter === "o" ? pane : side(WALLS);
       standing.push({ sheet: "wall", col, row: near(0, 1, WALLS) ? 0 : 1, x, y });
+      // On the last row there may be more wall below, but its light would be out of sight.
+      if (letter === "o" && when === "night" && !near(0, 1, WALLS, true))
+        pools.push({ x: x + 8, y: y + TILE, outer: 20, inner: 12 });
     } else throw new Error(`No tile for "${letter}" at column ${tx}, row ${ty}`);
   };
 
   rows.forEach((row, ty) => row.split("").forEach((letter, tx) => put(letter, tx, ty)));
-  return { ground, standing };
+  return { ground, pools, standing };
 }

@@ -1,5 +1,5 @@
 import { CELLS, readPng, type Kind } from "../sprites/contract";
-import { grade, INK, partGrade, type When } from "./map/draw";
+import { grade, INK, partGrade, type Light } from "./map/draw";
 
 export type Sheet = {
   kind: Kind;
@@ -56,16 +56,19 @@ export function loadSheet(kind: Kind, name: string): Promise<Sheet> {
   return load;
 }
 
+/** Lamplight. On a tile it stays bright, like a lit window, but someone may wear it. */
+const GLOW = "#fff0b0";
+
 /** The one place that says which kind takes which colour shift. */
-export function recolour(kind: Kind, colour: string, when: When): string {
-  if (kind === "tiles") return grade(colour, when);
+export function recolour(kind: Kind, colour: string, when: Light): string {
+  if (kind === "tiles") return colour === GLOW ? colour : grade(colour, when);
   return kind === "people" ? partGrade(colour, when) : colour;
 }
 
 const pictures = new WeakMap<Sheet, Map<string, HTMLCanvasElement>>();
 
 /** The whole sheet, or with `shadow` just its shape in ink. Kept, so it is safe to call every frame. */
-export function picture(sheet: Sheet, when: When, shadow = false): HTMLCanvasElement {
+export function picture(sheet: Sheet, when: Light, shadow = false): HTMLCanvasElement {
   let made = pictures.get(sheet);
   if (!made) pictures.set(sheet, (made = new Map()));
   const key = shadow ? "shadow" : when;
@@ -104,7 +107,7 @@ export function drawFrame(
   row: number,
   x: number,
   y: number,
-  when: When,
+  when: Light,
   shadow = false,
 ): void {
   const { w, h } = CELLS[sheet.kind];

@@ -31,13 +31,15 @@ files to use. `src/map/outdoors.ts` picks the cells.
   then brown.
 - **Wall** columns are left, middle, right, window, lit window, door. Its rows are upper wall and
   bottom wall. The lit window has its own cell because the color shift can't brighten a dark one.
+- **Lamp** columns are unlit and lit. Its rows are top and bottom.
 
 ## Colors
 
 - Write every color as lowercase `#rrggbb`. A pixel is either solid or clear.
 - Draw day colors only. The game shifts them for morning and night: tiles fully, people partly,
   creatures not at all.
-- `#ffdc78` stays bright at night. Use it for lit windows, and not for things that should go dark.
+- `#ffdc78` stays bright at night, and so does `#fff0b0` on tiles. Use them for lit windows and lamps,
+  and not for things that should go dark.
 - Don't draw a shadow or an outline. The game adds the shadow.
 
 ## Add a sheet

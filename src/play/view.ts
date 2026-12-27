@@ -71,11 +71,12 @@ type Kept = {
   boulder?: HTMLCanvasElement;
 };
 
-/** What stands in front of people: the still map, and a tree with where it goes from its tile. */
+/** What stands in front of people: the still map, lamps, and a tree with where it goes from its tile. */
 type Front = {
   backdrop: Kept["backdrop"];
   light: When;
   tree?: { image: HTMLCanvasElement; dx: number; dy: number };
+  lamp?: Sheet;
 };
 
 /**
@@ -125,6 +126,7 @@ export function makeView(
       tree: standIn
         ? { image: tree!, dx: -2, dy: -11 }
         : finished && { image: sheetPicture(finished, light), dx: -8, dy: -16 },
+      lamp: standIn ? undefined : tiles("lamp"),
     };
     const { x, y, lift, lean, frame } = game.spot;
     const [hx, hy] = [Math.round(x * TILE), Math.round(y * TILE)];
@@ -406,7 +408,7 @@ function letter({ world, at: { zone } }: Game, x: number, y: number) {
   return ZONES[zone].joins.length ? floorAt(world, look(zone, x, y)) : "";
 }
 
-/** Put back what stands in front of someone: grass over the feet, treetops from the row below. */
+/** Put back what stands in front of someone: grass over the feet, treetops and lamps from the row below. */
 function cover(ctx: CanvasRenderingContext2D, game: Game, front: Front, px: number, py: number) {
   const [tx, ty] = [Math.floor(px / TILE), Math.floor(py / TILE)];
   for (const dy of [0, 1])
@@ -423,15 +425,14 @@ function cover(ctx: CanvasRenderingContext2D, game: Game, front: Front, px: numb
   treesInFront(ctx, game, front, px, py);
 }
 
-/** Put the treetops from the rows below back over something drawn at these pixels. */
+/** Put the treetops and lamps from the rows below back over something drawn at these pixels. */
 function treesInFront(
   ctx: CanvasRenderingContext2D,
   game: Game,
-  { tree }: Front,
+  { light, tree, lamp }: Front,
   px: number,
   py: number,
 ) {
-  if (!tree) return;
   const [tx, ty] = [Math.floor(px / TILE), Math.floor(py / TILE)];
   // Only that patch: a whole tree put back would show its trunk over the tree below it.
   ctx.save();
@@ -439,9 +440,13 @@ function treesInFront(
   ctx.rect(px - 1, py - 6, TILE + 3, TILE + 6);
   ctx.clip();
   for (const y of [ty + 1, ty + 2])
-    for (const x of [tx - 1, tx, tx + 1, tx + 2])
-      if (y * TILE > py && letter(game, x, y) === "T")
-        ctx.drawImage(tree.image, x * TILE + tree.dx, y * TILE + tree.dy);
+    for (const x of [tx - 1, tx, tx + 1, tx + 2]) {
+      if (y * TILE <= py) continue;
+      const tall = letter(game, x, y);
+      if (tall === "T" && tree) ctx.drawImage(tree.image, x * TILE + tree.dx, y * TILE + tree.dy);
+      if (tall === "L" && lamp)
+        drawFrame(ctx, lamp, light === "night" ? 1 : 0, 0, x * TILE, (y - 1) * TILE, light);
+    }
   ctx.restore();
 }
 

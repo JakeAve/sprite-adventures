@@ -10,7 +10,7 @@ import type { Cond, Moves, Scene, Talk } from "./story";
  * Ground   . plain  , sand  x rug  f flowers  p path  w tall grass  = bridge, open at its ends only
  *          E steps  s slope  _ ice
  * Water    ~ water  @ whirlpool  Y waterfall
- * Solid    T tree  # cliff or wall  B fence  r rock  H house  c counter
+ * Solid    T tree  # cliff or wall  B fence  r rock  H house  c counter  L lamp
  *          1 2 3 roof  o window, in finished tiles only
  * Ledges   v < > hop over in that direction
  * Cleared  C bush  R cracked rock  O boulder  g hole a boulder fills

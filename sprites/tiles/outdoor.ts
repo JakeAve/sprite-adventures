@@ -1,4 +1,16 @@
-import { buf, ell, INK, line, poly, rect, set, sheet, WHITE, type Sprite } from "../lib.ts";
+import {
+  buf,
+  ell,
+  fromRows,
+  INK,
+  line,
+  poly,
+  rect,
+  set,
+  sheet,
+  WHITE,
+  type Sprite,
+} from "../lib.ts";
 
 // Ramps, dark to light.
 export const GRASS = ["#3c8c50", "#6cba5c", "#a4dc7c", "#c8ec9c"];
@@ -191,6 +203,45 @@ function sign() {
   return b;
 }
 
+// L and l are the glass and P and p the iron, light then shade. G and h are glints.
+const LAMP = [
+  "................",
+  ".......hP.......",
+  ".......PP.......",
+  ".....hhPPpp.....",
+  "....hPPPPPpp....",
+  "...PPPPPPPppp...",
+  "...pppppppppp...",
+  "....GLLLLLll....",
+  "....GLLLLLll....",
+  "....GLLLLLll....",
+  "....LLLLLlll....",
+  ".....LLLLll.....",
+  ".....LLLlll.....",
+  ".....PPPPpp.....",
+  "......PPpp......",
+  ".......Pp.......",
+  ".......Pp.......",
+  ".....PPPppp.....",
+  ".......Pp.......",
+  ".......Pp.......",
+  ".......Pp.......",
+  ".......Pp.......",
+  ".......Pp.......",
+  ".......Pp.......",
+  ".......Pp.......",
+  ".......Pp.......",
+  ".......Pp.......",
+  "......PPpp......",
+  "......PPpp......",
+  ".....PPPPpp.....",
+  ".....PPPPpp.....",
+  "................",
+];
+const IRON = { h: "#8c8c9c", P: "#5c5c70", p: "#3c3c50" };
+const GLASS = { G: "#fffaf0", L: "#a8d4f4", l: "#7cb0e4" };
+const LAMPLIGHT = { G: "#fff0b0", L: "#fff0b0", l: LIT };
+
 const SIDES = [0, 1, 2];
 
 export const SHEETS = {
@@ -226,4 +277,11 @@ export const SHEETS = {
       ),
     ),
   sign: () => sheet("tiles", [[sign()]]),
+  lamp: () =>
+    sheet(
+      "tiles",
+      [0, 16].map((y) =>
+        [GLASS, LAMPLIGHT].map((glass) => fromRows(LAMP.slice(y, y + 16), { ...IRON, ...glass })),
+      ),
+    ),
 };
