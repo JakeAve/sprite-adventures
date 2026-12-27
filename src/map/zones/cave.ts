@@ -30,4 +30,11 @@ export default {
   },
   items: { "cave-behind-hole": [9, 11] },
   dark: [[0, 7, 7, 6]],
+  wild: {
+    cave: [
+      { who: "cobblet", levels: [2, 3], chance: 100, when: ["morning", "day"] },
+      { who: "cobblet", levels: [2, 3], chance: 40, when: ["night"] },
+      { who: "flitmouse", levels: [2, 4], chance: 60, when: ["night"] },
+    ],
+  },
 } satisfies ZoneFile;

@@ -1,3 +1,4 @@
+import type { Ground, Wild } from "./encounters";
 import type { Dir } from "./rules";
 
 /*
@@ -57,6 +58,8 @@ export type ZoneFile = {
   dark?: [x: number, y: number, w: number, h: number][];
   /** What a battle here looks like. By default it follows `kind`. */
   battle?: BattlePlace;
+  /** The creatures that live here, by the ground they are met on. */
+  wild?: Partial<Record<Ground, Wild[]>>;
 };
 export type Zone = Omit<Required<ZoneFile>, "grid" | "standIn"> &
   Pick<ZoneFile, "standIn"> & { id: ZoneId; rows: string[] };
@@ -75,6 +78,7 @@ export const build = (files: Record<ZoneId, ZoneFile>): Record<ZoneId, Zone> =>
         signs: [],
         dark: [],
         battle: BATTLE[file.kind],
+        wild: {},
         ...file,
         id,
         rows: grid.trim().split("\n"),

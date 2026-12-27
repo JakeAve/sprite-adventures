@@ -1,4 +1,5 @@
 import { NAMES } from "../sheets";
+import { wildProblems } from "./encounters";
 import { explore, openWorld, steps, wayOut } from "./roam";
 import {
   act,
@@ -59,6 +60,7 @@ export function problems(ids: ZoneId[]): string[] {
       ...edges(zone),
       ...ways(zone),
       ...things(zone, walked),
+      ...wildProblems(zone),
       ...(STAGING.includes(id) ? [] : [...ledges(zone, walked), ...boulderRooms(zone, cleared)]),
     ];
   });
