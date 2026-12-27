@@ -41,6 +41,36 @@ TT................................>...........................TT
       dir: "right",
       says: [["This water comes down", "from Lake Watermark."], ["Nothing’s biting today."]],
     },
+    pip: {
+      at: [56, 11],
+      who: "youngster",
+      dir: "up",
+      says: [["It’s still the best one.", "It’s just tired."]],
+      trainer: {
+        id: "fold1-pip",
+        name: "Pip",
+        skill: "new",
+        says: [["I’ve got one creature,", "and it’s the best one."]],
+        team: [{ who: "nibbin", level: 3 }],
+      },
+    },
+    wren: {
+      at: [26, 6],
+      who: "schoolgirl",
+      dir: "down",
+      says: [["I lost count while we", "battled. Back to one."]],
+      moves: { turn: ["down", "left"] },
+      trainer: {
+        id: "fold1-wren",
+        name: "Wren",
+        skill: "able",
+        says: [["I’m counting everyone who", "walks by. You’re number four."]],
+        team: [
+          { who: "inchlet", level: 2 },
+          { who: "pomlet", level: 4 },
+        ],
+      },
+    },
   },
   signs: [
     {

@@ -1,6 +1,8 @@
 import { afterEach, expect, test } from "vite-plus/test";
+import { create } from "../creatures/creature";
 import { DIRS, isLoose, keyOf, type Dir } from "../map/rules";
 import type { Facts, Scene, Step } from "../map/story";
+import type { Trainer } from "../map/trainers";
 import { build, ZONES, type Person, type ZoneFile } from "../map/zones";
 import { talkTo } from "./cutscene";
 import { Game } from "./game";
@@ -14,6 +16,13 @@ const person = (x: number, y: number, more: Partial<Person> = {}): Person => ({
   says: [["Hello."]],
   ...more,
 });
+const trainer: Trainer = {
+  id: "street-al",
+  name: "Al",
+  skill: "new",
+  says: [["Stop."]],
+  team: [{ who: "nibbin", level: 5 }],
+};
 const say = (text: string): Step => ({ do: "say", says: [[text]] });
 
 afterEach(() => {
@@ -81,7 +90,7 @@ test("the first talk that holds wins, and `says` is the fallback", () => {
     ],
   });
   const at = (when: Facts["when"], ...flags: string[]) =>
-    talkTo(one, { flags: new Set(flags), when });
+    talkTo(one, { flags: new Set(flags), when }, "one");
   expect(at("night", "gentleman-parcel")).toEqual([say("Parcel.")]);
   expect(at("night")).toEqual([{ do: "wait", ms: 1 }]);
   expect(at("day")).toEqual([{ do: "set", flag: "neighbour-met" }, say("First.")]);
@@ -156,7 +165,7 @@ TTTTTTTTT`,
   people: {
     a: person(1, 1),
     guest: person(1, 3, { if: { time: ["night"] } }),
-    trainer: person(7, 1, { dir: "left", watches: true }),
+    trainer: person(7, 1, { dir: "left", trainer }),
   },
   scenes: { all: { if: { not: ["gentleman-parcel"] }, at: [[3, 2]], do: EVERYTHING } },
 } satisfies Partial<ZoneFile> & { grid: string };
@@ -466,4 +475,200 @@ test("a step to where a scene is due plays the scene, not a battle", () => {
   game.world.flags.add("neighbour-met");
   step("right");
   expect([game.at.x, game.screens[0]?.kind]).toEqual([1, "battle"]);
+});
+
+const guard = (x: number, y: number, more: Partial<Person> = {}) =>
+  person(x, y, { who: "netter", dir: "right", trainer, ...more });
+/** Beats anyone here with its first move. */
+const strong = () => create("oakub", 50, () => 0.5);
+/** A game with someone strong, and everything heard in it. */
+const ready = (zone: Partial<ZoneFile> & { grid: string }, at: [number, number], more = {}) => {
+  const heard: string[] = [];
+  const game = start(zone, at, { heard, random: () => 0.5, ...more });
+  game.party = [strong()];
+  return { game, times: () => heard.filter((name) => name === "spotted").length };
+};
+
+test.each<[string, Parameters<typeof start>[0], (game: Game) => void]>([
+  [
+    "a step",
+    { grid: ".....\nTTTT.", people: { al: guard(0, 0) } },
+    (game) => {
+      game.at.y = 1;
+      game.hold("up");
+    },
+  ],
+  [
+    "a turn while standing still",
+    { grid: ".....", people: { al: guard(0, 0, { moves: { turn: ["up", "right"] }, dir: "up" }) } },
+    () => {},
+  ],
+  [
+    "a bike",
+    { grid: ".........", people: { al: guard(0, 0) } },
+    (game) => {
+      game.at.x = 8;
+      game.biking = true;
+      game.hold("left");
+    },
+  ],
+  [
+    "a slope",
+    { grid: "TTTTs\nTTTTs\n.....\nTTTT.", people: { al: guard(0, 2) } },
+    (game) => {
+      game.biking = true;
+    },
+  ],
+  [
+    "a door",
+    {
+      grid: "TTTTD\n.....\nTTTTT\nTTTTD\nTTTT.",
+      people: { al: guard(0, 1) },
+      ways: { in: { at: [4, 0], to: "street/out" }, out: { at: [4, 3], to: "street/in" } },
+    },
+    (game) => {
+      game.at.y = 4;
+      game.hold("up");
+    },
+  ],
+  [
+    "a loaded save",
+    { grid: ".....", people: { al: guard(0, 0) }, joins: [{ side: "right", to: "lane", by: 0 }] },
+    (game) => {
+      const { state, repairs } = read(JSON.parse(JSON.stringify(toSave(game))));
+      expect(repairs).toEqual([]);
+      game.load(state);
+    },
+  ],
+])("%s into view is seen once, and never again after a win", (_, zone, act) => {
+  const lane: ZoneFile = {
+    name: "",
+    kind: "outside",
+    grid: "...",
+    joins: [{ side: "left", to: "street", by: 0 }],
+  };
+  const { game, times } = ready(zone, [4, 0], { others: { lane } });
+  act(game);
+  for (let t = 0; !game.cutscene; t++) {
+    if (t > 1000) throw new Error("never seen");
+    game.tick(10);
+  }
+  game.hold(null);
+  const said = finish(game);
+  expect(said[0]).toBe("Stop.");
+  expect(said).toContain("Netter Al wants to battle!");
+  expect(said.at(-1)).toBe("You got ¤60 for winning.");
+  expect([times(), [...game.world.flags]]).toEqual([1, ["street-al"]]);
+
+  // Along the whole line, past the trainer.
+  const { y } = game.at;
+  for (const dir of ["right", "left"] as const) {
+    game.biking = false;
+    game.hold(null);
+    game.hold(dir);
+    wait(game, 5000);
+  }
+  expect([game.at.y, game.at.x < 2, times(), game.screens]).toEqual([y, true, 1, []]);
+});
+
+test.each([1, 2, 3, 4])("seen from %d tiles away, they walk up and never jump", (far) => {
+  const { game } = ready({ grid: ".....", people: { al: guard(0, 0) } }, [far, 0]);
+  const [al] = game.world.people.street;
+  let last = game.crowd.look(al).x;
+  for (let t = 0; !game.top; t++) {
+    if (t > 1000) throw new Error("no words");
+    game.tick(10);
+    const { x } = game.crowd.look(al);
+    // 10 ms at 267 ms a tile.
+    expect(Math.abs(x - last)).toBeLessThan(0.05);
+    if (t < 39) expect(x).toBe(0);
+    last = x;
+  }
+  expect([al.at, al.dir, al.moved, game.dir]).toEqual([
+    [far - 1, 0],
+    "right",
+    far > 1 || undefined,
+    "left",
+  ]);
+});
+
+test("nobody is seen by someone who can't walk up to them", () => {
+  const sees = (
+    grid: string,
+    more: Partial<ZoneFile> = {},
+    change: (game: Game) => void = () => {},
+  ) => {
+    const { people, ...rest } = more;
+    const { game, times } = ready(
+      { grid, people: { al: guard(0, 0), ...people }, ...rest },
+      [3, 0],
+    );
+    change(game);
+    wait(game, 1000);
+    expect(game.cutscene !== null).toBe(times() === 1);
+    return times() === 1;
+  };
+  expect(sees("....")).toBe(true);
+  expect(sees(".~~.")).toBe(false);
+  expect(sees("..>.")).toBe(false);
+  expect(sees(".>..")).toBe(false);
+  expect(sees("._..")).toBe(false);
+  expect(sees(".O..")).toBe(false);
+  expect(sees("....", { people: { bo: person(1, 0) } })).toBe(false);
+  // Nobody can stop where a bush was, but they can walk over it.
+  const cut = (game: Game) => {
+    for (const x of [1, 2]) game.world.cleared.add(`street,${x},0`);
+  };
+  expect(sees("..C.", {}, cut)).toBe(false);
+  expect(sees(".C..", {}, cut)).toBe(true);
+
+  expect(sees("....", {}, (game) => (game.party = [{ ...strong(), hp: 0 }]))).toBe(false);
+  expect(sees("....", {}, (game) => (game.party = []))).toBe(false);
+  expect(sees("....", {}, (game) => game.world.flags.add("street-al"))).toBe(false);
+  expect(sees("....", {}, (game) => (game.world.people = {}))).toBe(false);
+});
+
+test("two who both see you battle one after the other, after any scene that is due", () => {
+  const bo = { ...trainer, id: "street-bo", name: "Bo" };
+  const people = { al: guard(0, 0), bo: guard(6, 0, { dir: "left", trainer: bo }) };
+  const scenes = { due: scene({ at: [[3, 0]] }) };
+  const { game, times } = ready({ grid: ".......", people, scenes }, [3, 0]);
+  const said: string[] = [];
+  for (let i = 0; i < 4; i++) {
+    game.tick(10);
+    said.push(...finish(game));
+  }
+  expect(said.filter((words) => /^Hi|wants/.test(words))).toEqual([
+    "Hi.",
+    "Netter Al wants to battle!",
+    "Netter Bo wants to battle!",
+  ]);
+  expect([times(), game.free]).toEqual([2, true]);
+});
+
+test("talking to a trainer starts the battle once, over a joined edge too", () => {
+  for (const [healthy, expected] of [
+    [true, ["Stop.", "Netter Al wants to battle!"]],
+    [false, ["Hello."]],
+  ] as const) {
+    const lane: ZoneFile = {
+      name: "",
+      kind: "outside",
+      grid: "...",
+      joins: [{ side: "left", to: "street", by: 0 }],
+      people: { al: guard(0, 0) },
+    };
+    const joins: ZoneFile["joins"] = [{ side: "right", to: "lane", by: 0 }];
+    const { game, times } = ready({ grid: "...", joins }, [2, 0], { others: { lane } });
+    if (!healthy) game.party[0].hp = 0;
+    game.dir = "right";
+    game.pressA();
+    expect(finish(game).slice(0, expected.length)).toEqual(expected);
+    expect([...game.world.flags]).toEqual(healthy ? ["street-al"] : []);
+    wait(game, 400);
+    expect(game.free).toBe(true);
+    game.pressA();
+    expect(finish(game)).toEqual(["Hello."]);
+    expect([times(), game.free]).toEqual([0, true]);
+  }
 });

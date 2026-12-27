@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { act, clear, keyOf, move, newWorld, reset, tileAt, type Can } from "./rules";
+import { act, clear, keyOf, move, newWorld, reset, tileAt, watched, type Can } from "./rules";
 import { roam } from "./roam";
 import { SPOTS } from "./staging";
 import { around, build, look, START, wayFrom, ZONES, type Place, type ZoneFile } from "./zones";
@@ -257,5 +257,51 @@ test("without light every way into the dark is refused, and every way on or out 
     expect(act(w, spot("shore", 0, 0), "right", all)?.does).toBe("surf");
     expect(act(w, spot("up", 0, 2), "up", noLight)).toBeNull();
     expect(act(w, spot("up", 0, 2), "up", all)?.does).toBe("climb");
+  });
+});
+
+test("a trainer sees four tiles, and only as far as they could walk", () => {
+  const files = {
+    open: outside(".,xfpwEs"),
+    water: outside("..~.."),
+    ledge: outside("..>.."),
+    ice: outside(".._.."),
+    bush: outside("..C.."),
+    mat: outside("..m.."),
+    boulder: outside("..O.."),
+    item: outside(".....", { items: { shell: [2, 0] } }),
+    person: outside(".....", {
+      people: { al: { at: [2, 0], who: "elder", dir: "down", says: [] } },
+    }),
+    dark: outside(".....", { dark: [[2, 0, 3, 1]] }),
+    edge: outside("..", { joins: [{ side: "right", to: "open", by: 0 }] }),
+    bridge: outside(".\n.\n=\n.\n."),
+    along: outside("~~~~~\n..===\n~~~~~"),
+  };
+  withZones(files, () => {
+    const w = newWorld();
+    const far = (zone: string, y = 0) => watched(w, spot(zone, 0, y), "right").length;
+    expect(watched(w, spot("open", 0, 0), "right")).toEqual(
+      [1, 2, 3, 4].map((x) => spot("open", x, 0)),
+    );
+    for (const zone of [
+      "water",
+      "ledge",
+      "ice",
+      "bush",
+      "mat",
+      "boulder",
+      "item",
+      "person",
+      "edge",
+    ])
+      expect(far(zone), zone).toBe(1);
+    expect([far("dark"), far("along", 1)]).toEqual([4, 4]);
+    expect(watched(w, spot("bridge", 0, 0), "down")).toEqual([spot("bridge", 0, 1)]);
+    expect(watched(w, spot("bridge", 0, 4), "up")).toEqual([spot("bridge", 0, 3)]);
+    // It is asked at every frame. The boulder has room to be pushed.
+    expect(watched(w, spot("boulder", 1, 0), "right")).toEqual([]);
+    expect(w).toEqual(newWorld());
+    expect(move(w, spot("boulder", 1, 0), "right", all).how).toBe("push");
   });
 });
