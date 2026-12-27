@@ -29,6 +29,7 @@ dist-ssr
 .impeccable/
 .worktrees/
 .claude/plans/
+.claude/dev-saves/
 .claude/settings.local.json
 CLAUDE.local.md
 

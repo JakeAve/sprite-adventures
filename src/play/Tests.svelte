@@ -1,11 +1,15 @@
 <script lang="ts">
-  import type { When } from "../map/draw";
   import type { Ability } from "../map/rules";
   import { SPOTS } from "../map/staging";
   import { ABILITIES, type Game } from "./game";
+  import { devSaves, SAVES, TIMES } from "./save";
   import { play, SOUNDS, type Sound } from "./sounds";
 
-  let { game, close }: { game: Game; close: () => void } = $props();
+  let {
+    game,
+    close,
+    openSave,
+  }: { game: Game; close: () => void; openSave: (hash: string) => void } = $props();
 
   const NAMES: Record<Ability, string> = {
     surf: "Surf",
@@ -16,7 +20,6 @@
     whirl: "Cross whirlpools",
     light: "Light",
   };
-  const TIMES: When[] = ["morning", "day", "night"];
 
   const show = (dialog: HTMLDialogElement) => dialog.showModal();
 </script>
@@ -73,6 +76,25 @@
         {#each SPOTS as [name], i (name)}<option value={i}>{i + 1}. {name}</option>{/each}
       </select>
     </label>
+    <label>
+      Open a save
+      <select
+        onchange={(e) => {
+          openSave(e.currentTarget.value);
+          close();
+        }}
+      >
+        <option value="" disabled selected>Pick a save</option>
+        {#each SAVES.keys() as name (name)}<option value="#save={name}">{name}</option>{/each}
+        {#await devSaves() then names}
+          {#if names.length}
+            <optgroup label="Dev saves">
+              {#each names as name (name)}<option value="#dev-save={name}">{name}</option>{/each}
+            </optgroup>
+          {/if}
+        {/await}
+      </select>
+    </label>
     <div>
       <button
         type="button"
@@ -88,47 +110,3 @@
     </div>
   </form>
 </dialog>
-
-<style>
-  dialog {
-    max-width: var(--dialog);
-    border: 0;
-    border-left: var(--drop) solid var(--color-accent);
-    background: var(--color-surface);
-    color: var(--color-text);
-    box-shadow: var(--drop) var(--drop) 0 var(--color-shadow);
-  }
-  form,
-  fieldset,
-  div {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2) var(--space-4);
-  }
-  form {
-    gap: var(--space-4);
-  }
-  fieldset {
-    margin: 0;
-    padding: 0;
-    border: 0;
-  }
-  legend {
-    padding: 0;
-    font-weight: var(--weight-bold);
-  }
-  label,
-  a {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-1);
-    min-height: var(--target);
-    color: inherit;
-  }
-  button,
-  select {
-    min-height: var(--target);
-    font: inherit;
-  }
-</style>

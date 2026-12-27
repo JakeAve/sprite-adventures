@@ -88,6 +88,20 @@ export const WAYS: Record<string, Place> = {
   "valley,16,23": { zone: "valley", x: 26, y: 9 },
 };
 
+/**
+ * Every item, by an id that save files use. An item can move, but never rename its id or
+ * give it to another item, or a player who picked it up loses track of it.
+ */
+export const ITEMS: Record<string, string> = {
+  "valley-above-waterfall": "valley,20,1",
+  "valley-lake": "valley,25,6",
+  "valley-by-path": "valley,13,14",
+  "valley-behind-boulder": "valley,20,16",
+  "valley-behind-bush": "valley,2,17",
+  "valley-behind-rock": "valley,3,21",
+  "cave-behind-hole": "cave,9,11",
+};
+
 /** The part of the cave you cannot see until you light it. */
 export const isDark = ({ zone, x, y }: Place) => zone === "cave" && x < 7 && y > 6;
 

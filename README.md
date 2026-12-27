@@ -6,3 +6,18 @@ npm run dev
 ```
 
 `npm run check`, `npm test` and `npm run build` are what CI runs.
+
+## Saves
+
+A save is a JSON file. Save and open your own from the game's menu.
+
+The files in `saves/` are places to start testing from. Open one from the Testing panel, or with a
+link such as <http://localhost:5173/sprite-adventures/#save=night-lake>; reloading the page starts
+it again. To make another, copy the closest one and edit it, or save from the menu and move the file
+there. `npm test` fails if any of them no longer loads exactly as written.
+
+Private saves go in `.claude/dev-saves/` in the main checkout, which git ignores. `npm run dev` opens
+them with `#dev-save=<name>` and lists them in the Testing panel; the published game never has them.
+
+When you add something the game should remember, add it to `src/play/save.ts`, which says when a
+change needs a new version.

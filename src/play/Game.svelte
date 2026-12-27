@@ -1,8 +1,11 @@
 <script lang="ts">
   import type { Dir } from "../map/rules";
-  import { Game, QUICK } from "./game";
+  import { BAD_LINKS, Game, QUICK } from "./game";
   import { loadSettings, saveSettings } from "./settings";
   import type { Row } from "./screens";
+  import { link } from "../link";
+  import { find, read } from "./save";
+  import Saves from "./Saves.svelte";
   import { dirOf, Slide } from "./slide";
   import { play as playSound, unlock } from "./sounds";
   import Tests from "./Tests.svelte";
@@ -44,7 +47,8 @@
   const PORTRAIT_ROOM = 14;
   const LANDSCAPE_ROOM = 20;
 
-  let testing = $state(false);
+  /** The panel open over the game, which waits for it. */
+  let panel = $state<"tests" | "saves" | null>(null);
   let touch = $state(matchMedia("(pointer: coarse)").matches);
   const saved = loadSettings();
   let options = $state.raw(saved);
@@ -65,13 +69,40 @@
 
   const game = new Game(
     matchMedia("(prefers-reduced-motion: reduce)").matches,
-    () => {
-      letGo();
-      testing = true;
-    },
+    () => show("tests"),
     playSound,
     { ...saved },
+    () => show("saves"),
   );
+  function show(name: "tests" | "saves") {
+    letGo();
+    panel = name;
+  }
+
+  /** Start from the save the address names, so a reload comes back to it. */
+  async function follow() {
+    const { hash } = location;
+    const wanted = link(hash);
+    // Plain links such as #play name nothing to open.
+    if (!wanted.name) return;
+    try {
+      const raw = await find(wanted);
+      if (location.hash !== hash) return;
+      if (raw === undefined) return game.say(BAD_LINKS.missing);
+      const { state, repairs } = read(raw);
+      if (repairs.length) console.warn(`${hash} repaired:`, repairs);
+      game.load(state);
+    } catch (error) {
+      console.warn(`${hash} not opened:`, error);
+      game.say(BAD_LINKS.broken);
+    }
+  }
+  function openSave(hash: string) {
+    // Setting the same address again would not count as a change.
+    if (location.hash === hash) void follow();
+    else location.hash = hash;
+  }
+  void follow();
 
   const PRESS: Record<Press, () => void> = {
     a: () => game.pressA(),
@@ -104,7 +135,7 @@
     unlock();
     // A Mac never reports a key let go while Cmd is down, so let go of everything now.
     if (e.metaKey) letGo();
-    if (testing || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (panel || e.metaKey || e.ctrlKey || e.altKey) return;
     const key = nameOf(e);
     const dir = DIRS[key];
     const id = key === "Escape" ? (game.top ? "b" : "menu") : KEYS[key];
@@ -204,7 +235,7 @@
     const draw = makeView(canvas.getContext("2d")!, game, () => [size.x, size.y]);
     let last = performance.now();
     let request = requestAnimationFrame(function loop(now) {
-      if (!testing) game.tick(Math.min(50, now - last));
+      if (!panel) game.tick(Math.min(50, now - last));
       last = now;
       draw();
       keepSettings();
@@ -306,6 +337,7 @@
   onkeydown={keydown}
   onkeyup={keyup}
   onblur={letGo}
+  onhashchange={follow}
   onresize={() => (screen = { w: innerWidth, h: innerHeight })}
   onpointerupcapture={() => {
     unlock();
@@ -437,8 +469,10 @@
   <p class="spoken" aria-live="polite">{spoken}</p>
 </div>
 
-{#if testing}
-  <Tests {game} close={() => (testing = false)} />
+{#if panel === "tests"}
+  <Tests {game} {openSave} close={() => (panel = null)} />
+{:else if panel === "saves"}
+  <Saves {game} close={() => (panel = null)} />
 {/if}
 
 <style>
