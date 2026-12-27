@@ -1,7 +1,8 @@
 import { expect, test } from "vite-plus/test";
 import { link } from "../link";
-import { keyOf, newWorld, tileAt } from "../map/rules";
-import { ITEMS, wayFrom, ZONES } from "../map/zones";
+import { wayOut } from "../map/roam";
+import { keyOf, nearest, newWorld, tileAt } from "../map/rules";
+import { build, ITEMS, START, wayFrom, ZONES, type ZoneFile } from "../map/zones";
 import { Game } from "./game";
 import { BadSave, read, SAVES, toSave, upgrade } from "./save";
 
@@ -77,16 +78,29 @@ test.each<[string, unknown]>([
   ["an unknown time", { version: 1, when: "noon" }],
   ["an unknown hero", { version: 1, hero: "duck" }],
   ["an unknown ability", { version: 1, abilities: ["fly"] }],
-  ["an unknown zone", { version: 1, at: { zone: "moon", x: 1, y: 1 } }],
   ["no place", { version: 1, at: null }],
+  ["a place that isn't an object", { version: 1, at: "valley,8,9" }],
+  ["a zone that isn't a name", { version: 1, at: { zone: ["valley"], x: 8, y: 9 } }],
+  ["half a tile in an unknown zone", { version: 1, at: { zone: "moon", x: 1.5, y: 1 } }],
   ["half a tile", { version: 1, at: { zone: "valley", x: 1.5, y: 1 } }],
   ["a boulder that isn't a place", { version: 1, boulders: ["18,17"] }],
 ])("refuses %s", (_, raw) => {
   expect(() => read(raw)).toThrow(BadSave);
 });
 
+test("a damaged place is not taken for a newer version", () => {
+  for (const at of [
+    null,
+    "valley,8,9",
+    { zone: ["valley"], x: 8, y: 9 },
+    { zone: "moon", x: 0.5, y: 1 },
+  ])
+    expect(() => read({ version: 1, at })).toThrow(expect.objectContaining({ newer: false }));
+});
+
 test("says when a save is from a newer version", () => {
-  for (const raw of [{ version: 999 }, { version: 1, bag: [] }]) {
+  const lost = ["moon", "toString"].map((zone) => ({ version: 1, at: { zone, x: 1, y: 1 } }));
+  for (const raw of [{ version: 999 }, { version: 1, bag: [] }, ...lost]) {
     let error: unknown;
     try {
       read(raw);
@@ -137,6 +151,125 @@ test("puts right what the map no longer allows", () => {
   expect(odd.repairs).toHaveLength(2);
   // An unknown item may be from a newer version, so saving again keeps it.
   expect(toSave(odd.state)).toEqual({ ...fresh(), taken: ["gone"] });
+});
+
+test("every zone that has shipped is still there", () => {
+  // Saves name these. Add each new zone, and never remove one.
+  expect(Object.keys(ZONES).sort()).toEqual(["cave", "room", "valley"]);
+});
+
+/** Open a save made in `edited`, a zone that is only there for the moment. */
+function open(zone: Partial<ZoneFile> & { grid: string }, x: number, y: number, more: object = {}) {
+  const exit = {
+    exit: { at: [0, 1], to: "valley/east", front: [1, 1] },
+  } satisfies ZoneFile["ways"];
+  Object.assign(ZONES, build({ edited: { name: "Edited", kind: "outside", ways: exit, ...zone } }));
+  try {
+    const raw = { ...fresh(), boulders: [], at: { zone: "edited", x, y }, ...more };
+    const { state, repairs } = read(raw);
+    const out = wayOut(state.world, state.at, (ability) => state.abilities.has(ability));
+    return { at: keyOf(state.at), out, repairs, state, saved: toSave(state) };
+  } finally {
+    delete ZONES.edited;
+  }
+}
+
+/** A way out at the left, and a room at the right that nobody can leave. */
+const SHUT = "TTTTTTTT\nX...T..T\nTTTTTTTT";
+test.each<[string, Parameters<typeof open>, string]>([
+  ["a spot that became a wall", [{ grid: SHUT }, 4, 1], "3,1"],
+  ["a spot walled in", [{ grid: SHUT }, 5, 1], "3,1"],
+  [
+    "a row added above",
+    [
+      {
+        grid: `TTTTTTTT\n${SHUT}`,
+        ways: { exit: { at: [0, 2], to: "valley/east", front: [1, 2] } },
+      },
+      2,
+      1,
+    ],
+    "2,2",
+  ],
+  ["a zone that shrank", [{ grid: SHUT }, 60, 40], "3,1"],
+  ["a spot before the first tile", [{ grid: SHUT }, -5, -1], "1,1"],
+  [
+    "a person",
+    [{ grid: SHUT, people: { one: { at: [2, 1], who: "elder", dir: "down", says: [] } } }, 2, 1],
+    "1,1",
+  ],
+  ["an item not taken", [{ grid: SHUT, items: { shell: [3, 1] } }, 3, 1], "2,1"],
+  ["a ledge", [{ grid: "TTTTT\nX.>.T\nTTTTT" }, 2, 1], "1,1"],
+  ["a pit behind a ledge", [{ grid: "TTTTT\nX.>.T\nTTTTT" }, 3, 1], "1,1"],
+  ["a bush without cut", [{ grid: "TTTTT\nX.C.T\nTTTTT" }, 3, 1, { abilities: [] }], "1,1"],
+  ["a bush that is back", [{ grid: "TTTTT\nX.C.T\nTTTTT" }, 2, 1], "1,1"],
+])("%s moves the player to where they can leave", (_, args, spot) => {
+  const { at, out, repairs } = open(...args);
+  expect(at).toBe(`edited,${spot}`);
+  expect(out).toBe(true);
+  expect(repairs).toEqual([`moved to edited,${spot}`]);
+});
+
+test("a spot with a way out is kept, whatever is in the way", () => {
+  expect(open({ grid: "TTTTT\nX.C.T\nTTTTT" }, 3, 1).repairs).toEqual([]);
+  const pushed = open({ grid: "TTTTTT\nX.O..T\nT....T\nTTTTTT" }, 4, 1, { boulders: [[3, 1]] });
+  expect(pushed).toMatchObject({ at: "edited,4,1", repairs: [] });
+});
+
+test("an obstacle that is back under the player moves them off it", () => {
+  // The second place cleared is no bush, so the zone is put back.
+  const cleared = [
+    [2, 1],
+    [1, 1],
+  ];
+  const { at, repairs } = open({ grid: "TTTTT\nX.C.T\nTTTTT" }, 2, 1, { cleared });
+  expect(at).toBe("edited,1,1");
+  expect(repairs).toEqual(["edited put back as it started", "moved to edited,1,1"]);
+});
+
+test("with no way out at all, the player goes to the start and the zone is put back", () => {
+  const grid = "TTTTTT\nT.O..T\nT.C..T\nTTTTTT";
+  const moved = { boulders: [[3, 1]], cleared: [[2, 2]], taken: ["gone", "valley-lake"] };
+  const home = `moved to ${keyOf(START)}`;
+  const cave = open({ grid, kind: "cave", ways: {} }, 1, 1, { ...moved, lamp: true });
+  expect(cave).toMatchObject({ at: keyOf(START), out: true });
+  expect(cave.repairs).toEqual(["no item called gone", home, "lamp off"]);
+  expect(cave.state.world.boulders).toContainEqual({ zone: "edited", x: 2, y: 1 });
+  expect([...cave.state.world.cleared]).toEqual([]);
+  expect(cave.saved).toEqual({ ...fresh(), taken: ["valley-lake", "gone"] });
+
+  // Biking is fine where the player ends up, though not where they were.
+  const inside = open({ grid, kind: "inside", ways: {} }, 1, 1, {
+    biking: true,
+    boulders: [[2, 1]],
+  });
+  expect(inside.repairs).toEqual([home]);
+  expect(inside.state.biking).toBe(true);
+
+  // A way to a missing zone is no way out, and there may be nowhere to stand at all.
+  const nowhere = {
+    exit: { at: [0, 1], to: "gone/exit", front: [1, 1] },
+  } satisfies ZoneFile["ways"];
+  expect(open({ grid: SHUT, ways: nowhere }, 1, 1).repairs).toEqual([home]);
+  expect(open({ grid: "TT\nTT", ways: {} }, 0, 0).repairs).toEqual([home]);
+});
+
+test("a big shut puzzle is searched once, and never picked", () => {
+  // Far too many layouts to try, and a wall where the player was.
+  const room = `T.O......T\n${"T..O.....T\n".repeat(6)}T........T\n${"T".repeat(10)}`;
+  const { at, repairs } = open({ grid: `${"T".repeat(10)}\n${room}`, ways: {} }, 0, 1);
+  expect(at).toBe(keyOf(START));
+  expect(repairs).toHaveLength(2);
+}, 20_000);
+
+test("nearest asks the closest first and stops at the first yes", () => {
+  const asked: string[] = [];
+  const at = { zone: "valley", x: 0, y: 9 };
+  const pick = nearest(newWorld(), at, (spot) => asked.push(keyOf(spot)) === 2);
+  expect(asked).toHaveLength(2);
+  expect(asked[0]).toBe(keyOf(nearest(newWorld(), at)!));
+  expect(keyOf(pick!)).toBe(asked[1]);
+  expect(nearest(newWorld(), at, () => false)).toBeUndefined();
 });
 
 test("you can save anywhere a door, stair, hole or panel puts you", () => {

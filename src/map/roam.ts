@@ -152,20 +152,26 @@ export function roam(from: Place, can: Can): { places: Set<string>; stuck: strin
 
 const CLEARS = new Set<Act["does"]>(["take", "cut", "smash", "whirl"]);
 const MOST = 50_000;
+/** What `wayOut` has been through. It gave up if `count` is over `MOST`. */
+export type Search = { seen: Map<string, World[]>; count: number };
+export const newSearch = (): Search => ({ seen: new Map(), count: 0 });
+export const gaveUp = ({ count }: Search) => count > MOST;
 const within = (few: Set<string>, many: Set<string>) =>
   few === many || (few.size <= many.size && [...few].every((key) => many.has(key)));
 
 /**
  * True if some route leads from here to another zone. Clears each thing only on reaching it, so the
  * route is real. Gives up after `MOST` states and says true, so a big puzzle never moves a player.
+ *
+ * To ask about many spots, pass the same `search` with the same world and abilities. What a failed
+ * search went through is then not searched again, and `MOST` is the limit for all of them together.
  */
-export function wayOut(world: World, at: Place, can: Can): boolean {
+export function wayOut(world: World, at: Place, can: Can, search = newSearch()): boolean {
   if (!Object.hasOwn(ZONES, at.zone) || !onGrid(at) || !canStand(world, at)) return false;
-  const seen = new Map<string, World[]>();
+  const { seen } = search;
   const near: State[] = [{ at, world }];
   // Routes that move a boulder wait until the rest are used up: most ways out need no push.
   const later: State[] = [];
-  let count = 0;
   for (let state; (state = near.pop() ?? later.pop());) {
     const here = state.at;
     let open = state.world;
@@ -180,7 +186,8 @@ export function wayOut(world: World, at: Place, can: Can): boolean {
     const before = seen.get(key) ?? [];
     if (before.some((w) => within(open.cleared, w.cleared) && within(open.taken, w.taken)))
       continue;
-    if (++count > MOST) return true;
+    search.count++;
+    if (gaveUp(search)) return true;
     seen.set(key, [...before, open]);
     for (const next of steps(open, here, can)) {
       if (next.at.zone === here.zone)

@@ -556,6 +556,7 @@ export class Game {
   jump(spot: number) {
     const [, zone, x, y] = SPOTS[spot];
     const place = nearest(this.world, { zone, x, y });
+    if (!place) return;
     this.stop();
     if (place.zone !== this.at.zone) this.arrive(place);
     this.at = place;

@@ -100,8 +100,15 @@ export const isSurfing = (world: World, at: Place) => isWater(tileAt(world, at))
 export const isSlope = (world: World, at: Place) => tileAt(world, at) === "s";
 /** True where the player can stop, on foot or surfing. A warp panel lands you on another. */
 export const canStand = (world: World, at: Place) => `${WALK}~m0`.includes(tileAt(world, at));
-/** The closest tile to stand on in the same zone. Not ice or a warp panel, and dry land before water. */
-export function nearest(world: World, { zone, x, y }: Place): Place {
+/**
+ * The closest tile to stand on in the same zone that is also `ok`, if there is one. Not ice or a warp
+ * panel, and dry land before water. `ok` can be slow: it is asked closest first, until it says yes.
+ */
+export function nearest(
+  world: World,
+  { zone, x, y }: Place,
+  ok: (at: Place) => boolean = () => true,
+): Place | undefined {
   const places = ZONES[zone].rows.flatMap((row, j) =>
     row.split("").flatMap((_, i) => {
       const place = { zone, x: i, y: j };
@@ -110,7 +117,7 @@ export function nearest(world: World, { zone, x, y }: Place): Place {
       return canStand(world, place) && !"_0".includes(tile) ? [{ place, far }] : [];
     }),
   );
-  return places.reduce((best, next) => (next.far < best.far ? next : best)).place;
+  return places.sort((a, b) => a.far - b.far).find(({ place }) => ok(place))?.place;
 }
 export const isTallGrass = (world: World, at: Place) => tileAt(world, at) === "w";
 
