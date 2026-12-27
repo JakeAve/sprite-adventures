@@ -608,6 +608,10 @@ test("every zone that has shipped is still there", () => {
     "kitestring3",
     "room",
     "valley",
+    "waxham",
+    "waxham-healing",
+    "waxham-inventor",
+    "waxham-shop",
   ]);
 });
 

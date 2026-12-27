@@ -25,6 +25,9 @@ const NAMES: RoomSheet[] = [
   "bed",
   "furniture",
   "emblem",
+  "beehive",
+  "paper-roll",
+  "hushboard",
 ];
 
 export async function loadRooms(): Promise<RoomTiles> {

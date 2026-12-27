@@ -85,6 +85,12 @@ const EDGES: { zone: ZoneId; side: Dir; to: ZoneId[]; hows: string[] }[] = [
     to: ["fold2", "gusset-gym", "gusset-healing", "gusset-shop", "kitestring"],
     hows: ["biking", "walking"],
   },
+  ...(["up", "right"] as const).map((side) => ({
+    zone: "waxham",
+    side,
+    to: ["pinhole", "waxham-healing", "waxham-inventor", "waxham-shop"],
+    hows: ["biking", "walking"],
+  })),
 ];
 
 const WON: Flag[] = ["new-game", "chose-oakub", "rival-1-fought", "rival-1-won"];
@@ -516,6 +522,8 @@ test.each(EDGES)(
       const last = far.get(line);
       if (!last || (at.x - last.x) * dx + (at.y - last.y) * dy > 0) far.set(line, at);
     }
+    // A way is one of `to`, not an edge.
+    for (const [line, at] of far) if (wayFrom(ahead(at, side))) far.delete(line);
     const tried = new Set<string>();
     for (const at of far.values()) {
       const onWater = floorAt(newWorld(), at) === "~";
@@ -660,4 +668,14 @@ test("Twill gives nothing to someone who can’t battle", () => {
   play(one, true);
   expect([one.gyms, one.bag.get("rolling-pin-disc") ?? 0]).toEqual([0, 0]);
   expect([...one.world.flags]).toEqual(WON);
+});
+
+// 7. Waxham and the mill.
+
+test("from inside Waxham, no ability opens the edges or the hive hall", () => {
+  const found = explore([place("waxham", 4, 7)], () => true, "waxham");
+  const all = found.flatMap(({ world, at }) => steps(world, at, () => true));
+  const out = new Set(all.map(({ at }) => at.zone));
+  for (const zone of ["waxham", "pinhole"]) out.delete(zone);
+  expect([...out].sort()).toEqual(["waxham-healing", "waxham-inventor", "waxham-shop"]);
 });

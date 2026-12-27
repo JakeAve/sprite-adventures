@@ -1,6 +1,6 @@
 import { CELLS, FACING, type Kind } from "../../sprites/contract";
 import { INK, TILE, type When } from "../map/draw";
-import { SHADE } from "../map/outdoors";
+import { SHADE, STACKS } from "../map/outdoors";
 import { drawPerson } from "../map/people";
 import { floorAt } from "../map/rules";
 import { BADGES, type Badge } from "../map/story";
@@ -61,8 +61,13 @@ function makeSheets(kind: Kind) {
 /** The map in one light, kept between frames. */
 type Kept = { backdrop: ReturnType<typeof makeBackdrop>; light?: When };
 
-/** What stands in front of people: the still map, and trees and lamps from its sheets. */
-type Front = { backdrop: Kept["backdrop"]; light: When; tree?: Sheet; lamp?: Sheet };
+/** What stands in front of people: the still map, and what is two tiles tall, from its sheets. */
+type Front = {
+  backdrop: Kept["backdrop"];
+  light: When;
+  tree?: Sheet;
+  sheets?: ReturnType<Kept["backdrop"]["sheets"]>;
+};
 
 /**
  * Draws the game, filling the canvas. `corner` is where the frame for menus and dialog goes.
@@ -101,7 +106,7 @@ export function makeView(
     const { backdrop } = kept;
     const sheets = backdrop.sheets();
     const tree = ZONES[at.zone].land === "forest" ? "pale-tree" : "tree";
-    const front: Front = { backdrop, light, tree: sheets?.[tree], lamp: sheets?.lamp };
+    const front: Front = { backdrop, light, tree: sheets?.[tree], sheets };
     const { x, y, lift, lean, frame } = game.spot;
     const [hx, hy] = [Math.round(x * TILE), Math.round(y * TILE)];
     const [cx, cy, width, height] = area;
@@ -466,11 +471,11 @@ function cover(ctx: CanvasRenderingContext2D, game: Game, front: Front, px: numb
   treesInFront(ctx, game, front, px, py);
 }
 
-/** Put the treetops and lamps from the rows below back over something drawn at these pixels. */
+/** Put the treetops, lamps and stacks from the rows below back over something drawn at these pixels. */
 function treesInFront(
   ctx: CanvasRenderingContext2D,
   game: Game,
-  { light, tree, lamp }: Front,
+  { light, tree, sheets }: Front,
   px: number,
   py: number,
 ) {
@@ -486,8 +491,9 @@ function treesInFront(
       const tall = letter(game, x, y);
       if (tall === "T" && tree)
         ctx.drawImage(picture(tree, light), x * TILE - TILE / 2, (y - 1) * TILE);
-      if (tall === "L" && lamp)
-        drawFrame(ctx, lamp, light === "night" ? 1 : 0, 0, x * TILE, (y - 1) * TILE, light);
+      const sheet = tall === "L" ? sheets?.lamp : sheets?.[STACKS[tall]];
+      const col = tall === "L" && light === "night" ? 1 : 0;
+      if (sheet) drawFrame(ctx, sheet, col, 0, x * TILE, (y - 1) * TILE, light);
     }
   ctx.restore();
 }

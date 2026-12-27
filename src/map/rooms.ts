@@ -1,4 +1,5 @@
 import { TILE, type When } from "./draw";
+import { STACKS, type Stack } from "./outdoors";
 
 /*
  * Picks the finished indoor tiles for a room made of letters. The kind of room picks the floor,
@@ -7,6 +8,7 @@ import { TILE, type When } from "./draw";
  * Ground    . floor  x rug  m exit mat  u stairs up  d stairs down
  * Wall      # wall  o window  P picture  a this kind's emblem
  * Standing  c counter  t table  e bed
+ * Stacks    h beehive  n paper roll  k hushboard, two tiles tall like these, but away from a wall too
  * Tall      b shelf  V screen  l plant  z stove  y pennant, or a machine in a lab
  *
  * A back wall is two rows, with o, P and a on the upper one. A tall piece stands against a wall.
@@ -26,7 +28,8 @@ export type RoomSheet =
   | "table"
   | "bed"
   | "furniture"
-  | "emblem";
+  | "emblem"
+  | Stack;
 /** One 16x16 cell of a sheet, and where it goes in map pixels. */
 export type RoomStamp = { sheet: RoomSheet; col: number; row: number; x: number; y: number };
 
@@ -92,6 +95,9 @@ export function placeRoom(
           : 4 + TALL.indexOf(letter) + (kind === "lab" && letter === "y" ? 1 : 0);
       standing.push({ sheet: "furniture", col, row: 0, x, y: y - TILE });
       stand("furniture", col, 1);
+    } else if (STACKS[letter]) {
+      standing.push({ sheet: STACKS[letter], col: 0, row: 0, x, y: y - TILE });
+      stand(STACKS[letter], 0, 1);
     } else throw fail(`No tile for "${letter}"`);
   };
 
