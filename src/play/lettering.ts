@@ -93,13 +93,10 @@ export const measure = (text: string) =>
     text.split("").reduce((w, char) => w + (parsed.get(char)?.width ?? SPACE) + 1, 0) - 1,
   );
 
-export function write(
-  ctx: CanvasRenderingContext2D,
-  text: string,
-  x: number,
-  y: number,
-  colour: string,
-) {
+/** All that flat drawing needs, so it can also paint outside a browser. */
+export type Pen = Pick<CanvasRenderingContext2D, "fillStyle" | "fillRect">;
+
+export function write(ctx: Pen, text: string, x: number, y: number, colour: string) {
   ctx.fillStyle = colour;
   for (const char of text.split("")) {
     const glyph = parsed.get(char);

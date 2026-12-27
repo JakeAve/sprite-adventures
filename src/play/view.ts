@@ -7,6 +7,7 @@ import { measure, write } from "./lettering";
 import { MENU, menuRow, OPTIONS, optionRow, SLIDER, type Box } from "./screens";
 import { FAINTEST } from "./settings";
 import { drawSmash } from "./smash";
+import { drawTitle } from "./title";
 import { drawCalming, drawWater } from "./water";
 
 /** The least the screen shows. Menus and dialog are laid out in a frame this size. */
@@ -54,6 +55,7 @@ export function makeView(
   ctx: CanvasRenderingContext2D,
   game: Game,
   corner: () => [x: number, y: number],
+  touch: () => boolean = () => false,
 ) {
   let zone: HTMLCanvasElement;
   let tree: HTMLCanvasElement;
@@ -62,6 +64,16 @@ export function makeView(
 
   return () => {
     const { width, height } = ctx.canvas;
+    const { top } = game;
+    if (top?.kind === "title") {
+      drawTitle(ctx, width, height, {
+        age: top.age(),
+        prompt: touch() ? "Tap to start" : "Press Enter",
+        still: game.calm,
+      });
+      dim(ctx, game.darkness);
+      return;
+    }
     const { at, when } = game;
     const light = at.zone === "valley" ? when : "day";
     const key = `${at.zone} ${light} ${game.changes}`;
@@ -119,7 +131,7 @@ export function makeView(
         slider(ctx, game.settings.buttons);
         panel(ctx, [2, 118, 156, 24]);
         write(ctx, screen.rows[screen.at()].help, 12, 125, INK);
-      } else {
+      } else if (screen.kind === "menu") {
         panel(ctx, MENU);
         screen.rows.forEach(({ label }, i) => {
           const [left, top] = menuRow(i);
@@ -131,13 +143,17 @@ export function makeView(
       }
     }
     ctx.restore();
-    if (game.darkness) {
-      ctx.globalAlpha = game.darkness;
-      ctx.fillStyle = VOID;
-      ctx.fillRect(0, 0, width, height);
-      ctx.globalAlpha = 1;
-    }
+    dim(ctx, game.darkness);
   };
+}
+
+/** The dip to black between places. */
+function dim(ctx: CanvasRenderingContext2D, darkness: number) {
+  if (!darkness) return;
+  ctx.globalAlpha = darkness;
+  ctx.fillStyle = VOID;
+  ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  ctx.globalAlpha = 1;
 }
 
 /** Cover everything but a circle around the hero. */

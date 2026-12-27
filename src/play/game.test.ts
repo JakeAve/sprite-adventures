@@ -251,3 +251,14 @@ test("cutting plays out on the tile, unless calm", () => {
   game.pressA();
   expect([game.effects, tileAt(game.world, { zone: "valley", x: 3, y: 15 })]).toEqual([[], "."]);
 });
+
+test("the title takes a press to skip its intro and another to start", () => {
+  game.openTitle();
+  game.pressA();
+  expect([game.top?.kind, game.fade]).toEqual(["title", null]);
+  // Still a real number, or the prompt, clouds and twinkling stop.
+  expect(game.top?.kind === "title" && Number.isFinite(game.top.age())).toBe(true);
+  game.pressA();
+  wait(600);
+  expect([game.top, game.free]).toEqual([undefined, true]);
+});

@@ -53,14 +53,22 @@
   const saved = loadSettings();
   let options = $state.raw(saved);
   let screen = $state.raw({ w: innerWidth, h: innerHeight });
-  const mode = $derived(
-    !touch ? "keys" : options.full ? "full" : screen.w > screen.h ? "landscape" : "portrait",
-  );
+
   /** The picture: its size on the page, its size in game pixels, and where menus go in it. */
   let size = $state.raw({ w: VIEW_W, h: VIEW_H, dpr: 1, across: VIEW_W, down: VIEW_H, x: 0, y: 0 });
   let lit = $state<Press | null>(null);
   let pushed = $state<Dir | null>(null);
-  let words = $state({ a: "", b: "Run", free: true, menu: false });
+  let words = $state({ a: "", b: "Run", free: true, menu: false, titled: true });
+  // The title fills every screen.
+  const mode = $derived(
+    words.titled || (touch && options.full)
+      ? "full"
+      : !touch
+        ? "keys"
+        : screen.w > screen.h
+          ? "landscape"
+          : "portrait",
+  );
   let spoken = $state("");
   let frame: HTMLElement;
   let round: HTMLElement;
@@ -102,6 +110,8 @@
     if (location.hash === hash) void follow();
     else location.hash = hash;
   }
+  // A link to a save goes straight into it.
+  if (!link(location.hash).name) game.openTitle();
   void follow();
 
   const PRESS: Record<Press, () => void> = {
@@ -232,7 +242,12 @@
   }
 
   function play(canvas: HTMLCanvasElement) {
-    const draw = makeView(canvas.getContext("2d")!, game, () => [size.x, size.y]);
+    const draw = makeView(
+      canvas.getContext("2d")!,
+      game,
+      () => [size.x, size.y],
+      () => touch,
+    );
     let last = performance.now();
     let request = requestAnimationFrame(function loop(now) {
       if (!panel) game.tick(Math.min(50, now - last));
@@ -244,14 +259,17 @@
       if (words.b !== game.b) words.b = game.b;
       if (words.free !== !top) words.free = !top;
       if (words.menu !== (top?.kind === "menu")) words.menu = top?.kind === "menu";
+      if (words.titled !== (top?.kind === "title")) words.titled = top?.kind === "title";
       const line =
         top?.kind === "say"
           ? top.full()
             ? top.lines().join(" ")
             : spoken
-          : top
-            ? describe(top.rows[top.at()])
-            : "";
+          : top?.kind === "title"
+            ? `Sprite Adventures. ${touch ? "Tap" : "Press Enter"} to start.`
+            : top
+              ? describe(top.rows[top.at()])
+              : "";
       if (spoken !== line) spoken = line;
       request = requestAnimationFrame(loop);
     });
@@ -300,7 +318,7 @@
     if (slide.dir) aim(null);
     else if (e.type === "pointerup" && e.timeStamp - at < TAP) {
       // A tap on nothing in particular is A, but it must not pick from an open menu.
-      const picking = game.top && game.top.kind !== "say";
+      const picking = game.top?.kind === "menu" || game.top?.kind === "options";
       if (!game.tap(...point(e)) && !picking) game.pressA();
     }
   }
@@ -380,7 +398,7 @@
 {/snippet}
 
 <div
-  class={["game", mode, { touch }]}
+  class={["game", mode, { touch, titled: words.titled }]}
   style:--see="{options.buttons}%"
   bind:this={frame}
   {@attach quiet}
@@ -696,6 +714,29 @@
   .full button[aria-disabled="true"] {
     opacity: 0;
     pointer-events: none;
+  }
+  /* The title has the screen to itself. The buttons stay there for screen readers and Tab. */
+  .slots,
+  .menu,
+  .pad,
+  .ab {
+    transition: opacity 0.4s;
+  }
+  .titled .slots,
+  .titled .menu,
+  .titled .pad,
+  .titled .ab {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .titled :focus-within {
+    opacity: 1;
+  }
+  .titled button {
+    pointer-events: none;
+  }
+  .titled .mark {
+    display: none;
   }
   /* An arrow ahead of the thumb, where the thumb does not hide it. */
   .mark {
