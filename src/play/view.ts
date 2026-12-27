@@ -72,10 +72,16 @@ export function makeView(
   let boulder: HTMLCanvasElement;
   let painted = "";
   let boy: Sheet | undefined;
-  loadSheet("people", "boy").then(
-    (sheet) => (boy = sheet),
-    (error: unknown) => console.error(error),
-  );
+  const askForBoy = () => {
+    loadSheet("people", "boy").then(
+      (sheet) => (boy = sheet),
+      (error: unknown) => {
+        console.error(error);
+        setTimeout(askForBoy, 5000);
+      },
+    );
+  };
+  askForBoy();
 
   return () => {
     const { width, height } = ctx.canvas;
