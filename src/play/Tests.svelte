@@ -106,6 +106,7 @@
         Put everything back
       </button>
       <a href="#map">See the whole map</a>
+      <a href="#gallery">See the gallery</a>
       <button>Close</button>
     </div>
   </form>

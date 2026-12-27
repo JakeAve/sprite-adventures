@@ -1,9 +1,5 @@
-import { INK, partGrade, type When } from "../map/draw";
-import type { Dir } from "../map/rules";
-
-/** The boy in the approved beanie. 12 by 17, facing any way, standing (0), stepping (1, 2) or pushing (3, 4). */
-export const HERO_W = 12;
-export const HERO_H = 17;
+import { FACING } from "../contract.ts";
+import { fromRows, INK, sheet } from "../lib.ts";
 
 const COLOURS: Record<string, string> = {
   h: "#5c3c3c",
@@ -50,7 +46,8 @@ const PUSHES = {
   ],
 };
 
-function rowsFor(dir: Dir, frame: number): string[] {
+/** Frame 0 stands, 1 and 2 step, 3 and 4 push. */
+function rowsFor(dir: (typeof FACING)[number], frame: number): string[] {
   const view = dir === "right" ? "left" : dir;
   const body = BODIES[view].split(" ");
   if (frame > 2) body.splice(2, 5, ...PUSHES[view][frame - 3].split(" "));
@@ -80,24 +77,10 @@ function rowsFor(dir: Dir, frame: number): string[] {
   });
 }
 
-const cache = new Map<string, HTMLCanvasElement>();
-
-/** The hero, or with `shadow` just the shape in ink. */
-export function heroPicture(dir: Dir, frame: number, when: When, shadow = false) {
-  const key = `${dir} ${frame} ${when} ${shadow}`;
-  const made = cache.get(key);
-  if (made) return made;
-  const canvas = document.createElement("canvas");
-  canvas.width = HERO_W;
-  canvas.height = HERO_H;
-  const ctx = canvas.getContext("2d")!;
-  rowsFor(dir, frame).forEach((row, y) =>
-    row.split("").forEach((c, x) => {
-      if (c === ".") return;
-      ctx.fillStyle = shadow ? INK : partGrade(COLOURS[c], when);
-      ctx.fillRect(x, y, 1, 1);
-    }),
-  );
-  cache.set(key, canvas);
-  return canvas;
-}
+export const SHEETS = {
+  boy: () =>
+    sheet(
+      "people",
+      FACING.map((dir) => [0, 1, 2, 3, 4].map((frame) => fromRows(rowsFor(dir, frame), COLOURS))),
+    ),
+};
