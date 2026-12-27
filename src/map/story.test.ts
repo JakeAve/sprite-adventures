@@ -1,8 +1,9 @@
 import { expect, test } from "vite-plus/test";
+import { Game } from "../play/game";
 import type { When } from "./draw";
-import { wayOut } from "./roam";
-import { gather, isLoose, keyOf, landings, newWorld, tileAt } from "./rules";
-import { holds, type Facts } from "./story";
+import { openWorld, steps, wayOut } from "./roam";
+import { canStand, gather, isLoose, keyOf, landings, newWorld, tileAt, type Dir } from "./rules";
+import { holds, type Facts, type Flag } from "./story";
 import { build, personAt, ZONES, type Person, type ZoneFile } from "./zones";
 
 const facts = (when: When, ...flags: string[]): Facts => ({ flags: new Set(flags), when });
@@ -100,4 +101,82 @@ test("someone mid-step is on both tiles, and searches leave out only loose peopl
     expect(wayOut(world, street(0), () => true)).toBe(true);
     expect(world.people.street).toHaveLength(2);
   });
+});
+
+test("every way out of Flyleaf is in the scene that stops you without a creature", () => {
+  const all = () => true;
+  const world = openWorld(all);
+  const out = ZONES.flyleaf.rows.flatMap((row, y) =>
+    row.split("").flatMap((_, x) => {
+      const at = { zone: "flyleaf", x, y };
+      const leaves =
+        canStand(world, at) &&
+        steps(world, at, all).some(
+          ({ at: { zone } }) => zone !== "flyleaf" && ZONES[zone].kind !== "inside",
+        );
+      return leaves ? [keyOf(at)] : [];
+    }),
+  );
+  const stopped = ZONES.flyleaf.scenes.edge.at!.map(([x, y]) => keyOf({ zone: "flyleaf", x, y }));
+  expect(out.sort()).toEqual(stopped.sort());
+});
+
+/** A new game before the choice, unless other flags are given, two tiles from the west edge. */
+function atEdge(y: number, flags: Flag[] = ["new-game"]) {
+  const game = new Game(false, undefined, undefined, undefined, undefined, undefined, () => 0.99);
+  for (const flag of flags) game.world.flags.add(flag);
+  if (flags.length === 1) game.party = [];
+  game.at = { zone: "flyleaf", x: 2, y };
+  game.dir = "left";
+  return game;
+}
+/** Holds a direction, turning pages, until `done` or the time is up. */
+function go(game: Game, dir: Dir | null, done: () => boolean, ms = 20000) {
+  game.hold(dir);
+  for (let t = 0; t < ms && !done(); t += 10) {
+    if (game.top && t % 200 === 0) game.pressA();
+    game.tick(10);
+  }
+  game.hold(null);
+}
+const WAYS = [
+  ...[14, 15, 16].flatMap((y) => [
+    { y, how: "walking" },
+    { y, how: "biking" },
+  ]),
+  ...[22, 23, 24, 25].map((y) => ({ y, how: "surfing" })),
+];
+
+test.each(WAYS)("$how west at row $y without a creature brings you back", ({ y, how }) => {
+  const game = atEdge(y);
+  game.biking = how === "biking";
+  expect(game.surfing).toBe(how === "surfing");
+  go(game, "left", () => game.cutscene !== null);
+  expect(keyOf(game.at)).toBe(`flyleaf,0,${y}`);
+  go(game, null, () => game.cutscene === null);
+  expect([keyOf(game.at), game.surfing, game.free]).toEqual(["flyleaf,2,15", false, true]);
+  go(game, "right", () => game.at.x === 3);
+  expect(keyOf(game.at)).toBe("flyleaf,3,15");
+
+  // Held all along: stopped every time, and never across.
+  const held = atEdge(y);
+  held.biking = how === "biking";
+  let stops = 0;
+  let playing = false;
+  go(held, "left", () => {
+    expect(held.at.zone).toBe("flyleaf");
+    if (held.cutscene && !playing) stops++;
+    playing = held.cutscene !== null;
+    return false;
+  });
+  expect(stops).toBeGreaterThan(1);
+});
+
+test.each<Flag[]>([[], ["new-game", "chose-oakub"]])("with flags %j you cross", (...flags) => {
+  for (const { y, how } of WAYS) {
+    const game = atEdge(y, flags);
+    game.biking = how === "biking";
+    go(game, "left", () => game.at.zone !== "flyleaf");
+    expect([game.at.zone, game.cutscene], `${how} at row ${y}`).toEqual(["fold1", null]);
+  }
 });
