@@ -194,6 +194,34 @@ test("sound zones with people, talks and scenes have no problems", () => {
   ).toEqual([]);
 });
 
+/** A house with an emblem over its door, which is at 2,3. */
+const emblem = (kind: "healing" | "shop", grid: string) => ({
+  a: outside(grid, { ways: { door: { at: [2, 3], to: "b/door", emblem: kind } } }),
+});
+const inside = (grid: string, more: Partial<ZoneFile> = {}): ZoneFile => ({
+  name: "",
+  kind: "inside",
+  room: "house",
+  grid,
+  ...more,
+});
+
+test("a sound room, and an emblem on a roof or a high wall, have no problems", () => {
+  const signs = [
+    { at: [1, 2], says: [["Books."]] },
+    { at: [2, 2], says: [["A screen."]] },
+  ] satisfies ZoneFile["signs"];
+  const room = inside("#oP#\n####\n#bV#\n#..#\n####", { signs });
+  expect(check({ a: room })).toEqual([]);
+  const healing = inside("#oa#\n####\n#..#\n####", { room: "healing" });
+  expect(check({ a: healing })).toEqual([]);
+  const found = [
+    check(emblem("healing", "T222T\nT222T\nTHHHT\nTHDHT\nT...T\nTTTTT")),
+    check(emblem("shop", "T111T\nTHHHT\nTHHHT\nTHDHT\nT...T\nTTTTT")),
+  ].flat();
+  expect(found.filter((one) => one.includes("emblem"))).toEqual([]);
+});
+
 const door = (to: string): Partial<ZoneFile> => ({
   ways: { door: { at: [2, 0], to } },
 });
@@ -203,6 +231,46 @@ const BROKEN: Record<string, [files: Record<string, ZoneFile>, problem: string]>
   "a finished zone with a tile that has no picture": [
     { a: outside("TTT\nTtT\nTTT") },
     'a cannot be drawn: No tile for "t" at column 1, row 1.',
+  ],
+  "a finished inside zone with no room": [
+    { a: inside("###\n#.#\n###", { room: undefined }) },
+    "a is inside and finished, so it needs a `room`.",
+  ],
+  "a room with a tile that has no picture": [
+    { a: inside("###\n#.#\n#b#\n###") },
+    'a cannot be drawn: No wall above "b" at column 1, row 2.',
+  ],
+  "a window on the edge outside": [
+    { a: outside("ToT\nT.T\nTTT") },
+    'a,1,0 is "o" on an edge with no join (up).',
+  ],
+  "a shelf with no words": [
+    { a: inside("###\n#b#\n#.#\n###") },
+    "The shelf at a,1,1 has no words.",
+  ],
+  "a screen with no words": [
+    { a: inside("###\n#V#\n#.#\n###", { signs: [{ at: [1, 1], says: [[" "]] }] }) },
+    "The screen at a,1,1 has no words.",
+  ],
+  "an emblem that is not on a door": [
+    emblem("healing", "T222T\nT222T\nTHHHT\nTHXHT\nT...T\nTTTTT"),
+    'The healing emblem of a/door is on "X", not on a door.',
+  ],
+  "an emblem with no roof or wall behind it": [
+    emblem("healing", "TTTTT\nTT.TT\nTHHHT\nTHDHT\nT...T\nTTTTT"),
+    'The healing emblem of a/door is over ".", not on a wall or the last row of a roof.',
+  ],
+  "an emblem in the middle of a roof": [
+    emblem("healing", "T222T\nT222T\nT222T\nTHDHT\nT...T\nTTTTT"),
+    'The healing emblem of a/door is over "2", not on a wall or the last row of a roof.',
+  ],
+  "a healing house with a red roof": [
+    emblem("healing", "T111T\nT111T\nTHHHT\nTHDHT\nT...T\nTTTTT"),
+    "The healing emblem of a/door is under roof 1, which it never has.",
+  ],
+  "a tall shop with a blue roof": [
+    emblem("shop", "T222T\nTHHHT\nTHHHT\nTHDHT\nT...T\nTTTTT"),
+    "The shop emblem of a/door is under roof 2, which it never has.",
   ],
   "a one-way join": [
     { west: outside(WEST, toEast), east: outside(EAST) },

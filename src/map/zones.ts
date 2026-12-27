@@ -1,4 +1,5 @@
 import type { Ground, Wild } from "./encounters";
+import type { Emblem, RoomKind } from "./rooms";
 import type { Dir } from "./rules";
 import type { Cond, Moves, Scene, Talk } from "./story";
 
@@ -12,6 +13,7 @@ import type { Cond, Moves, Scene, Talk } from "./story";
  * Water    ~ water  @ whirlpool  Y waterfall
  * Solid    T tree  # cliff or wall  B fence  r rock  H house  c counter  L lamp
  *          1 2 3 roof  o window, in finished tiles only
+ *          P picture  a emblem  e bed  l plant  z stove  y pennant, in a `room` only
  * Ledges   v < > hop over in that direction
  * Cleared  C bush  R cracked rock  O boulder  g hole a boulder fills
  * Ways     D door  M cave mouth  X map edge  m exit mat  u stairs  d stairs down  q ladder  % hole
@@ -33,6 +35,8 @@ export type Way = {
    * `0`. Every other tile needs one.
    */
   front?: Spot;
+  /** Shown over this door, on the eave two tiles up. */
+  emblem?: Emblem;
 };
 /** `who` is a people sheet. */
 export type Person = {
@@ -62,6 +66,8 @@ export type ZoneFile = {
   kind: "outside" | "inside" | "cave";
   /** Draw with `draw.ts` until the finished tiles are ready. */
   standIn?: true;
+  /** Every finished zone that is inside needs this. It picks the floor, the walls and the rug. */
+  room?: RoomKind;
   grid: string;
   joins?: Join[];
   ways?: Record<string, Way>;
@@ -80,8 +86,8 @@ export type ZoneFile = {
   /** The creatures that live here, by the ground they are met on. */
   wild?: Partial<Record<Ground, Wild[]>>;
 };
-export type Zone = Omit<Required<ZoneFile>, "grid" | "standIn"> &
-  Pick<ZoneFile, "standIn"> & { id: ZoneId; rows: string[] };
+export type Zone = Omit<Required<ZoneFile>, "grid" | "standIn" | "room"> &
+  Pick<ZoneFile, "standIn" | "room"> & { id: ZoneId; rows: string[] };
 
 const BATTLE = { outside: "field", inside: "indoors", cave: "cave" } as const;
 

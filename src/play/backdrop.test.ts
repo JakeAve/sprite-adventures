@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { newWorld, type Dir } from "../map/rules";
+import { drawEmblem, drawRoom } from "../map/room-scene";
 import { drawOutdoors } from "../map/scene";
 import { SIGHT, ZONES } from "../map/zones";
 import { makeBackdrop, squareRows } from "./backdrop";
@@ -7,11 +8,18 @@ import { Game } from "./game";
 import { camera } from "./view";
 
 vi.mock("../map/scene", () => ({ loadTiles: async () => ({}), drawOutdoors: vi.fn() }));
+vi.mock("../map/room-scene", () => ({
+  loadRooms: async () => ({}),
+  drawRoom: vi.fn(),
+  drawEmblem: vi.fn(),
+}));
+/** Long enough for the sheets to be here. */
+const loaded = () => new Promise((done) => setTimeout(done));
 
 let made: { width: number; height: number }[];
 beforeEach(() => {
   made = [];
-  vi.mocked(drawOutdoors).mockClear();
+  for (const drawn of [drawOutdoors, drawRoom, drawEmblem]) vi.mocked(drawn).mockReset();
   vi.stubGlobal("document", {
     createElement: () => {
       const canvas = {
@@ -43,8 +51,7 @@ test("both sides of the edge see the same letters, as far as the player can see"
 /** Draws like `view.ts`, and gives where on the screen each picture went. */
 async function screen(game: Game, [w, h]: [number, number]) {
   const backdrop = makeBackdrop();
-  await Promise.resolve();
-  await Promise.resolve();
+  await loaded();
   return () => {
     const { rows } = ZONES[game.at.zone];
     const left = camera(Math.round(game.spot.x * 16), rows[0].length * 16, w, true);
@@ -102,12 +109,54 @@ test.each([
   expect(vi.mocked(drawOutdoors).mock.calls.map((call) => call[4])).toContainEqual([-2, -2]);
 });
 
+test("an emblem is over the same door from both sides of the edge", async () => {
+  const game = new Game();
+  Object.assign(game, { at: { zone: "fold1", x: 58, y: 8 }, dir: "right", biking: true });
+  // Where each emblem goes in the land, whose first tile is Fold 1's.
+  const doors: string[] = [];
+  let from: readonly [number, number] = [0, 0];
+  vi.mocked(drawOutdoors).mockImplementation((...args) => void (from = args[4]!));
+  vi.mocked(drawEmblem).mockImplementation((_, __, kind, x, y) => {
+    doors.push(`${kind} ${from[0] + x},${from[1] + y}`);
+  });
+  const draw = await screen(game, [800, 360]);
+  for (let i = 0; i < 40; i++) draw();
+  // Flyleaf's corner is at 64,-6, and its healing house has its door at 22,11.
+  expect(new Set(doors)).toEqual(new Set(["healing 86,5"]));
+
+  game.hold("right");
+  for (let t = 0; t < 1500; t += 16) game.tick(16);
+  expect(game.at.zone).toBe("flyleaf");
+  doors.length = 0;
+  game.when = "night";
+  for (let i = 0; i < 40; i++) draw();
+  expect(new Set(doors)).toEqual(new Set(["healing 86,5"]));
+});
+
+test("a room is painted once, however the time and the world change", async () => {
+  const game = new Game();
+  game.at = { zone: "flyleaf-home", x: 4, y: 7 };
+  const backdrop = makeBackdrop();
+  const ctx = { drawImage() {} } as unknown as CanvasRenderingContext2D;
+  const draw = () => backdrop.draw(ctx, game, "day", [0, 0, 160, 144]);
+  expect(draw()).toBe(false);
+  await loaded();
+  expect(draw()).toBe(true);
+  game.changes++;
+  expect(draw()).toBe(false);
+  game.at = { zone: "room", x: 4, y: 6 };
+  expect(draw()).toBe(true);
+  expect(vi.mocked(drawRoom).mock.calls.map((call) => call[2])).toEqual([
+    ZONES["flyleaf-home"].rows,
+    ZONES.room.rows,
+  ]);
+});
+
 test("the next light is painted a square at a time, and then there is nothing left", async () => {
   const game = new Game();
   Object.assign(game, { at: { zone: "fold1", x: 58, y: 8 }, dir: "right", biking: true });
   const [now, later] = [makeBackdrop(), makeBackdrop()];
-  await Promise.resolve();
-  await Promise.resolve();
+  await loaded();
   const painted = vi.mocked(drawOutdoors).mock.calls;
   const ctx = { drawImage() {} } as unknown as CanvasRenderingContext2D;
   const area = (): [number, number, number, number] => {
