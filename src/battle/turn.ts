@@ -24,9 +24,11 @@ import { STEPS } from "./steps";
  * 4. For each move: accuracy, unless it never misses; then critical and spread, unless it is a
  *    support move; then one for each effect with a chance and an entry in `EFFECTS`, in the
  *    data's order, even at 100% or if the target has fainted. A target the move's type can't
- *    touch draws nothing.
+ *    touch draws nothing, and neither does a blocked move.
  * 5. Right after its effect's own draw, one for the length of a new sleep or confusion, only if
  *    it takes hold.
+ * 6. After the first of several hits: one for how many, even if the target has fainted, then
+ *    critical and spread for each extra hit.
  * The other side's choice is drawn before the turn, by whoever calls it.
  */
 

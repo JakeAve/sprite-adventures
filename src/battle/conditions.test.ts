@@ -317,3 +317,124 @@ test("a creature sent back in keeps its sleep, but no marks", () => {
     copy: null,
   });
 });
+
+const HP = max(knows(IDLE));
+/** You at this health, against a foe that can take a lot. */
+const hurt = (id: MoveId, hp: number, foe: Partial<Creature> = {}) => {
+  const state = against(id, { ...knows(IDLE, 90), ...foe });
+  state.sides.you.team[0].hp = hp;
+  state.sides.foe.stages.speed = -6;
+  return state;
+};
+
+test.each([
+  [0.349, 2],
+  [0.35, 3],
+  [0.699, 3],
+  [0.7, 4],
+  [0.849, 4],
+  [0.85, 5],
+])("a draw of %d for how many hits gives %d", (draw, count) => {
+  const extra = Array.from({ length: count - 1 }, () => [0.5, 0.5]).flat();
+  const { events } = play(hurt("running-stitch", HP), [...HIT, draw, ...extra]);
+  expect(events.filter((e) => e.kind === "health" && e.side === "foe")).toHaveLength(count + 1);
+  expect(events).toContainEqual({ kind: "hits", side: "foe", count });
+  // Every hit does double, and only the first says so.
+  expect(of(events, "effective")).toHaveLength(1);
+});
+
+test("several hits stop at a faint, and the count is still drawn", () => {
+  const { events } = play(against("running-stitch", { hp: 1 }), [...HIT, 0.99]);
+  expect(kinds(events)).toEqual(["used", "effective", "health", "fainted", "over"]);
+});
+
+test("a hit that is stopped is not counted", () => {
+  STEPS.damage.push(() => 0);
+  try {
+    const { events } = play(against("running-stitch"), [...HIT, 0.99]);
+    expect(kinds(of(events, "hits", "health"))).toEqual([]);
+  } finally {
+    STEPS.damage.pop();
+  }
+});
+
+test("a drain gives back half of what it took", () => {
+  const { events } = play(hurt("cold-supper", 10), HIT);
+  const [hit, own] = of(events, "health");
+  const took = max(knows(IDLE, 90)) - ("hp" in hit ? hit.hp : 0);
+  expect(events).toContainEqual({ kind: "healed", side: "you", by: "drain" });
+  expect(own).toEqual({ kind: "health", side: "you", hp: Math.round(10 + took / 2) });
+});
+
+test("healing gives half of full health, up to full", () => {
+  const { state, events } = play(hurt("broth-bowl", 1), []);
+  expect(events[1]).toEqual({ kind: "healed", side: "you", by: "heal" });
+  expect(activeOf(state, "you").hp).toBe(Math.round(1 + HP / 2));
+  expect(activeOf(play(hurt("broth-bowl", HP - 1), []).state, "you").hp).toBe(HP);
+});
+
+test("drain and heal say nothing at full health", () => {
+  for (const [id, draws] of [
+    ["cold-supper", HIT],
+    ["broth-bowl", []],
+  ] as const) {
+    const { events } = play(hurt(id, HP), [...draws]);
+    expect(events).not.toContainEqual(expect.objectContaining({ kind: "healed", side: "you" }));
+  }
+});
+
+test("recoil is a third of the damage, at least 1, and can lose the battle", () => {
+  const { events } = play(hurt("headlong-stoop", HP), HIT);
+  const [hit, own] = of(events, "health");
+  const took = max(knows(IDLE, 90)) - ("hp" in hit ? hit.hp : 0);
+  expect(own).toEqual({ kind: "health", side: "you", hp: HP - Math.floor(took / 3) });
+
+  const small = play(hurt("headlong-stoop", HP, { hp: 1 }), HIT);
+  expect(activeOf(small.state, "you").hp).toBe(HP - 1);
+
+  expect(kinds(play(hurt("headlong-stoop", 1), HIT).events).slice(-4)).toEqual([
+    "hurt",
+    "health",
+    "fainted",
+    "over",
+  ]);
+});
+
+test("a protected creature can't be hit or put to sleep, and no draws are made", () => {
+  for (const id of ["button-bop", "chamomile"] as const) {
+    const { state, events } = play(against("storm-shutters", knows(id, 60)), []);
+    expect(events).toEqual([
+      { kind: "used", side: "you", move: "storm-shutters", uses: 8 },
+      { kind: "protected", side: "you" },
+      { kind: "used", side: "foe", move: id, uses: 8 },
+      { kind: "blocked", side: "you" },
+    ]);
+    expect(activeOf(state, "you")).toMatchObject({ hp: HP, status: null });
+  }
+});
+
+test("a move on the user isn't blocked", () => {
+  const { events } = play(against("storm-shutters", knows("sleeves-up")), [0.5]);
+  expect(kinds(events)).toContain("stage");
+  expect(kinds(events)).not.toContain("blocked");
+});
+
+test("protection ends with the turn, fails right after it worked, and works again after that", () => {
+  const first = play(against("storm-shutters", knows("button-bop")), []).state;
+
+  const open = structuredClone(first);
+  open.sides.you.team[0].moves[0].id = IDLE;
+  open.sides.foe.stages.speed = -6;
+  expect(kinds(play(open, HIT).events)).toContain("health");
+
+  const second = play(first, HIT);
+  expect(second.events).toContainEqual({ kind: "nothing", side: "you" });
+  expect(play(second.state, []).events).toContainEqual({ kind: "blocked", side: "you" });
+});
+
+test("a blocked last resort still costs a quarter", () => {
+  const foe = knows("button-bop");
+  foe.moves[0].uses = 0;
+  const { events } = play(against("storm-shutters", foe), []);
+  expect(kinds(events).slice(-3)).toEqual(["blocked", "cost", "health"]);
+});

@@ -1,8 +1,16 @@
-import type { Effect } from "../creatures/types";
-import { afflict, confuse, flinch, recharge } from "./conditions";
-import { other, type Battle, type SideId } from "./state";
+import type { BattleMove, Effect } from "../creatures/types";
+import { afflict, confuse, drain, flinch, heal, protect, recharge, recoil } from "./conditions";
+// `move.ts` imports this file too. That is safe while neither uses the other outside a function.
+import { strike } from "./move";
+import { activeOf, other, type Battle, type SideId } from "./state";
 
-export type Apply<E> = (battle: Battle, side: SideId, effect: E, dealt: number) => void;
+export type Apply<E> = (
+  battle: Battle,
+  side: SideId,
+  effect: E,
+  dealt: number,
+  move: BattleMove,
+) => void;
 
 /**
  * Table 2: what a move does besides damage, by `does` in the move data. An effect with no entry
@@ -15,6 +23,11 @@ export const EFFECTS: { [Does in Effect["does"]]?: Apply<Effect & { does: Does }
   confuse,
   flinch,
   recharge,
+  drain,
+  recoil,
+  heal,
+  protect,
+  hits,
 };
 
 function stage(battle: Battle, side: SideId, effect: Effect & { does: "stage" }): void {
@@ -31,4 +44,29 @@ function stage(battle: Battle, side: SideId, effect: Effect & { does: "stage" })
     by: stages[stat] - before,
     stages: stages[stat],
   });
+}
+
+/** The first hit has already landed, and took `dealt`. */
+function hits(
+  battle: Battle,
+  side: SideId,
+  { min, max }: Effect & { does: "hits" },
+  dealt: number,
+  move: BattleMove,
+): void {
+  const foe = other(side);
+  const draw = battle.random();
+  const most = Math.min(max, min + [0.35, 0.7, 0.85].filter((edge) => draw >= edge).length);
+  // How well it works is said once, by the first hit.
+  const emit: Battle["emit"] = (event) => {
+    if (event.kind !== "effective") battle.emit(event);
+  };
+  let count = 0;
+  let taken = dealt;
+  while (taken > 0) {
+    count++;
+    if (count === most || activeOf(battle.state, foe).hp === 0) break;
+    taken = strike({ ...battle, emit }, side, move);
+  }
+  if (count > 1) battle.emit({ kind: "hits", side: foe, count });
 }

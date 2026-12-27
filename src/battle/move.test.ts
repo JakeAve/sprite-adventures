@@ -152,8 +152,8 @@ test.each<[MoveId, SideId, StageStat, number, number]>([
   expect(move(once.state, ...draws).yours[1]).toEqual({ kind: "nothing", side: "you" });
 });
 
-test("a support move with no entry says nothing happened", () => {
-  expect(kinds(move(against("storm-shutters")).yours)).toEqual(["used", "nothing"]);
+test("a support move that changes nothing says so", () => {
+  expect(kinds(move(against("broth-bowl")).yours)).toEqual(["used", "nothing"]);
 });
 
 test("a move with no uses left can't be picked while another has some", () => {

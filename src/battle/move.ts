@@ -42,11 +42,13 @@ export function useMove(battle: Battle, side: SideId, at: number): void {
   battle.emit({ kind: "used", side, move: slot?.id ?? LAST_RESORT, uses: slot?.uses ?? 0 });
 
   const foe = other(side);
-  if (move.kind !== "support" && timesOn(battle, foe, move) === 0)
-    return battle.emit({ kind: "noEffect", side: foe });
-  if (!hits(battle, side, move)) return battle.emit({ kind: "missed", side: foe });
-
-  if (move.kind === "support") support(battle, side, move);
+  const aimed = move.kind !== "support" || move.effects?.some(onFoe);
+  if (aimed && battle.state.sides[foe].marks.protect === 2)
+    battle.emit({ kind: "blocked", side: foe });
+  else if (move.kind !== "support" && timesOn(battle, foe, move) === 0)
+    battle.emit({ kind: "noEffect", side: foe });
+  else if (!hits(battle, side, move)) battle.emit({ kind: "missed", side: foe });
+  else if (move.kind === "support") support(battle, side, move);
   else applyEffects(battle, side, move, strike(battle, side, move));
 
   if (move === LAST_STRAW) {
@@ -122,6 +124,6 @@ function applyEffects(battle: Battle, side: SideId, move: BattleMove, dealt: num
     const spared =
       activeOf(battle.state, other(side)).hp === 0 || (move.kind !== "support" && dealt === 0);
     if (onFoe(effect) && spared) continue;
-    apply(battle, side, effect, dealt);
+    apply(battle, side, effect, dealt, move);
   }
 }

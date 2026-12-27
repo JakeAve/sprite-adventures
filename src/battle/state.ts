@@ -45,6 +45,10 @@ export type Event =
   | { kind: "held"; side: SideId; by: "sleep" | "freeze" | "paralysis" | "flinch" | "recharge" }
   | { kind: "confusion"; side: SideId; now: "starts" | "goesOn" | "hitsSelf" | "ends" }
   | { kind: "hurt"; side: SideId; by: "burn" | "poison" | "recoil" }
+  | { kind: "healed"; side: SideId; by: "drain" | "heal" }
+  | { kind: "hits"; side: SideId; count: number }
+  | { kind: "protected"; side: SideId }
+  | { kind: "blocked"; side: SideId }
   | { kind: "cost"; side: SideId }
   | { kind: "nothing"; side: SideId }
   | { kind: "fainted"; side: SideId }

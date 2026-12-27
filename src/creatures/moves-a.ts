@@ -124,6 +124,7 @@ export const MOVES_A = {
     power: null,
     accuracy: null,
     uses: 10,
+    first: true,
     effects: [{ does: "protect" }],
   },
   "broth-bowl": {

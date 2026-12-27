@@ -4,6 +4,8 @@ import { SPECIES } from "../creatures/species";
 import type { BattleMove, Effect, Status, Type } from "../creatures/types";
 import { activeOf, other, setHealth, type Battle, type SideId } from "./state";
 
+type Part = Effect & { does: "drain" | "recoil" | "heal" };
+
 /** Who can never have it. */
 const IMMUNE: Record<Status, readonly Type[]> = {
   burn: ["fire"],
@@ -67,6 +69,35 @@ export function flinch({ state }: Battle, side: SideId): void {
 
 export function recharge({ state }: Battle, side: SideId, _: Effect, dealt: number): void {
   if (dealt > 0) state.sides[side].marks.recharge = 2;
+}
+
+export function drain(battle: Battle, side: SideId, { part }: Part, dealt: number): void {
+  if (dealt > 0) restore(battle, side, dealt * part, "drain");
+}
+
+export function heal(battle: Battle, side: SideId, { part }: Part): void {
+  restore(battle, side, statsOf(activeOf(battle.state, side)).hp * part, "heal");
+}
+
+function restore(battle: Battle, side: SideId, amount: number, by: "drain" | "heal"): void {
+  const creature = activeOf(battle.state, side);
+  if (creature.hp === statsOf(creature).hp) return;
+  battle.emit({ kind: "healed", side, by });
+  setHealth(battle, side, creature.hp + amount);
+}
+
+export function recoil(battle: Battle, side: SideId, { part }: Part, dealt: number): void {
+  if (dealt === 0) return;
+  battle.emit({ kind: "hurt", side, by: "recoil" });
+  const { hp } = activeOf(battle.state, side);
+  setHealth(battle, side, hp - Math.max(1, Math.floor(dealt * part)));
+}
+
+export function protect({ state, emit }: Battle, side: SideId): void {
+  const { marks } = state.sides[side];
+  if (marks.protect > 0) return;
+  marks.protect = 2;
+  emit({ kind: "protected", side });
 }
 
 export function resting({ state, emit }: Battle, side: SideId): boolean {
