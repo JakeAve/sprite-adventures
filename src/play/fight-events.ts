@@ -1,8 +1,9 @@
 import { LAST_RESORT, LAST_STRAW } from "../battle/move";
-import type { Event, SideId } from "../battle/state";
+import { other, type Event, type SideId } from "../battle/state";
 import { MOVES } from "../creatures/moves";
 import { SPECIES } from "../creatures/species";
 import type { StageStat } from "../creatures/types";
+import { show } from "./battle";
 import type { Fight } from "./fight";
 import { wrap } from "./lettering";
 
@@ -36,6 +37,14 @@ const who = (fight: Fight, side: SideId) => {
   return side === "you" ? name : `the wild ${name}`;
 };
 const Who = (fight: Fight, side: SideId) => who(fight, side).replace(/^t/, "T");
+
+/** What is said after this many shakes, if it got out. */
+const ESCAPES = [
+  ["It slipped straight out."],
+  ["It wriggled free."],
+  ["It nearly stayed put."],
+  ["So close!", "It got out at the last moment."],
+];
 
 /** How each event of a turn plays on screen. It may only use what the event says. */
 export const PLAY: { [K in Event["kind"]]: Play<Event & { kind: K }> } = {
@@ -78,8 +87,38 @@ export const PLAY: { [K in Event["kind"]]: Play<Event & { kind: K }> } = {
           ? "You couldn’t get away."
           : "You can’t run from this battle.",
     ),
+  capsule: (fight, { side, shakes, caught }) => {
+    tell(fight, "You threw a capsule!");
+    return () => {
+      const target = other(side);
+      if (caught) {
+        tell(fight, `${SPECIES[shownOn(fight, target).species].name} is caught!`);
+        fight.shown[target === "you" ? "mate" : "foe"] = null;
+      } else tell(fight, ...ESCAPES[shakes]);
+      return true;
+    };
+  },
+  sent: (fight, { side, creature }) => {
+    const { name } = SPECIES[creature.species];
+    if (side === "foe") {
+      fight.shown.foe = show(creature);
+      return tell(fight, `The wild ${name} appeared!`);
+    }
+    const { mate } = fight.shown;
+    fight.shown.mate = show(creature);
+    const back = mate ? [`${SPECIES[mate.species].name}, come back!`] : [];
+    tell(fight, ...back, `${name}, you’re up!`);
+  },
   over: (fight, { how }) =>
-    tell(fight, { won: "You won!", lost: "You lost the battle.", ran: "You got away." }[how]),
+    tell(
+      fight,
+      {
+        won: "You won!",
+        lost: "You lost the battle.",
+        ran: "You got away.",
+        caught: "The battle is over.",
+      }[how],
+    ),
 };
 
 function drain(fight: Fight, { side, hp }: Event & { kind: "health" }): Step | void {

@@ -1,11 +1,12 @@
 import { statsOf, type Creature } from "../creatures/creature";
 import type { MoveId } from "../creatures/moves";
 import type { Random, StageStat } from "../creatures/types";
+import type { CapsuleId } from "./capsule";
 import type { LAST_RESORT } from "./move";
 
 export type SideId = "you" | "foe";
 export type Side = { team: Creature[]; active: number; stages: Record<StageStat, number> };
-export type Ending = "won" | "lost" | "ran";
+export type Ending = "won" | "lost" | "ran" | "caught";
 
 export type State = {
   sides: Record<SideId, Side>;
@@ -14,7 +15,11 @@ export type State = {
   over: Ending | null;
 };
 
-export type Choice = { kind: "move"; at: number } | { kind: "run" };
+export type Choice =
+  | { kind: "move"; at: number }
+  | { kind: "run" }
+  | { kind: "capsule"; capsule: CapsuleId }
+  | { kind: "switch"; to: number };
 
 export type Event =
   | { kind: "used"; side: SideId; move: MoveId | typeof LAST_RESORT; uses: number }
@@ -28,6 +33,10 @@ export type Event =
   | { kind: "nothing"; side: SideId }
   | { kind: "fainted"; side: SideId }
   | { kind: "stuck"; side: SideId }
+  /** `side` threw it. */
+  | { kind: "capsule"; side: SideId; shakes: number; caught: boolean }
+  /** `creature` is a copy, as it was on entering. */
+  | { kind: "sent"; side: SideId; creature: Creature }
   | { kind: "over"; how: Ending };
 
 export type Battle = { state: State; random: Random; emit: (event: Event) => void; fell: SideId[] };
@@ -42,7 +51,15 @@ const NO_STAGES: Side["stages"] = {
   evasion: 0,
 };
 
-const sideOf = (team: Creature[]): Side => ({ team, active: 0, stages: { ...NO_STAGES } });
+/** Starts with the first creature that has health. */
+const sideOf = (team: Creature[]): Side => ({
+  team,
+  active: Math.max(
+    0,
+    team.findIndex(({ hp }) => hp > 0),
+  ),
+  stages: { ...NO_STAGES },
+});
 
 export const newBattle = (you: Creature[], foe: Creature[], canRun = true): State => ({
   sides: { you: sideOf(you), foe: sideOf(foe) },

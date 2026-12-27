@@ -41,6 +41,9 @@ export function useMove(battle: Battle, side: SideId, at: number): void {
   battle.emit({ kind: "used", side, move: slot?.id ?? LAST_RESORT, uses: slot?.uses ?? 0 });
 
   const foe = other(side);
+  const needsFoe = move.kind !== "support" || (move.effects ?? []).every(onFoe);
+  if (needsFoe && activeOf(battle.state, foe).hp === 0)
+    return battle.emit({ kind: "nothing", side });
   if (move.kind !== "support" && timesOn(battle, foe, move) === 0)
     return battle.emit({ kind: "noEffect", side: foe });
   if (!hits(battle, side, move)) return battle.emit({ kind: "missed", side: foe });

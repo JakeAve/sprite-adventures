@@ -21,7 +21,9 @@ import { STEPS } from "./steps";
  * 3. For each move: accuracy, unless it never misses; then critical and spread, unless it is a
  *    support move; then one for each effect with a chance and an entry in `EFFECTS`, in the
  *    data's order, even at 100% or if the target has fainted. A target the move's type can't
- *    touch draws nothing.
+ *    touch draws nothing, and nor does a move aimed at one that had already fainted.
+ * 4. A capsule: one for each check, up to the first that fails. None if it is sure.
+ * A switch and `sendIn` draw nothing.
  * The other side's choice is drawn before the turn, by whoever calls it.
  */
 
