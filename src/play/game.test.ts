@@ -2,8 +2,10 @@ import { beforeEach, expect, test } from "vite-plus/test";
 import { ahead, DIRS, keyOf, move, tileAt, type Dir } from "../map/rules";
 import { SPOTS, WAYS, type ZoneId } from "../map/staging";
 import { BAD_LINKS, Game, LINES } from "./game";
-import { canWrite, measure } from "./lettering";
-import { read } from "./save";
+import source from "./game.ts?raw";
+import { canWrite, LINE_HEIGHT, measure, wrap } from "./lettering";
+import { read, toSave } from "./save";
+import { SAVE_TEXT, SLIDER } from "./screens";
 import { camera } from "./view";
 
 let game: Game;
@@ -164,9 +166,50 @@ test("every spot can be jumped to", () => {
 });
 
 test("every line can be written and fits its panel", () => {
-  for (const line of [...Object.values(LINES), ...Object.values(BAD_LINKS)].flat(2)) {
+  // Some lines are written where they are said.
+  const said = (source.match(/this\.say\(\[\[.*/g) ?? []).flatMap((call) =>
+    Array.from(call.matchAll(/"([^"]*)"/g), ([, line]) => line),
+  );
+  expect(said).toContain("No bikes indoors.");
+  for (const line of [...Object.values(LINES), ...Object.values(BAD_LINKS), said].flat(2)) {
     expect(canWrite(line), line).toBe(true);
     expect(measure(line), line).toBeLessThan(140);
+  }
+});
+
+test("every choice, value and help line can be written and fits", () => {
+  const seen: string[] = [];
+  const check = () => {
+    const { top } = game;
+    if (!top || top.kind === "say") throw new Error("no rows");
+    seen.push(top.kind);
+    const [, , w] = top.frame.area;
+    const right = top.kind === "options" ? SLIDER[0] - top.frame.area[0] : w;
+    for (const { label, help, value } of top.rows) {
+      expect(canWrite(label + help + (value?.() ?? "")), label).toBe(true);
+      expect(9 + measure(label), label).toBeLessThanOrEqual(right);
+      if (value) expect(measure(value()), label).toBeLessThanOrEqual(SLIDER[2]);
+      const box = top.frame.help;
+      if (!box) continue;
+      const lines = wrap(help, box[2] - 20).length;
+      expect((lines - 1) * 11 + LINE_HEIGHT, help).toBeLessThanOrEqual(box[3] - 2);
+    }
+  };
+  game.openTitle(read(toSave(game)).state);
+  check();
+  game.screens = [];
+  game.pressMenu();
+  check();
+  const { top } = game;
+  if (top?.kind === "menu") top.rows.find(({ label }) => label === "Options")!.go();
+  check();
+  expect(seen).toEqual(["title", "menu", "options"]);
+});
+
+test("every message about saves can be written in five lines", () => {
+  for (const text of Object.values(SAVE_TEXT)) {
+    expect(canWrite(text), text).toBe(true);
+    expect(wrap(text, 140).length, text).toBeLessThanOrEqual(5);
   }
 });
 

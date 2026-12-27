@@ -73,6 +73,7 @@
   let spoken = $state("");
   let frame: HTMLElement;
   let round: HTMLElement;
+  let view = $state.raw<HTMLCanvasElement>();
   /** Where the thumb is while it slides over the picture. */
   let mark = $state.raw<{ x: number; y: number } | null>(null);
 
@@ -280,8 +281,8 @@
     return () => cancelAnimationFrame(request);
   }
 
-  const describe = ({ label, value, help }: Row) =>
-    `${label}${value ? `, ${value()}` : ""}. ${help}`;
+  const describe = (row?: Row) =>
+    row ? `${row.label}${row.value ? `, ${row.value()}` : ""}. ${row.help}` : "Nothing here.";
 
   // One finger on the picture: it holds a slider, or slides to walk, or taps.
   let finger: { id: number; at: number; slide: Slide | null } | null = null;
@@ -419,6 +420,7 @@
     onpointerup={leaveScreen}
     onpointercancel={leaveScreen}
     onlostpointercapture={leaveScreen}
+    bind:this={view}
     {@attach play}
   ></canvas>
   <div class="slots">
@@ -493,8 +495,8 @@
 
 {#if panel === "tests"}
   <Tests {game} {openSave} close={() => (panel = null)} />
-{:else if panel}
-  <Saves {game} loading={panel === "loading"} close={() => (panel = null)} />
+{:else if panel && view}
+  <Saves {game} {view} {size} loading={panel === "loading"} close={() => (panel = null)} />
 {/if}
 
 <style>
@@ -691,7 +693,7 @@
   .full {
     position: relative;
     isolation: isolate;
-    grid-template: "slots menu" auto ". ab" 1fr / 1fr auto;
+    grid-template: "slots menu" auto ". ab" 1fr / minmax(0, 1fr) auto;
     padding-top: max(var(--space-3), env(safe-area-inset-top));
   }
   .full .view {
@@ -702,6 +704,9 @@
   }
   .full .pad {
     display: none;
+  }
+  .full .slots {
+    width: max-content;
   }
   .full .slots,
   .full .ab {
