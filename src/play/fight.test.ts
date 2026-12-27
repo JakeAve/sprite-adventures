@@ -284,7 +284,12 @@ test("a direction held while a bar drains doesn’t move the cursor when the cho
 
 test("every message can be written and fits on two lines", () => {
   const seen = new Set<string>();
-  const as = (species: SpeciesId) => show(create(species, 5, () => 0.5));
+  // Collected and checked once: there are too many messages for an `expect` each.
+  const wrong: string[] = [];
+  const made = new Map(
+    (Object.keys(SPECIES) as SpeciesId[]).map((id) => [id, show(create(id, 5, () => 0.5))]),
+  );
+  const as = (species: SpeciesId) => ({ ...made.get(species)! });
   const stats: StageStat[] = [
     "attack",
     "defense",
@@ -300,11 +305,8 @@ test("every message can be written and fits on two lines", () => {
       game: {
         say([lines]: string[][]) {
           seen.add(lines.join(" "));
-          expect(lines.length, lines.join(" ")).toBeLessThanOrEqual(2);
-          for (const line of lines) {
-            expect(canWrite(line), line).toBe(true);
-            expect(measure(line), line).toBeLessThan(140);
-          }
+          const fits = lines.every((line) => canWrite(line) && measure(line) < 140);
+          if (lines.length > 2 || !fits) wrong.push(lines.join(" / "));
         },
         jingle() {},
       },
@@ -339,6 +341,7 @@ test("every message can be written and fits on two lines", () => {
     }
   for (const how of ["won", "lost", "ran"] as const) play("oakub", { kind: "over", how });
 
+  expect(wrong).toEqual([]);
   expect(seen).toContain(`The wild Oakub used ${LAST_STRAW.name}!`);
   expect(seen).toContain("Oakub’s special attack went up a lot.");
   expect(seen).toContain("The wild Oakub’s speed went down a little.");
