@@ -62,7 +62,7 @@ test("lists all 100 in number order, and names only those seen", () => {
     "Caught",
     "Seen",
   ]);
-  expect(rows[0].help).toBe("You have seen 4 and caught 2.");
+  expect(rows[0].help).toBe("Seen 4, caught 2.");
 });
 
 test("one not seen opens no page", () => {

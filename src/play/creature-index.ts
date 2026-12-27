@@ -37,7 +37,7 @@ export function openIndex(game: Game): void {
   const ids = (Object.keys(SPECIES) as SpeciesId[]).sort((a, b) => SPECIES[a].no - SPECIES[b].no);
   // Counted from the list, so an id from a newer version is left out.
   const count = (found: Set<string>) => ids.filter((id) => found.has(id)).length;
-  const help = `You have seen ${count(seen)} and caught ${count(caught)}.`;
+  const help = `Seen ${count(seen)}, caught ${count(caught)}.`;
   const markOf = (id: SpeciesId) => (caught.has(id) ? "Caught" : "Seen");
 
   function openPage(species: SpeciesId) {
