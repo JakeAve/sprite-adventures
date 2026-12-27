@@ -1,7 +1,7 @@
 import { expect, test } from "vite-plus/test";
 import { link } from "../link";
 import { keyOf, tileAt } from "../map/rules";
-import { ITEMS, ZONES, type ZoneId } from "../map/staging";
+import { ITEMS, WAYS, ZONES, type ZoneId } from "../map/staging";
 import { Game } from "./game";
 import { BadSave, read, SAVES, toSave, upgrade } from "./save";
 
@@ -78,13 +78,15 @@ test.each<[string, unknown]>([
 });
 
 test("says when a save is from a newer version", () => {
-  let error: unknown;
-  try {
-    read({ version: 999 });
-  } catch (e) {
-    error = e;
+  for (const raw of [{ version: 999 }, { version: 1, bag: [] }]) {
+    let error: unknown;
+    try {
+      read(raw);
+    } catch (e) {
+      error = e;
+    }
+    expect(error).toMatchObject({ newer: true });
   }
-  expect(error).toMatchObject({ newer: true });
 });
 
 test("old saves go through each step in order", () => {
@@ -125,7 +127,15 @@ test("puts right what the map no longer allows", () => {
 
   const odd = read({ ...fresh(), taken: ["gone"], lamp: true });
   expect(odd.repairs).toHaveLength(2);
-  expect(toSave(odd.state)).toEqual(fresh());
+  // An unknown item may be from a newer version, so saving again keeps it.
+  expect(toSave(odd.state)).toEqual({ ...fresh(), taken: ["gone"] });
+});
+
+test("you can save anywhere a door, stair, hole or panel puts you", () => {
+  for (const at of Object.values(WAYS)) {
+    const { state, repairs } = read({ version: 1, at });
+    expect([keyOf(state.at), repairs]).toEqual([keyOf(at), []]);
+  }
 });
 
 test("reads links", () => {

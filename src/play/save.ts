@@ -85,7 +85,11 @@ export function toSave(game: State): Save {
     running,
     biking,
     lamp,
-    taken: Object.keys(ITEMS).filter((id) => world.taken.has(ITEMS[id])),
+    taken: [
+      ...Object.keys(ITEMS).filter((id) => world.taken.has(ITEMS[id])),
+      // Ids this version doesn't know, kept by `read`.
+      ...[...world.taken].filter((key) => !Object.values(ITEMS).includes(key)),
+    ],
     cleared: spots(cellsOf(at.zone).filter((place) => world.cleared.has(keyOf(place)))),
     boulders: spots(world.boulders.filter((b) => b.zone === at.zone)),
   };
@@ -135,8 +139,11 @@ function fits(world: World, { zone }: Place, cleared: Place[], boulders: Place[]
 export function read(raw: unknown): { state: State; repairs: string[] } {
   const file = upgrade(raw);
   // A field nobody knows is a typo or lost progress, so never skip it quietly.
-  for (const [key, value] of Object.entries(file))
-    if (!Object.hasOwn(CHECKS, key) || !CHECKS[key as keyof Save](value)) throw new BadSave(key);
+  for (const [key, value] of Object.entries(file)) {
+    // New fields don't raise the version, so this page may be older than the save.
+    if (!Object.hasOwn(CHECKS, key)) throw new BadSave(`unknown field ${key}`, true);
+    if (!CHECKS[key as keyof Save](value)) throw new BadSave(key);
+  }
   const given = file as Partial<Save>;
   const fresh = new Game();
   const save = { ...toSave(fresh), ...given };
@@ -147,7 +154,11 @@ export function read(raw: unknown): { state: State; repairs: string[] } {
   const world = newWorld();
   for (const id of save.taken)
     if (Object.hasOwn(ITEMS, id)) world.taken.add(ITEMS[id]);
-    else repairs.push(`no item called ${id}`);
+    else {
+      // Perhaps from a newer version: keep it, so saving again doesn't lose it.
+      world.taken.add(id);
+      repairs.push(`no item called ${id}`);
+    }
 
   const place = ([x, y]: Spot): Place => ({ zone, x, y });
   const cleared = save.cleared.map(place);
