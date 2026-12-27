@@ -988,7 +988,7 @@ export class Game {
     if (this.surfing) this.biking = false;
     this.dir = facing(place, { zone, x, y }) ?? this.dir;
   }
-  /** Asks who you are, over your own room, then your mom speaks. */
+  /** Asks who you are, over your own room. */
   newGame() {
     this.restart();
     this.at = this.safe = HOME;
@@ -1001,8 +1001,6 @@ export class Game {
       this.name = name;
       // A direction still held was meant for the questions.
       this.stale = true;
-      const { mom } = ZONES[HOME.zone].people;
-      this.play(talkTo(mom, this.facts, "mom"), "mom");
     });
   }
   /** Carry on from a save. */

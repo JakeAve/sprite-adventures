@@ -907,7 +907,7 @@ test("the music follows the place, the title and battles", () => {
     game[press]();
     wait(400);
   }
-  expect([game.top?.kind, game.scene, tune()]).toEqual(["say", home, "Warm Cup"]);
+  expect([game.top?.kind, game.scene, tune()]).toEqual([undefined, home, "Warm Cup"]);
 
   game = newGame();
   put("valley", 8, 9, "down");
@@ -2013,7 +2013,7 @@ const worn = (): Creature[] => {
   ];
 };
 /** At the counter, with the healer asked. */
-const askHealer = (calm = false, [x, y, dir]: readonly [number, number, Dir] = [8, 5, "up"]) => {
+const askHealer = (calm = false, [x, y, dir]: readonly [number, number, Dir] = [4, 5, "up"]) => {
   const heard: string[] = [];
   game = newGame(calm, undefined, (name) => heard.push(name));
   game.party = worn();
@@ -2023,14 +2023,14 @@ const askHealer = (calm = false, [x, y, dir]: readonly [number, number, Dir] = [
   game.pressA();
   return heard;
 };
-const SAFE = { zone: "flyleaf-healing", x: 8, y: 5 };
+const SAFE = { zone: "flyleaf-healing", x: 4, y: 5 };
 
 test.each(
   (
     [
-      ["the left", [6, 3, "right"]],
-      ["below", [8, 5, "up"]],
-      ["behind the counter", [9, 3, "left"]],
+      ["beside", [3, 3, "right"]],
+      ["below", [4, 5, "up"]],
+      ["behind the counter", [5, 3, "left"]],
     ] as const
   ).flatMap(([from, spot]) => [false, true].map((calm) => [from, calm, spot] as const)),
 )("the healer, from %s, calm %s: the team and the safe place change together", (_, calm, spot) => {

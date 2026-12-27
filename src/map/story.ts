@@ -18,6 +18,7 @@ export const FLAGS = [
   "rival-1-won",
   "rival-1-mom",
   "rival-1-professor",
+  "mom-errand",
   "visitor-broom-disc",
   "visitor-geode-disc",
 ] as const;

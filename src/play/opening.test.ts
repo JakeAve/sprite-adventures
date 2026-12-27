@@ -107,7 +107,7 @@ test.each(WAYS)("by $way, calm: $calm: who you are, then home", ({ calm, pick, d
     expect([game.hero, game.name]).toEqual(["boy", NAME]);
     pick(0);
     expect([game.hero, game.name]).toEqual([hero, "Ash-Lee"]);
-    expect(listen(next)).toEqual(momSays("Ash-Lee"));
+    expect(listen(next)).toEqual([]);
     expect([game.free, keyOf(game.at), game.safe, game.party]).toEqual([
       true,
       keyOf(HOME),
@@ -118,6 +118,12 @@ test.each(WAYS)("by $way, calm: $calm: who you are, then home", ({ calm, pick, d
     const { state, repairs } = read(JSON.parse(JSON.stringify(saved)));
     expect(repairs).toEqual([]);
     expect(toSave(state)).toEqual(saved);
+    // Down the stairs, where mom speaks up, once.
+    game.hold("right");
+    wait(2500);
+    game.hold(null);
+    expect(listen(next)).toEqual(momSays("Ash-Lee"));
+    expect([game.free, game.at.zone]).toEqual([true, "flyleaf-home"]);
   }
 });
 
@@ -146,7 +152,7 @@ test.each(WAYS)("by $way, calm: $calm: Change starts over", ({ calm, pick, done,
   game.pressB();
   wait(300);
   pick(0);
-  expect(listen(next)).toEqual(momSays(NAME));
+  expect(listen(next)).toEqual([]);
   expect([game.hero, game.name]).toEqual(["girl", NAME]);
 });
 
@@ -379,7 +385,7 @@ test.each(FIRSTS)("$yours, won: $win", ({ yours, i, from, win }) => {
     win ? later : "Everyone loses some. You two will grow together.",
     later,
   ]);
-  const mom = () => talk({ ...HOME, x: 6 }, "left")[0];
+  const mom = () => talk({ zone: "flyleaf-home", x: 6, y: 3 }, "left")[0];
   expect([mom(), mom()]).toEqual([
     win
       ? "You and Tam battled already? That was quick."
@@ -393,7 +399,7 @@ test.each(FIRSTS)("$yours, won: $win", ({ yours, i, from, win }) => {
 });
 
 test("the healer is no trouble with nobody, and a loss then wakes you there", () => {
-  const counter: Place = { zone: "flyleaf-healing", x: 8, y: 5 };
+  const counter: Place = { zone: "flyleaf-healing", x: 4, y: 5 };
   toProfessor(seeded(7), { at: counter, dir: "up" });
   listen(() => game.pressA());
   // While it goes dark.
