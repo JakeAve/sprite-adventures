@@ -5,10 +5,12 @@ import { SPECIES } from "../creatures/species";
 import type { StageStat, Status } from "../creatures/types";
 import type { Fight } from "./fight";
 import { wrap } from "./lettering";
+import { lasts, lookOf } from "./move-looks";
 
 /** Gets time until it says true. The next event waits for it. */
 export type Step = (ms: number) => boolean;
-export type Play<E> = (fight: Fight, event: E) => Step | void;
+/** `next` is the event after it, if any. */
+export type Play<E> = (fight: Fight, event: E, next?: Event) => Step | void;
 
 /** How long a whole bar takes to drain, and the least a small change takes. */
 const DRAIN = 800;
@@ -51,6 +53,9 @@ const HURT: Record<(Event & { kind: "hurt" })["by"], string> = {
   recoil: "was hurt by its own attack!",
 };
 
+/** After one of these, the move did nothing, so it shows nothing. */
+const FAILS: Event["kind"][] = ["missed", "noEffect", "blocked", "nothing"];
+
 /** Text that needs two lines breaks between its parts, if it has two. */
 export const tell = ({ game }: Fight, ...parts: string[]) => {
   const lines = wrap(parts.join(" "), 139);
@@ -66,9 +71,20 @@ const Who = (fight: Fight, side: SideId) => who(fight, side).replace(/^t/, "T");
 
 /** How each event of a turn plays on screen. It may only use what the event says. */
 export const PLAY: { [K in Event["kind"]]: Play<Event & { kind: K }> } = {
-  used: (fight, { side, move }) => {
-    const { name } = move === LAST_RESORT ? LAST_STRAW : MOVES[move];
-    tell(fight, `${Who(fight, side)} used`, `${name}!`);
+  used: (fight, { side, move }, next) => {
+    const used = move === LAST_RESORT ? LAST_STRAW : MOVES[move];
+    tell(fight, `${Who(fight, side)} used`, `${used.name}!`);
+    if (next && FAILS.includes(next.kind)) return;
+    const { shown, game } = fight;
+    const { calm } = game;
+    const look = lookOf(used);
+    let spent = 0;
+    return (ms) => {
+      spent += ms;
+      const over = spent >= lasts(look, calm);
+      shown.look = over ? undefined : { look, by: side, spent, calm };
+      return over;
+    };
   },
   missed: (fight, { side }) => tell(fight, `It missed ${who(fight, side)}.`),
   noEffect: (fight, { side }) => tell(fight, `It has no effect on ${who(fight, side)}.`),

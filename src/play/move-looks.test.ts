@@ -4,17 +4,10 @@ import { MOVES } from "../creatures/moves";
 import { TYPES } from "../creatures/types";
 import { arrange, FRAME, type Room } from "./battle";
 import type { Box } from "./panel";
-import { drawLook, lasts, lookOf, type Look } from "./move-looks";
+import { drawLook, lasts, lookOf, LOOKS, type Look } from "./move-looks";
 
 const PHONE: Room = { w: 168, h: 362, x: 4, y: 160, right: 0 };
-const LOOKS = [
-  ...new Map(
-    [...Object.values(MOVES), LAST_STRAW].map((move) => {
-      const look = lookOf(move);
-      return [`${look.type} ${look.way}`, look] as const;
-    }),
-  ),
-];
+const NAMED = LOOKS.map((look) => [`${look.type} ${look.way}`, look] as const);
 
 /** The canvas with only the look on it, and how many of its pixels that covers. */
 function paint(look: Look, room: Room, atFoe: boolean, ms: number, calm: boolean) {
@@ -40,12 +33,14 @@ function paint(look: Look, room: Room, atFoe: boolean, ms: number, calm: boolean
   return { picture, size };
 }
 
-test("the moves use every type and every way", () => {
-  expect(new Set(LOOKS.map(([, { type }]) => type))).toEqual(new Set(TYPES));
-  expect(new Set(LOOKS.map(([, { way }]) => way)).size).toBe(6);
+test("every move has a look, and they use every type and every way", () => {
+  for (const move of [...Object.values(MOVES), LAST_STRAW])
+    expect(LOOKS).toContainEqual(lookOf(move));
+  expect(new Set(LOOKS.map(({ type }) => type))).toEqual(new Set(TYPES));
+  expect(new Set(LOOKS.map(({ way }) => way)).size).toBe(6);
 });
 
-test.each(LOOKS)("%s plays both ways, ends and never flashes", (_, look) => {
+test.each(NAMED)("%s plays both ways, ends and never flashes", (_, look) => {
   for (const room of [FRAME, PHONE])
     for (const atFoe of [true, false]) {
       const ends = lasts(look, false);
@@ -66,7 +61,7 @@ test.each(LOOKS)("%s plays both ways, ends and never flashes", (_, look) => {
     }
 });
 
-test.each(LOOKS)("%s holds still when calm", (_, look) => {
+test.each(NAMED)("%s holds still when calm", (_, look) => {
   const first = paint(look, FRAME, true, 0, true);
   const ends = lasts(look, true);
   expect(ends).toBeLessThanOrEqual(700);

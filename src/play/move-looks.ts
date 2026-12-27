@@ -1,5 +1,6 @@
-import { onFoe } from "../battle/move";
-import type { BattleMove, Type } from "../creatures/types";
+import { LAST_STRAW, onFoe } from "../battle/move";
+import { MOVES } from "../creatures/moves";
+import { TYPES, type BattleMove, type Type } from "../creatures/types";
 import { INK } from "../map/draw";
 import type { Pen } from "./lettering";
 import type { Box } from "./panel";
@@ -253,17 +254,17 @@ const ART: Record<Type, Art> = {
     ],
   },
   dark: {
-    colours: ["#a898c4", "#382c50"],
+    colours: ["#d0c0ff", "#382c50"],
     rows: [
       "    ####   ",
-      "  ###oo    ",
-      " ###o      ",
-      " ##o       ",
-      "###o       ",
-      "###o       ",
+      "  ###ooo   ",
+      " ###oo     ",
+      " ##oo      ",
       "###oo      ",
-      " ###o     #",
-      " ####oo  ##",
+      "###oo      ",
+      "###ooo     ",
+      " ###ooo  oo",
+      " ####oooooo",
       "  ######## ",
       "    ####   ",
     ],
@@ -336,6 +337,16 @@ export function lookOf({ type, kind, effects = [] }: BattleMove): Look {
   if (does("heal")) return { type, way: "heal" };
   return { type, way: effects.some(onFoe) ? "settle" : "rise" };
 }
+
+/** Every look that a move has, once, by type. */
+export const LOOKS: Look[] = [
+  ...new Map(
+    [...Object.values(MOVES), LAST_STRAW].map((move) => {
+      const look = lookOf(move);
+      return [`${look.type} ${look.way}`, look];
+    }),
+  ).values(),
+].sort((a, b) => TYPES.indexOf(a.type) - TYPES.indexOf(b.type));
 
 export const lasts = ({ way }: Look, calm: boolean) => (calm ? STILL : LASTS[way]);
 

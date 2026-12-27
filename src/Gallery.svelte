@@ -2,6 +2,7 @@
   import { SvelteSet } from "svelte/reactivity";
   import { CELLS, FACING, type Kind } from "../sprites/contract";
   import { grade, type When } from "./map/draw";
+  import MoveLooks from "./play/MoveLooks.svelte";
   import { TIMES } from "./play/save";
   import { drawFrame, loadSheet, NAMES, type Sheet } from "./sheets";
 
@@ -21,10 +22,10 @@
   const WALK = [0, 1, 0, 2];
   const STEP = 180;
 
-  let walking = $state(!matchMedia("(prefers-reduced-motion: reduce)").matches);
+  let moving = $state(!matchMedia("(prefers-reduced-motion: reduce)").matches);
   let step = $state(0);
   $effect(() => {
-    if (!walking) return;
+    if (!moving) return;
     const timer = setInterval(() => step++, STEP);
     return () => clearInterval(timer);
   });
@@ -71,7 +72,7 @@
     );
 
   const walk = (sheet: Sheet) => (canvas: HTMLCanvasElement) => {
-    const col = walking ? WALK[step % WALK.length] : 0;
+    const col = moving ? WALK[step % WALK.length] : 0;
     paint(canvas, sheet, "day", [FACING.map((_, row) => [col, row])]);
   };
 
@@ -98,13 +99,14 @@
 <div class="page">
   <h1>Gallery</h1>
   <p>
-    Every tile and person in the morning, by day and at night, and every creature by day.
+    Every tile and person in the morning, by day and at night, every creature by day, and every
+    move’s look.
     <a href="#play">Play the game</a>
   </p>
-  <label><input type="checkbox" bind:checked={walking} /> Walk</label>
+  <label><input type="checkbox" bind:checked={moving} /> Move</label>
   <nav>
     Jump to
-    {#each KINDS as kind (kind)}
+    {#each [...KINDS, "moves"] as kind (kind)}
       <button type="button" onclick={() => document.getElementById(kind)?.scrollIntoView()}>
         {kind}
       </button>
@@ -172,6 +174,10 @@
       {/each}
     </section>
   {/each}
+  <section id="moves">
+    <h2>moves</h2>
+    <MoveLooks {moving} />
+  </section>
 </div>
 
 <style>

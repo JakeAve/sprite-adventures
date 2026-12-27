@@ -59,7 +59,9 @@ export function fight(
       now.state = state;
       shown.ask = null;
       queue.push(
-        ...events.map((event) => () => (PLAY[event.kind] as Play<Event>)(now, event)),
+        ...events.map(
+          (event, i) => () => (PLAY[event.kind] as Play<Event>)(now, event, events[i + 1]),
+        ),
         state.over ? () => onEnd(state) : ask,
       );
     },

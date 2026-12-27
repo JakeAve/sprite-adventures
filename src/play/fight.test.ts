@@ -126,7 +126,13 @@ test("a bar drains, and holds the next event until it is done", () => {
   keys();
   said();
   const full = shown.foe!.hp;
+  expect(shown.look).toBeUndefined();
   game.pressA();
+  wait(490);
+  expect(shown.look).toMatchObject({ look: { type: "normal", way: "hit" }, by: "you" });
+  expect(shown.foe!.hp).toBe(full);
+  wait(10);
+  expect(shown.look).toBeUndefined();
   wait(200);
   expect(game.top?.kind).toBe("battle");
   expect(shown.foe!.hp).toBeLessThan(full);
@@ -145,8 +151,20 @@ test("calm: a bar moves at once", () => {
   keys();
   game.tick(10);
   game.pressA();
-  game.tick(10);
+  wait(440);
+  expect(shown.look?.calm).toBe(true);
+  wait(10);
+  expect(shown.look).toBeUndefined();
   expect([game.top?.kind, shown.foe]).toEqual(["say", null]);
+});
+
+test.each(["missed", "noEffect", "blocked", "nothing"] as const)("no look before %s", (kind) => {
+  const shown = open(knows("button-bop", 30), knows("button-bop", 30));
+  const now = { game, shown } as Fight;
+  const used = { kind: "used", side: "you", move: "button-bop", uses: 4 } as const;
+  rest();
+  expect(PLAY.used(now, used, { kind, side: "foe" })).toBeUndefined();
+  expect(PLAY.used(now, used, { kind: "health", side: "foe", hp: 1 })).toBeTypeOf("function");
 });
 
 test("a move with no uses says so and stays; with none at all the last resort is used", () => {
