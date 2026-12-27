@@ -213,7 +213,7 @@ function listOf(
 ): Screen {
   let at = start;
   /** Where a finger took hold, and the first row in view then and now. */
-  let held: { y: number; from: number; first: number; moved: boolean } | undefined;
+  let held: { x: number; y: number; from: number; first: number; moved: boolean } | undefined;
   const view = () => inView(frame, rows.length, at);
   // Another screen may open or close under the finger, so both let go.
   const pick = () => {
@@ -244,12 +244,13 @@ function listOf(
       if (start) {
         const [left, top, w, h] = frame.panel;
         const inside = x >= left && x < left + w && y >= top && y < top + h;
-        held = inside && rows.length > fits ? { y, from: first, first, moved: false } : undefined;
+        held =
+          inside && rows.length > fits ? { x, y, from: first, first, moved: false } : undefined;
       }
       if (!held) return false;
       const by = Math.round((held.y - y) / frame.rowH);
-      // Pulling past an end is no tap either.
-      if (by) held.moved = true;
+      // Pulling past an end is no tap either, nor is a swipe sideways.
+      if (by || Math.abs(x - held.x) > frame.rowH / 2) held.moved = true;
       const to = Math.max(0, Math.min(rows.length - fits, held.from + by));
       if (to !== held.first) at = to + Math.floor(fits / 2);
       held.first = to;

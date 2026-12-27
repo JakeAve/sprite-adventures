@@ -119,6 +119,21 @@ test("a finger that hardly moves can still tap, and leaves the cursor alone", ()
   expect([picked, screen.scrolled?.()]).toEqual([[3], true]);
 });
 
+test("a sideways swipe of more than half a row is no tap", () => {
+  const screen = open(100);
+  for (const [x, scrolled] of [
+    [56, false],
+    [43, true],
+    [57, true],
+  ] as const) {
+    game.drag(50, 50, true);
+    game.drag(x, 50, false);
+    // Coming back doesn't make it a tap again.
+    game.drag(50, 50, false);
+    expect([screen.scrolled?.(), screen.at()]).toEqual([scrolled, 0]);
+  }
+});
+
 test("a finger can't take hold of a short list, or outside the panel", () => {
   const short = open(7);
   expect([game.drag(50, 50, true), short.scrolled?.()]).toEqual([false, true]);
