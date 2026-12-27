@@ -18,10 +18,15 @@ import { STEPS } from "./steps";
  * The order of random draws in a turn. Tests count them, so a new draw goes in this list.
  * 1. Who goes first, only if the order and the speed are both equal.
  * 2. Running away, only for the slower creature.
- * 3. For each move: accuracy, unless it never misses; then critical and spread, unless it is a
+ * 3. Before each move, only if it gets that far: one for a frozen creature to thaw; one for a
+ *    confused creature to hit itself, unless it recovers, and one for the spread if it does; one
+ *    for a numb creature to lose its turn. Resting, sleep and flinching draw nothing.
+ * 4. For each move: accuracy, unless it never misses; then critical and spread, unless it is a
  *    support move; then one for each effect with a chance and an entry in `EFFECTS`, in the
  *    data's order, even at 100% or if the target has fainted. A target the move's type can't
  *    touch draws nothing.
+ * 5. Right after its effect's own draw, one for the length of a new sleep or confusion, only if
+ *    it takes hold.
  * The other side's choice is drawn before the turn, by whoever calls it.
  */
 

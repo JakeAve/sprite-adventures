@@ -53,8 +53,8 @@ test("the order of draws", () => {
   ]);
 });
 
-test("an effect with no entry draws nothing", () => {
-  const { yours, left } = move(against("stovepipe"), ...HIT);
+test("an effect that isn't drawn does nothing", () => {
+  const { yours, left } = move(against("stovepipe"), ...HIT, 0.1);
   expect(kinds(yours)).toEqual(["used", "effective", "health"]);
   expect(left).toEqual([]);
 });

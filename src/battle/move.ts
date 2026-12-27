@@ -3,6 +3,7 @@ import { MOVES } from "../creatures/moves";
 import { damage, rollCrit, rollSpread, type Fighter } from "../creatures/rules";
 import { SPECIES } from "../creatures/species";
 import { effectiveness, type BattleMove, type Effect } from "../creatures/types";
+import { cure } from "./conditions";
 import { EFFECTS, type Apply } from "./effects";
 import { activeOf, other, setHealth, usable, type Battle, type SideId } from "./state";
 import { STEPS } from "./steps";
@@ -81,6 +82,7 @@ export function strike(battle: Battle, side: SideId, move: BattleMove): number {
   const target = activeOf(state, foe);
   const before = target.hp;
   setHealth(battle, foe, before - Math.max(1, Math.floor(amount)));
+  if (move.type === "fire" && target.status?.kind === "freeze") cure(battle, foe);
   return before - target.hp;
 }
 

@@ -1,10 +1,26 @@
 import { statsOf, type Creature } from "../creatures/creature";
 import type { MoveId } from "../creatures/moves";
-import type { Random, StageStat } from "../creatures/types";
+import type { Random, StageStat, Status } from "../creatures/types";
 import type { LAST_RESORT } from "./move";
 
 export type SideId = "you" | "foe";
-export type Side = { team: Creature[]; active: number; stages: Record<StageStat, number> };
+/** What wears off when a creature leaves. The numbers are turns left, and 0 is none. */
+export type Marks = {
+  /** Counts the turn it recovers on. */
+  confused: number;
+  flinched: number;
+  /** 2 is safe now, and 1 was safe last turn. */
+  protect: number;
+  recharge: number;
+  /** The creature it has turned into. */
+  copy: Creature | null;
+};
+export type Side = {
+  team: Creature[];
+  active: number;
+  stages: Record<StageStat, number>;
+  marks: Marks;
+};
 export type Ending = "won" | "lost" | "ran";
 
 export type State = {
@@ -24,6 +40,11 @@ export type Event =
   | { kind: "effective"; side: SideId; times: number }
   | { kind: "health"; side: SideId; hp: number }
   | { kind: "stage"; side: SideId; stat: StageStat; by: number; stages: number }
+  | { kind: "status"; side: SideId; status: Status }
+  | { kind: "cured"; side: SideId; status: Status }
+  | { kind: "held"; side: SideId; by: "sleep" | "freeze" | "paralysis" | "flinch" | "recharge" }
+  | { kind: "confusion"; side: SideId; now: "starts" | "goesOn" | "hitsSelf" | "ends" }
+  | { kind: "hurt"; side: SideId; by: "burn" | "poison" | "recoil" }
   | { kind: "cost"; side: SideId }
   | { kind: "nothing"; side: SideId }
   | { kind: "fainted"; side: SideId }
@@ -42,7 +63,14 @@ const NO_STAGES: Side["stages"] = {
   evasion: 0,
 };
 
-const sideOf = (team: Creature[]): Side => ({ team, active: 0, stages: { ...NO_STAGES } });
+const NO_MARKS: Marks = { confused: 0, flinched: 0, protect: 0, recharge: 0, copy: null };
+
+const sideOf = (team: Creature[]): Side => ({
+  team,
+  active: 0,
+  stages: { ...NO_STAGES },
+  marks: { ...NO_MARKS },
+});
 
 export const newBattle = (you: Creature[], foe: Creature[], canRun = true): State => ({
   sides: { you: sideOf(you), foe: sideOf(foe) },
@@ -54,6 +82,7 @@ export const newBattle = (you: Creature[], foe: Creature[], canRun = true): Stat
 export function enter(side: Side, at: number): void {
   side.active = at;
   side.stages = { ...NO_STAGES };
+  side.marks = { ...NO_MARKS };
 }
 
 export const other = (side: SideId): SideId => (side === "you" ? "foe" : "you");
@@ -71,6 +100,7 @@ export function setHealth(battle: Battle, side: SideId, hp: number): void {
   creature.hp = next;
   battle.emit({ kind: "health", side, hp: next });
   if (next > 0) return;
+  creature.status = null;
   battle.fell.push(side);
   battle.emit({ kind: "fainted", side });
 }

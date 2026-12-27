@@ -1,4 +1,5 @@
 import type { Effect } from "../creatures/types";
+import { afflict, confuse, flinch, recharge } from "./conditions";
 import { other, type Battle, type SideId } from "./state";
 
 export type Apply<E> = (battle: Battle, side: SideId, effect: E, dealt: number) => void;
@@ -10,6 +11,10 @@ export type Apply<E> = (battle: Battle, side: SideId, effect: E, dealt: number) 
  */
 export const EFFECTS: { [Does in Effect["does"]]?: Apply<Effect & { does: Does }> } = {
   stage,
+  status: afflict,
+  confuse,
+  flinch,
+  recharge,
 };
 
 function stage(battle: Battle, side: SideId, effect: Effect & { does: "stage" }): void {
