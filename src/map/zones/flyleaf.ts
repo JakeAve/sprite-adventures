@@ -26,7 +26,7 @@ TT.BBBB.pf..f.f..ppS..p...TT
 TT.S....ppf......pppppppp.TT
 pppppppppp.......pppppppp.TT
 pppppppppp..~~~~.pp.11111.TT
-TT.........~~~~~~.p.11111.TT
+...........~~~~~~.p.11111.TT
 TT.........~~~~~~.p.HoHoHfTT
 TT..T...f..~~~~~~~p.HoDoH.TT
 TT........~~~~~~~~p...p...TT
