@@ -1,4 +1,14 @@
-import { keyOf, personAt, wayFrom, ZONES, type Place, type ZoneId } from "./zones";
+import {
+  corner,
+  isDark,
+  keyOf,
+  onGrid,
+  personAt,
+  wayFrom,
+  ZONES,
+  type Place,
+  type ZoneId,
+} from "./zones";
 
 export { keyOf };
 
@@ -24,11 +34,18 @@ export type World = {
 };
 
 const same = (a: Place, b: Place) => a.x === b.x && a.y === b.y && a.zone === b.zone;
-export const ahead = ({ zone, x, y }: Place, dir: Dir): Place => ({
-  zone,
-  x: x + DIRS[dir][0],
-  y: y + DIRS[dir][1],
-});
+/** The next tile this way, in the joined zone if that is over the edge. With no join it is off the grid. */
+export function ahead({ zone, x, y }: Place, dir: Dir): Place {
+  const next = { zone, x: x + DIRS[dir][0], y: y + DIRS[dir][1] };
+  if (onGrid(next)) return next;
+  for (const join of ZONES[zone].joins) {
+    const at = join.side === dir && corner(ZONES[zone], join);
+    if (!at) continue;
+    const over = { zone: join.to, x: next.x - at[0], y: next.y - at[1] };
+    if (onGrid(over)) return over;
+  }
+  return next;
+}
 
 const bouldersIn = (zone: ZoneId): Place[] =>
   ZONES[zone].rows.flatMap((row, y) =>
@@ -97,14 +114,25 @@ export const isTallGrass = (world: World, at: Place) => tileAt(world, at) === "w
 
 export type Move =
   | { how: "bump" }
+  /** Too dark to go on without the Light ability. */
+  | { how: "dark" }
   | { how: "walk" | "hop" | "slide" | "way" | "edge"; to: Place }
   /** The boulder has moved; the player follows it into `from`. */
   | { how: "push"; from: Place; to: Place };
 
 const BUMP: Move = { how: "bump" };
+const DARK: Move = { how: "dark" };
+/** Someone already in the dark can always keep going, so they can get out. */
+const tooDark = (from: Place, to: Place, can: Can) => !can("light") && isDark(to) && !isDark(from);
 
 /** What happens when the player steps this way. Changes the world only for a push. */
 export function move(world: World, from: Place, dir: Dir, can: Can): Move {
+  const step = stepTo(world, from, dir, can);
+  // A push has checked already, before it moved the boulder.
+  return "to" in step && step.how !== "push" && tooDark(from, step.to, can) ? DARK : step;
+}
+
+function stepTo(world: World, from: Place, dir: Dir, can: Can): Move {
   const here = tileAt(world, from);
   if (here === "m" && dir === "down") return through("way", from);
 
@@ -119,10 +147,11 @@ export function move(world: World, from: Place, dir: Dir, can: Can): Move {
       ? { how: "hop", to: land }
       : BUMP;
   }
-  if (tile === "O") return push(world, next, dir, can);
+  if (tile === "O") return push(world, from, next, dir, can);
   if (tile === "Y") {
     if (dir !== "down") return BUMP;
-    return { how: "slide", to: pastWaterfall(world, next, dir) };
+    const to = pastWaterfall(world, next, dir);
+    return canStand(world, to) ? { how: "slide", to } : BUMP;
   }
   if (tile === "~") return isWater(here) ? { how: "walk", to: next } : BUMP;
   if (tile === "_") {
@@ -150,10 +179,13 @@ function pastWaterfall(world: World, at: Place, dir: Dir) {
   return at;
 }
 
-function push(world: World, from: Place, dir: Dir, can: Can): Move {
+function push(world: World, player: Place, from: Place, dir: Dir, can: Can): Move {
   const to = ahead(from, dir);
   const tile = tileAt(world, to);
   if (!can("push") || !".,fpg".includes(tile)) return BUMP;
+  // Boulders stay in their zone, and are not pushed from outside it.
+  if (player.zone !== from.zone || to.zone !== from.zone) return BUMP;
+  if (tooDark(player, from, can)) return DARK;
   world.boulders = world.boulders.filter((b) => !same(b, from));
   if (tile === "g") world.cleared.add(keyOf(to));
   else world.boulders.push(to);
@@ -184,9 +216,11 @@ export function act(world: World, from: Place, dir: Dir, can: Can): Act | null {
   if (tile === "R" && can("smash")) return { does: "smash", at };
   if (tile === "@" && isWater(here) && can("whirl")) return { does: "whirl", at };
   if (tile === "~" && !isWater(here) && here !== "=" && can("surf"))
-    return { does: "surf", to: at };
-  if (tile === "Y" && dir === "up" && isWater(here) && can("climb"))
-    return { does: "climb", to: pastWaterfall(world, at, dir) };
+    return tooDark(from, at, can) ? null : { does: "surf", to: at };
+  if (tile === "Y" && dir === "up" && isWater(here) && can("climb")) {
+    const to = pastWaterfall(world, at, dir);
+    return canStand(world, to) && !tooDark(from, to, can) ? { does: "climb", to } : null;
+  }
   return null;
 }
 

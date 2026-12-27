@@ -99,6 +99,57 @@ export const ITEMS: Record<string, string> = Object.fromEntries(
   ),
 );
 
+/** The top left corner of a joined zone, in this zone's tiles. */
+export function corner({ rows }: Zone, { side, to, by }: Join): Spot | undefined {
+  const other = ZONES[to]?.rows;
+  if (!other) return undefined;
+  if (side === "left") return [-other[0].length, by];
+  if (side === "right") return [rows[0].length, by];
+  return [by, side === "up" ? -other.length : rows.length];
+}
+
+export const onGrid = ({ zone, x, y }: Place) => ZONES[zone]?.rows[y]?.[x] !== undefined;
+
+/** `from` is every zone it was worked out from, so a zone that is replaced or added is noticed. */
+const known = new WeakMap<Zone, { places: Place[]; from: Map<ZoneId, Zone | undefined> }>();
+
+/** This zone at 0,0, then every zone up to two joins away, by its top left corner in this zone's tiles. */
+export function around(zone: ZoneId): Place[] {
+  const middle = ZONES[zone];
+  const last = known.get(middle);
+  if (last && [...last.from].every(([id, was]) => ZONES[id] === was)) return last.places;
+  const places: Place[] = [{ zone, x: 0, y: 0 }];
+  const from = new Map<ZoneId, Zone | undefined>([[zone, middle]]);
+  let ring = places;
+  for (let far = 0; far < 2; far++) {
+    ring = ring.flatMap((near) =>
+      ZONES[near.zone].joins.flatMap((join) => {
+        if (from.has(join.to)) return [];
+        from.set(join.to, ZONES[join.to]);
+        const at = corner(ZONES[near.zone], join);
+        return at ? [{ zone: join.to, x: near.x + at[0], y: near.y + at[1] }] : [];
+      }),
+    );
+    places.push(...ring);
+  }
+  known.set(middle, { places, from });
+  return places;
+}
+
+/**
+ * Whose tile is at these coordinates of a zone. Beyond every zone, the nearest edge tile of this one.
+ * For drawing only: to move, use `ahead`.
+ */
+export function look(zone: ZoneId, x: number, y: number): Place {
+  for (const near of around(zone)) {
+    const place = { zone: near.zone, x: x - near.x, y: y - near.y };
+    if (onGrid(place)) return place;
+  }
+  const { rows } = ZONES[zone];
+  const within = (n: number, size: number) => Math.max(0, Math.min(size - 1, n));
+  return { zone, x: within(x, rows[0].length), y: within(y, rows.length) };
+}
+
 const isAt = ([x, y]: Spot, at: Place) => x === at.x && y === at.y;
 
 /** Where the way at a place leads. */

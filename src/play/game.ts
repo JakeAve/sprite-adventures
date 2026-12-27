@@ -3,6 +3,7 @@ import {
   act,
   ahead,
   clear,
+  DIRS,
   isSlope,
   isSurfing,
   isTallGrass,
@@ -18,7 +19,7 @@ import {
   type Dir,
 } from "../map/rules";
 import { SPOTS } from "../map/staging";
-import { isDark, START, wordsAt, ZONES, type Place } from "../map/zones";
+import { around, isDark, START, wordsAt, ZONES, type Place } from "../map/zones";
 import type { State } from "./save";
 import { menu, options, say, title, type Screen } from "./screens";
 import { newSettings } from "./settings";
@@ -62,8 +63,9 @@ export type Effect = { kind: "cut" | "smash" | "whirl" | "splash"; at: Place; sp
 
 type Motion = {
   how: "walk" | "hop" | "slide" | "bump" | "turn" | "push" | "board";
-  from: Place;
   to: Place;
+  /** How far that is, across and down. `to` may be in the next zone, so it can't be subtracted. */
+  by: [dx: number, dy: number];
   spent: number;
   ms: number;
   after?: () => void;
@@ -81,8 +83,6 @@ const WAY_SOUNDS: Record<string, Sound> = {
   "%": "fall",
   "0": "warp",
 };
-
-const steps = (a: Place, b: Place) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 
 /** Everything on screen except the drawing. Time only passes through `tick`. */
 export class Game {
@@ -110,6 +110,8 @@ export class Game {
   private still = true;
   private menuAt = 0;
   private bumpedAt = -Infinity;
+  /** Said it is too dark already, for as long as this direction is held. */
+  private warned = false;
 
   constructor(
     /** For people who prefer less motion: text appears at once and nothing fades. */
@@ -157,6 +159,7 @@ export class Game {
   hold(dir: Dir | null) {
     if (dir === this.held) return;
     this.held = dir;
+    this.warned = false;
     this.repeatAt = this.clock + REPEAT_AFTER;
     if (dir) this.steer(dir);
     // Start at once: a quick flick can be over before the next tick.
@@ -313,13 +316,17 @@ export class Game {
     }
   }
 
+  /** Go to a tile straight ahead, or stay on this one. */
   private travel(how: Motion["how"], to: Place, ms: number, after?: () => void) {
+    let far = 0;
+    for (let at = this.at; keyOf(at) !== keyOf(to); at = ahead(at, this.dir)) far++;
+    const [dx, dy] = DIRS[this.dir];
     this.motion = {
       how,
-      from: this.at,
       to,
+      by: [dx * far, dy * far],
       spent: 0,
-      ms: ms * Math.max(1, steps(this.at, to)),
+      ms: ms * Math.max(1, far),
       after,
     };
     this.foot ^= 1;
@@ -343,13 +350,16 @@ export class Game {
     this.dir = dir;
     if (turned && this.still && this.held) {
       this.still = false;
-      this.motion = { how: "turn", from: this.at, to: this.at, spent: 0, ms: TURN };
+      this.motion = { how: "turn", to: this.at, by: [0, 0], spent: 0, ms: TURN };
       return true;
     }
     this.still = false;
 
     const step = move(this.world, this.at, dir, this.can);
-    if (step.how === "bump") {
+    if (step.how === "dark" && this.held && !this.warned) {
+      this.warned = true;
+      this.say([["It’s too dark to go on", "without a light."]]);
+    } else if (step.how === "bump" || step.how === "dark") {
       // Rolling into something with no key held should not walk on the spot.
       if (!this.held) return false;
       if (this.clock - this.bumpedAt >= BUMP_EVERY) {
@@ -402,8 +412,11 @@ export class Game {
 
   private finish(motion: Motion) {
     const before = this.at;
+    const wasWatched = this.isWatched(before);
     this.motion = null;
-    this.at = motion.to;
+    // First, because it clears the effects of the zone left behind.
+    if (motion.to.zone !== before.zone) this.arrive(motion.to);
+    else this.at = motion.to;
     const moved = keyOf(before) !== keyOf(this.at);
     if (motion.how === "hop") this.sound("land");
     if (motion.how === "board") {
@@ -414,16 +427,17 @@ export class Game {
     if (motion.boulder?.fills) this.sound("fill");
     if (moved && isTallGrass(this.world, this.at)) this.sound("grass");
     if (motion.after) motion.after();
-    else if (moved && this.isWatched(this.at) && !this.isWatched(before)) {
+    else if (moved && this.isWatched(this.at) && !wasWatched) {
       this.sound("alert");
       this.say([["Hey! I saw you there."], ["We would battle now, but", "that part isn’t built."]]);
     }
   }
   private isWatched(at: Place) {
-    const { id: zone, people } = ZONES[at.zone];
-    return Object.values(people).some(
-      ({ at: [x, y], dir, watches }) =>
-        watches && watched(this.world, { zone, x, y }, dir).some((p) => keyOf(p) === keyOf(at)),
+    return around(at.zone).some(({ zone }) =>
+      Object.values(ZONES[zone].people).some(
+        ({ at: [x, y], dir, watches }) =>
+          watches && watched(this.world, { zone, x, y }, dir).some((p) => keyOf(p) === keyOf(at)),
+      ),
     );
   }
 
@@ -467,18 +481,22 @@ export class Game {
     }
   }
 
-  /** Where the hero is, in tiles, with `lift` in pixels for a hop and `lean` for a push. */
+  /**
+   * Where the hero is, in tiles of `at.zone` even halfway into the next, with `lift` in pixels for a
+   * hop and `lean` for a push.
+   */
   get spot() {
     const m = this.motion;
-    if (!m) return { x: this.at.x, y: this.at.y, lift: 0, lean: [0, 0], frame: 0 };
+    const { x, y } = this.at;
+    if (!m) return { x, y, lift: 0, lean: [0, 0], frame: 0 };
     const t = m.spent / m.ms;
+    const [dx, dy] = m.by;
     if (m.how === "push") {
       // Follow the boulder, leaning into it and driving with the feet.
       const by = Math.min(2, Math.sin(t * Math.PI) * 3);
-      const [dx, dy] = [m.to.x - m.from.x, m.to.y - m.from.y];
       return {
-        x: m.from.x + dx * t,
-        y: m.from.y + dy * t,
+        x: x + dx * t,
+        y: y + dy * t,
         lift: 0,
         // Pixels for the hero alone, so the camera does not lurch.
         lean: [dx * by, dy * by],
@@ -488,8 +506,8 @@ export class Game {
     if (m.how === "board") {
       const a = Math.max(0, (m.spent - CROUCH) / (m.ms - CROUCH));
       return {
-        x: m.from.x + (m.to.x - m.from.x) * a,
-        y: m.from.y + (m.to.y - m.from.y) * a,
+        x: x + dx * a,
+        y: y + dy * a,
         // Ends at the height he rides the raft at, so landing does not jump.
         lift: a && Math.sin(a * Math.PI) * 9 + a * 3,
         lean: [0, a ? 0 : 1],
@@ -498,8 +516,8 @@ export class Game {
     }
     const strides = m.how === "slide" || m.how === "turn" || m.how === "hop";
     return {
-      x: m.from.x + (m.to.x - m.from.x) * t,
-      y: m.from.y + (m.to.y - m.from.y) * t,
+      x: x + dx * t,
+      y: y + dy * t,
       lift: m.how === "hop" ? Math.sin(t * Math.PI) * 10 : 0,
       lean: [0, 0],
       frame: strides || t >= 0.6 ? 0 : 1 + this.foot,
@@ -507,7 +525,9 @@ export class Game {
   }
   /** The water the hero is jumping to, where the raft waits for him. */
   get boarding() {
-    return this.motion?.how === "board" ? this.motion.to : null;
+    if (this.motion?.how !== "board") return null;
+    const [dx, dy] = this.motion.by;
+    return { x: this.at.x + dx, y: this.at.y + dy };
   }
   /** A boulder between two tiles, while it is being pushed. */
   get rolling() {

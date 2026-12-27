@@ -123,7 +123,7 @@ export function makeView(
     ctx.translate(-cx, -cy);
     ctx.drawImage(zone, 0, 0);
     drawWater(ctx, game, light);
-    for (const effect of game.effects)
+    for (const effect of game.effects.filter((e) => e.at.zone === at.zone))
       (effect.kind === "whirl" ? drawCalming : drawSmash)(ctx, effect, light);
     const { rolling } = game;
     if (rolling) {

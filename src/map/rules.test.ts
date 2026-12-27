@@ -13,7 +13,7 @@ import {
   type World,
 } from "./rules";
 import { SPOTS } from "./staging";
-import { build, START, wayFrom, ZONES, type Place } from "./zones";
+import { around, build, look, START, wayFrom, ZONES, type Place, type ZoneFile } from "./zones";
 
 const all: Can = () => true;
 const none: Can = () => false;
@@ -62,7 +62,7 @@ function explore(can: Can) {
       const to =
         step.how === "push"
           ? step.from
-          : step.how !== "bump"
+          : "to" in step
             ? step.to
             : offer && "to" in offer
               ? offer.to
@@ -207,4 +207,124 @@ test("sand and rugs can be walked on, and sand stays when what is on it goes", (
   } finally {
     delete ZONES.beach;
   }
+});
+
+/** Run with some zones added. */
+function withZones(files: Record<string, ZoneFile>, run: () => void) {
+  Object.assign(ZONES, build(files));
+  try {
+    run();
+  } finally {
+    for (const id of Object.keys(files)) delete ZONES[id];
+  }
+}
+const spot = (zone: string, x: number, y: number): Place => ({ zone, x, y });
+const outside = (grid: string, more: Partial<ZoneFile> = {}): ZoneFile => ({
+  name: "",
+  kind: "outside",
+  grid,
+  ...more,
+});
+
+test("joined zones line up, two joins away, and notice a zone being replaced", () => {
+  const files = {
+    one: outside("...\n...", { joins: [{ side: "right", to: "two", by: 1 }] }),
+    two: outside("....\n....", {
+      joins: [
+        { side: "left", to: "one", by: -1 },
+        { side: "up", to: "three", by: 2 },
+        { side: "down", to: "nowhere", by: 0 },
+      ],
+    }),
+    three: outside("..\n..\n..", {
+      joins: [
+        { side: "down", to: "two", by: -2 },
+        { side: "up", to: "four", by: 0 },
+      ],
+    }),
+    four: outside(".", { joins: [{ side: "down", to: "three", by: 0 }] }),
+  };
+  withZones(files, () => {
+    expect(around("one")).toEqual([spot("one", 0, 0), spot("two", 3, 1), spot("three", 5, -2)]);
+    expect(around("one")).toBe(around("one"));
+    expect(look("one", 4, 2)).toEqual(spot("two", 1, 1));
+    expect(look("one", 6, 0)).toEqual(spot("three", 1, 2));
+    expect(look("one", -9, 9)).toEqual(spot("one", 0, 1));
+
+    const w = newWorld();
+    expect(move(w, spot("one", 2, 1), "right", none)).toEqual({
+      how: "walk",
+      to: spot("two", 0, 0),
+    });
+    expect(move(w, spot("two", 0, 0), "left", none)).toEqual({
+      how: "walk",
+      to: spot("one", 2, 1),
+    });
+    expect(move(w, spot("two", 3, 0), "up", none)).toEqual({
+      how: "walk",
+      to: spot("three", 1, 2),
+    });
+    // Beside the join, past a zone that does not exist, and with no join at all.
+    expect(move(w, spot("one", 2, 0), "right", none).how).toBe("bump");
+    expect(move(w, spot("two", 0, 1), "down", none).how).toBe("bump");
+    expect(move(w, spot("one", 0, 0), "left", none).how).toBe("bump");
+
+    Object.assign(ZONES, build({ two: { ...files.two, grid: ".\n." } }));
+    expect(around("three")[1]).toEqual(spot("two", -2, 3));
+    delete ZONES.two;
+    expect(around("one")).toEqual([spot("one", 0, 0)]);
+  });
+});
+
+test("boulders do not cross an edge, and a push into the dark leaves them alone", () => {
+  const files = {
+    left: outside("..O\n.O.", { joins: [{ side: "right", to: "right", by: 0 }] }),
+    right: outside("...\nO..", { joins: [{ side: "left", to: "left", by: 0 }] }),
+    gloom: outside("..O.", { dark: [[2, 0, 2, 1]] }),
+  };
+  withZones(files, () => {
+    const w = newWorld();
+    const before = w.boulders.map(keyOf);
+    expect(move(w, spot("left", 1, 0), "right", all).how).toBe("bump");
+    expect(move(w, spot("left", 2, 1), "right", all).how).toBe("bump");
+    const push: Can = (ability) => ability === "push";
+    expect(move(w, spot("gloom", 1, 0), "right", push).how).toBe("dark");
+    expect(w.boulders.map(keyOf)).toEqual(before);
+    expect(move(w, spot("gloom", 1, 0), "right", all).how).toBe("push");
+  });
+});
+
+test("without light every way into the dark is refused, and every way on or out is not", () => {
+  const noLight: Can = (ability) => ability !== "light";
+  const w = newWorld();
+  w.boulders = w.boulders.filter((b) => keyOf(b) !== "cave,7,8");
+  expect(move(w, cave(7, 8), "left", noLight)).toEqual({ how: "dark" });
+  expect(move(w, cave(7, 8), "left", all)).toEqual({ how: "walk", to: cave(6, 8) });
+  expect(move(w, valley(3, 6), "up", noLight)).toEqual({ how: "dark" });
+  expect(move(w, cave(6, 8), "left", noLight).how).toBe("walk");
+  expect(move(w, cave(6, 8), "right", noLight).how).toBe("walk");
+  expect(move(w, cave(3, 12), "down", noLight).how).toBe("way");
+
+  const tall = (grid: string) => grid.split("").join("\n");
+  const files = {
+    ledge: outside(".>.", { dark: [[2, 0, 1, 1]] }),
+    ice: outside(".__.", { dark: [[3, 0, 1, 1]] }),
+    // Dark only in the middle: you do not stop there.
+    past: outside(".__.", { dark: [[1, 0, 2, 1]] }),
+    shore: outside(".~", { dark: [[1, 0, 1, 1]] }),
+    down: outside(tall("~Y~"), { dark: [[0, 2, 1, 1]] }),
+    up: outside(tall("~Y~"), { dark: [[0, 0, 1, 1]] }),
+    lit: outside(".", { joins: [{ side: "right", to: "shade", by: 0 }] }),
+    shade: outside(".", { dark: [[0, 0, 1, 1]] }),
+  };
+  withZones(files, () => {
+    for (const zone of ["ledge", "ice", "lit"])
+      expect(move(w, spot(zone, 0, 0), "right", noLight), zone).toEqual({ how: "dark" });
+    expect(move(w, spot("past", 0, 0), "right", noLight).how).toBe("slide");
+    expect(move(w, spot("down", 0, 0), "down", noLight)).toEqual({ how: "dark" });
+    expect(act(w, spot("shore", 0, 0), "right", noLight)).toBeNull();
+    expect(act(w, spot("shore", 0, 0), "right", all)?.does).toBe("surf");
+    expect(act(w, spot("up", 0, 2), "up", noLight)).toBeNull();
+    expect(act(w, spot("up", 0, 2), "up", all)?.does).toBe("climb");
+  });
 });
