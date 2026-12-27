@@ -153,7 +153,7 @@ test("a deal is done before the words, and the list opens again on its row", () 
 
 test("the shop sells everything with a price, and buys only that", () => {
   pick("Buy");
-  expect(labels()).toEqual(ALL.map((id) => GOODS[id].name));
+  expect(labels()).toEqual(priced().map((id) => GOODS[id].name));
   GOODS.whetstone.price = 0;
   enter(0, { "new-thing": 3, whetstone: 1, bandage: 1 });
   pick("Sell");
@@ -213,7 +213,7 @@ test.each<[string, number, Record<string, number>, string[], string]>([
 test("a second press at once picks nothing", () => {
   const before = toSave(game);
   for (const [label, rows] of [
-    ["Buy", ALL.map((id) => GOODS[id].name)],
+    ["Buy", priced().map((id) => GOODS[id].name)],
     ["Capsule", ["× 1", "× 5", "× 10"]],
   ] as const) {
     expect(picked()).toBe(label);
