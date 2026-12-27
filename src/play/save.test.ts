@@ -1,6 +1,7 @@
 import { expect, test } from "vite-plus/test";
 import { create, healed } from "../creatures/creature";
 import { link } from "../link";
+import type { When } from "../map/draw";
 import { wayOut } from "../map/roam";
 import { keyOf, nearest, newWorld, tileAt } from "../map/rules";
 import {
@@ -238,14 +239,20 @@ test("every zone that has shipped is still there", () => {
 });
 
 /** Open a save made in `edited`, a zone that is only there for the moment. */
-function open(zone: Partial<ZoneFile> & { grid: string }, x: number, y: number, more: object = {}) {
+function open(
+  zone: Partial<ZoneFile> & { grid: string },
+  x: number,
+  y: number,
+  more: object = {},
+  now?: When,
+) {
   const exit = {
     exit: { at: [0, 1], to: "valley/east", front: [1, 1] },
   } satisfies ZoneFile["ways"];
   Object.assign(ZONES, build({ edited: { name: "Edited", kind: "outside", ways: exit, ...zone } }));
   try {
     const raw = { ...fresh(), boulders: [], at: { zone: "edited", x, y }, ...more };
-    const { state, repairs } = read(raw);
+    const { state, repairs } = read(raw, now);
     const out = wayOut(state.world, state.at, (ability) => state.abilities.has(ability));
     return { at: keyOf(state.at), out, repairs, state, saved: toSave(state) };
   } finally {
@@ -342,6 +349,33 @@ test("only people who are there at the save's time and flags can be in the way",
     expect([gone.at, gone.repairs]).toEqual(["edited,3,1", []]);
   for (const here of [by(time, { when: "day" }), by(flag, {})])
     expect([here.at, here.out]).toEqual(["edited,1,1", true]);
+});
+
+test("a save made at night and continued by day has the daytime people", () => {
+  const night = { ...staging(), when: "night" };
+  const here = ({ state }: ReturnType<typeof read>) =>
+    state.world.people.valley.map(({ id }) => id);
+  const { people } = ZONES.valley;
+  const owls = Object.keys(people).filter((id) => people[id].if?.time?.join() === "night");
+  expect(owls.length).toBeGreaterThan(0);
+  expect(here(read(night))).toEqual(expect.arrayContaining(owls));
+  const byDay = read(night, "day");
+  expect(byDay.state.when).toBe("day");
+  expect(here(byDay)).toEqual(Object.keys(people).filter((id) => !owls.includes(id)));
+});
+
+test("the hero and the safe place are checked at the time given, not the save's", () => {
+  // By day someone stands between the way out and both of them.
+  const people = someone([2, 1], { if: { time: ["day"] } });
+  const night = { when: "night", safe: { zone: "edited", x: 3, y: 1 } };
+  const asSaved = open({ grid: SHUT, people }, 3, 1, night);
+  expect([asSaved.at, asSaved.state.safe, asSaved.repairs]).toEqual(["edited,3,1", night.safe, []]);
+  const byDay = open({ grid: SHUT, people }, 3, 1, night, "day");
+  expect([byDay.at, byDay.state.safe]).toEqual(["edited,1,1", START]);
+});
+
+test("an unknown time is refused even when another is given", () => {
+  expect(() => read({ version: 1, when: "noon" }, "day")).toThrow(BadSave);
 });
 
 test("a boulder pushed onto someone's home stays there", () => {

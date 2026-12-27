@@ -1,7 +1,8 @@
 <script lang="ts">
-  import type { Dir } from "../map/rules";
+  import { gather, type Dir } from "../map/rules";
   import { setVolumes, unlock } from "./audio";
   import { backdropAt, FRAME, sample } from "./battle";
+  import { timeAt } from "./clock";
   import { BAD_LINKS, Game, QUICK } from "./game";
   import { cueFor, jingle, want } from "./music";
   import { loadSettings, saveSettings, type Settings } from "./settings";
@@ -89,6 +90,11 @@
     () => show("saves"),
     jingle,
   );
+  /** True while the time of day is one picked in the Testing panel or set by a link, not the clock's. */
+  let byHand = $state(false);
+  game.when = timeAt(new Date());
+  // Whoever is here at this time.
+  gather(game.world, game.when, game.at);
   function show(name: "tests" | "saves" | "loading") {
     letGo();
     panel = name;
@@ -114,6 +120,8 @@
       const { state, repairs } = read(raw);
       if (repairs.length) console.warn(`${hash} repaired:`, repairs);
       game.load(state);
+      // A link is a checkpoint, so it keeps the save's time.
+      byHand = true;
     } catch (error) {
       console.warn(`${hash} not opened:`, error);
       game.say(BAD_LINKS.broken);
@@ -125,7 +133,7 @@
     else location.hash = hash;
   }
   // A link to a save or a battle goes straight into it.
-  if (!link(location.hash).name) game.openTitle(recent(), () => show("loading"));
+  if (!link(location.hash).name) game.openTitle(recent(game.when), () => show("loading"));
   void follow();
 
   const PRESS: Record<Press, () => void> = {
@@ -278,6 +286,7 @@
     );
     let last = performance.now();
     let request = requestAnimationFrame(function loop(now) {
+      if (!byHand) game.when = timeAt(new Date());
       if (!panel) game.tick(Math.min(50, now - last));
       last = now;
       draw();
@@ -523,9 +532,16 @@
 </div>
 
 {#if panel === "tests"}
-  <Tests {game} {openSave} close={() => (panel = null)} />
+  <Tests {game} {openSave} bind:byHand close={() => (panel = null)} />
 {:else if panel && view}
-  <Saves {game} {view} {size} loading={panel === "loading"} close={() => (panel = null)} />
+  <Saves
+    {game}
+    {view}
+    {size}
+    loading={panel === "loading"}
+    followClock={() => (byHand = false)}
+    close={() => (panel = null)}
+  />
 {/if}
 
 <style>
