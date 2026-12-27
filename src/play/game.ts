@@ -103,6 +103,8 @@ export class Game {
   biking = false;
   lamp = false;
   party: Creature[] = [starter()];
+  /** Creatures there was no room for in the party. */
+  kept: Creature[] = [];
   /** Where losing takes you. */
   safe = START;
   motion: Motion | null = null;
@@ -639,6 +641,7 @@ export class Game {
     this.world = newWorld();
     this.at = this.safe = START;
     this.party = [starter()];
+    this.kept = [];
     this.dir = "down";
     this.biking = this.lamp = this.running = false;
     this.changes++;

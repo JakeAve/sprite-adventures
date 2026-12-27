@@ -1,5 +1,6 @@
 import { expect, test } from "vite-plus/test";
-import { canWrite, measure, write } from "./lettering";
+import { SPECIES } from "../creatures/species";
+import { canWrite, isName, measure, write } from "./lettering";
 
 const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 const DIGITS = "0123456789";
@@ -32,4 +33,28 @@ test("digits share a width, and a 14-letter name is at most 83 wide", () => {
   for (const digit of DIGITS.split("")) expect(measure(digit), digit).toBe(4);
   for (const letter of LETTERS.split(""))
     expect(measure(letter.repeat(14)), letter).toBeLessThanOrEqual(83);
+});
+
+test("a name can be as wide as the widest species name, and no wider", () => {
+  expect(Math.max(...Object.values(SPECIES).map(({ name }) => measure(name)))).toBe(52);
+  expect(["MMMMMMMMa", "MMMMMMMMM"].map(measure)).toEqual([52, 53]);
+  for (const name of ["Moss", "a", "Tess 2", "7", "J-P’s", "Mossy Tess", "MMMMMMMMa"])
+    expect(isName(name), name).toBe(true);
+});
+
+test.each<[string, unknown]>([
+  ["nothing", undefined],
+  ["null", null],
+  ["a number", 5],
+  ["a list", ["Moss"]],
+  ["empty", ""],
+  ["blank", "  "],
+  ["a space in front", " Moss"],
+  ["a space behind", "Moss "],
+  ["a letter the font lacks", "Zoé"],
+  ["a tab", "Mo\tss"],
+  ["eleven letters", "iiiiiiiiiii"],
+  ["too wide", "MMMMMMMMM"],
+])("%s is no name", (_, text) => {
+  expect(isName(text)).toBe(false);
 });

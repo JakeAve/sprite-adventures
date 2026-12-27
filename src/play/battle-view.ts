@@ -1,6 +1,6 @@
 import { INK, partGrade } from "../map/draw";
 import { MOVES } from "../creatures/moves";
-import { SPECIES, type SpeciesId } from "../creatures/species";
+import type { SpeciesId } from "../creatures/species";
 import { drawBack } from "./backs";
 import { drawBackdrop, shadowOn, timeIn } from "./backdrops";
 import {
@@ -30,14 +30,14 @@ const SIGNS = { female: "♀", male: "♂", none: "" };
 
 /** Name, level, health, gender and ailments. Yours adds the numbers and the way to the next level. */
 function drawStatus(pen: Pen, box: Box, shown: Shown, exp?: number) {
-  const { species, level, gender, hp, max } = shown;
+  const { name, level, gender, hp, max } = shown;
   const [x, y, w, h] = box;
   const tag = tagOf(shown);
   drawPanel(pen, exp === undefined && tag ? [x, y, w, h + TAG_ROW] : box);
   const left = x + 6;
   const right = x + w - 4;
   const lv = `L${level}`;
-  drawText(pen, [SPECIES[species].name], left, y + 4);
+  drawText(pen, [name], left, y + 4);
   drawText(pen, [lv], right - measure(lv), y + 4);
 
   const wide = w - 18;
@@ -64,7 +64,7 @@ function drawChoices(pen: Pen, layout: Layout, mate: Mate | null, at: number) {
   const [x] = layout.bottom;
   drawPanel(pen, layout.bottom);
   const [, first, , rowH] = choiceBox(layout, 0);
-  const who = mate ? SPECIES[mate.species].name : "you";
+  const who = mate ? mate.name : "you";
   drawText(pen, ["What will", `${who} do?`], x + 10, first + Math.floor((rowH - 7) / 2), rowH);
   CHOICES.forEach((label, i) => {
     const [cx, cy] = choiceBox(layout, i);
