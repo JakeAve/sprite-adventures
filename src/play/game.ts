@@ -511,6 +511,8 @@ export class Game {
       return;
     }
     if (this.top) {
+      // A direction held since before there was a cursor must not move it.
+      if (!this.top.move) this.repeatAt = Infinity;
       if (this.held && this.top.move && this.clock >= this.repeatAt) {
         this.repeatAt = this.clock + REPEAT;
         this.steer(this.held);
