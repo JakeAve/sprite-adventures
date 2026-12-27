@@ -158,6 +158,11 @@ test.each<[string, Partial<Record<Ground, Wild[]>>, string]>([
     "The water table of field is for ground the zone doesn’t have.",
   ],
   [
+    "a cave table outside",
+    { cave: [wild()] },
+    "The cave table of field is for ground the zone doesn’t have.",
+  ],
+  [
     "a rod table with no water",
     { rod: [wild()] },
     "The rod table of field is for ground the zone doesn’t have.",

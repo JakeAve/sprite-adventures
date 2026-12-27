@@ -67,6 +67,8 @@ export function wildProblems(zone: Zone): string[] {
     ),
   );
   if (zone.rows.some((row) => row.includes("~"))) grounds.add("rod");
+  // `groundAt` believes the table, and it would cover every path outside.
+  if (zone.kind === "outside") grounds.delete("cave");
   return (Object.entries(zone.wild) as [Ground, Wild[]][]).flatMap(([ground, table]) => {
     const name = `The ${ground} table of ${zone.id}`;
     return [

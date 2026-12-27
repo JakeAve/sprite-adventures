@@ -103,6 +103,12 @@ test("a page says what it is and where it lives", () => {
   rowOf("cobblet").go();
   expect(top().rows.map(textOf)).toContain("Staging cave Cave Here at any time.");
   game.pressB();
+  game.seen.add("webwick");
+  game.pressB();
+  openIndex(game);
+  rowOf("webwick").go();
+  expect(top().rows.map(textOf)).toContain("Kitestring Tower 1 Inside Here at night.");
+  game.pressB();
   rowOf("oakub").go();
   expect(top().page?.facts.at(-1)).toBe("Caught");
   expect(top().rows.map(({ label }) => label)).toEqual(["No wild ones found yet"]);

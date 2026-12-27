@@ -638,6 +638,8 @@ test.each([
   { had: ["gym-1-disc"], gyms: 1, discs: 0 },
 ])("a beaten Twill gives only what is missing, with $had", ({ had, gyms, discs }) => {
   const one = game([...WON, "gusset-twill", ...had], TWILL);
+  // Nobody has to be able to battle for it.
+  one.party = [EGG, { ...FIGHTER, hp: 0 }];
   one.tick(10);
   expect(one.cutscene).toBeNull();
   one.pressA();
