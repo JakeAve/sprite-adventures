@@ -809,7 +809,7 @@ test("a big shut puzzle is searched once, and never picked", () => {
   const { at, repairs } = open({ grid: `${"T".repeat(10)}\n${room}`, ways: {} }, 0, 1);
   expect(at).toBe(keyOf(START));
   expect(repairs).toHaveLength(2);
-}, 20_000);
+});
 
 test("walled in with a puzzle too big to search, the player is moved out", () => {
   const wall = "T".repeat(43);
@@ -828,7 +828,7 @@ test("walled in with a puzzle too big to search, the player is moved out", () =>
   expect(at).toBe("edited,2,5");
   expect(out).toBe(true);
   expect(repairs).toEqual(["moved to edited,2,5"]);
-}, 20_000);
+});
 
 test("nearest asks the closest first and stops at the first yes", () => {
   const asked: string[] = [];
