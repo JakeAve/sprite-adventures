@@ -49,6 +49,7 @@ import { backdropAt, battle, FRAME, type Driver, type Room, type Sample } from "
 import { BOX, boxName } from "./boxes";
 import { openIndex } from "./creature-index";
 import { Cutscene, facing, sceneAt, talkTo } from "./cutscene";
+import { noDayCare } from "./day-care";
 import { evolution, ready } from "./evolution";
 import { fight, type Opponent } from "./fight";
 import { mark } from "./found";
@@ -147,6 +148,7 @@ export class Game {
   party: Creature[] = [starter()];
   /** Creatures there was no room for in the party. */
   kept: Creature[] = [];
+  dayCare = noDayCare();
   /** Whole, and never below 0 or above `MONEY.most`. */
   money = MONEY.start;
   bag: Bag = new Map(BAG.start);
@@ -991,6 +993,7 @@ export class Game {
     this.at = this.safe = START;
     this.party = [starter()];
     this.kept = [];
+    this.dayCare = noDayCare();
     this.boxes = [];
     this.seen = new Set();
     this.caught = new Set();
