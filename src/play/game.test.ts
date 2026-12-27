@@ -105,11 +105,47 @@ test("the menu takes the directions, wraps, and remembers its place", () => {
   expect(where()).toBe("valley,8,9");
 });
 
-test("holding against a boulder pushes it once a stride", () => {
+test("holding against a boulder pushes it a tile a stride, following", () => {
   put("valley", 17, 17, "right");
   walk("right", 100);
   expect(tileAt(game.world, { zone: "valley", x: 19, y: 17 })).toBe("O");
-  expect(where()).toBe("valley,17,17");
+  expect(where()).toBe("valley,18,17");
+});
+
+test("a pushed boulder slides with the hero behind it", () => {
+  put("valley", 17, 17, "right");
+  game.hold("right");
+  game.tick(200);
+  game.hold(null);
+  expect(game.rolling!.x).toBeCloseTo(18.5);
+  expect(game.spot.x).toBeCloseTo(17.5);
+  expect(game.spot.lean[0]).toBeGreaterThan(0);
+  expect(game.spot.frame).toBeGreaterThan(2);
+  game.tick(200);
+  expect(where()).toBe("valley,18,17");
+});
+
+test("getting on to surf is a hop to a waiting raft, splashing on landing", () => {
+  const heard: string[] = [];
+  game = new Game(false, undefined, (name) => heard.push(name));
+  put("valley", 18, 11, "right");
+  game.pressA();
+  game.tick(200);
+  expect(game.spot.lift).toBeGreaterThan(0);
+  expect([game.surfing, game.boarding?.x, heard]).toEqual([false, 19, []]);
+  wait(200);
+  expect([game.surfing, game.boarding, heard]).toEqual([true, null, ["splash"]]);
+});
+
+test("pushing gets you off the bike, and a jump mid-push repaints", () => {
+  put("valley", 17, 17, "right");
+  game.biking = true;
+  game.hold("right");
+  game.tick(100);
+  expect(game.biking).toBe(false);
+  const painted = game.changes;
+  game.jump(0);
+  expect(game.changes).toBeGreaterThan(painted);
 });
 
 test("the trainer stops you once, as you step into view", () => {

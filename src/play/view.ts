@@ -1,11 +1,13 @@
-import { drawTree, drawZone, INK, TILE } from "../map/draw";
-import { isTallGrass, tileAt } from "../map/rules";
+import { drawBoulder, drawTree, drawZone, INK, TILE } from "../map/draw";
+import { isTallGrass, keyOf, tileAt, type World } from "../map/rules";
 import { ZONES } from "../map/staging";
 import type { Game } from "./game";
 import { HERO_H, heroPicture } from "./hero";
 import { measure, write } from "./lettering";
 import { MENU, menuRow, OPTIONS, optionRow, SLIDER, type Box } from "./screens";
 import { FAINTEST } from "./settings";
+import { drawSmash } from "./smash";
+import { drawCalming, drawWater } from "./water";
 
 /** The least the screen shows. Menus and dialog are laid out in a frame this size. */
 export const VIEW_W = 160;
@@ -25,10 +27,23 @@ function picture(image: ImageData) {
   return canvas;
 }
 
-/** Keep the hero in the middle, stop at the edges, and centre a map smaller than the screen. Always a whole pixel, or the map blurs. */
+/**
+ * Keep the hero in the middle, stop at the edges, and centre a map smaller than the screen.
+ * Always a whole pixel, or the map blurs.
+ */
 export function camera(hero: number, map: number, view: number) {
   if (map <= view) return Math.floor((map - view) / 2);
   return Math.max(0, Math.min(map - view, hero + TILE / 2 - Math.floor(view / 2)));
+}
+
+/** The world as it looks mid-push: the boulder not yet arrived, and its hole still open. */
+function without(world: World, { to, fills }: NonNullable<Game["rolling"]>): World {
+  const key = keyOf(to);
+  return {
+    ...world,
+    boulders: world.boulders.filter((b) => keyOf(b) !== key),
+    cleared: fills ? new Set([...world.cleared].filter((k) => k !== key)) : world.cleared,
+  };
 }
 
 /**
@@ -42,18 +57,22 @@ export function makeView(
 ) {
   let zone: HTMLCanvasElement;
   let tree: HTMLCanvasElement;
+  let boulder: HTMLCanvasElement;
   let painted = "";
+
   return () => {
     const { width, height } = ctx.canvas;
     const { at, when } = game;
     const light = at.zone === "valley" ? when : "day";
     const key = `${at.zone} ${light} ${game.changes}`;
     if (key !== painted) {
-      zone = picture(drawZone(game.world, at.zone, when));
+      const world = game.rolling ? without(game.world, game.rolling) : game.world;
+      zone = picture(drawZone(world, at.zone, when));
+      boulder = picture(drawBoulder(at.zone, when));
       tree = picture(drawTree(light));
       painted = key;
     }
-    const { x, y, lift, frame } = game.spot;
+    const { x, y, lift, lean, frame } = game.spot;
     const [hx, hy] = [Math.round(x * TILE), Math.round(y * TILE)];
     const cx = camera(hx, zone.width, width);
     const cy = camera(hy, zone.height, height);
@@ -63,8 +82,22 @@ export function makeView(
     ctx.save();
     ctx.translate(-cx, -cy);
     ctx.drawImage(zone, 0, 0);
-    drawHero(ctx, game, hx, hy, Math.round(lift), frame, light);
-    if (!lift) cover(ctx, game, zone, tree, hx, hy);
+    drawWater(ctx, game, light);
+    for (const effect of game.effects)
+      (effect.kind === "whirl" ? drawCalming : drawSmash)(ctx, effect, light);
+    const { rolling } = game;
+    if (rolling) {
+      const [bx, by] = [Math.round(rolling.x * TILE), Math.round(rolling.y * TILE)];
+      ctx.drawImage(boulder, bx, by);
+      treesInFront(ctx, game, tree, bx, by);
+    }
+    const { boarding } = game;
+    if (boarding) raft(ctx, boarding.x * TILE, boarding.y * TILE, game.dir);
+    // The raft gives a little as he lands on it.
+    const dip = game.surfing && game.effects.some((e) => e.kind === "splash" && e.spent < 100);
+    const [px, py] = [hx + Math.round(lean[0]), hy + Math.round(lean[1]) + (dip ? 1 : 0)];
+    drawHero(ctx, game, px, py, Math.round(lift), frame, light);
+    if (!lift) cover(ctx, game, zone, tree, px, py);
     ctx.restore();
     if (game.unlit) darken(ctx, hx + TILE / 2 - cx, hy + TILE / 2 - cy);
 
@@ -202,6 +235,24 @@ function cover(
     if (to > from && right > left && isTallGrass(game.world, place))
       ctx.drawImage(zone, left, from, right - left, to - from, left, from, right - left, to - from);
   }
+  treesInFront(ctx, game, tree, hx, hy);
+}
+
+/** Put the treetops from the rows below back over something drawn at these pixels. */
+function treesInFront(
+  ctx: CanvasRenderingContext2D,
+  game: Game,
+  tree: HTMLCanvasElement,
+  hx: number,
+  hy: number,
+) {
+  const { zone: id } = game.at;
+  const [tx, ty] = [Math.floor(hx / TILE), Math.floor(hy / TILE)];
+  // Only that patch: a whole tree put back would show its trunk over the tree below it.
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(hx - 1, hy - 6, TILE + 3, TILE + 6);
+  ctx.clip();
   for (const dy of [1, 2])
     for (const dx of [-1, 0, 1, 2]) {
       const place = { zone: id, x: tx + dx, y: ty + dy };
@@ -209,6 +260,7 @@ function cover(
       if (behind && tileAt(game.world, place) === "T")
         ctx.drawImage(tree, place.x * TILE - 2, place.y * TILE - 11);
     }
+  ctx.restore();
 }
 
 function panel(ctx: CanvasRenderingContext2D, [x, y, w, h]: Box) {

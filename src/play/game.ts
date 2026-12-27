@@ -30,8 +30,15 @@ const RUN = 133;
 const BIKE = 67;
 const SLIDE = 67;
 const HOP = 533;
+/** Slower than a step, so the boulder has some weight. */
+const PUSH = 400;
+/** Onto the water: a crouch, then the jump. */
+const BOARD = 340;
+const CROUCH = 80;
 const TURN = 80;
 const FADE = 160;
+/** How long a one-off effect on the map plays. */
+export const EFFECT = 500;
 /** Walking into a wall repeats faster than the thud should. */
 const BUMP_EVERY = 400;
 /** How long a direction is held before a menu repeats, then how often. */
@@ -54,13 +61,18 @@ export const LINES: Record<string, string[][]> = {
   table: [["A plain table."]],
 };
 
+/** Something that plays out on a tile after the world has already changed. */
+export type Effect = { kind: "smash" | "whirl" | "splash"; at: Place; spent: number };
+
 type Motion = {
-  how: "walk" | "hop" | "slide" | "bump" | "turn";
+  how: "walk" | "hop" | "slide" | "bump" | "turn" | "push" | "board";
   from: Place;
   to: Place;
   spent: number;
   ms: number;
   after?: () => void;
+  /** The boulder on the move, and whether it is going into a hole. */
+  boulder?: { from: Place; to: Place; fills: boolean };
 };
 
 /** What each way sounds like, by its tile. A mat is a door indoors and steps out of a cave. */
@@ -89,6 +101,7 @@ export class Game {
   fade: { spent: number; to: Place | null } | null = null;
   screens: Screen[] = [];
   clock = 0;
+  effects: Effect[] = [];
   foot = 0;
   /** Goes up when the map looks different, so the drawing knows to repaint. */
   changes = 0;
@@ -254,6 +267,9 @@ export class Game {
     if (offer.does === "talk" || offer.does === "read") {
       this.sound("select");
       this.say(LINES[keyOf(offer.at)] ?? LINES.table);
+    } else if (offer.does === "surf" && !this.calm) {
+      this.biking = false;
+      this.travel("board", offer.to, BOARD);
     } else if ("to" in offer) {
       this.sound(offer.does === "surf" ? "splash" : "waterfall");
       this.biking = false;
@@ -261,6 +277,8 @@ export class Game {
     } else {
       clear(this.world, offer);
       this.changes++;
+      if ((offer.does === "smash" && !this.calm) || offer.does === "whirl")
+        this.effects.push({ kind: offer.does, at: offer.at, spent: 0 });
       this.sound(offer.does === "take" ? "item" : offer.does);
       if (offer.does === "take") this.say([["You found a parcel."]]);
     }
@@ -312,8 +330,12 @@ export class Game {
       this.travel("bump", this.at, RUN);
     } else if (step.how === "push") {
       this.changes++;
-      this.sound(this.world.cleared.has(keyOf(step.to)) ? "fill" : "push");
-      this.travel("bump", this.at, WALK);
+      // The world has already moved it; a filled hole no longer has a boulder on it.
+      const fills = tileAt(this.world, step.to) !== "O";
+      this.sound("push");
+      this.biking = false;
+      this.travel("push", step.from, PUSH);
+      this.motion!.boulder = { from: step.from, to: step.to, fills };
     } else if (step.how === "hop") {
       this.sound("jump");
       this.travel("hop", step.to, HOP / 2);
@@ -342,6 +364,7 @@ export class Game {
     if (edge || to.zone !== this.at.zone) {
       reset(this.world, this.at.zone);
       this.changes++;
+      this.effects = [];
     }
     this.at = to;
     if (to.zone === "room") this.biking = false;
@@ -354,6 +377,12 @@ export class Game {
     this.at = motion.to;
     const moved = keyOf(before) !== keyOf(this.at);
     if (motion.how === "hop") this.sound("land");
+    if (motion.how === "board") {
+      this.sound("splash");
+      this.effects.push({ kind: "splash", at: motion.to, spent: 0 });
+    }
+    if (motion.how === "push") this.changes++;
+    if (motion.boulder?.fills) this.sound("fill");
     if (moved && isTallGrass(this.world, this.at)) this.sound("grass");
     if (motion.after) motion.after();
     else if (moved && this.isWatched(this.at) && !this.isWatched(before)) {
@@ -368,6 +397,8 @@ export class Game {
 
   tick(ms: number) {
     this.clock += ms;
+    for (const effect of this.effects) effect.spent += ms;
+    this.effects = this.effects.filter((effect) => effect.spent < EFFECT);
     if (this.fade) {
       this.fade.spent += ms;
       if (this.fade.to && this.fade.spent >= FADE) {
@@ -396,17 +427,60 @@ export class Game {
     }
   }
 
-  /** Where the hero is, in tiles, with `lift` in pixels for a hop. */
+  /** Where the hero is, in tiles, with `lift` in pixels for a hop and `lean` for a push. */
   get spot() {
     const m = this.motion;
-    if (!m) return { x: this.at.x, y: this.at.y, lift: 0, frame: 0 };
+    if (!m) return { x: this.at.x, y: this.at.y, lift: 0, lean: [0, 0], frame: 0 };
     const t = m.spent / m.ms;
+    if (m.how === "push") {
+      // Follow the boulder, leaning into it and driving with the feet.
+      const by = Math.min(2, Math.sin(t * Math.PI) * 3);
+      const [dx, dy] = [m.to.x - m.from.x, m.to.y - m.from.y];
+      return {
+        x: m.from.x + dx * t,
+        y: m.from.y + dy * t,
+        lift: 0,
+        // Pixels for the hero alone, so the camera does not lurch.
+        lean: [dx * by, dy * by],
+        frame: 3 + (Math.floor(t * 4) % 2),
+      };
+    }
+    if (m.how === "board") {
+      const a = Math.max(0, (m.spent - CROUCH) / (m.ms - CROUCH));
+      return {
+        x: m.from.x + (m.to.x - m.from.x) * a,
+        y: m.from.y + (m.to.y - m.from.y) * a,
+        // Ends at the height he rides the raft at, so landing does not jump.
+        lift: a && Math.sin(a * Math.PI) * 9 + a * 3,
+        lean: [0, a ? 0 : 1],
+        frame: 0,
+      };
+    }
     const strides = m.how === "slide" || m.how === "turn" || m.how === "hop";
     return {
       x: m.from.x + (m.to.x - m.from.x) * t,
       y: m.from.y + (m.to.y - m.from.y) * t,
       lift: m.how === "hop" ? Math.sin(t * Math.PI) * 10 : 0,
+      lean: [0, 0],
       frame: strides || t >= 0.6 ? 0 : 1 + this.foot,
+    };
+  }
+  /** The water the hero is jumping to, where the raft waits for him. */
+  get boarding() {
+    return this.motion?.how === "board" ? this.motion.to : null;
+  }
+  /** A boulder between two tiles, while it is being pushed. */
+  get rolling() {
+    const m = this.motion;
+    if (!m?.boulder) return null;
+    const { from, to, fills } = m.boulder;
+    // The hero's pace, so the two stay together.
+    const t = m.spent / m.ms;
+    return {
+      to,
+      fills,
+      x: from.x + (to.x - from.x) * t,
+      y: from.y + (to.y - from.y) * t,
     };
   }
   /** 0 is clear, 1 is black. */
@@ -449,7 +523,10 @@ export class Game {
   }
   private stop() {
     this.motion = this.fade = null;
+    // A push cut short leaves the picture without its boulder.
+    this.changes++;
     this.screens = [];
+    this.effects = [];
     this.held = null;
   }
 }

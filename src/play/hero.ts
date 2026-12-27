@@ -1,7 +1,7 @@
 import { INK, partGrade, type When } from "../map/draw";
 import type { Dir } from "../map/rules";
 
-/** The boy in the approved beanie. 12 by 17, facing any way, standing (0) or stepping (1, 2). */
+/** The boy in the approved beanie. 12 by 17, facing any way, standing (0), stepping (1, 2) or pushing (3, 4). */
 export const HERO_W = 12;
 export const HERO_H = 17;
 
@@ -34,10 +34,27 @@ const BODIES = {
   left: "...yyyyyy... ...jjjjjkk.. ...jjJJjkkk. ...jjJsjkkk. ...JJJJJKK.. ....pppp.... ....bbbb....",
 };
 
+/** Pushing: rows that replace the standing body, from its third row down. Arms out, legs driving. */
+const PUSHES = {
+  down: [
+    ".sjjjyyjjjs. .sjjjjjjjjs. ..JJJJJJJJ.. ...pp..pp... ...bb.......",
+    ".sjjjyyjjjs. .sjjjjjjjjs. ..JJJJJJJJ.. ...pp..pp... .......bb...",
+  ],
+  up: [
+    "sjjkkkkkkJJs .jjkkkkkkJJ. ..JKKKKKKJ.. ...pp..pp... ..bb........",
+    "sjjkkkkkkJJs .jjkkkkkkJJ. ..JKKKKKKJ.. ...pp..pp... ........bb..",
+  ],
+  left: [
+    "ssssJJjjkkk. ...jjjjjkkk. ...JJJJJKK.. ..pp...ppp.. .bb......bb.",
+    "ssssJJjjkkk. ...jjjjjkkk. ...JJJJJKK.. ....pp.pp... ....bb..bb..",
+  ],
+};
+
 function rowsFor(dir: Dir, frame: number): string[] {
   const view = dir === "right" ? "left" : dir;
   const body = BODIES[view].split(" ");
-  if (frame && view === "left") {
+  if (frame > 2) body.splice(2, 5, ...PUSHES[view][frame - 3].split(" "));
+  else if (frame && view === "left") {
     body[5] = "...pp..pp...";
     body[6] = "..bb....bb..";
     if (frame === 2) {

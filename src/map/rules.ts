@@ -70,7 +70,7 @@ export const isTallGrass = (world: World, at: Place) => tileAt(world, at) === "w
 export type Move =
   | { how: "bump" }
   | { how: "walk" | "hop" | "slide" | "way" | "edge"; to: Place }
-  /** The boulder has moved; the player stays put. */
+  /** The boulder has moved; the player follows it into `from`. */
   | { how: "push"; from: Place; to: Place };
 
 const BUMP: Move = { how: "bump" };
