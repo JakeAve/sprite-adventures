@@ -231,6 +231,9 @@ test("the camera stops at the edges and centres a small map", () => {
   expect(camera(64, 128, 144)).toBe(-8);
   // An odd screen size must not leave the map half a pixel off.
   expect(camera(200, 448, 167)).toBe(125);
+  // A map that carries on into the next never stops the camera.
+  expect(camera(0, 448, 160, true)).toBe(-72);
+  expect(camera(440, 448, 160, true)).toBe(368);
 });
 
 test("every door, stair, hole, panel and edge leads where it should", () => {

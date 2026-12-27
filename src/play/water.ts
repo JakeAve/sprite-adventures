@@ -1,6 +1,7 @@
 import { grade, INK, TILE, WATER, WHITE, type When } from "../map/draw";
 import { tileAt } from "../map/rules";
 import { ZONES } from "../map/zones";
+import type { Area } from "./backdrop";
 import { EFFECT, type Effect, type Game } from "./game";
 
 /** Milliseconds for one turn of a whirlpool, and for a waterfall to fall one pixel. */
@@ -13,15 +14,26 @@ let still = false;
 
 const mod = (n: number, m: number) => ((n % m) + m) % m;
 
-/** Moving water over the still map: waterfalls and whirlpools. Drawn in map pixels. */
-export function drawWater(ctx: CanvasRenderingContext2D, game: Game, when: When) {
+/**
+ * Moving water over the still map: waterfalls and whirlpools, inside this area. Drawn in map pixels.
+ * It stays in the hero's zone, because no zone with a join has either.
+ */
+export function drawWater(
+  ctx: CanvasRenderingContext2D,
+  game: Game,
+  when: When,
+  [left, top, w, h]: Area,
+) {
   clock = game.clock;
   still = game.calm;
   if (still) return;
   const { zone } = game.at;
   const { rows } = ZONES[zone];
-  rows.forEach((row, y) => {
-    for (let x = 0; x < row.length; x++) {
+  const right = Math.min(rows[0].length, Math.ceil((left + w) / TILE));
+  const bottom = Math.min(rows.length, Math.ceil((top + h) / TILE));
+  // One row more at the top, for the foam that falls below its tile.
+  for (let y = Math.max(0, Math.floor(top / TILE) - 1); y < bottom; y++)
+    for (let x = Math.max(0, Math.floor(left / TILE)); x < right; x++) {
       const tile = tileAt(game.world, { zone, x, y });
       if (tile === "@") whirl(ctx, x * TILE, y * TILE, clock / TURN, 1, when);
       else if (tile === "Y") {
@@ -29,7 +41,6 @@ export function drawWater(ctx: CanvasRenderingContext2D, game: Game, when: When)
         fall(ctx, x * TILE, y * TILE, below, when);
       }
     }
-  });
 }
 
 /** A whirlpool winding down after it is calmed: it slows to a stop as it shrinks away. */
