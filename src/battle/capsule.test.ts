@@ -90,6 +90,18 @@ test("a check holds below the chance to the power 3/16", () => {
   expect(thrown(foe, [edge + 0.001]).events).toMatchObject([{ shakes: 0 }]);
 });
 
+test.each<[CapsuleId, number]>([
+  ["capsule", 1],
+  ["fine-capsule", 1.5],
+  ["grand-capsule", 2],
+])("a %s multiplies by %d", (capsule, by) => {
+  // Zapquill's 45 at full health, just either side of each check.
+  const edge = (Math.floor(45 * by) / 255) ** (3 / 16);
+  const foe = make("zapquill", 25);
+  expect(thrown(foe, Array<number>(4).fill(edge - 0.001), capsule).over).toBe("caught");
+  expect(thrown(foe, [edge + 0.001], capsule).events).toMatchObject([{ shakes: 0 }]);
+});
+
 test("a sleeping creature is easier to catch, and stays asleep", () => {
   const foe = make("zapquill", 25);
   // Between the edges for awake, (45 / 255) ** (3 / 16), and asleep, (112 / 255) ** (3 / 16).
