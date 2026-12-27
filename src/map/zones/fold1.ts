@@ -63,10 +63,10 @@ TT................................B...........................TT
       trainer: {
         id: "fold1-wren",
         name: "Wren",
-        skill: "new",
+        skill: "able",
         says: [["I’m counting everyone who", "walks by. You’re number four."]],
         team: [
-          { who: "inchlet", level: 3 },
+          { who: "inchlet", level: 2 },
           { who: "pomlet", level: 4 },
         ],
       },
