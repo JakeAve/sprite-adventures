@@ -1,4 +1,4 @@
-import { newBattle } from "../battle/state";
+import { newBattle, type State as BattleEnd } from "../battle/state";
 import { create, healed, nameOf, type Creature } from "../creatures/creature";
 import { evolutionOf } from "../creatures/growth";
 import { SPECIES } from "../creatures/species";
@@ -29,6 +29,7 @@ import {
 } from "../map/rules";
 import { SPOTS } from "../map/staging";
 import type { Facts, Scene, Step } from "../map/story";
+import { prizeOf, titleOf } from "../map/trainers";
 import {
   around,
   isDark,
@@ -42,7 +43,7 @@ import {
 import { backdropAt, battle, FRAME, type Driver, type Room, type Sample } from "./battle";
 import { Cutscene, facing, sceneAt, talkTo } from "./cutscene";
 import { evolution, ready } from "./evolution";
-import { fight } from "./fight";
+import { fight, type Opponent } from "./fight";
 import type { Scene as MusicScene } from "./music";
 import { wrap } from "./lettering";
 import { naming } from "./naming";
@@ -79,6 +80,8 @@ export const EFFECT = 500;
 const BUMP_EVERY = 400;
 /** How long you walk into someone who moves about before they make way. */
 const MAKE_WAY = 400;
+/** Between being seen and being walked up to. */
+const SPOTTED = 400;
 /** How long a direction is held before a menu repeats, then how often. */
 const REPEAT_AFTER = 350;
 const REPEAT = 120;
@@ -204,9 +207,30 @@ export class Game {
     const { at, surfing, when, hero } = this;
     return { place: backdropAt(at.zone, surfing), when, hero };
   }
-  /** True from the moment a scene is due. */
+  private get canFight() {
+    return this.party.some(({ hp }) => hp > 0);
+  }
+  /** The first unbeaten trainer who sees the hero and can walk up to them. */
+  private get spotter() {
+    if (!this.canFight) return undefined;
+    const { zone } = this.at;
+    const here = keyOf(this.at);
+    return this.world.people[zone]?.find(({ id, at: [x, y], dir }) => {
+      const { trainer } = ZONES[zone].people[id];
+      // First, because this is asked several times a frame and looking costs more.
+      if (!trainer || this.world.flags.has(trainer.id)) return false;
+      const line = [{ zone, x, y }, ...watched(this.world, { zone, x, y }, dir)];
+      const at = line.findIndex((spot) => keyOf(spot) === here);
+      return at > 0 && this.crowd.canStop(this.world, line[at - 1]);
+    });
+  }
+  /** True from the moment a scene is due, or a trainer sees the hero. */
   private get staged() {
-    return this.cutscene !== null || sceneAt(this.at, this.facts, this.ran) !== undefined;
+    return (
+      this.cutscene !== null ||
+      sceneAt(this.at, this.facts, this.ran) !== undefined ||
+      this.spotter !== undefined
+    );
   }
   /** What the music is chosen from. */
   get scene(): MusicScene {
@@ -430,26 +454,57 @@ export class Game {
     );
   }
 
-  /** What this tile has in the wild, if anything, against the party. */
-  private wildBattle() {
-    if (this.party.every(({ hp }) => hp === 0)) return;
-    const found = meet(this.world, this.at, this.when, this.random);
-    if (!found) return;
-    const foe = create(found.who, found.level, this.random);
+  /** `then` runs if it isn't lost, with the places in the party that `evolve` should ask. */
+  private startBattle(
+    foes: Creature[],
+    then: (places: number[], end: BattleEnd) => void,
+    trainer?: Opponent,
+  ) {
     const close: () => void = this.openBattle(
-      fight(this, newBattle(this.party, [foe]), this.look, this.random, ({ sides, over }) =>
-        // The party changes only here, all at once, so half a battle can't be saved.
-        this.dip(() => {
-          close();
-          const places = ready(this.party, sides.you.team);
-          this.party = sides.you.team;
-          if (over === "lost") this.retreat();
-          if (over === "won") this.evolve(places);
-          if (over === "caught")
-            this.keep(sides.foe.team[sides.foe.active], () => this.evolve(places));
-        }),
+      fight(
+        this,
+        newBattle(this.party, foes, !trainer),
+        this.look,
+        this.random,
+        (end) =>
+          // The party changes only here, all at once, so half a battle can't be saved.
+          this.dip(() => {
+            close();
+            const { team } = end.sides.you;
+            const places = ready(this.party, team);
+            this.party = team;
+            if (end.over === "lost") this.retreat();
+            else then(places, end);
+          }),
+        trainer,
       ),
     );
+  }
+  /** What this tile has in the wild, if anything, against the party. */
+  private wildBattle() {
+    if (!this.canFight) return;
+    const found = meet(this.world, this.at, this.when, this.random);
+    if (!found) return;
+    this.startBattle([create(found.who, found.level, this.random)], (places, { sides, over }) => {
+      if (over === "won") this.evolve(places);
+      if (over === "caught") this.keep(sides.foe.team[sides.foe.active], () => this.evolve(places));
+    });
+  }
+  /** For a scene. Does nothing if they are beaten, or if nobody in the party has health. */
+  fightTrainer(zone: ZoneId, id: string) {
+    const person = ZONES[zone].people[id];
+    const trainer = person?.trainer;
+    if (!trainer || this.world.flags.has(trainer.id) || !this.canFight) return;
+    const foes = trainer.team.map(({ who, level }) => create(who, level, this.random));
+    const won = (places: number[]) => {
+      const prize = prizeOf(person);
+      this.money = Math.min(MONEY.most, this.money + prize);
+      this.world.flags.add(trainer.id);
+      this.say([[`You got ¤${prize.toLocaleString("en")} for winning.`]], () =>
+        this.evolve(places),
+      );
+    };
+    this.startBattle(foes, won, { name: titleOf(person), skill: trainer.skill });
   }
   /** Asks those in these places, in turn, whether to evolve. For after a battle that wasn't lost. */
   evolve([at, ...rest]: number[]): void {
@@ -512,7 +567,9 @@ export class Game {
     if (offer.does === "talk") {
       this.sound("select");
       const { id, person } = personAt(this.world, offer.at)!;
-      this.play(talkTo(person, this.facts), id, offer.at.zone);
+      // Nobody announces a battle that can't start.
+      const who = this.canFight ? person : { ...person, trainer: undefined };
+      this.play(talkTo(who, this.facts, id), id, offer.at.zone);
     } else if (offer.does === "read") {
       this.sound("select");
       this.say(wordsAt(offer.at));
@@ -575,6 +632,18 @@ export class Game {
     if (scene) {
       this.ran.add(scene);
       this.play(scene.do);
+      return false;
+    }
+    const { spotter } = this;
+    if (spotter) {
+      const { id } = spotter;
+      this.jingle("spotted");
+      this.play([
+        { do: "wait", ms: SPOTTED },
+        { do: "walk", who: id, to: "hero" },
+        { do: "turn", who: "hero", to: id },
+        ...talkTo(ZONES[this.at.zone].people[id], this.facts, id),
+      ]);
       return false;
     }
     const rolling = this.biking && isSlope(this.world, this.at);
@@ -666,7 +735,6 @@ export class Game {
 
   private finish(motion: Motion) {
     const before = this.at;
-    const wasWatched = this.isWatched(before);
     this.motion = null;
     // First, because it clears the effects of the zone left behind.
     this.moveTo(motion.to);
@@ -682,20 +750,7 @@ export class Game {
     if (motion.boulder?.fills) this.sound("fill");
     if (moved && isTallGrass(this.world, this.at)) this.sound("grass");
     if (motion.after) motion.after();
-    else if (moved && this.isWatched(this.at)) {
-      if (wasWatched) return;
-      this.jingle("spotted");
-      this.say([["Hey! I saw you there."], ["We would battle now, but", "that part isn’t built."]]);
-    } else if (moved && !this.staged) this.wildBattle();
-  }
-  private isWatched(at: Place) {
-    return around(at.zone).some(({ zone }) =>
-      this.world.people[zone].some(
-        ({ id, at: [x, y], dir }) =>
-          ZONES[zone].people[id].trainer &&
-          watched(this.world, { zone, x, y }, dir).some((p) => keyOf(p) === keyOf(at)),
-      ),
-    );
+    else if (moved && !this.staged) this.wildBattle();
   }
 
   tick(ms: number) {

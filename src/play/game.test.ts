@@ -6,7 +6,7 @@ import { SPECIES, type SpeciesId } from "../creatures/species";
 import { ahead, DIRS, keyOf, move, tileAt, type Dir } from "../map/rules";
 import { SPOTS } from "../map/staging";
 import type { Moves, Step } from "../map/story";
-import type { Trainer } from "../map/trainers";
+import { TRAINER_KINDS, type Trainer } from "../map/trainers";
 import {
   around,
   build,
@@ -177,12 +177,6 @@ test("pushing gets you off the bike, and a jump mid-push repaints", () => {
   const painted = game.changes;
   game.jump(0);
   expect(game.changes).toBeGreaterThan(painted);
-});
-
-test("the trainer stops you once, as you step into view", () => {
-  put("valley", 10, 12, "down");
-  walk("down", 100);
-  expect(game.top?.kind).toBe("say");
 });
 
 test("every spot can be jumped to", () => {
@@ -557,7 +551,7 @@ test("a trainer doesn’t see you from over the edge", () => {
     walk("right", 100);
     expect([where(), game.top]).toEqual(["west,4,6", undefined]);
     walk("right", 100);
-    expect([where(), game.top?.kind]).toEqual(["east,0,5", "say"]);
+    expect([where(), game.cutscene !== null]).toEqual(["east,0,5", true]);
   });
 });
 
@@ -962,11 +956,15 @@ test("a step over a joined edge can start a battle, but not one into a trainer�
     game.restart();
     put("west", 4, 6, "right");
     stepInto("right");
-    expect([where(), game.screens.map(({ kind }) => kind)]).toEqual(["east,0,5", ["say"]]);
-    game.pressA();
-    game.screens = [];
+    roll = 0;
+    wait(300);
+    expect([where(), game.screens, game.cutscene !== null]).toEqual(["east,0,5", [], true]);
+
+    game.restart();
+    game.world.flags.add("east-guard");
+    put("west", 4, 6, "right");
     stepInto("right");
-    expect([where(), game.screens]).toEqual(["east,1,5", []]);
+    expect([where(), fighting()]).toEqual(["east,0,5", true]);
   });
 });
 
@@ -1505,4 +1503,140 @@ test("a key still held from a battle pushes nobody aside", () => {
     wait(500);
     expect([where(), game.world.people.street[0].at]).toEqual(["street,0,0", [1, 0]]);
   });
+});
+
+/** Ticks until the hero is free, pressing A, or B while `isB`. Gives every different save, in order. */
+function rows(isB = (_said: string) => false) {
+  const held: string[] = [];
+  const said: string[] = [];
+  const keep = () => {
+    const now = JSON.stringify(toSave(game));
+    if (now !== held.at(-1)) held.push(now);
+  };
+  keep();
+  for (let t = 0; !game.free; t++) {
+    if (t > 30_000) throw new Error("the hero is never let go");
+    // Nobody can save until it is all over.
+    game.pressMenu();
+    expect(kinds()).not.toContain("menu");
+    if (t % 25 === 0) {
+      if (isB(said.at(-1) ?? "")) game.pressB();
+      else game.pressA();
+      keep();
+    }
+    game.tick(10);
+    keep();
+    if (game.top?.kind === "say" && game.top.full()) {
+      const words = game.top.lines().join(" ");
+      if (words !== said.at(-1)) said.push(words);
+    }
+    // The scene lasts until the hero is free, unless it was lost.
+    if (game.money >= 3000) expect(game.cutscene === null).toBe(game.free);
+  }
+  return { said, held: held.map((one) => JSON.parse(one) as ReturnType<typeof toSave>) };
+}
+
+test.each([false, true])(
+  "beating a trainer changes everything at once, then each evolution, calm: %s",
+  (calm) => {
+    withPair(() => {
+      const heard: string[] = [];
+      game = newGame(calm, undefined, (name) => heard.push(name));
+      roll = 0.5;
+      game.party = ["Ash", "Bo", "Cy"].map((name) => almost("oakub", 15, { name }));
+      put("east", 0, 5, "right");
+      const { said, held } = rows((last) => last === "Bo is changing shape!");
+
+      const [before, won, ash, cy] = held;
+      expect(held).toHaveLength(4);
+      expect(before).toMatchObject({ money: 3000, flags: [] });
+      expect(won).toEqual({ ...before, money: 3060, flags: ["east-guard"], party: won.party });
+      expect(won.party.map(({ species, level }) => [species, level])).toEqual(
+        Array.from({ length: 3 }, () => ["oakub", 16]),
+      );
+      expect(ash).toEqual({ ...won, party: won.party.with(0, ash.party[0]) });
+      expect(cy).toEqual({ ...ash, party: ash.party.with(2, cy.party[2]) });
+      expect(cy.party.map(({ species }) => species)).toEqual(["bruinut", "oakub", "bruinut"]);
+
+      const after = said.slice(said.indexOf("You beat Netter Al!"));
+      expect(after.filter((words) => !words.includes("learn"))).toEqual([
+        "You beat Netter Al!",
+        ...after.filter((words) => /gained|grew|team/.test(words)),
+        "You got ¤60 for winning.",
+        "Ash is changing shape!",
+        "Ash became Bruinut!",
+        "Bo is changing shape!",
+        "Cy is changing shape!",
+        "Cy became Bruinut!",
+      ]);
+      wait(3000);
+      expect([game.free, heard.filter((name) => name === "spotted")]).toEqual([true, ["spotted"]]);
+    });
+  },
+);
+
+test.each([false, true])("losing to a trainer ends it all at once, calm: %s", (calm) => {
+  withPair(() => {
+    const heard: string[] = [];
+    game = newGame(calm, undefined, (name) => heard.push(name));
+    roll = 0.5;
+    game.party = [doomed(), { ...strong(), hp: 0 }];
+    game.safe = { zone: "west", x: 2, y: 1 };
+    put("east", 0, 5, "right");
+    game.biking = true;
+    const { said, held } = rows();
+    const [before, lost] = held;
+    expect(held).toHaveLength(2);
+    expect(before).toMatchObject({ money: 3000, flags: [] });
+    expect(lost).toEqual({
+      ...before,
+      at: game.safe,
+      dir: "down",
+      biking: false,
+      money: 2700,
+      party: JSON.parse(JSON.stringify([healed(doomed()), strong()])),
+    });
+    expect(said.slice(-3)).toEqual([
+      "You lost the battle.",
+      "You hurry back to safety.",
+      "You lost ¤300.",
+    ]);
+    expect(game.world.people.east[0]).toEqual({ id: "guard", at: [3, 5], dir: "left" });
+    wait(3000);
+    expect([game.free, heard.filter((name) => name === "spotted")]).toEqual([true, ["spotted"]]);
+  });
+});
+
+test("a scene carries on after a battle that is won, and not after one that is lost", () => {
+  withPair(() => {
+    for (const [you, flags] of [
+      [strong(), ["east-guard", "neighbour-met"]],
+      [doomed(), []],
+    ] as const) {
+      game = newGame(true);
+      roll = 0.5;
+      game.party = [you];
+      put("east", 0, 0, "right");
+      const battle: Step = { do: "battle", who: "guard" };
+      game.play([battle, battle, { do: "set", flag: "neighbour-met" }]);
+      const { said } = rows();
+      expect(said.filter((words) => words === "Netter Al wants to battle!")).toHaveLength(1);
+      expect([...game.world.flags]).toEqual(flags);
+    }
+  });
+});
+
+test("money stops at the most, and the prize is said in full", () => {
+  withPair(() => {
+    game = newGame(true);
+    roll = 0.5;
+    game.party = [strong()];
+    game.money = 999_990;
+    put("east", 0, 5, "right");
+    const { said, held } = rows();
+    expect(held.map(({ money }) => money)).toEqual([999_990, 999_999]);
+    expect(said.at(-1)).toBe("You got ¤60 for winning.");
+  });
+  const most = Math.max(...Object.values(TRAINER_KINDS).map(({ pay }) => pay)) * 100;
+  expect(measure(`You got ¤${most.toLocaleString("en")} for winning.`)).toBeLessThanOrEqual(139);
 });

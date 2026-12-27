@@ -31,7 +31,9 @@ export type Step =
   | { do: "set"; flag: Flag }
   /** Does nothing if the flag is already set, so nothing is given twice. */
   | { do: "give"; what: string; flag: Flag }
-  | { do: "wait"; ms: number };
+  | { do: "wait"; ms: number }
+  /** Does nothing if they are beaten, or if nobody in the party has health. */
+  | { do: "battle"; who: string };
 
 /** `sets` is set as the talk starts. */
 export type Talk = { if?: Cond; sets?: Flag } & ({ says: string[][] } | { do: Step[] });
