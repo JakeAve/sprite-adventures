@@ -95,6 +95,15 @@
   game.when = timeAt(new Date());
   // Whoever is here at this time.
   gather(game.world, game.when, game.at);
+  function followClock() {
+    const now = timeAt(new Date());
+    if (now === game.when) return;
+    game.when = now;
+    if (game.top?.kind !== "title") return;
+    // Nobody has seen the map yet, so people can still change.
+    gather(game.world, now, game.at);
+    if (last) Object.assign(last, recent(now));
+  }
   function show(name: "tests" | "saves" | "loading") {
     letGo();
     panel = name;
@@ -133,7 +142,8 @@
     else location.hash = hash;
   }
   // A link to a save or a battle goes straight into it.
-  if (!link(location.hash).name) game.openTitle(recent(game.when), () => show("loading"));
+  const last = link(location.hash).name ? null : recent(game.when);
+  if (!link(location.hash).name) game.openTitle(last, () => show("loading"));
   void follow();
 
   const PRESS: Record<Press, () => void> = {
@@ -286,7 +296,7 @@
     );
     let last = performance.now();
     let request = requestAnimationFrame(function loop(now) {
-      if (!byHand) game.when = timeAt(new Date());
+      if (!byHand) followClock();
       if (!panel) game.tick(Math.min(50, now - last));
       last = now;
       draw();
