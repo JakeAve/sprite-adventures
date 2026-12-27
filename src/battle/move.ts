@@ -11,7 +11,7 @@ export const LAST_RESORT = "last-straw";
 
 export const LAST_STRAW: BattleMove = {
   name: "Last Straw",
-  text: "All that's left to try. It hurts the user too.",
+  text: "All that is left to try. It hurts the user too.",
   type: "normal",
   kind: "physical",
   power: 50,
