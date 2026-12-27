@@ -1,8 +1,9 @@
+import { CELLS, FACING } from "../../sprites/contract";
 import { drawBoulder, drawTree, drawZone, INK, TILE } from "../map/draw";
 import { isTallGrass, keyOf, tileAt, type World } from "../map/rules";
 import { ZONES } from "../map/staging";
+import { drawFrame, loadSheet, type Sheet } from "../sheets";
 import type { Game } from "./game";
-import { HERO_H, heroPicture } from "./hero";
 import { measure, write } from "./lettering";
 import {
   MENU,
@@ -70,6 +71,11 @@ export function makeView(
   let tree: HTMLCanvasElement;
   let boulder: HTMLCanvasElement;
   let painted = "";
+  let boy: Sheet | undefined;
+  loadSheet("people", "boy").then(
+    (sheet) => (boy = sheet),
+    (error: unknown) => console.error(error),
+  );
 
   return () => {
     const { width, height } = ctx.canvas;
@@ -132,7 +138,7 @@ export function makeView(
     // The raft gives a little as he lands on it.
     const dip = game.surfing && game.effects.some((e) => e.kind === "splash" && e.spent < 100);
     const [px, py] = [hx + Math.round(lean[0]), hy + Math.round(lean[1]) + (dip ? 1 : 0)];
-    drawHero(ctx, game, px, py, Math.round(lift), frame, light);
+    drawHero(ctx, boy, game, px, py, Math.round(lift), frame, light);
     if (!lift) cover(ctx, game, zone, tree, px, py);
     ctx.restore();
     if (game.unlit) darken(ctx, hx + TILE / 2 - cx, hy + TILE / 2 - cy);
@@ -192,8 +198,10 @@ function darken(ctx: CanvasRenderingContext2D, x: number, y: number) {
   }
 }
 
+/** The hero and what he rides. Until his sheet arrives, only what he rides. */
 function drawHero(
   ctx: CanvasRenderingContext2D,
+  boy: Sheet | undefined,
   game: Game,
   hx: number,
   hy: number,
@@ -203,17 +211,18 @@ function drawHero(
 ) {
   const { dir, biking, surfing } = game;
   const pose = biking || surfing ? 0 : frame;
+  const facing = FACING.indexOf(dir);
   const left = hx + 2;
-  const top = hy + 14 - HERO_H - lift - (biking ? 2 : surfing ? 3 : 0);
+  const top = hy + 14 - CELLS.people.h - lift - (biking ? 2 : surfing ? 3 : 0);
   // The shadow stays on the ground.
   ctx.globalAlpha = 0.3;
   if (lift) {
     ctx.fillStyle = INK;
     ctx.fillRect(hx + 4, hy + 11, 9, 3);
     ctx.fillRect(hx + 3, hy + 12, 11, 1);
-  } else if (!surfing) ctx.drawImage(heroPicture(dir, pose, light, true), left + 2, top + 1);
+  } else if (boy && !surfing) drawFrame(ctx, boy, pose, facing, left + 2, top + 1, light, true);
   ctx.globalAlpha = 1;
-  ctx.drawImage(heroPicture(dir, pose, light), left, top);
+  if (boy) drawFrame(ctx, boy, pose, facing, left, top, light);
   const side = dir === "left" || dir === "right";
   if (surfing) raft(ctx, hx, hy, dir);
   else if (biking && side) sideBike(ctx, hx, hy - lift, dir === "right");
