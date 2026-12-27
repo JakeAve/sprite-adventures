@@ -226,6 +226,8 @@ onAudio(update);
 
 /** What should play from now on. `null` is silence. */
 export function want(cue: Cue | null) {
+  // Asked every frame. Everything else that changes calls `update` itself.
+  if (same(cue, wanted)) return;
   wanted = cue;
   update();
 }
