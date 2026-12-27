@@ -1,25 +1,23 @@
 <script lang="ts">
-  import { drawKinds, drawZone, KINDS, TILE, type When } from "./draw";
+  import { drawKinds, KINDS, TILE, type When } from "./draw";
   import { drawPeople, loadPeople, type Cast } from "./people";
+  import { drawEmblem, drawRoom, loadRooms, type RoomTiles } from "./room-scene";
   import { newWorld } from "./rules";
-  import { drawOutdoors, loadTiles, type Tiles } from "./scene";
   import { SPOTS } from "./staging";
+  import { drawFlowing, drawWild, loadWild, type WildTiles } from "./wild-scene";
   import Wild from "./Wild.svelte";
-  import { ZONES, type ZoneId } from "./zones";
+  import { withItems, ZONES, type ZoneId } from "./zones";
 
   const SCALE = 2;
-  // Finished zones first.
-  const PLACES = Object.values(ZONES)
-    .sort((a, b) => Number(!!a.standIn) - Number(!!b.standIn))
-    .map(({ id: zone, name, rows }) => ({
-      zone,
-      name,
-      width: rows[0].length,
-      height: rows.length,
-      spots: SPOTS.flatMap(([spot, where, x, y], i) =>
-        where === zone ? [{ spot, x, y, number: i + 1 }] : [],
-      ),
-    }));
+  const PLACES = Object.values(ZONES).map(({ id: zone, name, rows }) => ({
+    zone,
+    name,
+    width: rows[0].length,
+    height: rows.length,
+    spots: SPOTS.flatMap(([spot, where, x, y], i) =>
+      where === zone ? [{ spot, x, y, number: i + 1 }] : [],
+    ),
+  }));
   const TIMES: [When, string][] = [
     ["morning", "Morning"],
     ["day", "Day"],
@@ -33,33 +31,31 @@
   let cast = $state.raw<Cast>(new Map());
   void loadPeople().then((people) => (cast = people));
 
-  let tiles = $state.raw<Tiles>();
+  let tiles = $state.raw<WildTiles & RoomTiles>();
   let failed = $state(false);
-  loadTiles().then(
-    (sheets) => (tiles = sheets),
+  Promise.all([loadWild(), loadRooms()]).then(
+    ([land, rooms]) => (tiles = { ...land, ...rooms }),
     () => (failed = true),
   );
 
   const draw = (zone: ZoneId) => (canvas: HTMLCanvasElement) => {
     const x = canvas.getContext("2d")!;
     x.reset();
-    const { rows, standIn } = ZONES[zone];
+    const { rows, ways, room, land } = ZONES[zone];
     if (kinds) {
       drawKinds(x, world, zone, TILE * SCALE);
-    } else if (!standIn) {
+    } else {
       if (!tiles) return;
       x.imageSmoothingEnabled = false;
       x.scale(SCALE, SCALE);
-      drawOutdoors(x, tiles, rows, when);
+      if (room) drawRoom(x, tiles, rows, room);
+      else {
+        drawWild(x, tiles, withItems(ZONES[zone]), when, land);
+        drawFlowing(x, tiles, rows, when, land, 0);
+      }
+      for (const { at, emblem } of Object.values(ways))
+        if (emblem) drawEmblem(x, tiles, emblem, ...at, when);
       drawPeople(x, world, zone, when, cast);
-    } else {
-      // putImageData cannot scale, so draw it onto itself.
-      x.putImageData(drawZone(world, zone, when), 0, 0);
-      drawPeople(x, world, zone, when, cast);
-      x.imageSmoothingEnabled = false;
-      x.globalCompositeOperation = "copy";
-      x.drawImage(canvas, 0, 0, canvas.width * SCALE, canvas.height * SCALE);
-      x.globalCompositeOperation = "source-over";
     }
   };
 </script>
@@ -67,8 +63,7 @@
 <div class="page">
   <h1>The whole map</h1>
   <p>
-    Every place in the game, finished ones first. The rest use stand-in tiles until their own are
-    ready. After them come a sample forest, shore and cave.
+    Every place in the game, then a sample forest, shore and cave.
     <a href="#play">Play the game</a>
   </p>
 

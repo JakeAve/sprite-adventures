@@ -1,15 +1,12 @@
-import { INK, grade, type When } from "../map/draw";
+import { grade, type When } from "../map/draw";
+import type { WildTiles } from "../map/wild-scene";
+import { drawFrame } from "../sheets";
 import type { Effect } from "./game";
 
-// The cracked rock's colours and shape, copied from rock() in draw.ts.
-const SHADE = "#9c7c78";
-const BASE = "#dcc0a4";
-// Likewise the small tree, from the C tile.
-const LEAF_SHADE = "#48a460";
-const LEAF = "#7cc870";
-const TRUNK = "#7c5044";
 /** How long the blade shows before the top comes off. */
 const SLASH = 110;
+/** How long each of the three frames of the blade shows. The last one stays. */
+const STROKE = 64 / 3;
 /** Leaves: start in the tile, sideways and upward speed in pixels a second. */
 const LEAVES = [
   [4, 5, -48, -60],
@@ -32,18 +29,30 @@ const CHUNKS = [
   [10, 11, 2, 28, -35],
 ];
 
-/** A tree being cut, a cracked rock breaking apart, or a splash where the hero lands. Drawn in map pixels. */
-export function drawSmash(ctx: CanvasRenderingContext2D, effect: Effect, when: When) {
+/** A bush being cut, a cracked rock breaking apart, or a splash where the hero lands. Drawn in map pixels. */
+export function drawSmash(
+  ctx: CanvasRenderingContext2D,
+  tiles: WildTiles,
+  effect: Effect,
+  light: When,
+) {
   const [x, y] = [effect.at.x * 16, effect.at.y * 16];
-  const dot = (c: string, i: number, j: number, w = 1, h = 1) => {
-    ctx.fillStyle = c;
-    ctx.fillRect(x + Math.round(i), y + Math.round(j), w, h);
-  };
+  /** One cell of the bush or the rock, moved by this much. The blade and the flash are always "day". */
+  const piece = (col: number, i = 0, j = 0, when = light) =>
+    drawFrame(
+      ctx,
+      tiles[effect.kind === "cut" ? "bush" : "cracked-rock"],
+      col,
+      0,
+      x + Math.round(i),
+      y + Math.round(j),
+      when,
+    );
   const s = effect.spent / 1000;
 
   if (effect.kind === "splash") {
     ctx.globalAlpha = Math.max(0, 1 - s / 0.4);
-    const foam = grade("#ffffff", when);
+    ctx.fillStyle = grade("#ffffff", light);
     for (const side of [-1, 1])
       for (const [out, up] of [
         [22, 60],
@@ -51,57 +60,34 @@ export function drawSmash(ctx: CanvasRenderingContext2D, effect: Effect, when: W
         [12, 75],
       ]) {
         const j = 13 - up * s + 200 * s * s;
-        if (j < 15) dot(foam, 7 + side * (6 + out * s), j, 2, 2);
+        const i = 7 + side * (6 + out * s);
+        if (j < 15) ctx.fillRect(x + Math.round(i), y + Math.round(j), 2, 2);
       }
     ctx.globalAlpha = 1;
     return;
   }
 
   if (effect.kind === "cut") {
-    const t = Math.max(0, effect.spent - SLASH) / 1000;
-    const fade = Math.max(0, Math.min(1, (0.39 - t) / 0.15));
-    const [shade, base] = [grade(LEAF_SHADE, when), grade(LEAF, when)];
-    ctx.globalAlpha = fade;
-    for (let j = 10; j < 14; j++) dot(grade(TRUNK, when), 7, j, 3, 1);
-    // The canopy, parted on a slant: the top slides off and drops, the foot stays.
-    for (let j = 1; j < 13; j++)
-      for (let i = 2; i < 14; i++) {
-        const u = (i + 0.5 - 8) / 6;
-        const v = (j + 0.5 - 7) / 5.5;
-        const q = u * u + v * v;
-        if (q > 1) continue;
-        const dark = -0.45 * u - 0.6 * v + 0.66 * Math.sqrt(1 - q) < 0.1;
-        const top = j < 11 - i / 2;
-        const bloom = (j === 5 || j === 6) && (i === 5 || i === 6);
-        const bloom2 = (j === 8 || j === 9) && (i === 9 || i === 10);
-        const colour = bloom || bloom2 ? grade("#ffffff", when) : dark ? shade : base;
-        dot(colour, i + (top ? 30 * t : 0), j + (top ? 90 * t * t : 0));
-      }
     if (effect.spent < SLASH) {
+      piece(0);
       // The blade sweeps down the slant, from the upper right.
-      const reach = Math.min(16, Math.ceil(effect.spent / 4));
-      for (let i = 15; i >= 16 - reach; i--) dot("#ffffff", i, 11 - i / 2, 1, 2);
-    } else
-      for (const [lx, ly, vx, vy] of LEAVES)
-        dot(base, lx + vx * t, Math.min(14, ly + vy * t + 320 * t * t), 2, 2);
+      piece(4 + Math.min(2, Math.floor(effect.spent / STROKE)), 0, 0, "day");
+      return;
+    }
+    const t = (effect.spent - SLASH) / 1000;
+    ctx.globalAlpha = Math.max(0, Math.min(1, (0.39 - t) / 0.15));
+    // The top slides off and drops, the foot stays.
+    piece(2);
+    piece(1, 30 * t, 90 * t * t);
+    for (const [lx, ly, vx, vy] of LEAVES)
+      piece(3, lx + vx * t, Math.min(14, ly + vy * t + 320 * t * t));
     ctx.globalAlpha = 1;
     return;
   }
 
   if (effect.spent < BREAK) {
-    const flash = effect.spent < 40;
-    const shake = flash ? 0 : Math.floor(effect.spent / 25) % 2 ? 1 : -1;
-    const [shade, base] = [grade(SHADE, when), grade(BASE, when)];
-    for (let j = 2; j < 15; j++)
-      for (let i = 1; i < 15; i++) {
-        const u = (i + 0.5 - 8) / 7;
-        const v = (j + 0.5 - 8.5) / 6.5;
-        const q = u * u + v * v;
-        if (q > 1) continue;
-        const dark = -0.45 * u - 0.6 * v + 0.66 * Math.sqrt(1 - q) < 0.1;
-        dot(flash ? "#ffffff" : dark ? shade : base, i + shake, j);
-      }
-    if (!flash) for (let j = 3; j < 12; j++) dot(INK, (j % 2 ? 7 : 8) + shake, j);
+    if (effect.spent < 40) piece(1, 0, 0, "day");
+    else piece(0, Math.floor(effect.spent / 25) % 2 ? 1 : -1);
     return;
   }
 
@@ -110,8 +96,6 @@ export function drawSmash(ctx: CanvasRenderingContext2D, effect: Effect, when: W
   if (fade <= 0) return;
   // Dust spreads along the ground, behind the chunks.
   ctx.globalAlpha = fade * 0.8;
-  const dust = grade("#fff2d8", when);
-  const size = t < 0.15 ? 3 : 2;
   for (const [dx, dy] of [
     [-1, 0.1],
     [1, 0.1],
@@ -121,15 +105,11 @@ export function drawSmash(ctx: CanvasRenderingContext2D, effect: Effect, when: W
     [0.45, 0.3],
   ]) {
     const reach = 4 + 9 * Math.sqrt(t / 0.39);
-    dot(dust, 7 + dx * reach, 11 + dy * reach, size, size);
+    piece(t < 0.15 ? 5 : 6, 7 + dx * reach, 11 + dy * reach);
   }
   ctx.globalAlpha = fade;
-  for (const [cx, cy, n, vx, vy] of CHUNKS) {
-    // Fall as far as the foot of the rock, and stop there.
-    const j = Math.min(15 - n, cy + vy * t + 420 * t * t);
-    const i = cx + vx * t;
-    dot(grade(SHADE, when), i, j, n, n);
-    dot(grade(BASE, when), i, j, n - 1, n - 1);
-  }
+  // Each falls as far as the foot of the rock, and stops there. Columns 2, 3 and 4 are 4, 3 and 2 wide.
+  for (const [cx, cy, n, vx, vy] of CHUNKS)
+    piece(6 - n, cx + vx * t, Math.min(15 - n, cy + vy * t + 420 * t * t));
   ctx.globalAlpha = 1;
 }

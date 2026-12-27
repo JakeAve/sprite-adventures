@@ -3,7 +3,7 @@ import { create, healed } from "../creatures/creature";
 import { link } from "../link";
 import type { When } from "../map/draw";
 import { wayOut } from "../map/roam";
-import { keyOf, nearest, newWorld, tileAt } from "../map/rules";
+import { canStand, keyOf, nearest, newWorld, tileAt } from "../map/rules";
 import {
   build,
   ITEMS,
@@ -14,7 +14,7 @@ import {
   type Person,
   type ZoneFile,
 } from "../map/zones";
-import { Game } from "./game";
+import { ABILITIES, Game } from "./game";
 import { starter } from "./party";
 import { BadSave, read, SAVES, toSave, upgrade } from "./save";
 
@@ -581,6 +581,96 @@ test("you can save anywhere a door, stair, hole or panel puts you", () => {
     expect([keyOf(state.at), repairs]).toEqual([keyOf(at), []]);
   }
 });
+
+/** Zones as they were before they were redrawn. A save can be on any tile of these. */
+const REDRAWN: Record<string, string> = {
+  valley: `
+TTTTTTTTTTTTTTTTTT##########
+T........>.<...#TT##.~~.####
+T........>.<...#TT##.~~.####
+T........#.##E##TT###YY#####
+T#####vvE.......TT###YY#####
+T##M##....f........~~~~r~~~T
+T..p.......HHHH....~~~~r~.~T
+T..p.......HHHH....~~~~@~~~T
+T..p......SHDHH....~~~~rrrrT
+Tpppppppppppppppppp========X
+T.f.............p..~~~~~~~~T
+Twwwww..........p..~~~~~~~~T
+Twwwww..........p..~~~~~~~~T
+Twwwwww.........p...~~~~~~.T
+Twwwwww.........p..........T
+TTTCTTTBBBBBBBBBp.#####sss#T
+T.....TBppppppppp.#...#sss#T
+T.....TBpBBBBBBBp.O...#sss#T
+T.....TBpppppppBp.#...#sss#T
+TTRTTTTBBBBBBBpBp.#####sss#T
+T.....TBpppppppBp......sss.T
+T.....TBpBBBBBBBp..........T
+T.....TBppppppppp..........T
+TTTTTTTTTTTTTTTTXTTTTTTTTTTT`,
+  "flyleaf-home": `
+########
+#bV..tt#
+#....tt#
+#......#
+#t.....#
+#......#
+###m####`,
+  "flyleaf-lab": `
+########
+#Vbb.bV#
+#......#
+#.tttt.#
+#......#
+#t....t#
+####m###`,
+  "flyleaf-rival": `
+########
+#tt..bb#
+#......#
+#..tt..#
+#..tt..#
+#......#
+##m#####`,
+  "flyleaf-healing": `
+########
+#cccc.V#
+#......#
+#t....t#
+#......#
+#t....t#
+####m###`,
+};
+// Slow, since it reads a save on every tile.
+test.each(Object.entries(REDRAWN))(
+  "nobody saved in the old %s is stuck",
+  (zone, grid) => {
+    const tiles = grid
+      .trim()
+      .split("\n")
+      .flatMap((row, y) => row.split("").map((tile, x) => ({ tile, at: { zone, x, y } })));
+    const boulders = tiles.flatMap(({ tile, at: { x, y } }) => (tile === "O" ? [[x, y]] : []));
+    for (const abilities of [[], ABILITIES]) {
+      let moved = 0;
+      for (const { tile, at } of tiles) {
+        const { state, repairs } = read({ ...fresh(), abilities, boulders, at });
+        const here = keyOf(state.at);
+        expect(state.at.zone).toBe(zone);
+        expect(canStand(state.world, state.at), here).toBe(true);
+        expect(
+          wayOut(state.world, state.at, (ability) => state.abilities.has(ability)),
+          here,
+        ).toBe(true);
+        expect(repairs).toEqual(here === keyOf(at) ? [] : [`moved to ${here}`]);
+        if (".m".includes(tile) && repairs.length) moved++;
+      }
+      // Some of the old floor is furniture or wall now.
+      expect(moved).toBeGreaterThan(0);
+    }
+  },
+  20_000,
+);
 
 test("reads links", () => {
   expect(link("#save=night-lake")).toEqual({ kind: "save", name: "night-lake" });
