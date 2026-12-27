@@ -268,7 +268,7 @@ test("every message can be written and fits on two lines", () => {
   expect(seen).toContain(`The wild Oakub used ${LAST_STRAW.name}!`);
   expect(seen).toContain("Oakub’s special attack went up a lot.");
   expect(seen).toContain("The wild Oakub’s speed went down a little.");
-  expect(seen).toContain("It does double damage to the wild Oakub!");
+  expect(seen).toContain("The wild Oakub takes double damage!");
 });
 
 test("the opening fits for every creature", () => {

@@ -47,8 +47,15 @@ export const PLAY: { [K in Event["kind"]]: Play<Event & { kind: K }> } = {
   noEffect: (fight, { side }) => tell(fight, `It has no effect on ${who(fight, side)}.`),
   critical: (fight) => tell(fight, "A critical hit!"),
   effective: (fight, { side, times }) => {
-    const how = times > 2 ? "4 times the" : times > 1 ? "double" : times < 0.5 ? "quarter" : "half";
-    tell(fight, `It does ${how} damage to`, `${who(fight, side)}${times > 1 ? "!" : "."}`);
+    const damage =
+      times > 2
+        ? "four times the damage!"
+        : times > 1
+          ? "double damage!"
+          : times < 0.5
+            ? "a quarter of the damage."
+            : "half the damage.";
+    tell(fight, `${Who(fight, side)} takes`, damage);
   },
   health: drain,
   stage: (fight, { side, stat, by }) => {
