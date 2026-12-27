@@ -12,7 +12,7 @@ import {
   type World,
 } from "../map/rules";
 import { ITEMS, ZONES, type Place } from "../map/staging";
-import { ABILITIES, Game } from "./game";
+import { ABILITIES, Game, HEROES, type Hero } from "./game";
 
 export const TIMES: When[] = ["morning", "day", "night"];
 
@@ -26,6 +26,7 @@ export type Save = {
   version: number;
   at: Place;
   dir: Dir;
+  hero: Hero;
   when: When;
   abilities: Ability[];
   running: boolean;
@@ -41,7 +42,7 @@ export type Save = {
 /** What a save sets in the game. */
 export type State = Pick<
   Game,
-  "at" | "dir" | "when" | "abilities" | "running" | "biking" | "lamp" | "world"
+  "at" | "dir" | "hero" | "when" | "abilities" | "running" | "biking" | "lamp" | "world"
 >;
 
 type Raw = Record<string, unknown>;
@@ -75,11 +76,12 @@ const cellsOf = (zone: Place["zone"]) =>
   ZONES[zone].flatMap((row, y) => row.split("").map((_, x): Place => ({ zone, x, y })));
 
 export function toSave(game: State): Save {
-  const { at, dir, when, abilities, running, biking, lamp, world } = game;
+  const { at, dir, hero, when, abilities, running, biking, lamp, world } = game;
   return {
     version: UPGRADES.length + 1,
     at: { ...at },
     dir,
+    hero,
     when,
     abilities: ABILITIES.filter((ability) => abilities.has(ability)),
     running,
@@ -109,6 +111,7 @@ const CHECKS: Record<keyof Save, (v: unknown) => boolean> = {
   version: Number.isInteger,
   at: isPlace,
   dir: (v) => Object.hasOwn(DIRS, String(v)),
+  hero: (v) => HEROES.includes(v as Hero),
   when: (v) => TIMES.includes(v as When),
   abilities: (v) => listOf(v, (a) => ABILITIES.includes(a as Ability)),
   running: isFlag,
@@ -147,7 +150,7 @@ export function read(raw: unknown): { state: State; repairs: string[] } {
   const given = file as Partial<Save>;
   const fresh = new Game();
   const save = { ...toSave(fresh), ...given };
-  const { dir, when, running } = save;
+  const { dir, hero, when, running } = save;
   const { zone } = save.at;
   const repairs: string[] = [];
 
@@ -186,7 +189,7 @@ export function read(raw: unknown): { state: State; repairs: string[] } {
   if (lamp !== save.lamp) repairs.push("lamp off");
 
   const abilities = new Set(save.abilities);
-  return { state: { at, dir, when, abilities, running, biking, lamp, world }, repairs };
+  return { state: { at, dir, hero, when, abilities, running, biking, lamp, world }, repairs };
 }
 
 const files = import.meta.glob<unknown>("../../saves/*.json", { eager: true, import: "default" });

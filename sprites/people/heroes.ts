@@ -19,10 +19,18 @@ const COLOURS: Record<string, string> = {
 };
 
 const HAT = ".....ww..... ....cccc.... ...ccccCC... ..ccccccCC.. .cccccccCCC. .wwwwwwwwww.";
+/** Under the hat. The girl's hair hangs over the top two rows of the body. */
 const HEADS = {
-  down: ".hHssssssHh. .HsessssesH. ..sesssses.. ..ssssssss..",
-  up: ".hhhhhhhhhh. .HhhhhhhhhH. ..HHhhhhHH.. ...sHHHHs...",
-  left: ".sssHhhhhhh. .sesssHhhhH. ..sssssHhH.. ..sssssss...",
+  boy: {
+    down: ".hHssssssHh. .HsessssesH. ..sesssses.. ..ssssssss..",
+    up: ".hhhhhhhhhh. .HhhhhhhhhH. ..HHhhhhHH.. ...sHHHHs...",
+    left: ".sssHhhhhhh. .sesssHhhhH. ..sssssHhH.. ..sssssss...",
+  },
+  girl: {
+    down: "hhHssssssHhh hHsessssesHh hHsesssseshh hHssssssssHh hh........hh Hh........hH",
+    up: "hhhhhhhhhhhh hhhhhhhhhhhh hhhhhhhhhhhh hhhhhhhhhhhh HhhHhhhhHhhH .HHHHHHHHHH.",
+    left: ".sssHhhhhhh. .sesssHhhhhh ..ssssHhhhhh ..ssssHhhhhH ......Hhhhhh .......HHHH.",
+  },
 };
 const BODIES = {
   down: "...yyyyyy... ..jjyyyyjj.. .sjjjyyjjjs. ..jjjjjjjj.. ..JJJJJJJJ.. ...pp..pp... ...bb..bb...",
@@ -47,7 +55,7 @@ const PUSHES = {
 };
 
 /** Frame 0 stands, 1 and 2 step, 3 and 4 push. */
-function rowsFor(dir: (typeof FACING)[number], frame: number): string[] {
+function rowsFor(who: keyof typeof HEADS, dir: (typeof FACING)[number], frame: number): string[] {
   const view = dir === "right" ? "left" : dir;
   const body = BODIES[view].split(" ");
   if (frame > 2) body.splice(2, 5, ...PUSHES[view][frame - 3].split(" "));
@@ -65,7 +73,13 @@ function rowsFor(dir: (typeof FACING)[number], frame: number): string[] {
     body[5] = "...bb..pp...";
     body[6] = ".......bb...";
   }
-  const rows = [...HAT.split(" "), ...HEADS[view].split(" "), ...body];
+  const head = [...HAT.split(" "), ...HEADS[who][view].split(" ")];
+  const rows = [...Array<string>(10).fill("............"), ...body].map((row, y) =>
+    (head[y] ?? row)
+      .split("")
+      .map((c, x) => (c === "." ? row[x] : c))
+      .join(""),
+  );
   if (dir !== "right") return rows;
   return rows.map((row) => {
     const flipped = row.split("").reverse();
@@ -77,10 +91,12 @@ function rowsFor(dir: (typeof FACING)[number], frame: number): string[] {
   });
 }
 
-export const SHEETS = {
-  boy: () =>
-    sheet(
-      "people",
-      FACING.map((dir) => [0, 1, 2, 3, 4].map((frame) => fromRows(rowsFor(dir, frame), COLOURS))),
+const hero = (who: keyof typeof HEADS) =>
+  sheet(
+    "people",
+    FACING.map((dir) =>
+      [0, 1, 2, 3, 4].map((frame) => fromRows(rowsFor(who, dir, frame), COLOURS)),
     ),
-};
+  );
+
+export const SHEETS = { boy: () => hero("boy"), girl: () => hero("girl") };

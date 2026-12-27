@@ -32,6 +32,8 @@ A sheet is a grid of equal cells with no gaps. Its folder says which kind it is.
 1. Open a `.ts` file in the right folder, or make one. One file can draw several sheets.
 2. Draw each frame with the helpers in `lib.ts`. `fromRows()` turns rows of letters into a frame.
    `buf()` makes an empty frame for `rect()`, `poly()`, `ell()` and the rest to draw on.
+   For a person, `walker()` in `figure.ts` does steps 2 and 3. Give it a body from `BODIES` or your
+   own, the colors, and a front, back and side head. It adds the steps and the view facing right.
 3. Put the frames together with `sheet(kind, rows)`, and add it to the file's `SHEETS`:
 
    ```ts
