@@ -28,6 +28,7 @@ test("a game carries on from its save, boulders and all", () => {
   game.at = { zone: "valley", x: 17, y: 17 };
   game.dir = "right";
   game.when = "night";
+  game.hero = "girl";
   game.abilities.delete("surf");
   game.world.taken.add(ITEMS["valley-lake"]);
   game.hold("right");
@@ -39,6 +40,7 @@ test("a game carries on from its save, boulders and all", () => {
   next.pressMenu();
   next.load(read(saved).state);
   expect(toSave(next)).toEqual(saved);
+  expect(next.hero).toBe("girl");
   expect(next.top).toBeUndefined();
   expect(keyOf(next.at)).toBe("valley,18,17");
   expect(tileAt(next.world, { zone: "valley", x: 19, y: 17 })).toBe("O");
@@ -59,6 +61,7 @@ test("a missing field takes its default", () => {
   const { state, repairs } = read({ version: 1, when: "night" });
   expect(repairs).toEqual([]);
   expect(toSave(state)).toEqual({ ...fresh(), when: "night" });
+  expect(state.hero).toBe("boy");
 });
 
 test.each<[string, unknown]>([
@@ -68,6 +71,7 @@ test.each<[string, unknown]>([
   ["version 0", { version: 0 }],
   ["a typo", { version: 1, wehn: "night" }],
   ["an unknown time", { version: 1, when: "noon" }],
+  ["an unknown hero", { version: 1, hero: "duck" }],
   ["an unknown ability", { version: 1, abilities: ["fly"] }],
   ["an unknown zone", { version: 1, at: { zone: "moon", x: 1, y: 1 } }],
   ["no place", { version: 1, at: null }],
