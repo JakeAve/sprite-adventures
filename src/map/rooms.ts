@@ -7,14 +7,14 @@ import { TILE, type When } from "./draw";
  * Ground    . floor  x rug  m exit mat  u stairs up  d stairs down
  * Wall      # wall  o window  P picture  a this kind's emblem
  * Standing  c counter  t table  e bed
- * Tall      b shelf  V screen  l plant  z stove  y pennant
+ * Tall      b shelf  V screen  l plant  z stove  y pennant, or a machine in a lab
  *
  * A back wall is two rows, with o, P and a on the upper one. A tall piece stands against a wall.
- * A bed is two e, one above the other. A rug is at least 2 by 2. A shop has no rug, and a house
- * has no emblem.
+ * A bed is two e, one above the other. A rug is at least 2 by 2. A shop and a lab have no rug, and
+ * a house and a lab have no emblem.
  */
-export type RoomKind = "house" | "healing" | "shop" | "gym";
-export type Emblem = Exclude<RoomKind, "house">;
+export type RoomKind = "house" | "healing" | "shop" | "gym" | "lab";
+export type Emblem = Exclude<RoomKind, "house" | "lab">;
 export type RoomSheet =
   | "floor"
   | "room-wall"
@@ -30,12 +30,12 @@ export type RoomSheet =
 /** One 16x16 cell of a sheet, and where it goes in map pixels. */
 export type RoomStamp = { sheet: RoomSheet; col: number; row: number; x: number; y: number };
 
-const KINDS: RoomKind[] = ["house", "healing", "shop", "gym"];
+const KINDS: RoomKind[] = ["house", "healing", "shop", "gym", "lab"];
 const EMBLEMS: Emblem[] = ["healing", "shop", "gym"];
 const RUGS: RoomKind[] = ["house", "healing", "gym"];
-const SHELF: Record<RoomKind, number> = { house: 0, shop: 1, healing: 2, gym: 3 };
+const SHELF: Record<RoomKind, number> = { house: 0, shop: 1, healing: 2, gym: 3, lab: 0 };
 const WALLS = "#oPa";
-/** Columns 4 to 7 of the furniture sheet. */
+/** Columns 4 to 7 of the furniture sheet. A lab's machine is column 8. */
 const TALL = "Vlzy";
 
 /** The ground, and everything on it, each in the order to draw it. */
@@ -63,7 +63,7 @@ export function placeRoom(
       if (letter === "o") stand("wall-piece", 0, 0);
       else if (letter === "P") stand("wall-piece", 1, 0);
       else if (letter === "a") {
-        if (kind === "house") throw fail("No emblem for a house");
+        if (kind === "house" || kind === "lab") throw fail(`No emblem for a ${kind}`);
         stand("emblem", EMBLEMS.indexOf(kind), 0);
       }
       return;
@@ -72,7 +72,7 @@ export function placeRoom(
     ground.push({ sheet: "floor", col: KINDS.indexOf(kind), row: (tx + ty) % 2, x, y });
     if (letter === ".") return;
     if (letter === "x") {
-      if (kind === "shop") throw fail("No rug for a shop");
+      if (!RUGS.includes(kind)) throw fail(`No rug for a ${kind}`);
       const col = !near(-1, 0, "x") ? 0 : near(1, 0, "x") ? 1 : 2;
       const part = !near(0, -1, "x") ? 0 : near(0, 1, "x") ? 1 : 2;
       ground.push({ sheet: "rug", col, row: RUGS.indexOf(kind) * 3 + part, x, y });
@@ -86,7 +86,10 @@ export function placeRoom(
     } else if (letter === "e") stand("bed", 0, near(0, -1, "e") ? 1 : 0);
     else if (letter === "b" || TALL.includes(letter)) {
       if (!near(0, -1, WALLS)) throw fail(`No wall above "${letter}"`);
-      const col = letter === "b" ? SHELF[kind] : 4 + TALL.indexOf(letter);
+      const col =
+        letter === "b"
+          ? SHELF[kind]
+          : 4 + TALL.indexOf(letter) + (kind === "lab" && letter === "y" ? 1 : 0);
       standing.push({ sheet: "furniture", col, row: 0, x, y: y - TILE });
       stand("furniture", col, 1);
     } else throw fail(`No tile for "${letter}"`);

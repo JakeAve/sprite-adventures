@@ -67,6 +67,19 @@ test("kinds, then items with their counts, then who, and B goes back one at a ti
   expect(game.screens.map(({ kind }) => kind)).toEqual(["menu"]);
 });
 
+test.each([
+  ["Healing", "Bandage"],
+  ["To hold", "Whetstone"],
+])("with nobody in the team, %s says so and the item is kept", (kind, item) => {
+  game.party = [];
+  give({ bandage: 2, whetstone: 1 });
+  openFromMenu();
+  pick(kind, item);
+  expect(said()).toBe("You have no creatures yet.");
+  game.pressA();
+  expect([picked(), counts()]).toEqual([item, { bandage: 2, whetstone: 1 }]);
+});
+
 test("a use takes one and heals together, and the list stays right as things run out", () => {
   game.party[0].status = { kind: "burn" };
   openFromMenu();

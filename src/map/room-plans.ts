@@ -53,6 +53,16 @@ export const ROOMS: Record<RoomKind, string[]> = {
 #..........#
 #..........#
 #####mm#####`),
+  lab: rows(`
+##o##P##o###
+############
+#bbyyV.bbyl#
+#..........#
+#.tttt.tt..#
+#.tttt.tt..#
+#..........#
+#..........#
+####mm######`),
 };
 
 /** Where the healer, the shopkeeper and the gym leader stand. */

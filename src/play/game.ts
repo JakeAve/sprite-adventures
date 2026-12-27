@@ -31,9 +31,10 @@ import {
 } from "../map/rules";
 import { SPOTS } from "../map/staging";
 import type { Facts, Scene, Step } from "../map/story";
-import { prizeOf, titleOf } from "../map/trainers";
+import { prizeOf, titleOf, TRAINER_KINDS } from "../map/trainers";
 import {
   around,
+  HOME,
   isDark,
   personAt,
   signAt,
@@ -54,19 +55,22 @@ import { mark } from "./found";
 import type { Scene as MusicScene } from "./music";
 import { wrap } from "./lettering";
 import { naming } from "./naming";
+import { askWho } from "./opening";
 import { addCaught, starter } from "./party";
 import { amount, MONEY, type State } from "./save";
 import { menu, options, say, title, type Screen } from "./screens";
 import { newSettings } from "./settings";
 import type { Sound } from "./sounds";
 import { openBoxes } from "./storage";
-import { openTeam } from "./team";
+import { NOBODY, openTeam } from "./team";
 import type { Jingle } from "./tunes";
 
 export const ABILITIES: Ability[] = ["surf", "cut", "smash", "push", "climb", "whirl", "light"];
 /** Also the names of their sheets. */
 export const HEROES = ["boy", "girl"] as const;
 export type Hero = (typeof HEROES)[number];
+/** For a player who gives no name. */
+export const NAME = "Robin";
 export const QUICK = ["Bike", "Lamp"] as const;
 
 /** Milliseconds a tile. Starting guesses, to tune by feel. */
@@ -133,6 +137,8 @@ export class Game {
   at = START;
   dir: Dir = "down";
   hero: Hero = "boy";
+  /** Said in place of `{name}`. */
+  name = NAME;
   abilities = new Set<Ability>(ABILITIES);
   when: When = "day";
   running = false;
@@ -373,7 +379,11 @@ export class Game {
       });
     };
     const rows = [
-      { label: "New game", help: "Start from the beginning.", go: () => leave() },
+      {
+        label: "New game",
+        help: "Start from the beginning.",
+        go: () => leave(() => this.newGame()),
+      },
       { label: "Load file", help: "Open a saved game.", go: loadFile },
     ];
     if (last)
@@ -390,7 +400,7 @@ export class Game {
   say(pages: string[][], then = () => {}) {
     this.motion = null;
     const screen = say(
-      pages,
+      pages.map((lines) => lines.map((line) => line.replaceAll("{name}", () => this.name))),
       () => this.clock,
       () => {
         this.close(screen);
@@ -419,7 +429,14 @@ export class Game {
     });
     const screen = menu(
       [
-        { label: "Team", help: "Your creatures.", go: () => openTeam(this, this.party) },
+        {
+          label: "Team",
+          help: "Your creatures.",
+          go: () => {
+            if (this.party.length) openTeam(this, this.party);
+            else this.say([[NOBODY]]);
+          },
+        },
         { label: "Bag", help: "What you carry.", go: () => openBag(this) },
         { label: "Index", help: "Creatures you have seen.", go: () => openIndex(this) },
         later("Map", "Where you are."),
@@ -522,7 +539,8 @@ export class Game {
       this.world.flags.add(trainer.id);
       this.say([[`You got ${amount(prize)} for winning.`]], () => this.evolve(places));
     };
-    this.startBattle(foes, won, { name: titleOf(person), skill: trainer.skill });
+    const { tune } = TRAINER_KINDS[person.who];
+    this.startBattle(foes, won, { name: titleOf(person), skill: trainer.skill, tune });
   }
   /** Asks those in these places, in turn, whether to evolve. For after a battle that wasn't lost. */
   evolve([at, ...rest]: number[]): void {
@@ -543,7 +561,7 @@ export class Game {
     );
   }
   /** It is yours before it is named, so nothing that happens then can lose it. `then` runs last. */
-  private keep(creature: Creature, then: () => void) {
+  keep(creature: Creature, then: () => void) {
     const to = addCaught(this, creature);
     const screen = naming(
       `Name your ${SPECIES[creature.species].name}?`,
@@ -933,6 +951,23 @@ export class Game {
     if (this.surfing) this.biking = false;
     this.dir = facing(place, { zone, x, y }) ?? this.dir;
   }
+  /** Asks who you are, over your own room, then your mom speaks. */
+  newGame() {
+    this.restart();
+    this.at = this.safe = HOME;
+    this.abilities = new Set(ABILITIES);
+    this.party = [];
+    this.world.flags.add("new-game");
+    gather(this.world, this.when, this.at);
+    askWho(this, (hero, name) => {
+      this.hero = hero;
+      this.name = name;
+      // A direction still held was meant for the questions.
+      this.stale = true;
+      const { mom } = ZONES[HOME.zone].people;
+      this.play(talkTo(mom, this.facts, "mom"), "mom");
+    });
+  }
   /** Carry on from a save. */
   load(state: State) {
     this.stop();
@@ -949,6 +984,7 @@ export class Game {
     this.seen = new Set();
     this.caught = new Set();
     this.money = MONEY.start;
+    this.name = NAME;
     this.bag = new Map(BAG.start);
     this.dir = "down";
     this.biking = this.lamp = this.running = false;

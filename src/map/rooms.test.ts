@@ -83,7 +83,8 @@ test("a tall piece is drawn over the wall behind it", () => {
     "3,1: 7,1",
   ]);
   const shelf = (kind: RoomKind) => cells(["#", "b"], "furniture", kind)[1];
-  expect(KINDS.map(shelf)).toEqual(["0,1: 0,1", "0,1: 2,1", "0,1: 1,1", "0,1: 3,1"]);
+  expect(KINDS.map(shelf)).toEqual(["0,1: 0,1", "0,1: 2,1", "0,1: 1,1", "0,1: 3,1", "0,1: 0,1"]);
+  expect(cells(["#", "y"], "furniture", "lab")).toEqual(["0,0: 8,0", "0,1: 8,1"]);
 });
 
 test("a mistake is named with its place", () => {
@@ -92,6 +93,8 @@ test("a mistake is named with its place", () => {
   expect(() => placeRoom(["z"], "house")).toThrow('No wall above "z" at column 0, row 0');
   expect(() => placeRoom([".x"], "shop")).toThrow("No rug for a shop at column 1, row 0");
   expect(() => placeRoom(["#a"], "house")).toThrow("No emblem for a house at column 1, row 0");
+  expect(() => placeRoom([".x"], "lab")).toThrow("No rug for a lab at column 1, row 0");
+  expect(() => placeRoom(["#a"], "lab")).toThrow("No emblem for a lab at column 1, row 0");
 });
 
 test("an emblem is two tiles above its door and lit only at night", () => {
@@ -126,7 +129,7 @@ function reached(rows: string[], keeper?: [number, number]) {
 
 test.each(KINDS)("the %s room can be drawn and walked", (kind) => {
   const rows = ROOMS[kind];
-  const keeper = kind === "house" ? undefined : KEEPER[kind];
+  const keeper = kind === "house" || kind === "lab" ? undefined : KEEPER[kind];
   expect(() => placeRoom(rows, kind)).not.toThrow();
   expect(new Set(rows.map((row) => row.length)).size).toBe(1);
   expect(rows.at(-1)).toMatch(/^#+mm#+$/);

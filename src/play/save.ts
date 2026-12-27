@@ -16,12 +16,13 @@ import {
   type World,
 } from "../map/rules";
 import { gaveUp, newSearch, wayOut } from "../map/roam";
-import { FLAGS, type Flag } from "../map/story";
+import { FLAGS, holds, WAITING, type Flag } from "../map/story";
 import { isTrainerId } from "../map/trainers";
 import { ITEMS, START, ZONES, type Place, type Spot } from "../map/zones";
 import { readBoxes } from "./boxes";
 import { foundBy, readFound } from "./found";
-import { ABILITIES, Game, HEROES, type Hero } from "./game";
+import { ABILITIES, Game, HEROES, NAME, type Hero } from "./game";
+import { isName } from "./lettering";
 import { readParty, whole } from "./party";
 
 export const TIMES: When[] = ["morning", "day", "night"];
@@ -40,6 +41,8 @@ export type Save = {
   at: Place;
   dir: Dir;
   hero: Hero;
+  /** What the player is called. */
+  name: string;
   when: When;
   abilities: Ability[];
   running: boolean;
@@ -73,6 +76,7 @@ export type State = Pick<
   | "at"
   | "dir"
   | "hero"
+  | "name"
   | "when"
   | "abilities"
   | "running"
@@ -142,6 +146,7 @@ export function toSave(game: State): Save {
     at: { ...at },
     dir,
     hero,
+    name: game.name,
     when,
     abilities: ABILITIES.filter((ability) => abilities.has(ability)),
     running,
@@ -181,6 +186,8 @@ const CHECKS: Record<keyof Save, (v: unknown) => boolean> = {
   at: isPlace,
   dir: (v) => Object.hasOwn(DIRS, String(v)),
   hero: (v) => HEROES.includes(v as Hero),
+  // `read` puts right anything that isn't a name.
+  name: () => true,
   when: (v) => TIMES.includes(v as When),
   abilities: (v) => listOf(v, (a) => ABILITIES.includes(a as Ability)),
   running: isFlag,
@@ -313,7 +320,11 @@ export function read(raw: unknown, now?: When): { state: State; repairs: string[
   if (biking !== save.biking) repairs.push("off the bike");
   if (lamp !== save.lamp) repairs.push("lamp off");
 
-  const { party, kept, repairs: healing } = readParty(save.party, save.kept);
+  const {
+    party,
+    kept,
+    repairs: healing,
+  } = readParty(save.party, save.kept, holds(WAITING, { flags: world.flags, when }));
   repairs.push(...healing);
   // From the file, not `save`: a fresh game has found its starter.
   const { boxes, repairs: naming } = readBoxes(given.boxes);
@@ -324,6 +335,9 @@ export function read(raw: unknown, now?: When): { state: State; repairs: string[
   const money = whole(save.money, 0, MONEY.most, MONEY.start);
   if (money !== save.money) repairs.push(`money set to ${money}`);
   const bag = readBag(save.bag, repairs);
+
+  const name = isName(save.name) ? save.name : NAME;
+  if (name !== save.name) repairs.push(`name set to ${name}`);
 
   const start = newSearch();
   let safe: Place = { zone: save.safe.zone, x: save.safe.x, y: save.safe.y };
@@ -340,6 +354,7 @@ export function read(raw: unknown, now?: When): { state: State; repairs: string[
       at,
       dir,
       hero,
+      name,
       when,
       abilities,
       running,

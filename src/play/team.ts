@@ -13,6 +13,9 @@ import { wrap } from "./lettering";
 import type { ListFrame } from "./panel";
 import { HELP, list, type Row } from "./screens";
 
+/** Said in place of a list of nobody. */
+export const NOBODY = "You have no creatures yet.";
+
 /** Rows tall enough for a thumb. All six creatures fit. */
 const ROW = 18;
 export const WIDE: ListFrame = {
@@ -52,6 +55,10 @@ export function pickOne(
   help: (creature: Creature) => string,
   pick: (at: number) => void,
 ): () => void {
+  if (!team.length) {
+    game.say([[NOBODY]]);
+    return () => {};
+  }
   const rows = team.map((creature, at) => ({
     ...rowOf(creature),
     help: help(creature),

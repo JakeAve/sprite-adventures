@@ -1,0 +1,468 @@
+import { beforeEach, expect, test } from "vite-plus/test";
+import { activeOf, newBattle } from "../battle/state";
+import { pickMove, viewOf } from "../battle/trainer";
+import { turn } from "../battle/turn";
+import { create, healed } from "../creatures/creature";
+import { MOVES } from "../creatures/moves";
+import { SPECIES } from "../creatures/species";
+import { effectiveness, type Random } from "../creatures/types";
+import { wayOut } from "../map/roam";
+import { act, canStand, DIRS, keyOf, newWorld, type Dir } from "../map/rules";
+import { HOME, START, ZONES, type Place } from "../map/zones";
+import { STARTERS } from "./battle";
+import { Game, NAME } from "./game";
+import { BATTLE_TUNES } from "./music";
+import { canWrite, LINE_HEIGHT, measure, wrap } from "./lettering";
+import { cellBox } from "./naming";
+import { askWho } from "./opening";
+import { rowBox } from "./panel";
+import { read, toSave } from "./save";
+
+const WIDEST = "MMMMMMMMa";
+
+let game: Game;
+beforeEach(() => {
+  game = new Game(true);
+});
+
+const wait = (ms: number) => {
+  for (let t = 0; t < ms; t += 10) game.tick(10);
+};
+function rows() {
+  const { top } = game;
+  if (top?.kind !== "list") throw new Error(`${top?.kind} is open`);
+  return top;
+}
+const labels = () => rows().rows.map(({ label }) => label);
+function type(name: string) {
+  const { top } = game;
+  if (top?.kind !== "name") throw new Error(`${top?.kind} is open`);
+  for (const key of name.split("")) top.type(key);
+}
+const byKeys = (at: number) => {
+  while (rows().at() !== at) {
+    game.hold("down");
+    game.hold(null);
+  }
+  game.pressA();
+};
+const tapRow = (at: number) => {
+  const { frame, rows: all, at: now } = rows();
+  const [x, y, w, h] = rowBox(frame, all.length, now(), at)!;
+  game.tap(x + w / 2, y + h / 2);
+};
+const tapDone = () => {
+  const [x, y, w, h] = cellBox(31);
+  game.tap(x + w / 2, y + h / 2);
+};
+const WAYS = [
+  { way: "keys", pick: byKeys, done: () => game.pressA(), next: () => game.pressA() },
+  { way: "taps", pick: tapRow, done: tapDone, next: () => void game.tap(80, 120) },
+].flatMap((way) => [
+  { ...way, calm: true },
+  { ...way, calm: false },
+]);
+
+/** From the title to boy or girl. */
+function start() {
+  game.openTitle();
+  wait(3000);
+  game.pressA();
+  wait(300);
+  game.pressA();
+  wait(500);
+}
+/** Every page until the last is closed. */
+function listen(next: () => void) {
+  const said: string[] = [];
+  wait(50);
+  while (game.top?.kind === "say") {
+    wait(3000);
+    said.push(game.top.lines().join(" "));
+    next();
+  }
+  wait(300);
+  return said;
+}
+const momSays = (name: string) => [
+  `There you are, ${name}!`,
+  "The professor is asking for you. It’s about a creature.",
+  "Look for the blue roof, east of here.",
+];
+
+test.each(WAYS)("by $way, calm: $calm: who you are, then home", ({ calm, pick, done, next }) => {
+  for (const [at, hero] of (["boy", "girl"] as const).entries()) {
+    game = new Game(calm);
+    start();
+    expect([labels(), game.b]).toEqual([["Boy", "Girl"], ""]);
+    game.pressB();
+    expect(labels()).toEqual(["Boy", "Girl"]);
+    pick(at);
+    wait(300);
+    type("Ash-Lee");
+    done();
+    wait(300);
+    expect(labels()).toEqual(["That’s me", "Change"]);
+    expect(rows().rows[0].help).toBe("You’re Ash-Lee.");
+    expect([game.hero, game.name]).toEqual(["boy", NAME]);
+    pick(0);
+    expect([game.hero, game.name]).toEqual([hero, "Ash-Lee"]);
+    expect(listen(next)).toEqual(momSays("Ash-Lee"));
+    expect([game.free, keyOf(game.at), game.safe, game.party]).toEqual([
+      true,
+      keyOf(HOME),
+      HOME,
+      [],
+    ]);
+    const saved = toSave(game);
+    const { state, repairs } = read(JSON.parse(JSON.stringify(saved)));
+    expect(repairs).toEqual([]);
+    expect(toSave(state)).toEqual(saved);
+  }
+});
+
+test.each(WAYS)("by $way, calm: $calm: Change starts over", ({ calm, pick, done, next }) => {
+  game = new Game(calm);
+  start();
+  pick(1);
+  wait(300);
+  type("Al");
+  done();
+  wait(300);
+  pick(1);
+  wait(300);
+  expect(labels()).toEqual(["Boy", "Girl"]);
+  pick(0);
+  wait(300);
+  // No name this time.
+  game.pressB();
+  wait(300);
+  expect(rows().rows[0].help).toBe(`You’re ${NAME}.`);
+  game.pressB();
+  wait(300);
+  expect(labels()).toEqual(["Boy", "Girl"]);
+  pick(1);
+  wait(300);
+  game.pressB();
+  wait(300);
+  pick(0);
+  expect(listen(next)).toEqual(momSays(NAME));
+  expect([game.hero, game.name]).toEqual(["girl", NAME]);
+});
+
+test.each([true, false])("a double press or a held direction picks nothing, calm: %s", (calm) => {
+  game = new Game(calm);
+  game.openTitle();
+  wait(3000);
+  game.pressA();
+  wait(300);
+  game.pressA();
+  wait(200);
+  game.pressA();
+  expect(labels()).toEqual(["Boy", "Girl"]);
+  wait(300);
+  game.pressA();
+  game.pressA();
+  expect(game.top?.kind === "name" && game.top.name()).toBe("");
+  game.hold("down");
+  wait(300);
+  game.pressB();
+  game.pressB();
+  game.pressA();
+  wait(1000);
+  expect([labels(), rows().at()]).toEqual([["That’s me", "Change"], 0]);
+  game.pressA();
+  listen(() => game.pressA());
+  // Still held, but it was never meant for the map.
+  wait(1000);
+  expect([game.free, keyOf(game.at)]).toEqual([true, keyOf(HOME)]);
+});
+
+test("a new game keeps nothing of the one before", () => {
+  const play = () => {
+    game.newGame();
+    wait(300);
+    byKeys(0);
+    wait(300);
+    game.pressB();
+    wait(300);
+    byKeys(0);
+    listen(() => game.pressA());
+    return toSave(game);
+  };
+  const fresh = play();
+  expect(fresh.bag).toEqual({ capsule: 5 });
+  Object.assign(game, {
+    at: START,
+    safe: START,
+    dir: "left",
+    hero: "girl",
+    name: "Al",
+    abilities: new Set(),
+    running: true,
+    biking: true,
+    lamp: true,
+    party: [create("oakub", 50, () => 0.5)],
+    kept: [create("oakub", 9, () => 0.5)],
+    money: 7,
+    bag: new Map([["bandage", 3]]),
+    boxes: ["Mine"],
+    seen: new Set(["nibbin"]),
+    caught: new Set(["nibbin"]),
+  });
+  game.world.flags.add("chose-oakub").add("neighbour-met");
+  game.world.taken.add("valley,1,1");
+  expect(play()).toEqual(fresh);
+});
+
+test("every row and help line fits, with the widest name", () => {
+  const fits = () => {
+    const { frame, rows: all } = rows();
+    for (const { label, help } of all) {
+      expect(canWrite(label + help), label).toBe(true);
+      expect(9 + measure(label), label).toBeLessThanOrEqual(frame.area[2]);
+      const [, , w, h] = frame.help!;
+      const lines = wrap(help, w - 20).length;
+      expect((lines - 1) * 11 + LINE_HEIGHT, help).toBeLessThanOrEqual(h - 2);
+    }
+  };
+  askWho(game, () => {});
+  fits();
+  wait(300);
+  byKeys(0);
+  wait(300);
+  type(WIDEST);
+  game.pressA();
+  wait(300);
+  expect(rows().rows[0].help).toBe(`You’re ${WIDEST}.`);
+  fits();
+});
+
+const LAB = "flyleaf-lab";
+const lab = (x: number, y: number): Place => ({ zone: LAB, x, y });
+/** The same numbers every time, from 0 up to 1. */
+function seeded(seed: number): Random {
+  return () => {
+    seed = (seed * 48271) % 2147483647;
+    return seed / 2147483647;
+  };
+}
+const isAttack = ({ id }: { id: keyof typeof MOVES }) => MOVES[id].kind !== "support";
+const rivalOf = (yours: string) => ZONES[LAB].people[`rival-${yours}`].trainer!;
+
+/** Every tile the professor can be talked to from, with the way to face. */
+const TALKS = (() => {
+  const world = newWorld({ flags: new Set(["new-game"]), when: "day" });
+  return ZONES[LAB].rows.flatMap((row, y) =>
+    row.split("").flatMap((_, x) =>
+      (Object.keys(DIRS) as Dir[]).flatMap((dir) => {
+        const offer = canStand(world, lab(x, y)) && act(world, lab(x, y), dir, () => false);
+        const talks = offer && offer.does === "talk" && keyOf(offer.at) === keyOf(lab(6, 2));
+        return talks ? [{ at: lab(x, y), dir }] : [];
+      }),
+    ),
+  );
+})();
+
+/** From the title to standing in front of the professor. */
+function toProfessor(random: Random, { at, dir }: { at: Place; dir: Dir }, calm = true) {
+  game = new Game(calm, undefined, undefined, undefined, undefined, undefined, random);
+  start();
+  byKeys(0);
+  wait(300);
+  type("Ash");
+  game.pressA();
+  wait(300);
+  byKeys(0);
+  listen(() => game.pressA());
+  Object.assign(game, { at, dir });
+  game.pressA();
+}
+/** Presses on until the game is free: takes `yours`, then battles to win or to lose. */
+function playOn(yours: number, win: boolean, each: () => void) {
+  const said: string[] = [];
+  const tunes = new Set<unknown>();
+  for (let t = 0; t < 400_000; t += 50) {
+    game.tick(50);
+    each();
+    const { top } = game;
+    if (!top && game.free) return { said, tunes };
+    if (top?.kind === "say") {
+      said.push(top.lines().join(" "));
+      game.pressA();
+    } else if (top?.kind === "name") game.pressB();
+    // Not before the list takes a press.
+    else if (top?.kind === "list" && t % 400 === 0)
+      byKeys(top.rows.length === STARTERS.length ? yours : 1);
+    else if (top?.kind === "battle") {
+      const { ask } = top.state();
+      if (ask) tunes.add(top.music);
+      if (ask?.kind === "choices") game.pressA();
+      if (ask?.kind === "moves") {
+        const want = ask.moves.findIndex((move) => isAttack(move) === win);
+        while (ask.at !== want) top.move!("down");
+        game.pressA();
+      }
+    }
+    each();
+  }
+  throw new Error("It never ended");
+}
+/** What someone in the zone says now, with no battle. */
+function talk(at: Place, dir: Dir) {
+  Object.assign(game, { at, dir });
+  game.pressA();
+  const said = listen(() => game.pressA());
+  expect(game.free).toBe(true);
+  return said;
+}
+function reopen() {
+  const saved = toSave(game);
+  const { state, repairs } = read(JSON.parse(JSON.stringify(saved)));
+  expect(repairs).toEqual([]);
+  expect(toSave(state)).toEqual(saved);
+}
+
+test("the professor can only be talked to from in front", () => {
+  expect(TALKS.map(({ at }) => keyOf(at))).toEqual(["flyleaf-lab,6,3"]);
+});
+
+const FIRSTS = STARTERS.flatMap((yours, i) =>
+  TALKS.flatMap((from) => [true, false].map((win) => ({ yours, i, from, win }))),
+);
+test.each(FIRSTS)("$yours, won: $win", ({ yours, i, from, win }) => {
+  // With fades for one starter, to see both.
+  toProfessor(seeded(7), from, i > 0);
+  const { flags } = game.world;
+  const id = `rival-1-${yours}`;
+  /** All that a battle changes. */
+  const sides = new Set<string>();
+  const { said, tunes } = playOn(i, win, () => {
+    if (flags.has("rival-1-won")) expect(flags.has("rival-1-fought")).toBe(true);
+    if (!win) expect(flags.has("rival-1-won")).toBe(false);
+    if (game.at.zone === LAB) {
+      const all = [game.at, ...game.world.people[LAB].map(({ at }) => lab(...at))].map(keyOf);
+      expect(new Set(all).size).toBe(all.length);
+    }
+    if (!flags.has(`chose-${yours}`)) return;
+    const { party, money, seen, caught, at, safe } = toSave(game);
+    sides.add(JSON.stringify([party, money, seen, caught, at, safe, flags.has(id)]));
+  });
+  expect(sides.size).toBe(2);
+  expect([...tunes]).toEqual([BATTLE_TUNES.rival]);
+  expect(said).toContain("Rival Tam wants to battle!");
+
+  const mine = [...flags].filter((flag) => /^(chose|rival)-/.test(flag));
+  const wins = win ? [id, "rival-1-won"] : [];
+  expect(mine).toEqual([`chose-${yours}`, "rival-1-fought", ...wins]);
+  expect(game.party.map(({ species }) => species)).toEqual([yours]);
+  expect(game.party[0].hp).toBeGreaterThan(0);
+  expect(game.money).toBe(win ? 3000 + (yours === "stillet" ? 48 : 32) : 2700);
+  if (win) expect(said.at(-1)).toBe("Rest at the healing house, then try Fold 1, to the west.");
+  else {
+    expect(said).not.toContain("You won? Well, it was only our first battle.");
+    expect(said.at(-1)).toBe("You lost ¤300.");
+    expect(game.party).toEqual(game.party.map(healed));
+  }
+  expect(keyOf(game.at)).toBe(keyOf(win ? from.at : HOME));
+  expect(wayOut(game.world, game.at, () => false)).toBe(true);
+  reopen();
+
+  expect(game.world.people[LAB].map((who) => who.id)).toEqual(["professor"]);
+  // Where Tam would see you.
+  Object.assign(game, { at: lab(8, 3), dir: "right" });
+  wait(1000);
+  expect([game.free, game.a]).toEqual([true, ""]);
+  const later = "Rest at the healing house when your team is tired.";
+  const professor = () => talk(from.at, from.dir)[0];
+  expect([professor(), professor()]).toEqual([
+    win ? later : "Everyone loses some. You two will grow together.",
+    later,
+  ]);
+  const mom = () => talk({ ...HOME, x: 6 }, "left")[0];
+  expect([mom(), mom()]).toEqual([
+    win
+      ? "You and Tam battled already? That was quick."
+      : "Tam won this one? You were brave to try, Ash.",
+    "Take care, Ash.",
+  ]);
+  Object.assign(game, { at: { zone: "flyleaf", x: 1, y: 15 }, dir: "left" });
+  game.hold("left");
+  wait(800);
+  expect(game.at.zone).toBe("fold1");
+});
+
+test("the healer is no trouble with nobody, and a loss then wakes you there", () => {
+  const counter: Place = { zone: "flyleaf-healing", x: 8, y: 5 };
+  toProfessor(seeded(7), { at: counter, dir: "up" });
+  listen(() => game.pressA());
+  // While it goes dark.
+  wait(2000);
+  expect(listen(() => game.pressA()).at(-1)).toBe("All better. Take care out there.");
+  expect([game.free, game.party, game.safe]).toEqual([true, [], counter]);
+  reopen();
+
+  Object.assign(game, TALKS[0]);
+  game.pressA();
+  playOn(1, false, () => {});
+  expect(keyOf(game.at)).toBe(keyOf(counter));
+  expect(game.party).toEqual(game.party.map(healed));
+  reopen();
+});
+
+test("before the choice, Tam waits and doesn't battle", () => {
+  toProfessor(seeded(7), TALKS[0]);
+  game.screens = [];
+  game.cutscene = null;
+  expect(talk(lab(8, 3), "right")).toEqual(["After you, Ash. I can wait. Just this once."]);
+});
+
+test("a game from before the opening finds only the professor, with no scene", () => {
+  Object.assign(game, { at: lab(6, 3), dir: "up" });
+  wait(1000);
+  expect(game.world.people[LAB].map((who) => who.id)).toEqual(["professor"]);
+  expect(talk(lab(6, 3), "up")[0]).toBe("Rest at the healing house when your team is tired.");
+});
+
+const EDITED: [string, Place][] = [
+  ["entering", { zone: "flyleaf", x: 15, y: 7 }],
+  ["on the mat", lab(4, 8)],
+  ["where Tam goes", lab(4, 7)],
+  ["on Tam's tile", lab(9, 3)],
+];
+test.each(EDITED)("chosen but not fought, with no health, %s: healed, then the battle", (_, at) => {
+  const random = seeded(7);
+  game = new Game(true, undefined, undefined, undefined, undefined, undefined, random);
+  game.world.flags.add("new-game").add("chose-oakub");
+  game.party = [{ ...create("oakub", 5, random), hp: 0 }];
+  const { state, repairs } = read({ ...toSave(game), at, dir: "up" });
+  expect(repairs).toEqual(["healed the party"]);
+  game.load(state);
+  if (at.zone !== LAB) {
+    game.hold("up");
+    wait(400);
+    game.hold(null);
+  }
+  const { said } = playOn(0, true, () => {});
+  expect(said).toContain("Rival Tam wants to battle!");
+  expect([game.at.zone, game.world.flags.has("rival-1-won")]).toEqual([LAB, true]);
+  expect(game.world.people[LAB].map((who) => who.id)).toEqual(["professor"]);
+  reopen();
+});
+
+test.each(STARTERS)("%s: the rival has the better type, and attacking still wins", (yours) => {
+  const [{ who, level }] = rivalOf(yours).team;
+  expect(effectiveness(SPECIES[who].types[0], SPECIES[yours].types)).toBe(2);
+  let wins = 0;
+  for (let seed = 1; seed <= 200; seed++) {
+    const random = seeded(seed * 7919);
+    let state = newBattle([create(yours, 5, random)], [create(who, level, random)], false);
+    while (!state.over) {
+      const at = activeOf(state, "you").moves.findIndex(isAttack);
+      const foe = pickMove(viewOf(state), rivalOf(yours).skill, random);
+      ({ state } = turn(state, { you: { kind: "move", at }, foe }, random));
+    }
+    if (state.over === "won") wins++;
+  }
+  expect(wins).toBeGreaterThanOrEqual(150);
+});

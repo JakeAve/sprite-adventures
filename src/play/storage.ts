@@ -11,7 +11,7 @@ import { naming } from "./naming";
 import type { ListFrame } from "./panel";
 import { PARTY_MAX } from "./party";
 import { list, type Row, type Screen } from "./screens";
-import { noRoom, openDetails, openMoves, optionsFrame, typesOf, WIDE } from "./team";
+import { NOBODY, noRoom, openDetails, openMoves, optionsFrame, typesOf, WIDE } from "./team";
 
 /** A little wider than in the team, for "Take with you". */
 const choices = (count: number): ListFrame => {
@@ -48,7 +48,7 @@ export function openBoxes(game: Game): void {
         label: "Your team",
         value: () => `${party.length}/${PARTY_MAX}`,
         help: "Put one in a box.",
-        go: go("team"),
+        go: party.length ? go("team") : () => tell(NOBODY),
       },
       ...Array.from({ length: boxCount(kept) }, (_, box) => ({
         label: boxName(game.boxes, box),

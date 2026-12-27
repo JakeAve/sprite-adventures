@@ -141,6 +141,7 @@ function readCreature(raw: unknown, repairs: string[]): Creature {
 export function readParty(
   rawParty: unknown[],
   rawKept: unknown[] = [],
+  mayBeEmpty = false,
 ): { party: Creature[]; kept: Creature[]; repairs: string[] } {
   const repairs: string[] = [];
   const readAll = (raw: unknown[]) => raw.map((creature) => readCreature(creature, repairs));
@@ -154,6 +155,7 @@ export function readParty(
     party = kept.splice(0, 1);
     repairs.push("a kept creature for an empty party");
   }
+  if (!party.length && mayBeEmpty) return { party, kept, repairs };
   // After the moves above, so reading the result again finds nothing to heal.
   if (!party.length) {
     party = [starter()];
