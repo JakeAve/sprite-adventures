@@ -2,6 +2,7 @@
  * Every sound effect, made with Web Audio as it plays, so there are no files to load.
  * To add one, add a row to SOUNDS; the testing panel gets a button for it.
  */
+import { loudness, noise, running, volumes } from "./audio";
 
 /** One sweep from one pitch to another. For noise, the pitch is the middle of a filter. */
 type Part = [
@@ -91,32 +92,25 @@ export type Sound = keyof typeof SOUNDS;
 const VOLUME = 0.7;
 const BRIGHTEST_HZ = 4000;
 
-let context: AudioContext | undefined;
-let noise: AudioBuffer;
-let output: AudioNode;
+let output: GainNode | undefined;
 
-/** Browsers stay silent until a key or tap. Call this from those. */
-export function unlock() {
-  if (!context) {
-    context = new AudioContext();
-    const master = context.createGain();
-    const soften = context.createBiquadFilter();
-    master.gain.value = VOLUME;
-    soften.type = "lowpass";
-    soften.frequency.value = BRIGHTEST_HZ;
-    soften.Q.value = 0;
-    master.connect(soften).connect(context.destination);
-    output = master;
-    noise = context.createBuffer(1, context.sampleRate, context.sampleRate);
-    const samples = noise.getChannelData(0);
-    for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
-  }
-  if (context.state !== "running") void context.resume();
+function makeOutput(context: AudioContext) {
+  const master = context.createGain();
+  const soften = context.createBiquadFilter();
+  soften.type = "lowpass";
+  soften.frequency.value = BRIGHTEST_HZ;
+  soften.Q.value = 0;
+  master.connect(soften).connect(context.destination);
+  return master;
 }
 
 export function play(name: Sound) {
   // Sounds asked for while silent are dropped, not saved up to burst out later.
-  if (context?.state !== "running") return;
+  const context = running();
+  const { sound } = volumes();
+  if (!context || !sound) return;
+  output ??= makeOutput(context);
+  output.gain.value = VOLUME * loudness(sound);
   for (const [wave, from, to, at, length, volume] of SOUNDS[name] as Part[]) {
     const start = context.currentTime + at;
     const gain = context.createGain();
@@ -131,7 +125,7 @@ export function play(name: Sound) {
     if (wave === "noise") {
       const buffer = context.createBufferSource();
       const filter = context.createBiquadFilter();
-      buffer.buffer = noise;
+      buffer.buffer = noise(context);
       filter.type = "bandpass";
       buffer.connect(filter).connect(gain);
       [source, pitch] = [buffer, filter.frequency];

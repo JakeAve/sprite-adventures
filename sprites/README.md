@@ -65,8 +65,8 @@ files to use. `src/map/outdoors.ts` picks the cells.
 
    If a sheet breaks a rule, the build says which one and writes nothing.
 
-5. Run `npm run dev` and add `#gallery` to the end of the address. It shows every sheet in the
-   morning, by day and at night.
+5. Run `npm run dev` and add `#gallery` to the end of the address. It shows every tile and
+   person in the morning, by day and at night, and every creature by day.
 6. Commit the code and the PNG together. If you rename or remove a sheet, delete its old PNG.
 
 Import other files here with `.ts` at the end, because Node runs them directly. The game itself

@@ -1,15 +1,17 @@
 <script lang="ts">
   import type { Dir } from "../map/rules";
+  import { setVolumes, unlock } from "./audio";
   import { backdropAt, FRAME, sample } from "./battle";
   import { BAD_LINKS, Game, QUICK } from "./game";
-  import { loadSettings, saveSettings } from "./settings";
+  import { cueFor, jingle, want } from "./music";
+  import { loadSettings, saveSettings, type Settings } from "./settings";
   import type { Row } from "./screens";
   import { link } from "../link";
   import { recent } from "./recent";
   import { find, read } from "./save";
   import Saves from "./Saves.svelte";
   import { dirOf, Slide } from "./slide";
-  import { play as playSound, unlock } from "./sounds";
+  import { play as playSound } from "./sounds";
   import Tests from "./Tests.svelte";
   import { makeView, VIEW_H, VIEW_W } from "./view";
   import Word from "./Word.svelte";
@@ -54,6 +56,7 @@
   let touch = $state(matchMedia("(pointer: coarse)").matches);
   const saved = loadSettings();
   let options = $state.raw(saved);
+  setVolumes(saved);
   let screen = $state.raw({ w: innerWidth, h: innerHeight });
 
   /** The picture: its size on the page, its size in game pixels, and where menus go in it. */
@@ -84,6 +87,7 @@
     playSound,
     { ...saved },
     () => show("saves"),
+    jingle,
   );
   function show(name: "tests" | "saves" | "loading") {
     letGo();
@@ -249,11 +253,16 @@
     waiting = false;
   }
   function keepSettings() {
-    const { full, buttons } = game.settings;
-    if (full === options.full && buttons === options.buttons) return;
+    const now = game.settings;
+    const { full } = now;
+    if ((Object.keys(now) as (keyof Settings)[]).every((key) => now[key] === options[key])) return;
     const switched = full !== options.full;
-    options = { full, buttons };
+    const louder = now.sound !== options.sound;
+    options = { ...now };
     saveSettings(options);
+    setVolumes(options);
+    // So the new level can be judged.
+    if (louder) playSound("cursor");
     if (!switched) return;
     waiting = full;
     if (full) hideBars();
@@ -273,6 +282,7 @@
       last = now;
       draw();
       keepSettings();
+      want(cueFor(game.scene));
       const top = game.top;
       if (words.a !== game.a) words.a = game.a;
       if (words.b !== game.b) words.b = game.b;
@@ -294,7 +304,10 @@
       if (spoken !== line) spoken = line;
       request = requestAnimationFrame(loop);
     });
-    return () => cancelAnimationFrame(request);
+    return () => {
+      cancelAnimationFrame(request);
+      want(null);
+    };
   }
 
   const describe = (row?: Row) =>
