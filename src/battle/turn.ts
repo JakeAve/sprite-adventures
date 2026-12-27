@@ -31,7 +31,7 @@ import { STEPS } from "./steps";
  * 6. After the first of several hits: one for how many, even if the target has fainted, then
  *    critical and spread for each extra hit.
  * 7. A capsule: one for each check, up to the first that fails. None if it is sure.
- * A switch and `sendIn` draw nothing.
+ * A switch, an item and `sendIn` draw nothing.
  * The other side's choice is drawn before the turn, by whoever calls it.
  */
 

@@ -2,6 +2,7 @@ import { statsOf, type Creature } from "../creatures/creature";
 import type { MoveId } from "../creatures/moves";
 import type { SpeciesId } from "../creatures/species";
 import type { Random, StageStat, Status } from "../creatures/types";
+import type { ItemId } from "../items/items";
 import type { CapsuleId } from "./capsule";
 import type { LAST_RESORT } from "./move";
 
@@ -31,6 +32,8 @@ export type State = {
   sides: Record<SideId, Side>;
   canRun: boolean;
   runs: number;
+  /** What has been used up, in order. */
+  spent: ItemId[];
   over: Ending | null;
 };
 
@@ -38,7 +41,9 @@ export type Choice =
   | { kind: "move"; at: number }
   | { kind: "run" }
   | { kind: "capsule"; capsule: CapsuleId }
-  | { kind: "switch"; to: number };
+  | { kind: "switch"; to: number }
+  /** `at` is a place in the team, active or not. */
+  | { kind: "item"; item: ItemId; at: number };
 
 export type Event =
   | { kind: "used"; side: SideId; move: MoveId | typeof LAST_RESORT; uses: number }
@@ -64,6 +69,8 @@ export type Event =
   | { kind: "stuck"; side: SideId }
   /** `side` threw it. */
   | { kind: "capsule"; side: SideId; shakes: number; caught: boolean }
+  /** `creature` is a copy, as it is after use. */
+  | { kind: "item"; side: SideId; item: ItemId; creature: Creature }
   /** `creature` is a copy, as it was on entering. */
   | { kind: "sent"; side: SideId; creature: Creature }
   // Each `creature` is a copy, as it is at that moment. `out` means it is the one in battle.
@@ -100,6 +107,7 @@ export const newBattle = (you: Creature[], foe: Creature[], canRun = true): Stat
   sides: { you: sideOf(you), foe: sideOf(foe) },
   canRun,
   runs: 0,
+  spent: [],
   over: null,
 });
 

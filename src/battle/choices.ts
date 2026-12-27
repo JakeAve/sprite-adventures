@@ -1,5 +1,6 @@
 import type { Creature } from "../creatures/creature";
 import { throwCapsule } from "./capsule";
+import { useItem } from "./item";
 import { moveAt, useMove } from "./move";
 import { run } from "./run";
 import type { Battle, Choice, SideId } from "./state";
@@ -18,6 +19,7 @@ export const KINDS: { [K in Choice["kind"]]: Kind<Choice & { kind: K }> } = {
   run: { order: () => 0, act: run },
   capsule: { order: () => 1, act: throwCapsule },
   switch: { order: () => 1, act: switchTo },
+  item: { order: () => 1, act: useItem },
   move: {
     order: (creature, { at }) => (moveAt(creature, at).first ? 2 : 3),
     act: (battle, side, { at }) => useMove(battle, side, at),

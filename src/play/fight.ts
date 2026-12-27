@@ -4,8 +4,8 @@ import { pickMove, viewOf, type SkillId } from "../battle/trainer";
 import { turn } from "../battle/turn";
 import { choose } from "../battle/wild";
 import type { Random } from "../creatures/types";
+import { openBattleBag } from "./bag";
 import { CHOICES, show, type BattleState, type Driver, type Sample } from "./battle";
-import { openCapsules } from "./capsules";
 import { PLAY, tell, type Play, type Step } from "./fight-events";
 import type { Game } from "./game";
 import { BATTLE_TUNES } from "./music";
@@ -40,7 +40,7 @@ export const PICKS: Record<(typeof CHOICES)[number], (fight: Fight) => void> = {
     const side = state.sides.you;
     openTeam(game, side.team, { side, must: false, send: (to) => act({ kind: "switch", to }) });
   },
-  Bag: openCapsules,
+  Bag: openBattleBag,
   Run: (fight) => {
     if (fight.state.canRun) return fight.act({ kind: "run" });
     // Off Run, so pressing on doesn't ask again.

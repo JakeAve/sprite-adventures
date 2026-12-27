@@ -153,5 +153,18 @@ test("after a failure the foe acts", () => {
 });
 
 test("another trainer's creature can't be caught", () => {
-  expect(() => turn(battle(make("nibbin", 3), false), THROW, () => 0)).toThrow(RangeError);
+  const state = battle(make("nibbin", 3), false);
+  expect(() => turn(state, THROW, () => 0)).toThrow(RangeError);
+  // Straight at the state, since a turn changes a copy.
+  const now = { state, random: () => 0, emit() {}, fell: [] };
+  expect(() => throwCapsule(now, "you", THROW.you)).toThrow(RangeError);
+  expect(state.spent).toEqual([]);
+});
+
+test.each([0, 0.99])("a capsule is spent whether it holds or not, drawing %d", (draw) => {
+  const foe = make("zapquill", 25);
+  const you = { kind: "capsule", capsule: "fine-capsule" } as const;
+  const { state } = turn(battle(foe), { ...THROW, you }, () => draw);
+  expect(state.over).toBe(draw === 0 ? "caught" : null);
+  expect(state.spent).toEqual(["fine-capsule"]);
 });

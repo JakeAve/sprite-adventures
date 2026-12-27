@@ -278,8 +278,8 @@ function things(zone: Zone, world: World): string[] {
         ? []
         : [`The ${opens} at ${zone.id},${x},${y} open from “${tile}”, not a screen.`];
     }),
-    ...Object.entries(zone.items).flatMap(([item, spot]) => {
-      const at = placeIn(zone, spot);
+    ...Object.entries(zone.items).flatMap(([item, [x, y]]) => {
+      const at = placeIn(zone, [x, y]);
       const says = `The item ${item} at ${keyOf(at)}`;
       if (zone.room) return [`${says} is in a room, where items are not drawn yet.`];
       const tile = zone.rows[at.y]?.[at.x] ?? "";
@@ -287,12 +287,12 @@ function things(zone: Zone, world: World): string[] {
         ? []
         : [`${says} is on "${tile}", but it can only lie on "." or ",".`];
     }),
-    ...Object.entries(zone.items).flatMap(([item, spot]) =>
+    ...Object.entries(zone.items).flatMap(([item, [x, y]]) =>
       Object.values(ZONES)
         .filter((other) => other !== zone && Object.hasOwn(other.items, item))
         .map(
           (other) =>
-            `The item ${item} at ${keyOf(placeIn(zone, spot))} has the same id as one in ${other.id}.`,
+            `The item ${item} at ${keyOf(placeIn(zone, [x, y]))} has the same id as one in ${other.id}.`,
         ),
     ),
   ];
@@ -414,7 +414,8 @@ function scenes(zone: Zone, walked: World, cleared: World): string[] {
         ...("who" in step ? [step.who] : []),
         ...(step.do === "turn" && !Object.hasOwn(DIRS, step.to) ? [step.to] : []),
       ];
-      const spot = step.do === "come" ? step.at : step.do === "walk" ? step.to : "hero";
+      const spot =
+        step.do === "come" || step.do === "heal" ? step.at : step.do === "walk" ? step.to : "hero";
       return [
         ...names
           .filter((who) => !isPerson(who))
@@ -422,7 +423,9 @@ function scenes(zone: Zone, walked: World, cleared: World): string[] {
         ...(step.do === "battle" && !zone.people[step.who]?.trainer
           ? [`${says} has a battle with ${step.who}, who is not a trainer.`]
           : []),
-        ...(spot === "hero" || !("who" in step) ? [] : ends(says, step.who, placeIn(zone, spot))),
+        ...(spot === "hero"
+          ? []
+          : ends(says, "who" in step ? step.who : "hero", placeIn(zone, spot))),
       ];
     });
   const ends = (says: string, who: string, at: Place) => {

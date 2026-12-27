@@ -44,6 +44,7 @@ export function throwCapsule(
 ): void {
   const { state, random, emit } = battle;
   if (!state.canRun) throw new RangeError("Can’t catch another trainer’s creature");
+  state.spent.push(capsule);
 
   const target = activeOf(state, other(side));
   const { hp: max } = statsOf(target);

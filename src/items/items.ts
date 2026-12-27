@@ -1,0 +1,56 @@
+import { CAPSULES, type CapsuleId } from "../battle/capsule";
+
+export type ItemId = CapsuleId | "bandage" | "big-bandage" | "tea-bag" | "wake-up-bell";
+export type Kind = "capsule" | "healing";
+
+export type Item = {
+  name: string;
+  text: string;
+  kind: Kind;
+  price: number;
+  /** How much health it gives. */
+  heals?: number;
+  /** Ends any status. */
+  cures?: true;
+  /** Brings a fainted creature back at half health. */
+  wakes?: true;
+};
+
+const capsule = (id: CapsuleId, price: number): Item => {
+  const { name, text } = CAPSULES[id];
+  return { name, text, kind: "capsule", price };
+};
+
+/** Everything a bag can hold. Saves name these: add ids, never remove or rename one. */
+export const GOODS: Record<ItemId, Item> = {
+  capsule: capsule("capsule", 150),
+  "fine-capsule": capsule("fine-capsule", 500),
+  "grand-capsule": capsule("grand-capsule", 1000),
+  bandage: { name: "Bandage", text: "Heals 20 health.", kind: "healing", price: 100, heals: 20 },
+  "big-bandage": {
+    name: "Big Bandage",
+    text: "Heals 60 health.",
+    kind: "healing",
+    price: 400,
+    heals: 60,
+  },
+  "tea-bag": {
+    name: "Tea Bag",
+    text: "Cures any status.",
+    kind: "healing",
+    price: 150,
+    cures: true,
+  },
+  "wake-up-bell": {
+    name: "Wake-up Bell",
+    text: "Wakes a fainted creature at half health.",
+    kind: "healing",
+    price: 800,
+    wakes: true,
+  },
+};
+
+export const isItem = (id: string): id is ItemId => Object.hasOwn(GOODS, id);
+
+/** A save from a newer version can hold items this one doesn't know. */
+export const itemName = (id: string): string => (isItem(id) ? GOODS[id].name : "something new");

@@ -6,6 +6,7 @@ import { expAt, MAX_LEVEL } from "../creatures/rules";
 import { SPECIES } from "../creatures/species";
 import { SAID, TAGS } from "./battle";
 import type { Game } from "./game";
+import { openSlow } from "./learn";
 import { wrap } from "./lettering";
 import type { ListFrame } from "./panel";
 import { HELP, list, type Row } from "./screens";
@@ -31,6 +32,30 @@ export const optionsFrame = (count: number): ListFrame => ({
 const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
 export const typesOf = ({ species }: Creature) => capital(SPECIES[species].types.join(" and "));
 const healthOf = (creature: Creature) => `${creature.hp}/${statsOf(creature).hp}`;
+
+/** How each is listed: name, status, level and health. */
+const rowOf = (creature: Creature) => {
+  const { level, status } = creature;
+  const tag = status ? `${TAGS[status.kind]} ` : "";
+  return { label: nameOf(creature), value: () => `${tag}L${level} ${healthOf(creature)}` };
+};
+
+/** Asks for one of them, and stays open. Returns what closes it. */
+export function pickOne(
+  game: Game,
+  team: Creature[],
+  help: (creature: Creature) => string,
+  pick: (at: number) => void,
+): () => void {
+  const rows = team.map((creature, at) => ({
+    ...rowOf(creature),
+    help: help(creature),
+    go: () => pick(at),
+  }));
+  const close = () => game.close(screen);
+  const screen = openSlow(game, WIDE, rows, close);
+  return close;
+}
 
 /** A list to read, where a press on a row does nothing. */
 function openFacts(game: Game, frame: ListFrame, rows: Omit<Row, "go">[]) {
@@ -89,16 +114,12 @@ export function openTeam(
   /** `moving` is the one that will swap with the next one picked. */
   function openList(start: number, moving?: number) {
     const rows = team.map((creature, at): Row => {
-      const { level, status, hp } = creature;
-      const tag = status ? `${TAGS[status.kind]} ` : "";
+      const { status, hp } = creature;
       const active = battle?.side.active === at;
       const about = active ? "In battle now." : `${typesOf(creature)}.`;
       const help =
         hp === 0 ? "Fainted." : status ? `${capital(SAID[status.kind])}. ${about}` : about;
-      const row = {
-        label: nameOf(creature),
-        value: () => `${tag}L${level} ${healthOf(creature)}`,
-      };
+      const row = rowOf(creature);
       if (moving === undefined) return { ...row, help, go: () => openOptions(at) };
       return {
         ...row,
