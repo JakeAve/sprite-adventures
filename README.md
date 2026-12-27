@@ -7,6 +7,8 @@ npm run dev
 
 `npm run check`, `npm test` and `npm run build` are what CI runs.
 
+To add or change art, read [`sprites/README.md`](sprites/README.md).
+
 ## Saves
 
 A save is a JSON file. Save and open your own from the game's menu, or open one from the title

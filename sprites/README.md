@@ -1,0 +1,58 @@
+# Sprites
+
+All the approved art in the game. Each picture is a **sheet**: a PNG, and the code that draws it.
+Both are committed. Change the code, never the PNG.
+
+Only add art that Jake has approved. Never copy anything from `art/reference/` into this folder.
+
+## The three kinds
+
+A sheet is a grid of equal cells with no gaps. Its folder says which kind it is.
+
+| Folder       | Cell  | Columns                                              | Rows                  |
+| ------------ | ----- | ---------------------------------------------------- | --------------------- |
+| `tiles/`     | 16x16 | any number                                           | any number            |
+| `people/`    | 12x17 | stand, step 1, step 2; a hero adds push 1 and push 2 | down, up, left, right |
+| `creatures/` | 58x56 | front, back                                          | one                   |
+
+- No cell may be empty.
+- Something bigger than one tile gets its own sheet in `tiles/`, padded to whole cells.
+- A creature's back is 50 tall and sits on the bottom edge of its cell. `sheet()` puts it there.
+
+## Colors
+
+- Write every color as lowercase `#rrggbb`. A pixel is either solid or clear.
+- Draw day colors only. The game shifts them for morning and night: tiles fully, people partly,
+  creatures not at all.
+- `#ffdc78` stays bright at night. Use it for lit windows, and not for things that should go dark.
+- Don't draw a shadow or an outline. The game adds the shadow.
+
+## Add a sheet
+
+1. Open a `.ts` file in the right folder, or make one. One file can draw several sheets.
+2. Draw each frame with the helpers in `lib.ts`. `fromRows()` turns rows of letters into a frame.
+   `buf()` makes an empty frame for `rect()`, `poly()`, `ell()` and the rest to draw on.
+3. Put the frames together with `sheet(kind, rows)`, and add it to the file's `SHEETS`:
+
+   ```ts
+   export const SHEETS = { grass: () => sheet("tiles", [[plain(), tufts()]]) };
+   ```
+
+   This one makes `tiles/grass.png`. Names use lowercase letters, digits and hyphens. Every `.ts`
+   file in the three folders must export `SHEETS`.
+
+4. From the top folder of the repo, write the PNGs and test them:
+
+   ```sh
+   node sprites/build.ts
+   npx vp test run sprites
+   ```
+
+   If a sheet breaks a rule, the build says which one and writes nothing.
+
+5. Run `npm run dev` and add `#gallery` to the end of the address. It shows every sheet in the
+   morning, by day and at night.
+6. Commit the code and the PNG together. If you rename or remove a sheet, delete its old PNG.
+
+Import other files here with `.ts` at the end, because Node runs them directly. The game itself
+imports only `contract.ts` and the PNGs.
