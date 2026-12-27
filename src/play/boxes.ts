@@ -41,7 +41,8 @@ export function takeOut({ party, kept }: Owned, at: number, swap?: number): Owne
   return other ? allowed({ party: party.with(swap, creature), kept: kept.with(at, other) }) : null;
 }
 
-export function release(owned: Owned, from: "party" | "kept", at: number): Owned | null {
+export function release({ party, kept }: Owned, from: "party" | "kept", at: number): Owned | null {
+  const owned = { party, kept };
   return owned[from][at] ? allowed({ ...owned, [from]: without(owned[from], at) }) : null;
 }
 

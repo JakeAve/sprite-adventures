@@ -33,6 +33,7 @@ import {
   around,
   isDark,
   personAt,
+  signAt,
   START,
   wordsAt,
   ZONES,
@@ -53,6 +54,7 @@ import type { State } from "./save";
 import { menu, options, say, title, type Screen } from "./screens";
 import { newSettings } from "./settings";
 import type { Sound } from "./sounds";
+import { openBoxes } from "./storage";
 import { openTeam } from "./team";
 import type { Jingle } from "./tunes";
 
@@ -520,7 +522,8 @@ export class Game {
       this.play(talkTo(person, this.facts), id, offer.at.zone);
     } else if (offer.does === "read") {
       this.sound("select");
-      this.say(wordsAt(offer.at));
+      const opens = signAt(offer.at)?.opens;
+      this.say(wordsAt(offer.at), opens && (() => openBoxes(this)));
     } else if (offer.does === "surf" && !this.calm) {
       this.biking = false;
       this.travel("board", offer.to, BOARD);

@@ -242,6 +242,12 @@ function things(zone: Zone, world: World): string[] {
         ? []
         : [`The sign at ${keyOf(at)} has no words.`],
     ),
+    ...zone.signs.flatMap(({ at: [x, y], opens }) => {
+      const tile = zone.rows[y]?.[x];
+      return !opens || tile === "V"
+        ? []
+        : [`The ${opens} at ${zone.id},${x},${y} open from “${tile}”, not a screen.`];
+    }),
     ...Object.entries(zone.items).flatMap(([item, spot]) =>
       Object.values(ZONES)
         .filter((other) => other !== zone && Object.hasOwn(other.items, item))
