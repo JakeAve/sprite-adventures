@@ -246,6 +246,7 @@ test("every message can be written and fits on two lines", () => {
             expect(measure(line), line).toBeLessThan(140);
           }
         },
+        jingle() {},
       },
       state: { canRun },
       shown: { mate: as(species), foe: as(species) },

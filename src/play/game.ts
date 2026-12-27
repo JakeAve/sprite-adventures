@@ -1,7 +1,8 @@
 import { newBattle } from "../battle/state";
-import type { Creature } from "../creatures/creature";
+import { create, healed, type Creature } from "../creatures/creature";
 import type { Random } from "../creatures/types";
 import type { When } from "../map/draw";
+import { meet } from "../map/encounters";
 import {
   act,
   ahead,
@@ -23,7 +24,7 @@ import {
 } from "../map/rules";
 import { SPOTS } from "../map/staging";
 import { around, isDark, START, wordsAt, ZONES, type Place } from "../map/zones";
-import { battle, FRAME, type Driver, type Room, type Sample } from "./battle";
+import { backdropAt, battle, FRAME, type Driver, type Room, type Sample } from "./battle";
 import { fight } from "./fight";
 import type { Scene } from "./music";
 import { starter } from "./party";
@@ -142,6 +143,8 @@ export class Game {
     readonly openSaves = () => {},
     /** Plays a short tune over the music, which then carries on. */
     readonly jingle: (name: Jingle) => void = () => {},
+    /** Decides what is met in the wild, and every roll of those battles. */
+    readonly random: Random = Math.random,
   ) {}
 
   can = (ability: Ability) => this.abilities.has(ability);
@@ -259,16 +262,20 @@ export class Game {
     return this.top?.drag?.(x, y, start) ?? false;
   }
 
+  /** Do something behind a dip to black, or at once when calm. */
+  private dip(done: () => void) {
+    if (this.calm) done();
+    else this.fade = { spent: 0, to: null, done };
+  }
+
   openTitle(last: State | null = null, loadFile = () => {}) {
     /** Dip to black, leave the title, then do what was picked. */
     const leave = (then?: () => void) => {
       if (this.fade) return;
-      const done = () => {
+      this.dip(() => {
         this.close(screen);
         then?.();
-      };
-      if (this.calm) done();
-      else this.fade = { spent: 0, to: null, done };
+      });
     };
     const rows = [
       { label: "New game", help: "Start from the beginning.", go: () => leave() },
@@ -360,6 +367,33 @@ export class Game {
     const close: () => void = this.openBattle(
       fight(this, newBattle([you], [foe]), look, random, () => close()),
     );
+  }
+
+  /** What this tile has in the wild, if anything, against the first of the party who can fight. */
+  private wildBattle() {
+    const at = this.party.findIndex(({ hp }) => hp > 0);
+    const found = at < 0 ? null : meet(this.world, this.at, this.when, this.random);
+    if (!found) return;
+    const foe = create(found.who, found.level, this.random);
+    const { when, hero } = this;
+    const look = { place: backdropAt(this.at.zone, this.surfing), when, hero };
+    const close: () => void = this.openBattle(
+      fight(this, newBattle([this.party[at]], [foe]), look, this.random, ({ sides, over }) =>
+        // The party changes only here, all at once, so half a battle can't be saved.
+        this.dip(() => {
+          close();
+          this.party = this.party.with(at, sides.you.team[0]);
+          if (over === "lost") this.retreat();
+        }),
+      ),
+    );
+  }
+  private retreat() {
+    this.party = this.party.map(healed);
+    this.arrive(this.safe, true);
+    this.biking = this.lamp = false;
+    this.dir = "down";
+    this.say([["You hurry back to safety."]]);
   }
 
   private perform(offer: Act) {
@@ -499,10 +533,11 @@ export class Game {
     if (motion.boulder?.fills) this.sound("fill");
     if (moved && isTallGrass(this.world, this.at)) this.sound("grass");
     if (motion.after) motion.after();
-    else if (moved && this.isWatched(this.at) && !wasWatched) {
+    else if (moved && this.isWatched(this.at)) {
+      if (wasWatched) return;
       this.jingle("spotted");
       this.say([["Hey! I saw you there."], ["We would battle now, but", "that part isn’t built."]]);
-    }
+    } else if (moved) this.wildBattle();
   }
   private isWatched(at: Place) {
     return around(at.zone).some(({ zone }) =>
