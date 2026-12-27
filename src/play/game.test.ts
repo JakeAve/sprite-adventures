@@ -241,3 +241,13 @@ test("moving around makes its sounds", () => {
   expect(heard.filter((name) => name === "bump").length).toBeLessThanOrEqual(3);
   expect(heard).toContain("bump");
 });
+
+test("cutting and smashing play out on the tile, unless calm", () => {
+  put("valley", 3, 16, "up");
+  game.pressA();
+  expect(game.effects).toMatchObject([{ kind: "cut", at: { x: 3, y: 15 } }]);
+  game = new Game(true);
+  put("valley", 3, 16, "up");
+  game.pressA();
+  expect([game.effects, tileAt(game.world, { zone: "valley", x: 3, y: 15 })]).toEqual([[], "."]);
+});

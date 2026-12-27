@@ -51,9 +51,12 @@ export const SOUNDS = {
   warp: run("sine", [392, 523, 659, 784, 1047, 1319], 0.05, 0.09),
 
   // Doing something to the map
+  // A blade sweeping down, the chop into wood, then leaves as the top lands.
   cut: [
-    ["noise", 3500, 1800, 0, 0.09, 0.18],
-    ["noise", 2800, 1000, 0.08, 0.14, 0.15],
+    ["noise", 2800, 500, 0, 0.13, 0.75],
+    ["triangle", 220, 110, 0.08, 0.1, 0.12],
+    ["noise", 1400, 700, 0.11, 0.1, 0.3],
+    ["noise", 1100, 600, 0.25, 0.12, 0.18],
   ],
   smash: [
     ["noise", 900, 150, 0, 0.3, 0.3],
