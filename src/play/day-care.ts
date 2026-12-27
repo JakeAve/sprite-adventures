@@ -161,7 +161,8 @@ export function openDayCare(game: Game): void {
         end("All right. The egg is gone now.");
       };
       const rows = [
-        { label: "Go back", help: "Think about the egg again.", go: back },
+        // Said on both rows, because a tap picks one without showing its help.
+        { label: "Go back", help: "If you give the egg up, it won’t be kept.", go: back },
         {
           label: "Give it up",
           help: "The egg won’t be kept. You can’t get it back later.",

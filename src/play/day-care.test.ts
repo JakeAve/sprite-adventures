@@ -464,7 +464,7 @@ describe("the keeper", () => {
     for (const back of [() => a(), b]) {
       pick("Turn it down");
       expect(labels()).toEqual(["Go back", "Give it up"]);
-      expect(top().rows[1].help).toContain("won’t be kept");
+      for (const { help } of top().rows) expect(help).toContain("won’t be kept");
       back();
       expect([labels()[0], places().egg]).toEqual(["Take the egg", true]);
     }
