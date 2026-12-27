@@ -1,0 +1,209 @@
+{
+  "version": 1,
+  "at": { "zone": "room", "x": 4, "y": 6 },
+  "dir": "down",
+  "hero": "boy",
+  "name": "Robin",
+  "when": "day",
+  "abilities": ["surf", "cut", "smash", "push", "climb", "whirl", "light"],
+  "running": false,
+  "biking": false,
+  "lamp": false,
+  "taken": [],
+  "flags": [],
+  "cleared": [],
+  "boulders": [],
+  "party": [
+    {
+      "species": "oakub",
+      "level": 5,
+      "exp": 135,
+      "gender": "male",
+      "hidden": {
+        "hp": 16,
+        "attack": 16,
+        "defense": 16,
+        "spAttack": 16,
+        "spDefense": 16,
+        "speed": 16
+      },
+      "training": { "hp": 0, "attack": 0, "defense": 0, "spAttack": 0, "spDefense": 0, "speed": 0 },
+      "moves": [
+        { "id": "button-bop", "uses": 35 },
+        { "id": "sleeves-up", "uses": 30 }
+      ],
+      "hp": 21,
+      "status": null,
+      "name": "Moss"
+    },
+    {
+      "species": "minnet",
+      "level": 1,
+      "exp": 0,
+      "gender": "female",
+      "hidden": {
+        "hp": 22,
+        "attack": 22,
+        "defense": 21,
+        "spAttack": 20,
+        "spDefense": 17,
+        "speed": 29
+      },
+      "training": { "hp": 0, "attack": 0, "defense": 0, "spAttack": 0, "spDefense": 0, "speed": 0 },
+      "moves": [
+        { "id": "spigot-spit", "uses": 35 },
+        { "id": "rain-slicker", "uses": 20 },
+        { "id": "tinfoil-wrap", "uses": 20 }
+      ],
+      "hp": 0,
+      "status": null,
+      "egg": 1200
+    }
+  ],
+  "kept": [
+    {
+      "species": "cobblet",
+      "level": 9,
+      "exp": 419,
+      "gender": "male",
+      "hidden": {
+        "hp": 29,
+        "attack": 29,
+        "defense": 11,
+        "spAttack": 10,
+        "spDefense": 26,
+        "speed": 10
+      },
+      "training": { "hp": 0, "attack": 0, "defense": 0, "spAttack": 0, "spDefense": 0, "speed": 0 },
+      "moves": [
+        { "id": "skipped-stone", "uses": 30 },
+        { "id": "sift-dust", "uses": 20 },
+        { "id": "molehill-kick", "uses": 35 }
+      ],
+      "hp": 30,
+      "status": null
+    },
+    {
+      "species": "minnet",
+      "level": 1,
+      "exp": 0,
+      "gender": "female",
+      "hidden": {
+        "hp": 9,
+        "attack": 17,
+        "defense": 9,
+        "spAttack": 23,
+        "spDefense": 17,
+        "speed": 10
+      },
+      "training": { "hp": 0, "attack": 0, "defense": 0, "spAttack": 0, "spDefense": 0, "speed": 0 },
+      "moves": [
+        { "id": "spigot-spit", "uses": 35 },
+        { "id": "rain-slicker", "uses": 20 },
+        { "id": "tinfoil-wrap", "uses": 20 }
+      ],
+      "hp": 0,
+      "status": null,
+      "egg": 4000
+    }
+  ],
+  "dayCare": {
+    "left": [
+      {
+        "creature": {
+          "species": "minnet",
+          "level": 12,
+          "exp": 2160,
+          "gender": "female",
+          "hidden": {
+            "hp": 29,
+            "attack": 9,
+            "defense": 6,
+            "spAttack": 23,
+            "spDefense": 17,
+            "speed": 10
+          },
+          "training": {
+            "hp": 0,
+            "attack": 0,
+            "defense": 0,
+            "spAttack": 0,
+            "spDefense": 0,
+            "speed": 0
+          },
+          "moves": [
+            { "id": "spigot-spit", "uses": 35 },
+            { "id": "rain-slicker", "uses": 20 },
+            { "id": "tinfoil-wrap", "uses": 20 }
+          ],
+          "hp": 33,
+          "status": null,
+          "name": "Tess"
+        },
+        "steps": 3100
+      },
+      {
+        "creature": {
+          "species": "minnet",
+          "level": 14,
+          "exp": 3430,
+          "gender": "male",
+          "hidden": {
+            "hp": 24,
+            "attack": 17,
+            "defense": 21,
+            "spAttack": 20,
+            "spDefense": 26,
+            "speed": 7
+          },
+          "training": {
+            "hp": 0,
+            "attack": 0,
+            "defense": 0,
+            "spAttack": 0,
+            "spDefense": 0,
+            "speed": 0
+          },
+          "moves": [
+            { "id": "spigot-spit", "uses": 35 },
+            { "id": "rain-slicker", "uses": 20 },
+            { "id": "tinfoil-wrap", "uses": 20 }
+          ],
+          "hp": 36,
+          "status": null,
+          "held": "dried-plum"
+        },
+        "steps": 3072
+      }
+    ],
+    "egg": {
+      "species": "minnet",
+      "level": 1,
+      "exp": 0,
+      "gender": "female",
+      "hidden": {
+        "hp": 29,
+        "attack": 9,
+        "defense": 6,
+        "spAttack": 23,
+        "spDefense": 21,
+        "speed": 29
+      },
+      "training": { "hp": 0, "attack": 0, "defense": 0, "spAttack": 0, "spDefense": 0, "speed": 0 },
+      "moves": [
+        { "id": "spigot-spit", "uses": 35 },
+        { "id": "rain-slicker", "uses": 20 },
+        { "id": "tinfoil-wrap", "uses": 20 }
+      ],
+      "hp": 0,
+      "status": null,
+      "egg": 5120
+    }
+  },
+  "money": 3000,
+  "bag": { "capsule": 5 },
+  "safe": { "zone": "flyleaf", "x": 6, "y": 7 },
+  "boxes": [],
+  "seen": ["oakub", "cobblet", "minnet"],
+  "caught": ["oakub", "cobblet", "minnet"]
+}

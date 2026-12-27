@@ -11,6 +11,7 @@ import {
   type Stander,
   type ZoneId,
 } from "../map/zones";
+import { openDayCare } from "./day-care";
 import type { Game } from "./game";
 import { openStarters } from "./starters";
 import { wrap } from "./lettering";
@@ -128,7 +129,8 @@ export class Cutscene {
         game.jingle("badge");
         game.say(says);
       }
-    } else if (!flags.has(step.flag)) {
+    } else if (step.do === "dayCare") openDayCare(game);
+    else if (!flags.has(step.flag)) {
       flags.add(step.flag);
       game.bag = withMore(game.bag, step.item, 1);
       game.jingle("found");

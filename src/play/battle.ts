@@ -125,6 +125,8 @@ export type BattleState = {
   look?: { look: Look; by: SideId; spent: number; calm: boolean };
   /** One changing shape where the foe stands. `next` is the other shape, and `dark` is all ink. */
   changing?: { species: SpeciesId; next: SpeciesId; dark: boolean };
+  /** An egg where the foe stands: whole, cracked or open. `by` is how far its top leans, in pixels. */
+  egg?: { frame: 0 | 1 | 2; by: number; species: SpeciesId };
 };
 
 export function show(creature: Creature): Mate {

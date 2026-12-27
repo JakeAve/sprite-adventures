@@ -4,4 +4,4 @@ import { expect, test } from "vite-plus/test";
 // can break the app and still pass their own tests.
 test("the app loads", async () => {
   expect(await import("./App.svelte")).toHaveProperty("default");
-}, 20_000);
+});

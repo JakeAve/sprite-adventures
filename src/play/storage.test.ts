@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test } from "vite-plus/test";
+import { EGG_STEPS } from "../creatures/breeding";
 import { create, statsOf, type Creature } from "../creatures/creature";
 import type { SpeciesId } from "../creatures/species";
 import { ZONES } from "../map/zones";
@@ -9,6 +10,7 @@ import { cellBox } from "./naming";
 import { rowBox } from "./panel";
 import { read, toSave } from "./save";
 import { openBoxes } from "./storage";
+import { eggHelp } from "./team";
 
 const NO = "Someone in your team must be able to fight.";
 
@@ -338,4 +340,90 @@ test("everything fits, with the longest names", () => {
     said();
     fits();
   }
+});
+
+describe("an egg", () => {
+  // These differ in all they could give away, and must look the same.
+  const eggs = (["oakub", "wickling"] as const).map((species, i): Creature => ({
+    ...create(species, 1 + i * 30, () => 0.1 + i * 0.8),
+    hp: 0,
+    egg: EGG_STEPS,
+    ...(i ? { name: "Tess", held: "whetstone" } : {}),
+  }));
+  const shown = () => top().rows.map(({ label, value, help }) => [label, value?.(), help]);
+
+  test("only moves between the team and the boxes, and gives nothing away", () => {
+    const seen = eggs.map((egg) => {
+      const all: unknown[] = [];
+      const look = () => all.push(shown());
+      start([make("oakub", "Moss"), egg], []);
+      const [moss] = game.party;
+      byKeys("Your team");
+      look();
+      byKeys("Egg");
+      look();
+      expect(labels()).toEqual(["Put in a box"]);
+      byKeys("Put in a box");
+      expect(said()).toBe("The egg went to Box 1.");
+      expect([game.party, game.kept]).toEqual([[moss], [egg]]);
+      game.pressB();
+      byKeys("Box 1");
+      look();
+      byKeys("Egg");
+      look();
+      expect(labels()).toEqual(["Take with you"]);
+      byKeys("Take with you");
+      expect(said()).toBe("The egg joined your team.");
+      expect([game.party, game.kept]).toEqual([[moss, egg], []]);
+
+      const team = many(6, "a");
+      start(team, [egg]);
+      byKeys("Box 1");
+      byKeys("Egg");
+      look();
+      expect(labels()).toEqual(["Swap"]);
+      byKeys("Swap");
+      look();
+      expect(top().rows[2].help).toBe("Swap with the egg.");
+      byKeys("a2");
+      expect(said()).toBe("The egg joined your team.");
+      expect([game.party, game.kept]).toEqual([team.with(2, egg), [team[2]]]);
+      return all;
+    });
+    expect(seen[0]).toEqual(seen[1]);
+    expect((seen[0][0] as unknown[])[1]).toEqual(["Egg", undefined, eggHelp(eggs[0])]);
+  });
+
+  test("changes places with one in a box", () => {
+    const team = [...many(5, "a"), eggs[0]];
+    const tess = make("stillet", "Tess");
+    start(team, [tess]);
+    byKeys("Box 1");
+    byKeys("Tess");
+    byKeys("Swap");
+    expect(shown()[5]).toEqual(["Egg", undefined, "Swap with Tess."]);
+    byKeys("Egg");
+    expect(said()).toBe("Tess joined your team.");
+    expect([game.party, game.kept]).toEqual([team.with(5, tess), [eggs[0]]]);
+  });
+
+  test("doesn’t count as someone who can fight", () => {
+    start([make("oakub", "Moss"), eggs[0]], []);
+    byKeys("Your team");
+    byKeys("Moss");
+    for (const row of ["Put in a box", "Release"]) {
+      byKeys(row);
+      expect(said()).toBe(NO);
+    }
+    expect([game.party, game.kept]).toEqual([all, []]);
+
+    const down = many(4, "a").map((one) => ({ ...one, hp: 0 }));
+    start([make("oakub", "Moss"), ...down, down[0]], [eggs[0]]);
+    byKeys("Box 1");
+    byKeys("Egg");
+    byKeys("Swap");
+    byKeys("Moss");
+    expect(said()).toBe(NO);
+    expect([...game.party, ...game.kept]).toEqual(all);
+  });
 });

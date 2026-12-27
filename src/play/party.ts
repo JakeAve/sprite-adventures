@@ -1,3 +1,4 @@
+import { EGG_STEPS } from "../creatures/breeding";
 import { create, healed, movesAt, statsOf, type Creature } from "../creatures/creature";
 import { MOVES, type MoveId } from "../creatures/moves";
 import { expAt, HIDDEN_MAX, MAX_LEVEL, train, TRAINING_MAX } from "../creatures/rules";
@@ -24,7 +25,8 @@ export function addCaught(
 /** The same every time, because `read` compares a save with a fresh game. */
 export const starter = (): Creature => create("oakub", 5, () => 0.5);
 
-const isObject = (v: unknown): v is Raw => typeof v === "object" && v !== null && !Array.isArray(v);
+export const isObject = (v: unknown): v is Raw =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** The nearest whole number in range, or `otherwise` if it isn't a number at all. */
 export const whole = (v: unknown, low: number, high: number, otherwise: number) =>
@@ -33,7 +35,7 @@ export const whole = (v: unknown, low: number, high: number, otherwise: number) 
     : otherwise;
 
 /** A name nobody knows is from a newer version, so refuse it: skipping it would lose something. */
-function onlyKnows(raw: unknown, known: object, what: string) {
+export function onlyKnows(raw: unknown, known: object, what: string) {
   if (!isObject(raw)) return;
   for (const key of Object.keys(raw))
     if (!Object.hasOwn(known, key)) throw new BadSave(`unknown ${what} ${key}`, true);
@@ -98,7 +100,9 @@ const FIELDS: {
   hidden: (value) => readStats(value, HIDDEN_MAX),
   training: (value) => train(readStats(null, 0), readStats(value, TRAINING_MAX)),
   moves: readMoves,
+  egg: (value) => (value === undefined ? value : whole(value, 0, EGG_STEPS, EGG_STEPS)),
   hp(value, made) {
+    if (made.egg !== undefined) return 0;
     const full = statsOf(made).hp;
     return whole(value, 0, full, full);
   },
@@ -118,7 +122,7 @@ const same = (made: unknown, raw: unknown): boolean => {
   );
 };
 
-function readCreature(raw: unknown, repairs: string[]): Creature {
+export function readCreature(raw: unknown, repairs: string[]): Creature {
   if (!isObject(raw)) throw new BadSave("a creature");
   onlyKnows(raw, FIELDS, "field of a creature");
   const { species } = raw;
@@ -137,30 +141,36 @@ function readCreature(raw: unknown, repairs: string[]): Creature {
   return made;
 }
 
-/** Puts right what is damaged, or throws `BadSave`. Never leaves a creature out. */
+/**
+ * Puts right what is damaged, or throws `BadSave`. Never leaves a creature out.
+ * `extra` are creatures already read that go to `kept`.
+ */
 export function readParty(
   rawParty: unknown[],
   rawKept: unknown[] = [],
   mayBeEmpty = false,
+  extra: Creature[] = [],
 ): { party: Creature[]; kept: Creature[]; repairs: string[] } {
   const repairs: string[] = [];
   const readAll = (raw: unknown[]) => raw.map((creature) => readCreature(creature, repairs));
   let party = readAll(rawParty);
-  const kept = readAll(rawKept);
+  const kept = [...readAll(rawKept), ...extra];
   if (party.length > PARTY_MAX) {
     kept.push(...party.splice(PARTY_MAX));
     repairs.push("kept those past the sixth in the party");
   }
-  if (!party.length && kept.length) {
-    party = kept.splice(0, 1);
-    repairs.push("a kept creature for an empty party");
+  if (!party.length && !kept.length && mayBeEmpty) return { party, kept, repairs };
+  const isReal = ({ egg }: Creature) => egg === undefined;
+  if (!party.some(isReal)) {
+    const what = party.length ? "a party of only eggs" : "an empty party";
+    const at = kept.findIndex(isReal);
+    const [real] = at < 0 ? [starter()] : kept.splice(at, 1);
+    if (party.length === PARTY_MAX) kept.push(...party.splice(-1));
+    party.push(real);
+    repairs.push(`a ${at < 0 ? "starter" : "kept creature"} for ${what}`);
   }
-  if (!party.length && mayBeEmpty) return { party, kept, repairs };
   // After the moves above, so reading the result again finds nothing to heal.
-  if (!party.length) {
-    party = [starter()];
-    repairs.push("a starter for an empty party");
-  } else if (party.every(({ hp }) => hp === 0)) {
+  if (party.every(({ hp }) => hp === 0)) {
     party = party.map(healed);
     repairs.push("healed the party");
   }

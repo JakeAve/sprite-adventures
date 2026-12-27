@@ -9,7 +9,7 @@ import { drawFrame, loadSheet, picture, type Sheet } from "../sheets";
 import { makeBackdrop, type Area } from "./backdrop";
 import { drawBackdrop } from "./backdrops";
 import { arrange, type BattleState, type Room } from "./battle";
-import { drawBattle, type Stamp } from "./battle-view";
+import { drawBattle, leanAt, type Stamp } from "./battle-view";
 import type { Spot } from "./capsule-view";
 import { makeDusk } from "./dusk";
 import { HEROES, type Game } from "./game";
@@ -319,6 +319,19 @@ function makeBattleView(ctx: CanvasRenderingContext2D, stamp: Stamp) {
       ctx.fillRect(left, y - 6, 4, 4);
     }
   };
+  /** One of the three 32x32 pictures, row by row so that it can lean. */
+  const drawEgg = (frame: number, x: number, y: number, by: number) => {
+    const sheet = tiles("egg");
+    if (!sheet) return;
+    const rows = (from: HTMLCanvasElement, left: number, top: number) => {
+      for (let row = 0; row < 32; row++)
+        ctx.drawImage(from, frame * 32, row, 32, 1, left + leanAt(by, row), top + row, 32, 1);
+    };
+    ctx.globalAlpha = 0.3;
+    rows(picture(sheet, "day", true), x + 3, y + 2);
+    ctx.globalAlpha = 1;
+    rows(picture(sheet, "day"), x, y);
+  };
   const ground = document.createElement("canvas");
   let painted = "";
   return (state: BattleState, room: Room) => {
@@ -336,7 +349,8 @@ function makeBattleView(ctx: CanvasRenderingContext2D, stamp: Stamp) {
     }
     ctx.save();
     ctx.translate(room.x, room.y);
-    drawBattle(ctx, state, room, stamp, () => ctx.drawImage(ground, -room.x, -room.y), drawCapsule);
+    const backdrop = () => ctx.drawImage(ground, -room.x, -room.y);
+    drawBattle(ctx, state, room, stamp, backdrop, drawCapsule, drawEgg);
     ctx.restore();
   };
 }

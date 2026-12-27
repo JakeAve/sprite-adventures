@@ -1,5 +1,6 @@
 import type { Side } from "../battle/state";
 import { whyNot } from "../battle/switch";
+import { EGG_STEPS } from "../creatures/breeding";
 import { nameOf, statsOf, type Creature } from "../creatures/creature";
 import { MOVES } from "../creatures/moves";
 import { expAt, MAX_LEVEL } from "../creatures/rules";
@@ -38,9 +39,21 @@ const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
 export const typesOf = ({ species }: Creature) => capital(SPECIES[species].types.join(" and "));
 const healthOf = (creature: Creature) => `${creature.hp}/${statsOf(creature).hp}`;
 
-/** How each is listed: name, status, level and health. */
-const rowOf = (creature: Creature) => {
-  const { level, status } = creature;
+const STILL_AN_EGG = "It’s still an egg.";
+/** How near it is to hatching, and nothing about what is inside. */
+export function eggHelp({ egg = 0 }: Creature): string {
+  if (egg > EGG_STEPS / 2) return "All is quiet. It needs many more steps.";
+  if (egg > EGG_STEPS / 8) return "It wobbles now and then.";
+  return "Something taps on the shell. It’s almost ready!";
+}
+/** Its name inside a sentence. */
+export const inWords = (creature: Creature) =>
+  creature.egg === undefined ? nameOf(creature) : "the egg";
+
+/** How each is listed: name, status, level and health. An egg has only its name. */
+const rowOf = (creature: Creature): Pick<Row, "label" | "value"> => {
+  const { level, status, egg } = creature;
+  if (egg !== undefined) return { label: nameOf(creature) };
   const tag = status ? `${TAGS[status.kind]} ` : "";
   return { label: nameOf(creature), value: () => `${tag}L${level} ${healthOf(creature)}` };
 };
@@ -48,7 +61,7 @@ const rowOf = (creature: Creature) => {
 /** Why what it holds can't go back in the bag. */
 export const noRoom = (held: string) => `Your bag has no room for ${itemName(held)}.`;
 
-/** Asks for one of them, and stays open. Returns what closes it. */
+/** Asks for one of them, and stays open. An egg can’t be picked. Returns what closes it. */
 export function pickOne(
   game: Game,
   team: Creature[],
@@ -61,8 +74,9 @@ export function pickOne(
   }
   const rows = team.map((creature, at) => ({
     ...rowOf(creature),
-    help: help(creature),
-    go: () => pick(at),
+    ...(creature.egg === undefined
+      ? { help: help(creature), go: () => pick(at) }
+      : { help: STILL_AN_EGG, go: () => game.say([[STILL_AN_EGG]]) }),
   }));
   const close = () => game.close(screen);
   const screen = openSlow(game, WIDE, rows, close);
@@ -127,16 +141,17 @@ export function openTeam(
   /** `moving` is the one that will swap with the next one picked. */
   function openList(start: number, moving?: number) {
     const rows = team.map((creature, at): Row => {
-      const { status, hp } = creature;
+      const { status, hp, egg } = creature;
       const active = battle?.side.active === at;
       const about = active ? "In battle now." : `${typesOf(creature)}.`;
-      const help =
+      const health =
         hp === 0 ? "Fainted." : status ? `${capital(SAID[status.kind])}. ${about}` : about;
+      const help = egg === undefined ? health : eggHelp(creature);
       const row = rowOf(creature);
       if (moving === undefined) return { ...row, help, go: () => openOptions(at) };
       return {
         ...row,
-        help: at === moving ? "Pick one to swap with." : `Swap with ${nameOf(team[moving])}.`,
+        help: at === moving ? "Pick one to swap with." : `Swap with ${inWords(team[moving])}.`,
         go: () => {
           [team[moving], team[at]] = [team[at], team[moving]];
           game.close(screen);
@@ -160,11 +175,18 @@ export function openTeam(
 
     function openOptions(at: number) {
       const creature = team[at];
-      const name = nameOf(creature);
-      const rows: Row[] = [
-        { label: "Moves", help: `What ${name} can do.`, go: () => openMoves(game, creature) },
-        { label: "Details", help: `More about ${name}.`, go: () => openDetails(game, creature) },
-      ];
+      const isEgg = creature.egg !== undefined;
+      const name = inWords(creature);
+      const rows: Row[] = isEgg
+        ? []
+        : [
+            { label: "Moves", help: `What ${name} can do.`, go: () => openMoves(game, creature) },
+            {
+              label: "Details",
+              help: `More about ${name}.`,
+              go: () => openDetails(game, creature),
+            },
+          ];
       const leave = () => {
         game.close(options);
         game.close(screen);
@@ -174,6 +196,7 @@ export function openTeam(
           label: "Send in",
           help: `Send ${name} into battle.`,
           go: () => {
+            if (isEgg) return tell("An egg can’t battle.");
             const no = whyNot(battle.side, at);
             if (no)
               return tell(`${name} ${no === "active" ? "is already in battle" : "has fainted"}.`);
@@ -191,7 +214,7 @@ export function openTeam(
           },
         });
       const { held } = creature;
-      if (!battle && held !== undefined)
+      if (!battle && !isEgg && held !== undefined)
         rows.push({
           label: "Take item",
           help: `Take back ${itemName(held)}.`,
@@ -206,6 +229,8 @@ export function openTeam(
             tell(`You took back ${itemName(held)} from ${name}.`);
           },
         });
+      // One egg alone has nothing to choose.
+      if (!rows.length) return tell(STILL_AN_EGG);
       const options = list(optionsFrame(rows.length), rows, () => game.close(options));
       game.open(options);
     }

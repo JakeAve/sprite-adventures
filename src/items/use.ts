@@ -4,6 +4,7 @@ import { GOODS, type ItemId } from "./items";
 
 /** A changed copy, or null if the item would do nothing for this creature. */
 export function useOn(item: ItemId, creature: Creature): Creature | null {
+  if (creature.egg !== undefined) return null;
   const { heals, cures, wakes } = GOODS[item];
   const { hp, status } = creature;
   const full = statsOf(creature).hp;

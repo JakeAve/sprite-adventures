@@ -578,3 +578,31 @@ test("everything in GOODS works or is refused, and fits, on the map and in battl
     saidFits();
   }
 });
+
+test.each([
+  ["cobblet", "broom-swat-disc", "Discs"],
+  ["ringcap", "moss-lump", "For changing"],
+  ["oakub", "whetstone", "To hold"],
+  ["oakub", "bandage", "Healing"],
+  ["oakub", "wake-up-bell", "Healing"],
+] as const)("an egg of %s gets no %s, and nothing is spent", (species, item, kind) => {
+  const egg: Creature = { ...create(species, 1, () => 0.5), hp: 0, egg: 100 };
+  game.party.push(egg);
+  give({ [item]: 2 });
+  const team = [...game.party];
+  openFromMenu();
+  pick(kind, GOODS[item].name);
+  fits();
+  pick("Egg");
+  expect([helpBelow(), said()]).toEqual(["It’s still an egg.", "It’s still an egg."]);
+  saidFits();
+  expect([picked(), game.party, counts()]).toEqual(["Egg", team, { [item]: 2 }]);
+
+  if (kind !== "Healing") return;
+  game.screens = [];
+  const acts: Choice[] = [];
+  const state = newBattle(team, [create("nibbin", 3, () => 0.5)]);
+  openBattleBag({ game, state, act: (choice: Choice) => void acts.push(choice) } as Fight);
+  pick(GOODS[item].name, "Egg");
+  expect([said(), acts]).toEqual(["It’s still an egg.", []]);
+});
