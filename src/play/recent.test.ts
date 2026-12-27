@@ -20,6 +20,12 @@ test("Continue comes back from the last copy kept", () => {
   expect(recent()?.at).toEqual(game.at);
 });
 
+test("Continue is at the time given", () => {
+  keep({ ...toSave(new Game()), when: "night" });
+  expect(recent()?.when).toBe("night");
+  expect(recent("day")?.when).toBe("day");
+});
+
 test("a bad copy, or no storage, just means no Continue", () => {
   stored.set("sprite-adventures:recent", "{nonsense");
   expect(recent()).toBeNull();

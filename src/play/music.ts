@@ -133,7 +133,7 @@ export class Player {
   private playing: { what: Cue | Jingle; track: Track } | undefined;
   /** When the track that is stopping will be silent. `Infinity` while none is. */
   private silent = Infinity;
-  /** What a jingle interrupted. */
+  /** What a jingle or a change of time interrupted. */
   private paused: { cue: Cue; bar: number } | undefined;
 
   constructor(private start: (what: Cue | Jingle, at: number, bar: number) => Track) {}
@@ -166,9 +166,14 @@ export class Player {
         this.playing = undefined;
         this.silent = Infinity;
       } else if (now >= track.ends) this.cut(track, now);
-      else if (this.silent === Infinity && typeof what !== "string" && !same(what, this.wanted)) {
-        track.fade(now);
-        this.silent = now + FADE;
+      else if (typeof what !== "string" && !same(what, this.wanted)) {
+        // The same tune at another time carries on, unless another is asked for on the way.
+        if (what.tune !== this.wanted?.tune) this.paused = undefined;
+        else if (this.silent === Infinity) this.paused = { cue: what, bar: track.barAt(now) };
+        if (this.silent === Infinity) {
+          track.fade(now);
+          this.silent = now + FADE;
+        }
       }
     }
     if (!this.playing) this.next(now);
@@ -179,7 +184,7 @@ export class Player {
     const what = this.waiting ?? this.wanted;
     let bar = 0;
     if (!this.waiting) {
-      if (this.paused && same(this.paused.cue, this.wanted)) bar = this.paused.bar;
+      if (this.paused && this.paused.cue.tune === this.wanted?.tune) bar = this.paused.bar;
       this.paused = undefined;
     }
     this.waiting = undefined;

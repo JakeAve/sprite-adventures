@@ -170,8 +170,9 @@ function fits(world: World, { zone }: Place, cleared: Place[], boulders: Place[]
 /**
  * Turn the contents of a save file into something the game can load, or throw `BadSave`.
  * If the map has changed since, puts right what no longer fits and says so in `repairs`.
+ * `now` takes the place of the save's time of day, which is still checked.
  */
-export function read(raw: unknown): { state: State; repairs: string[] } {
+export function read(raw: unknown, now?: When): { state: State; repairs: string[] } {
   const file = upgrade(raw);
   // A field nobody knows is a typo or lost progress, so never skip it quietly.
   for (const [key, value] of Object.entries(file)) {
@@ -182,7 +183,8 @@ export function read(raw: unknown): { state: State; repairs: string[] } {
   const given = file as Partial<Save>;
   const fresh = new Game();
   const save = { ...toSave(fresh), ...given };
-  const { dir, hero, when, running } = save;
+  const { dir, hero, running } = save;
+  const when = now ?? save.when;
   const { zone } = save.at;
   // The page may have been open since before the zone was added.
   for (const id of [zone, save.safe.zone])

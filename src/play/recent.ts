@@ -2,6 +2,7 @@
  * The copy behind Continue: the last save made or opened, kept in the browser.
  * The file on disk stays the real backup.
  */
+import type { When } from "../map/draw";
 import { read, type Save, type State } from "./save";
 
 const KEY = "sprite-adventures:recent";
@@ -14,11 +15,11 @@ export function keep(save: Save) {
   }
 }
 
-/** It goes through the same loader as a file. A missing or bad copy means no Continue. */
-export function recent(): State | null {
+/** It goes through the same loader as a file, at the time given. A missing or bad copy means no Continue. */
+export function recent(now?: When): State | null {
   try {
     const text = localStorage.getItem(KEY);
-    return text ? read(JSON.parse(text)).state : null;
+    return text ? read(JSON.parse(text), now).state : null;
   } catch {
     return null;
   }

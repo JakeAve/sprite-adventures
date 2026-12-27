@@ -51,8 +51,23 @@ function blank(w: number, h: number) {
   return canvas.getContext("2d")!;
 }
 
-/** Draws the still map inside an area. Keeps its pictures, and repaints only what has changed. */
-export function makeBackdrop(): (ctx: CanvasRenderingContext2D, game: Game, area: Area) => void {
+type Backdrop = {
+  /**
+   * Keep up with where the hero is. A backdrop that is not drawn needs this every frame, or its grass
+   * would lie differently from the one that is.
+   */
+  follow(game: Game): void;
+  /**
+   * Draw the still map inside an area. It paints what is in view and out of date, or else, with
+   * `ring`, one square around that. Says whether there was anything to paint.
+   */
+  draw(ctx: CanvasRenderingContext2D, game: Game, light: When, area: Area, ring?: boolean): boolean;
+  /** Paint at most one square, those in view first. Says whether there was none left to paint. */
+  ready(game: Game, light: When, area: Area): boolean;
+};
+
+/** The still map in one light. Keeps its pictures, and repaints only what has changed. */
+export function makeBackdrop(): Backdrop {
   let tiles: Tiles | undefined;
   const ask = () => {
     loadTiles().then(
@@ -74,6 +89,7 @@ export function makeBackdrop(): (ctx: CanvasRenderingContext2D, game: Game, area
   let origin: Spot = [0, 0];
 
   function follow(game: Game) {
+    if (zone === game.at.zone && entries === game.entries) return;
     const over = around(zone || game.at.zone).find((near) => near.zone === game.at.zone);
     if (entries === game.entries && over) origin = [origin[0] + over.x, origin[1] + over.y];
     else {
@@ -84,8 +100,13 @@ export function makeBackdrop(): (ctx: CanvasRenderingContext2D, game: Game, area
     entries = game.entries;
   }
 
-  /** Paint what is in view now, or else one square that is not, or not yet. */
-  function prepare(game: Game, light: When, [left, top, w, h]: Area) {
+  /**
+   * Paint all that is in view now, or else one square that is not, or not yet. "view" leaves that one
+   * out, and "one" stops after any square. Says whether there was anything to do.
+   */
+  function prepare(game: Game, light: When, area: Area, paints: "all" | "view" | "one") {
+    const [left, top] = [area[0] + origin[0] * TILE, area[1] + origin[1] * TILE];
+    const [, , w, h] = area;
     const now = `${light} ${game.changes}`;
     const world = game.rolling ? without(game.world, game.rolling) : game.world;
     const [x0, y0] = [Math.floor(left / SIZE), Math.floor(top / SIZE)];
@@ -148,24 +169,34 @@ export function makeBackdrop(): (ctx: CanvasRenderingContext2D, game: Game, area
             square ??= take(x, y);
             if (square) paint(square, rows);
             busy = true;
+            if (paints === "one") return true;
             continue;
           }
         }
         // The way the hero is facing first.
         if (!next || x * dx + y * dy > next[0] * dx + next[1] * dy) next = [x, y];
       }
-    if (!next || busy) return;
+    if (!next || busy || paints === "view") return busy;
     const [x, y] = next;
     const square = find(x, y) ?? take(x, y);
     if (square) paint(square, rowsAt(x, y));
+    return !!square;
   }
 
-  return (ctx, game, area) => {
-    const { at, when, changes } = game;
-    const { kind, standIn } = ZONES[at.zone];
-    const light = kind === "outside" ? when : "day";
-    if (zone !== at.zone || entries !== game.entries) follow(game);
+  /** Paint a stand-in zone, all in one go. Says whether it had to. */
+  function prepareWhole({ at, changes, rolling, world }: Game, light: When) {
+    const now = `${at.zone} ${light} ${changes}`;
+    if (now === painted) return false;
+    const image = drawZone(rolling ? without(world, rolling) : world, at.zone, light);
+    const pen = blank(image.width, image.height);
+    pen.putImageData(image, 0, 0);
+    whole = pen.canvas;
+    painted = now;
+    return true;
+  }
 
+  function draw(...[ctx, game, light, area, ring = true]: Parameters<Backdrop["draw"]>) {
+    follow(game);
     const [left, top, w, h] = area;
     /** Copy the part of a picture that is in the area. Its corner goes at `x`, `y`. */
     const copy = (from: HTMLCanvasElement, x: number, y: number) => {
@@ -174,23 +205,24 @@ export function makeBackdrop(): (ctx: CanvasRenderingContext2D, game: Game, area
       if (r > l && b > t) ctx.drawImage(from, l - x, t - y, r - l, b - t, l, t, r - l, b - t);
     };
 
-    if (standIn) {
-      const now = `${at.zone} ${light} ${changes}`;
-      if (now !== painted) {
-        const world = game.rolling ? without(game.world, game.rolling) : game.world;
-        const image = drawZone(world, at.zone, when);
-        const pen = blank(image.width, image.height);
-        pen.putImageData(image, 0, 0);
-        whole = pen.canvas;
-        painted = now;
-      }
+    if (ZONES[game.at.zone].standIn) {
+      const busy = prepareWhole(game, light);
       copy(whole, 0, 0);
-      return;
+      return busy;
     }
-    if (!tiles) return;
+    if (!tiles) return false;
     const [ox, oy] = [origin[0] * TILE, origin[1] * TILE];
     // The strip over someone's feet is part of a view that is ready.
-    if (w > TILE) prepare(game, light, [left + ox, top + oy, w, h]);
+    const busy = w > TILE && prepare(game, light, area, ring ? "all" : "view");
     for (const { pen, x, y } of squares) copy(pen.canvas, x * SIZE - ox, y * SIZE - oy);
-  };
+    return busy;
+  }
+
+  function ready(game: Game, light: When, area: Area) {
+    follow(game);
+    if (ZONES[game.at.zone].standIn) return !prepareWhole(game, light);
+    return !!tiles && !prepare(game, light, area, "one");
+  }
+
+  return { follow, draw, ready };
 }

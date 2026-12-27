@@ -1,7 +1,8 @@
 <script lang="ts">
-  import type { Dir } from "../map/rules";
+  import { gather, type Dir } from "../map/rules";
   import { setVolumes, unlock } from "./audio";
   import { backdropAt, FRAME, sample } from "./battle";
+  import { timeAt } from "./clock";
   import { BAD_LINKS, Game, QUICK } from "./game";
   import { cueFor, jingle, want } from "./music";
   import { loadSettings, saveSettings, type Settings } from "./settings";
@@ -89,6 +90,20 @@
     () => show("saves"),
     jingle,
   );
+  /** True while the time of day is one picked in the Testing panel or set by a link, not the clock's. */
+  let byHand = $state(false);
+  game.when = timeAt(new Date());
+  // Whoever is here at this time.
+  gather(game.world, game.when, game.at);
+  function followClock() {
+    const now = timeAt(new Date());
+    if (now === game.when) return;
+    game.when = now;
+    if (game.top?.kind !== "title") return;
+    // Nobody has seen the map yet, so people can still change.
+    gather(game.world, now, game.at);
+    if (last) Object.assign(last, recent(now));
+  }
   function show(name: "tests" | "saves" | "loading") {
     letGo();
     panel = name;
@@ -114,6 +129,8 @@
       const { state, repairs } = read(raw);
       if (repairs.length) console.warn(`${hash} repaired:`, repairs);
       game.load(state);
+      // A link is a checkpoint, so it keeps the save's time.
+      byHand = true;
     } catch (error) {
       console.warn(`${hash} not opened:`, error);
       game.say(BAD_LINKS.broken);
@@ -125,7 +142,8 @@
     else location.hash = hash;
   }
   // A link to a save or a battle goes straight into it.
-  if (!link(location.hash).name) game.openTitle(recent(), () => show("loading"));
+  const last = link(location.hash).name ? null : recent(game.when);
+  if (!link(location.hash).name) game.openTitle(last, () => show("loading"));
   void follow();
 
   const PRESS: Record<Press, () => void> = {
@@ -285,6 +303,7 @@
     );
     let last = performance.now();
     let request = requestAnimationFrame(function loop(now) {
+      if (!byHand) followClock();
       if (!panel) game.tick(Math.min(50, now - last));
       last = now;
       draw();
@@ -541,9 +560,16 @@
 </div>
 
 {#if panel === "tests"}
-  <Tests {game} {openSave} close={() => (panel = null)} />
+  <Tests {game} {openSave} bind:byHand close={() => (panel = null)} />
 {:else if panel && view}
-  <Saves {game} {view} {size} loading={panel === "loading"} close={() => (panel = null)} />
+  <Saves
+    {game}
+    {view}
+    {size}
+    loading={panel === "loading"}
+    followClock={() => (byHand = false)}
+    close={() => (panel = null)}
+  />
 {/if}
 
 <style>
