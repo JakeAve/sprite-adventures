@@ -1,5 +1,5 @@
-import { ahead, isSlope, isTallGrass, keyOf, tileAt, watched, type World } from "./rules";
-import { isDark, ZONES, type Place, type ZoneId } from "./staging";
+import { ahead, floorAt, isSlope, isTallGrass, keyOf, tileAt, watched, type World } from "./rules";
+import { isDark, ZONES, type Place, type Zone, type ZoneId } from "./zones";
 
 /*
  * Draws a zone, one pixel per game pixel, in the Paper Cartridge style: no outlines, two tones per
@@ -100,16 +100,16 @@ export const noise = (x: number, y: number) => {
   return n - Math.floor(n);
 };
 
-function floor(b: Sprite, zone: ZoneId, tx: number, ty: number) {
+function floor(b: Sprite, kind: Zone["kind"], tx: number, ty: number) {
   const x = tx * TILE;
   const y = ty * TILE;
-  if (zone === "room") {
+  if (kind === "inside") {
     rect(b, x, y, 16, 16, PATH[1]);
     rect(b, x, y + 7, 16, 1, PATH[0]);
     rect(b, x, y + 15, 16, 1, PATH[0]);
     rect(b, x + (ty % 2 ? 4 : 11), y, 1, 7, PATH[0]);
     rect(b, x + (ty % 2 ? 11 : 3), y + 8, 1, 7, PATH[0]);
-  } else if (zone === "cave") {
+  } else if (kind === "cave") {
     rect(b, x, y, 16, 16, CAVE_FLOOR[1]);
     if (noise(tx, ty + 3) > 0.6) rect(b, x + 4, y + 9, 3, 2, CAVE_FLOOR[0]);
     if (noise(tx + 5, ty) > 0.7) rect(b, x + 11, y + 3, 2, 2, CAVE_FLOOR[0]);
@@ -428,8 +428,8 @@ const anywhere: Record<string, (p: Paint) => void> = {
 };
 
 const LOOK = {
-  valley: { ground: GRASS[1], tiles: { ...anywhere, ...outdoor } },
-  room: { ground: PATH[1], tiles: { ...anywhere, ...indoor } },
+  outside: { ground: GRASS[1], tiles: { ...anywhere, ...outdoor } },
+  inside: { ground: PATH[1], tiles: { ...anywhere, ...indoor } },
   cave: { ground: CAVE_FLOOR[0], tiles: { ...anywhere, ...underground } },
 };
 
@@ -498,29 +498,33 @@ export function drawTree(when: When): ImageData {
 
 /** A boulder on its own, for while it is moving. */
 export function drawBoulder(zone: ZoneId, time: When): ImageData {
-  const when = zone === "valley" ? time : "day";
+  const { kind } = ZONES[zone];
+  const when = kind === "outside" ? time : "day";
   const s = sprite(TILE, TILE);
-  rock(s, 0, 0, [WOOD[1], WOOD[2]], LOOK[zone].ground);
+  rock(s, 0, 0, [WOOD[1], WOOD[2]], LOOK[kind].ground);
   s.p = s.p.map((c) => c && grade(c, when));
   return toImage(s);
 }
 
 /** A picture of a whole zone. Rooms and caves have their own light, so time only shows outside. */
 export function drawZone(world: World, zone: ZoneId, time: When): ImageData {
-  const when = zone === "valley" ? time : "day";
-  const [w, h] = [ZONES[zone][0].length, ZONES[zone].length];
+  const { kind, rows } = ZONES[zone];
+  const when = kind === "outside" ? time : "day";
+  const [w, h] = [rows[0].length, rows.length];
   const b = sprite(w * TILE, h * TILE);
-  const { ground, tiles } = LOOK[zone];
+  const { ground, tiles } = LOOK[kind];
   const tile = (x: number, y: number) =>
-    x < 0 || y < 0 || x >= w || y >= h ? "" : tileAt(world, { zone, x, y });
+    x < 0 || y < 0 || x >= w || y >= h ? "" : floorAt(world, { zone, x, y });
   const each = (visit: (c: string, x: number, y: number) => void) => {
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) visit(tile(x, y), x, y);
   };
 
   each((c, x, y) => {
-    floor(b, zone, x, y);
+    floor(b, kind, x, y);
     const near = (dx: number, dy: number) => tile(x + dx, y + dy);
-    tiles[c]?.({ b, x: x * TILE, y: y * TILE, near, ground });
+    const paint = { b, x: x * TILE, y: y * TILE, near, ground };
+    tiles[c]?.(paint);
+    if (tileAt(world, { zone, x, y }) === "i") tiles.i(paint);
   });
   each((c, x, y) => {
     if (c === "T") tree(b, x * TILE, y * TILE);
@@ -560,9 +564,9 @@ function kindAt(world: World, at: Place): keyof typeof KINDS {
   if (c === "~") return "water";
   if ("v<>".includes(c)) return "ledge";
   if ("CROg@Y".includes(c)) return "gate";
-  if ("DMXmuq%0".includes(c)) return "way";
-  if ("SiNWKLbVtc".includes(c)) return "answer";
-  if (".fpE=".includes(c)) return isDark(at) ? "dark" : "walk";
+  if ("DMXmudq%0".includes(c)) return "way";
+  if ("SiNbVtc".includes(c)) return "answer";
+  if (".,xfpE=".includes(c)) return isDark(at) ? "dark" : "walk";
   return "solid";
 }
 
@@ -581,13 +585,12 @@ const MARKS: Record<string, string> = {
 /** Colours a zone by what each tile does. `size` is canvas pixels per tile. */
 export function drawKinds(x: CanvasRenderingContext2D, world: World, zone: ZoneId, size: number) {
   const seen = new Set<string>();
-  ZONES[zone].forEach((row, y) => {
-    const at = row.indexOf("L");
-    if (at >= 0) for (const p of watched(world, { zone, x: at, y })) seen.add(keyOf(p));
-  });
+  for (const { at, dir, watches } of Object.values(ZONES[zone].people))
+    if (watches)
+      for (const p of watched(world, { zone, x: at[0], y: at[1] }, dir)) seen.add(keyOf(p));
   x.textAlign = "center";
   x.textBaseline = "middle";
-  ZONES[zone].forEach((row, y) =>
+  ZONES[zone].rows.forEach((row, y) =>
     row.split("").forEach((_, tx) => {
       const at = { zone, x: tx, y };
       const c = tileAt(world, at);

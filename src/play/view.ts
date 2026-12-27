@@ -1,8 +1,8 @@
 import { CELLS, FACING } from "../../sprites/contract";
 import { drawBoulder, drawTree, drawZone, INK, TILE } from "../map/draw";
-import { drawPeople, loadPeople, PEOPLE, type Cast } from "../map/people";
+import { drawPeople, everyone, loadPeople, type Cast } from "../map/people";
 import { isTallGrass, keyOf, tileAt, type World } from "../map/rules";
-import { ZONES } from "../map/staging";
+import { ZONES } from "../map/zones";
 import { drawFrame, loadSheet, type Sheet } from "../sheets";
 import { HEROES, type Game, type Hero } from "./game";
 import { measure, wrap, write } from "./lettering";
@@ -75,7 +75,7 @@ export function makeView(
   const askForPeople = async () => {
     cast = await loadPeople();
     painted = "";
-    if (cast.size < Object.keys(PEOPLE).length) setTimeout(askForPeople, 5000);
+    if (cast.size < everyone().size) setTimeout(askForPeople, 5000);
   };
   void askForPeople();
 
@@ -102,12 +102,12 @@ export function makeView(
       return;
     }
     const { at, when } = game;
-    const light = at.zone === "valley" ? when : "day";
+    const light = ZONES[at.zone].kind === "outside" ? when : "day";
     const key = `${at.zone} ${light} ${game.changes}`;
     if (key !== painted) {
       const world = game.rolling ? without(game.world, game.rolling) : game.world;
       zone = picture(drawZone(world, at.zone, when));
-      drawPeople(zone.getContext("2d")!, world, at.zone, when, cast);
+      drawPeople(zone.getContext("2d")!, at.zone, when, cast);
       boulder = picture(drawBoulder(at.zone, when));
       tree = picture(drawTree(light));
       painted = key;
@@ -293,7 +293,7 @@ function treesInFront(
   for (const dy of [1, 2])
     for (const dx of [-1, 0, 1, 2]) {
       const place = { zone: id, x: tx + dx, y: ty + dy };
-      const behind = place.y * TILE > hy && place.y < ZONES[id].length;
+      const behind = place.y * TILE > hy && place.y < ZONES[id].rows.length;
       if (behind && tileAt(game.world, place) === "T")
         ctx.drawImage(tree, place.x * TILE - 2, place.y * TILE - 11);
     }

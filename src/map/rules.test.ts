@@ -12,15 +12,21 @@ import {
   type Dir,
   type World,
 } from "./rules";
-import { SPOTS, START, WAYS, ZONES, type Place, type ZoneId } from "./staging";
+import { SPOTS } from "./staging";
+import { build, START, wayFrom, ZONES, type Place } from "./zones";
 
 const all: Can = () => true;
 const none: Can = () => false;
 const valley = (x: number, y: number): Place => ({ zone: "valley", x, y });
 const cave = (x: number, y: number): Place => ({ zone: "cave", x, y });
 const dirs = Object.keys(DIRS) as Dir[];
-const everyTile = (Object.entries(ZONES) as [ZoneId, string[]][]).flatMap(([zone, rows]) =>
-  rows.flatMap((row, y) => row.split("").map((tile, x) => ({ tile, at: { zone, x, y } }))),
+const everyTile = Object.entries(ZONES).flatMap(([zone, { rows }]) =>
+  rows.flatMap((row, y) =>
+    row.split("").map((_, x) => {
+      const at = { zone, x, y };
+      return { tile: tileAt(newWorld(), at), at };
+    }),
+  ),
 );
 
 /** Every state the player can get into, and those with no route back to the start. */
@@ -85,11 +91,14 @@ function explore(can: Can) {
 }
 
 test("rows are even, ways join real floor, and spots are on the map", () => {
-  for (const rows of Object.values(ZONES)) expect(new Set(rows.map((r) => r.length)).size).toBe(1);
-  for (const { tile, at } of everyTile)
-    expect("DMXmuq%0".includes(tile), keyOf(at)).toBe(keyOf(at) in WAYS);
-  for (const to of Object.values(WAYS)) expect(".p=m0").toContain(tileAt(newWorld(), to));
-  for (const [name, zone, x, y] of SPOTS) expect(ZONES[zone][y]?.[x], name).toBeDefined();
+  for (const { rows } of Object.values(ZONES))
+    expect(new Set(rows.map((r) => r.length)).size).toBe(1);
+  for (const { tile, at } of everyTile) {
+    const to = wayFrom(at);
+    expect("DMXmudq%0".includes(tile), keyOf(at)).toBe(to !== undefined);
+    if (to) expect(".p=m0").toContain(tileAt(newWorld(), to));
+  }
+  for (const [name, zone, x, y] of SPOTS) expect(ZONES[zone].rows[y]?.[x], name).toBeDefined();
 });
 
 test("with every ability you can reach everything and never get stuck", () => {
@@ -172,4 +181,30 @@ test("the exit mat works only when you press down on it, and the counter lets yo
   expect(move(w, { ...mat, y: 6 }, "down", none)).toEqual({ how: "walk", to: mat });
   expect(move(w, mat, "down", none)).toEqual({ how: "way", to: valley(12, 9) });
   expect(act(w, { zone: "room", x: 5, y: 1 }, "right", none)?.does).toBe("talk");
+});
+
+test("sand and rugs can be walked on, and sand stays when what is on it goes", () => {
+  const at = (x: number, y: number): Place => ({ zone: "beach", x, y });
+  const grid = `
+######
+#x,C.#
+#.,O,#
+######`;
+  Object.assign(
+    ZONES,
+    build({ beach: { name: "", kind: "outside", grid, items: { shell: [2, 1] } } }),
+  );
+  try {
+    const w = newWorld();
+    expect(act(w, at(1, 1), "right", none)).toEqual({ does: "take", at: at(2, 1) });
+    clear(w, { does: "take", at: at(2, 1) });
+    expect(move(w, at(1, 1), "right", none)).toEqual({ how: "walk", to: at(2, 1) });
+    expect(move(w, at(2, 1), "left", none)).toEqual({ how: "walk", to: at(1, 1) });
+    clear(w, { does: "cut", at: at(3, 1) });
+    expect(tileAt(w, at(3, 1))).toBe(",");
+    expect(move(w, at(2, 2), "right", all).how).toBe("push");
+    expect([tileAt(w, at(3, 2)), tileAt(w, at(4, 2))]).toEqual([",", "O"]);
+  } finally {
+    delete ZONES.beach;
+  }
 });

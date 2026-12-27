@@ -11,12 +11,11 @@ import {
   type Dir,
   type World,
 } from "../map/rules";
-import { ITEMS, ZONES, type Place } from "../map/staging";
+import { ITEMS, ZONES, type Place, type Spot } from "../map/zones";
 import { ABILITIES, Game, HEROES, type Hero } from "./game";
 
 export const TIMES: When[] = ["morning", "day", "night"];
 
-type Spot = [x: number, y: number];
 /**
  * Where a player is in the game, as written to a file. To change it:
  * - Something new: add it with a default in `read`. The version stays the same.
@@ -73,7 +72,7 @@ export function upgrade(raw: unknown, steps = UPGRADES): Raw {
 const spots = (places: Iterable<Place>): Spot[] =>
   [...places].map(({ x, y }): Spot => [x, y]).sort((a, b) => a[1] - b[1] || a[0] - b[0]);
 const cellsOf = (zone: Place["zone"]) =>
-  ZONES[zone].flatMap((row, y) => row.split("").map((_, x): Place => ({ zone, x, y })));
+  ZONES[zone].rows.flatMap((row, y) => row.split("").map((_, x): Place => ({ zone, x, y })));
 
 export function toSave(game: State): Save {
   const { at, dir, hero, when, abilities, running, biking, lamp, world } = game;
@@ -125,13 +124,13 @@ const CHECKS: Record<keyof Save, (v: unknown) => boolean> = {
 /** True if play could have left the zone's bushes, rocks, whirlpools, holes and boulders like this. */
 function fits(world: World, { zone }: Place, cleared: Place[], boulders: Place[]) {
   const count = (tiles: string, places: Place[]) =>
-    places.filter(({ x, y }) => tiles.includes(ZONES[zone][y]?.[x] || "?")).length;
+    places.filter(({ x, y }) => tiles.includes(ZONES[zone].rows[y]?.[x] || "?")).length;
   const bare = { ...world, boulders: [] };
   return (
     count("CR@g", cleared) === cleared.length &&
     count("O", cellsOf(zone)) === boulders.length + count("g", cleared) &&
     new Set(boulders.map(keyOf)).size === boulders.length &&
-    boulders.every((b) => ".fp".includes(tileAt(bare, b)))
+    boulders.every((b) => ".,fp".includes(tileAt(bare, b)))
   );
 }
 
@@ -183,8 +182,8 @@ export function read(raw: unknown): { state: State; repairs: string[] } {
     : nearest(world, save.at);
   if (keyOf(at) !== keyOf(save.at)) repairs.push(`moved to ${keyOf(at)}`);
 
-  const biking = save.biking && zone !== "room" && !isSurfing(world, at);
-  const lamp = save.lamp && zone === "cave";
+  const biking = save.biking && ZONES[zone].kind !== "inside" && !isSurfing(world, at);
+  const lamp = save.lamp && ZONES[zone].kind === "cave";
   if (biking !== save.biking) repairs.push("off the bike");
   if (lamp !== save.lamp) repairs.push("lamp off");
 

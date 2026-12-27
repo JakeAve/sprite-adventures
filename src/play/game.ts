@@ -17,7 +17,8 @@ import {
   type Act,
   type Dir,
 } from "../map/rules";
-import { isDark, SPOTS, START, ZONES, type Place } from "../map/staging";
+import { SPOTS } from "../map/staging";
+import { isDark, START, wordsAt, ZONES, type Place } from "../map/zones";
 import type { State } from "./save";
 import { menu, options, say, title, type Screen } from "./screens";
 import { newSettings } from "./settings";
@@ -50,22 +51,6 @@ const BUMP_EVERY = 400;
 const REPEAT_AFTER = 350;
 const REPEAT = 120;
 
-export const LINES: Record<string, string[][]> = {
-  "valley,10,8": [
-    ["Cave to the west.", "Lake to the east."],
-    ["The edges of this map", "lead to each other."],
-  ],
-  "valley,7,7": [["Boulders go back when", "you leave and return."]],
-  "valley,10,11": [["I meant to go for a walk,", "but I can’t move yet."]],
-  "valley,8,13": [["I look east all day.", "Nobody gets past me."]],
-  "room,7,1": [["Good, you can hear me", "across the counter."]],
-  "room,3,5": [["The stairs go down to", "the cave. Mind the ice."]],
-  "room,1,1": [["Books about bridges."]],
-  "room,2,1": [["Books about boulders."]],
-  "room,3,1": [["A map with nothing on it", "yet."]],
-  table: [["A plain table."]],
-};
-
 /** What the game says when a link names a save it can't open. */
 export const BAD_LINKS = {
   missing: [["There’s no save with", "that name."]],
@@ -91,6 +76,7 @@ const WAY_SOUNDS: Record<string, Sound> = {
   D: "door",
   M: "stairs",
   u: "stairs",
+  d: "stairs",
   q: "stairs",
   "%": "fall",
   "0": "warp",
@@ -137,6 +123,9 @@ export class Game {
   can = (ability: Ability) => this.abilities.has(ability);
   get top() {
     return this.screens.at(-1);
+  }
+  private get kind() {
+    return ZONES[this.at.zone].kind;
   }
   get surfing() {
     return isSurfing(this.world, this.at);
@@ -198,13 +187,13 @@ export class Game {
   pressQuick(slot: number) {
     if (!this.free) return;
     if (QUICK[slot] === "Bike") {
-      if (this.at.zone === "room") this.say([["No bikes indoors."]]);
+      if (this.kind === "inside") this.say([["No bikes indoors."]]);
       else if (this.surfing) this.say([["Not on the water."]]);
       else {
         this.biking = !this.biking;
         this.sound("bike");
       }
-    } else if (this.at.zone !== "cave") this.say([["It’s bright enough here."]]);
+    } else if (this.kind !== "cave") this.say([["It’s bright enough here."]]);
     else if (!this.can("light")) this.say([["You can’t light it yet."]]);
     else {
       this.lamp = !this.lamp;
@@ -305,7 +294,7 @@ export class Game {
     this.motion = null;
     if (offer.does === "talk" || offer.does === "read") {
       this.sound("select");
-      this.say(LINES[keyOf(offer.at)] ?? LINES.table);
+      this.say(wordsAt(offer.at));
     } else if (offer.does === "surf" && !this.calm) {
       this.biking = false;
       this.travel("board", offer.to, BOARD);
@@ -396,7 +385,7 @@ export class Game {
   private leave(to: Place) {
     this.motion = null;
     const tile = tileAt(this.world, this.at);
-    this.sound(WAY_SOUNDS[tile] ?? (this.at.zone === "room" ? "door" : "stairs"));
+    this.sound(WAY_SOUNDS[tile] ?? (this.kind === "inside" ? "door" : "stairs"));
     if (this.calm) this.arrive(to);
     else this.fade = { spent: 0, to };
   }
@@ -407,8 +396,8 @@ export class Game {
       this.effects = [];
     }
     this.at = to;
-    if (to.zone === "room") this.biking = false;
-    if (to.zone !== "cave") this.lamp = false;
+    if (this.kind === "inside") this.biking = false;
+    if (this.kind !== "cave") this.lamp = false;
   }
 
   private finish(motion: Motion) {
@@ -431,8 +420,11 @@ export class Game {
     }
   }
   private isWatched(at: Place) {
-    const x = ZONES[at.zone][at.y]?.indexOf("L") ?? -1;
-    return x >= 0 && watched(this.world, { ...at, x }).some((p) => p.x === at.x);
+    const { id: zone, people } = ZONES[at.zone];
+    return Object.values(people).some(
+      ({ at: [x, y], dir, watches }) =>
+        watches && watched(this.world, { zone, x, y }, dir).some((p) => keyOf(p) === keyOf(at)),
+    );
   }
 
   tick(ms: number) {

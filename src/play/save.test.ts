@@ -1,7 +1,7 @@
 import { expect, test } from "vite-plus/test";
 import { link } from "../link";
-import { keyOf, tileAt } from "../map/rules";
-import { ITEMS, WAYS, ZONES, type ZoneId } from "../map/staging";
+import { keyOf, newWorld, tileAt } from "../map/rules";
+import { ITEMS, wayFrom, ZONES } from "../map/zones";
 import { Game } from "./game";
 import { BadSave, read, SAVES, toSave, upgrade } from "./save";
 
@@ -49,9 +49,13 @@ test("a game carries on from its save, boulders and all", () => {
 });
 
 test("every item on the map has one id, and every id has an item", () => {
-  const items = (Object.keys(ZONES) as ZoneId[]).flatMap((zone) =>
-    ZONES[zone].flatMap((row, y) =>
-      row.split("").flatMap((tile, x) => (tile === "i" ? [keyOf({ zone, x, y })] : [])),
+  const world = newWorld();
+  const items = Object.entries(ZONES).flatMap(([zone, { rows }]) =>
+    rows.flatMap((row, y) =>
+      row.split("").flatMap((_, x) => {
+        const at = { zone, x, y };
+        return tileAt(world, at) === "i" ? [keyOf(at)] : [];
+      }),
     ),
   );
   expect(Object.values(ITEMS).sort()).toEqual(items.sort());
@@ -136,7 +140,11 @@ test("puts right what the map no longer allows", () => {
 });
 
 test("you can save anywhere a door, stair, hole or panel puts you", () => {
-  for (const at of Object.values(WAYS)) {
+  const landings = Object.entries(ZONES).flatMap(([zone, { ways }]) =>
+    Object.values(ways).flatMap(({ at: [x, y] }) => wayFrom({ zone, x, y }) ?? []),
+  );
+  expect(landings.length).toBeGreaterThan(0);
+  for (const at of landings) {
     const { state, repairs } = read({ version: 1, at });
     expect([keyOf(state.at), repairs]).toEqual([keyOf(at), []]);
   }

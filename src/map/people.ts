@@ -1,17 +1,11 @@
 import { CELLS, FACING } from "../../sprites/contract";
 import { drawFrame, loadSheet, type Sheet } from "../sheets";
 import { TILE, type When } from "./draw";
-import { tileAt, type Dir, type World } from "./rules";
-import { ZONES, type ZoneId } from "./staging";
+import { ZONES, type ZoneId } from "./zones";
 
-/** Who each letter on the map is. */
-export const PEOPLE: Record<string, { name: string; dir: Dir }> = {
-  N: { name: "grown-up", dir: "down" },
-  W: { name: "elder", dir: "down" },
-  K: { name: "shopkeeper", dir: "down" },
-  // Faces the way the trainer watches.
-  L: { name: "netter", dir: "right" },
-};
+/** Every sheet the zones name. */
+export const everyone = () =>
+  new Set(Object.values(ZONES).flatMap(({ people }) => Object.values(people).map((p) => p.who)));
 
 /** Sheets by name. */
 export type Cast = Map<string, Sheet>;
@@ -20,7 +14,7 @@ export type Cast = Map<string, Sheet>;
 export async function loadPeople(): Promise<Cast> {
   const cast: Cast = new Map();
   await Promise.all(
-    Object.values(PEOPLE).map(({ name }) =>
+    Array.from(everyone(), (name) =>
       loadSheet("people", name).then(
         (sheet) => cast.set(name, sheet),
         (error: unknown) => console.error(error),
@@ -33,26 +27,22 @@ export async function loadPeople(): Promise<Cast> {
 /** Draws a zone's people over its finished ground, one pixel per game pixel. */
 export function drawPeople(
   ctx: CanvasRenderingContext2D,
-  world: World,
   zone: ZoneId,
   when: When,
   cast: Cast,
 ): void {
-  const light = zone === "valley" ? when : "day";
-  ZONES[zone].forEach((row, y) =>
-    row.split("").forEach((_, x) => {
-      const tile = tileAt(world, { zone, x, y });
-      if (!Object.hasOwn(PEOPLE, tile)) return;
-      const { name, dir } = PEOPLE[tile];
-      const sheet = cast.get(name);
-      if (!sheet) return;
-      const facing = FACING.indexOf(dir);
-      const left = x * TILE + 2;
-      const top = y * TILE + 14 - CELLS.people.h;
-      ctx.globalAlpha = 0.3;
-      drawFrame(ctx, sheet, 0, facing, left + 2, top + 1, light, true);
-      ctx.globalAlpha = 1;
-      drawFrame(ctx, sheet, 0, facing, left, top, light);
-    }),
-  );
+  const { kind, people } = ZONES[zone];
+  const light = kind === "outside" ? when : "day";
+  // From the top, so whoever is nearer goes in front.
+  for (const { at, who, dir } of Object.values(people).sort((a, b) => a.at[1] - b.at[1])) {
+    const sheet = cast.get(who);
+    if (!sheet) continue;
+    const facing = FACING.indexOf(dir);
+    const left = at[0] * TILE + 2;
+    const top = at[1] * TILE + 14 - CELLS.people.h;
+    ctx.globalAlpha = 0.3;
+    drawFrame(ctx, sheet, 0, facing, left + 2, top + 1, light, true);
+    ctx.globalAlpha = 1;
+    drawFrame(ctx, sheet, 0, facing, left, top, light);
+  }
 }

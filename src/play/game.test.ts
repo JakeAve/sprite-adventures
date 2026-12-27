@@ -1,7 +1,8 @@
 import { beforeEach, expect, test } from "vite-plus/test";
 import { ahead, DIRS, keyOf, move, tileAt, type Dir } from "../map/rules";
-import { SPOTS, WAYS, type ZoneId } from "../map/staging";
-import { BAD_LINKS, Game, LINES } from "./game";
+import { SPOTS } from "../map/staging";
+import { wayFrom, wordsAt, ZONES, type ZoneId } from "../map/zones";
+import { BAD_LINKS, Game } from "./game";
 import source from "./game.ts?raw";
 import { canWrite, LINE_HEIGHT, measure, wrap } from "./lettering";
 import { read, toSave } from "./save";
@@ -171,7 +172,11 @@ test("every line can be written and fits its panel", () => {
     Array.from(call.matchAll(/"([^"]*)"/g), ([, line]) => line),
   );
   expect(said).toContain("No bikes indoors.");
-  for (const line of [...Object.values(LINES), ...Object.values(BAD_LINKS), said].flat(2)) {
+  const words = Object.values(ZONES).flatMap(({ people, signs }) =>
+    [...Object.values(people), ...signs].map(({ says }) => says),
+  );
+  words.push(wordsAt({ zone: "room", x: 2, y: 3 }));
+  for (const line of [...words, ...Object.values(BAD_LINKS), said].flat(2)) {
     expect(canWrite(line), line).toBe(true);
     expect(measure(line), line).toBeLessThan(140);
   }
@@ -222,9 +227,13 @@ test("the camera stops at the edges and centres a small map", () => {
 });
 
 test("every door, stair, hole, panel and edge leads where it should", () => {
-  for (const [key, to] of Object.entries(WAYS)) {
-    const [zone, x, y] = key.split(",");
-    const way = { zone: zone as ZoneId, x: Number(x), y: Number(y) };
+  const ways = Object.entries(ZONES).flatMap(([zone, z]) =>
+    Object.values(z.ways).map(({ at: [x, y] }) => ({ zone, x, y })),
+  );
+  for (const way of ways) {
+    const to = wayFrom(way);
+    if (!to) continue;
+    const key = keyOf(way);
     const tries = (Object.keys(DIRS) as Dir[]).flatMap((dir) =>
       [way, ...(Object.keys(DIRS) as Dir[]).map((side) => ahead(way, side))].map((from) => ({
         from,

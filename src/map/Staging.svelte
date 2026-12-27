@@ -3,21 +3,15 @@
   import { drawPeople, loadPeople, type Cast } from "./people";
   import { newWorld } from "./rules";
   import { drawOutdoors, loadTiles, type Tiles } from "./scene";
-  import { SPOTS, ZONES, type ZoneId } from "./staging";
+  import { SPOTS } from "./staging";
   import { TOWN } from "./town";
+  import { ZONES, type ZoneId } from "./zones";
 
   const SCALE = 2;
-  const NAMES: [ZoneId, string][] = [
-    ["valley", "Outside"],
-    ["room", "Inside"],
-    ["cave", "Cave"],
-  ];
-  const PLACES = NAMES.map(([zone, name]) => ({
-    zone,
-    name,
-    width: ZONES[zone][0].length,
-    height: ZONES[zone].length,
-  }));
+  const PLACES = [...new Set(SPOTS.map(([, zone]) => zone))].map((zone) => {
+    const { name, rows } = ZONES[zone];
+    return { zone, name, width: rows[0].length, height: rows.length };
+  });
   const TIMES: [When, string][] = [
     ["morning", "Morning"],
     ["day", "Day"],
@@ -49,7 +43,7 @@
     } else {
       // putImageData cannot scale, so draw it onto itself.
       x.putImageData(drawZone(world, zone, when), 0, 0);
-      drawPeople(x, world, zone, when, cast);
+      drawPeople(x, zone, when, cast);
       x.imageSmoothingEnabled = false;
       x.globalCompositeOperation = "copy";
       x.drawImage(canvas, 0, 0, canvas.width * SCALE, canvas.height * SCALE);

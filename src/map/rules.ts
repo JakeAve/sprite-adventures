@@ -1,4 +1,6 @@
-import { WAYS, ZONES, type Place, type ZoneId } from "./staging";
+import { keyOf, personAt, wayFrom, ZONES, type Place, type ZoneId } from "./zones";
+
+export { keyOf };
 
 /** What each tile does. The map only answers questions; the caller owns input, animation and text. */
 export type Dir = "down" | "up" | "left" | "right";
@@ -21,7 +23,6 @@ export type World = {
   boulders: Place[];
 };
 
-export const keyOf = ({ zone, x, y }: Place) => `${zone},${x},${y}`;
 const same = (a: Place, b: Place) => a.x === b.x && a.y === b.y && a.zone === b.zone;
 export const ahead = ({ zone, x, y }: Place, dir: Dir): Place => ({
   zone,
@@ -30,14 +31,14 @@ export const ahead = ({ zone, x, y }: Place, dir: Dir): Place => ({
 });
 
 const bouldersIn = (zone: ZoneId): Place[] =>
-  ZONES[zone].flatMap((row, y) =>
+  ZONES[zone].rows.flatMap((row, y) =>
     row.split("").flatMap((c, x) => (c === "O" ? [{ zone, x, y }] : [])),
   );
 
 export const newWorld = (): World => ({
   cleared: new Set(),
   taken: new Set(),
-  boulders: (Object.keys(ZONES) as ZoneId[]).flatMap(bouldersIn),
+  boulders: Object.keys(ZONES).flatMap(bouldersIn),
 });
 
 /** Put a zone back as it was. Call it when the player leaves; items stay taken. */
@@ -46,17 +47,30 @@ export function reset(world: World, zone: ZoneId) {
   world.boulders = [...world.boulders.filter((b) => b.zone !== zone), ...bouldersIn(zone)];
 }
 
-/** The tile at a place, with this world's changes applied. */
+const gridAt = ({ zone, x, y }: Place) => ZONES[zone].rows[y]?.[x] ?? "#";
+/** What an obstacle leaves behind: sand if there is any beside it. */
+const under = (place: Place) =>
+  (Object.keys(DIRS) as Dir[]).some((dir) => gridAt(ahead(place, dir)) === ",") ? "," : ".";
+
+/** The tile at a place, with this world's changes applied. "N" is a person and "i" an item. */
 export function tileAt(world: World, place: Place): string {
+  if (personAt(place)) return "N";
+  const { x, y } = place;
+  const item = Object.values(ZONES[place.zone].items).some((at) => at[0] === x && at[1] === y);
+  return item && !world.taken.has(keyOf(place)) ? "i" : floorAt(world, place);
+}
+
+/** The same without people and items. */
+export function floorAt(world: World, place: Place): string {
   if (world.boulders.some((b) => same(b, place))) return "O";
-  const tile = ZONES[place.zone][place.y]?.[place.x] ?? "#";
-  if (tile === "O") return ".";
-  if (tile === "i") return world.taken.has(keyOf(place)) ? "." : tile;
-  if ("CR@g".includes(tile) && world.cleared.has(keyOf(place))) return tile === "@" ? "~" : ".";
+  const tile = gridAt(place);
+  if (tile === "O") return under(place);
+  if ("CR@g".includes(tile) && world.cleared.has(keyOf(place)))
+    return tile === "@" ? "~" : under(place);
   return tile;
 }
 
-const WALK = ".fpwEs=_";
+const WALK = ".,xfpwEs=_";
 const WATER = "~@Y";
 const LEDGE: Record<string, Dir> = { v: "down", "<": "left", ">": "right" };
 const isWater = (tile: string) => WATER.includes(tile);
@@ -69,7 +83,7 @@ export const isSlope = (world: World, at: Place) => tileAt(world, at) === "s";
 export const canStand = (world: World, at: Place) => `${WALK}~m0`.includes(tileAt(world, at));
 /** The closest tile to stand on in the same zone. Not ice or a warp panel, and dry land before water. */
 export function nearest(world: World, { zone, x, y }: Place): Place {
-  const places = ZONES[zone].flatMap((row, j) =>
+  const places = ZONES[zone].rows.flatMap((row, j) =>
     row.split("").flatMap((_, i) => {
       const place = { zone, x: i, y: j };
       const tile = tileAt(world, place);
@@ -92,7 +106,7 @@ const BUMP: Move = { how: "bump" };
 /** What happens when the player steps this way. Changes the world only for a push. */
 export function move(world: World, from: Place, dir: Dir, can: Can): Move {
   const here = tileAt(world, from);
-  if (here === "m" && dir === "down") return { how: "way", to: WAYS[keyOf(from)] };
+  if (here === "m" && dir === "down") return through("way", from);
 
   const next = ahead(from, dir);
   const tile = tileAt(world, next);
@@ -120,10 +134,15 @@ export function move(world: World, from: Place, dir: Dir, can: Can): Move {
     }
     return { how: "slide", to };
   }
-  if (tile === "X") return { how: "edge", to: WAYS[keyOf(next)] };
-  if ("DMuq%0".includes(tile)) return { how: "way", to: WAYS[keyOf(next)] };
+  if (tile === "X") return through("edge", next);
+  if ("DMudq%0".includes(tile)) return through("way", next);
   if (tile === "m" || WALK.includes(tile)) return { how: "walk", to: next };
   return BUMP;
+}
+
+function through(how: "way" | "edge", at: Place): Move {
+  const to = wayFrom(at);
+  return to ? { how, to } : BUMP;
 }
 
 function pastWaterfall(world: World, at: Place, dir: Dir) {
@@ -134,7 +153,7 @@ function pastWaterfall(world: World, at: Place, dir: Dir) {
 function push(world: World, from: Place, dir: Dir, can: Can): Move {
   const to = ahead(from, dir);
   const tile = tileAt(world, to);
-  if (!can("push") || !".fpg".includes(tile)) return BUMP;
+  if (!can("push") || !".,fpg".includes(tile)) return BUMP;
   world.boulders = world.boulders.filter((b) => !same(b, from));
   if (tile === "g") world.cleared.add(keyOf(to));
   else world.boulders.push(to);
@@ -156,9 +175,9 @@ export function act(world: World, from: Place, dir: Dir, can: Can): Act | null {
     // Talk across a counter.
     at = ahead(at, dir);
     tile = tileAt(world, at);
-    return tile === "K" ? { does: "talk", at } : null;
+    return tile === "N" ? { does: "talk", at } : null;
   }
-  if ("NWKL".includes(tile)) return { does: "talk", at };
+  if (tile === "N") return { does: "talk", at };
   if ("SbVt".includes(tile)) return { does: "read", at };
   if (tile === "i") return { does: "take", at };
   if (tile === "C" && can("cut")) return { does: "cut", at };
@@ -178,13 +197,13 @@ export function clear(world: World, act: Act) {
     world.cleared.add(keyOf(act.at));
 }
 
-/** Tiles a trainer watches: up to four to the right, until something is in the way. */
-export function watched(world: World, trainer: Place): Place[] {
+/** Tiles a trainer watches: up to four ahead, until something is in the way. */
+export function watched(world: World, trainer: Place, dir: Dir): Place[] {
   const seen: Place[] = [];
-  let at = ahead(trainer, "right");
+  let at = ahead(trainer, dir);
   while (seen.length < 4 && WALK.includes(tileAt(world, at))) {
     seen.push(at);
-    at = ahead(at, "right");
+    at = ahead(at, dir);
   }
   return seen;
 }
