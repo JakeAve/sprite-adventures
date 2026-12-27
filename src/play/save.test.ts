@@ -119,6 +119,9 @@ test.each<[string, unknown]>([
   ["a boulder that isn't a place", { version: 1, boulders: ["18,17"] }],
   ["a party that isn't a list", { version: 1, party: { 0: starter() } }],
   ["nobody in a party", { version: 1, party: [null] }],
+  ["kept creatures that aren't a list", { version: 1, kept: { 0: starter() } }],
+  ["null for the kept creatures", { version: 1, kept: null }],
+  ["nobody among the kept", { version: 1, kept: [null] }],
   ["a safe place that isn't one", { version: 1, safe: { zone: "valley", x: 1 } }],
 ])("refuses %s", (_, raw) => {
   expect(() => read(raw)).toThrow(BadSave);
@@ -138,7 +141,12 @@ test("says when a save is from a newer version", () => {
   const lost = ["moon", "toString"].map((zone) => ({ version: 1, at: { zone, x: 1, y: 1 } }));
   const safe = { version: 1, safe: { zone: "moon", x: 1, y: 1 } };
   const party = { version: 1, party: [{ ...starter(), species: "moonling" }] };
-  for (const raw of [{ version: 999 }, { version: 1, bag: [] }, ...lost, safe, party]) {
+  const kept = [
+    { species: "moonling" },
+    { moves: [{ id: "moon-bop", uses: 1 }] },
+    { ribbon: true },
+  ].map((change) => ({ version: 1, kept: [{ ...starter(), ...change }] }));
+  for (const raw of [{ version: 999 }, { version: 1, bag: [] }, ...lost, safe, party, ...kept]) {
     let error: unknown;
     try {
       read(raw);
@@ -211,6 +219,31 @@ test("the party and the safe place come back as they were", () => {
   expect([next.party, next.safe]).toEqual([[starter()], START]);
 });
 
+test("kept creatures and names are saved, and a save from before them needs no repair", () => {
+  const game = new Game();
+  const moss = { ...create("minnet", 12, () => 0.2), name: "Moss" };
+  game.party = [{ ...starter(), name: "Tess 2" }];
+  game.kept = [moss, { ...starter(), hp: 0 }];
+  const saved = file(game);
+  const copy = toSave(game);
+  moss.moves[0].uses = 0;
+  expect(copy).toEqual(saved);
+
+  const { state, repairs } = read(saved);
+  expect(repairs).toEqual([]);
+  const next = new Game();
+  next.load(state);
+  expect(toSave(next)).toStrictEqual(saved);
+  next.restart();
+  expect(next.kept).toEqual([]);
+
+  const { kept: _, ...old } = fresh();
+  const before = read(old);
+  expect(before.repairs).toEqual([]);
+  expect(before.state.party).toStrictEqual([starter()]);
+  expect(before.state.kept).toEqual([]);
+});
+
 test("a damaged creature and a safe place in a wall are put right", () => {
   const fainted = { ...starter(), hp: 0 };
   const { state, repairs } = read({
@@ -221,6 +254,18 @@ test("a damaged creature and a safe place in a wall are put right", () => {
   expect(state.party).toEqual([healed(fainted)]);
   expect(state.safe).toEqual(START);
   expect(repairs).toEqual(["healed the party", `safe place moved to ${keyOf(START)}`]);
+});
+
+test("a status is saved, and a save from before it needs no repair", () => {
+  const game = new Game();
+  game.party = [{ ...starter(), status: { kind: "sleep", turns: 2 } }];
+  const { state, repairs } = read(file(game));
+  expect([state.party, repairs]).toEqual([game.party, []]);
+
+  const old: unknown = JSON.parse(
+    JSON.stringify({ ...fresh(), party: [{ ...starter(), status: undefined }] }),
+  );
+  expect(read(old)).toMatchObject({ state: { party: [starter()] }, repairs: [] });
 });
 
 test("every zone that has shipped is still there", () => {

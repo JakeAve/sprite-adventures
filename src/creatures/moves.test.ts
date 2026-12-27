@@ -18,7 +18,7 @@ test("120 moves, none lost in the join", () => {
 test("a move's extras can be read by its id", () => {
   const ids = Object.keys(MOVES) as MoveId[];
   const first = ids.filter((id) => MOVES[id].first).map((id) => MOVES[id].type);
-  expect(first.sort()).toEqual(["dark", "electric", "fighting", "normal"]);
+  expect(first.sort()).toEqual(["dark", "electric", "fighting", "normal", "normal"]);
 });
 
 test("each type has its share", () => {

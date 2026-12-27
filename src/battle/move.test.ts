@@ -53,8 +53,8 @@ test("the order of draws", () => {
   ]);
 });
 
-test("an effect with no entry draws nothing", () => {
-  const { yours, left } = move(against("stovepipe"), ...HIT);
+test("an effect that isn't drawn does nothing", () => {
+  const { yours, left } = move(against("stovepipe"), ...HIT, 0.1);
   expect(kinds(yours)).toEqual(["used", "effective", "health"]);
   expect(left).toEqual([]);
 });
@@ -152,8 +152,8 @@ test.each<[MoveId, SideId, StageStat, number, number]>([
   expect(move(once.state, ...draws).yours[1]).toEqual({ kind: "nothing", side: "you" });
 });
 
-test("a support move with no entry says nothing happened", () => {
-  expect(kinds(move(against("storm-shutters")).yours)).toEqual(["used", "nothing"]);
+test("a support move that changes nothing says so", () => {
+  expect(kinds(move(against("broth-bowl")).yours)).toEqual(["used", "nothing"]);
 });
 
 test("a move with no uses left can't be picked while another has some", () => {

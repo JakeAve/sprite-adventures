@@ -4,12 +4,12 @@ import { newBattle, type Event, type SideId, type State } from "../battle/state"
 import { create, type Creature } from "../creatures/creature";
 import { MOVES, type MoveId } from "../creatures/moves";
 import { SPECIES, type SpeciesId } from "../creatures/species";
-import type { StageStat } from "../creatures/types";
+import { STATUSES, type StageStat } from "../creatures/types";
 import { choiceBox, arrange, FRAME, show, type BattleState } from "./battle";
 import { fight, type Fight } from "./fight";
 import { PLAY, type Play } from "./fight-events";
 import { Game } from "./game";
-import { canWrite, measure } from "./lettering";
+import { canWrite, isName, measure, wrap } from "./lettering";
 import { rowBox } from "./panel";
 
 const LOOK = { place: "field", when: "day", hero: "boy" } as const;
@@ -23,14 +23,17 @@ let ended: State | null;
 beforeEach(() => {
   game = new Game();
   ended = null;
+  roll = 0.5;
 });
 
-function open(you: Creature, foe: Creature, canRun = true): BattleState {
+/** Every draw is this, and it can change on the way. */
+let roll: number;
+function open(you: Creature | Creature[], foe: Creature | Creature[], canRun = true): BattleState {
   const driver = fight(
     game,
-    newBattle([you], [foe], canRun),
+    newBattle([you].flat(), [foe].flat(), canRun),
     LOOK,
-    () => 0.5,
+    () => roll,
     (state) => {
       ended = state;
       game.screens = [];
@@ -44,7 +47,8 @@ const wait = (ms: number) => {
 };
 /** The message on screen, whole. */
 const said = () => {
-  wait(3000);
+  // Longer than a throw.
+  wait(4500);
   return game.top?.kind === "say" ? game.top.lines().join(" ") : null;
 };
 /** Everything said until you can choose again, or it ends. */
@@ -126,7 +130,13 @@ test("a bar drains, and holds the next event until it is done", () => {
   keys();
   said();
   const full = shown.foe!.hp;
+  expect(shown.look).toBeUndefined();
   game.pressA();
+  wait(490);
+  expect(shown.look).toMatchObject({ look: { type: "normal", way: "hit" }, by: "you" });
+  expect(shown.foe!.hp).toBe(full);
+  wait(10);
+  expect(shown.look).toBeUndefined();
   wait(200);
   expect(game.top?.kind).toBe("battle");
   expect(shown.foe!.hp).toBeLessThan(full);
@@ -145,8 +155,32 @@ test("calm: a bar moves at once", () => {
   keys();
   game.tick(10);
   game.pressA();
-  game.tick(10);
+  wait(440);
+  expect(shown.look?.calm).toBe(true);
+  wait(10);
+  expect(shown.look).toBeUndefined();
   expect([game.top?.kind, shown.foe]).toEqual(["say", null]);
+});
+
+test("a move that does nothing shows no look", () => {
+  const shown = open(knows("button-bop", 30), knows("raise-bunting", 3, "boo-let"));
+  rest();
+  keys();
+  keys();
+  expect(said()).toBe("Oakub used Button Bop!");
+  game.pressA();
+  game.tick(10);
+  expect(shown.look).toBeUndefined();
+  expect(said()).toMatch(/^It has no effect on/);
+});
+
+test.each(["missed", "noEffect", "blocked", "nothing"] as const)("no look before %s", (kind) => {
+  const shown = open(knows("button-bop", 30), knows("button-bop", 30));
+  const now = { game, shown } as Fight;
+  const used = { kind: "used", side: "you", move: "button-bop", uses: 4 } as const;
+  rest();
+  expect(PLAY.used(now, used, { kind, side: "foe" })).toBeUndefined();
+  expect(PLAY.used(now, used, { kind: "health", side: "foe", hp: 1 })).toBeTypeOf("function");
 });
 
 test("a move with no uses says so and stays; with none at all the last resort is used", () => {
@@ -181,18 +215,264 @@ test("the list shows the uses that are left", () => {
   expect(shown.ask).toMatchObject({ moves: [{ id: "raise-bunting", uses: 4 }] });
 });
 
-test("Team and Bag aren’t built", () => {
-  const shown = open(knows("button-bop", 5), knows("button-bop", 5));
+test("tags follow the messages, and last as long as what they say", () => {
+  const shown = open(knows("carpet-shuffle", 30), knows("wrong-turning", 20, "wickling"));
   rest();
-  keys("right");
-  expect(rest()).toEqual(["Not built yet."]);
-  expect(shown.ask).toEqual({ kind: "choices", at: 1 });
-  game.hold("left");
-  game.hold("down");
-  game.hold(null);
+  keys();
+  keys();
+  rest();
+  expect(shown.foe).toMatchObject({ status: "paralysis" });
+  expect(shown.mate?.confused).toBe(true);
+  expect(shown.mate?.status).toBeUndefined();
+  // Every draw is a half, so it is confused for 4 tries and never hits itself.
+  for (let i = 0; i < 4; i++) {
+    expect(shown.mate?.confused).toBe(true);
+    // Fight, then the only move.
+    keys();
+    keys();
+    rest();
+  }
+  expect(shown.foe?.status).toBe("paralysis");
+});
+
+test("a creature that must rest isn’t asked, and is asked again after", () => {
+  const shown = open(knows("last-firework", 5), knows("sleeves-up", 60, "wickling"));
+  rest();
+  keys();
+  keys();
+  const all = rest();
+  expect(all).toContain("Oakub must rest this turn.");
+  expect(all.filter((line) => line === "The wild Wickling used Sleeves Up!")).toHaveLength(2);
+  expect(shown.ask).toEqual({ kind: "choices", at: 0 });
+});
+
+test("a copy keeps its name and shows the foe’s look and moves", () => {
+  const shown = open(knows("borrowed-shape", 30, "prismite"), knows("raise-bunting", 20));
+  rest();
+  keys();
+  keys();
+  expect(rest()).toContain("Prismite now looks like Oakub!");
+  expect(shown.mate).toMatchObject({ species: "prismite", looks: "oakub" });
+  keys();
+  expect(shown.ask).toMatchObject({ moves: [{ id: "raise-bunting", uses: 5 }] });
+});
+
+/** The list on top. */
+const top = () => {
+  const { top } = game;
+  if (top?.kind !== "list") throw new Error(`${top?.kind} is open`);
+  return top;
+};
+const labels = () => top().rows.map(({ label }) => label);
+const rowOf = (label: string) => {
+  const { frame, rows, at } = top();
+  return rowBox(frame, rows.length, at(), labels().indexOf(label))!;
+};
+const [TEAM, BAG] = [1, 2];
+/** Two ways to choose Team or Bag from the first choice, then rows of the lists that open. */
+const byKeys = (choice: number, ...rows: string[]) => {
+  keys(choice === TEAM ? "right" : "down");
+  for (const label of rows)
+    keys(...Array<"down">(labels().indexOf(label) - top().at()).fill("down"));
+};
+const byTaps = (choice: number, ...rows: string[]) => {
+  wait(310);
+  tapOn(choiceBox(LAYOUT, choice));
+  for (const label of rows) {
+    wait(310);
+    tapOn(rowOf(label));
+  }
+};
+const WAYS = [
+  ["keys", byKeys],
+  ["taps", byTaps],
+] as const;
+
+test.each(WAYS)("switch by %s: the foe hits the newcomer, and messages follow", (_, pick) => {
+  const strong = knows("button-bop", 30);
+  const team = [
+    { ...strong, name: "tess" },
+    { ...strong, name: "Bo" },
+  ];
+  const shown = open(team, knows("button-bop", 5, "wickling"));
+  expect(rest()).toEqual(["A wild Wickling appeared!", "tess, you’re up!"]);
+  pick(TEAM, "Bo", "Send in");
+  expect(rest().slice(0, 2)).toEqual([
+    "tess, come back! Bo, you’re up!",
+    "The wild Wickling used Button Bop!",
+  ]);
+  expect(shown.mate).toMatchObject({ name: "Bo" });
+  expect(shown.mate!.hp).toBeLessThan(shown.mate!.max);
+  expect(shown.ask).toEqual({ kind: "choices", at: 0 });
+  keys();
+  keys();
+  expect(rest()[0]).toBe("Bo used Button Bop!");
+});
+
+test.each(WAYS)("throw by %s: it gets out and the foe acts, then it is caught", (_, pick) => {
+  const jingles: string[] = [];
+  game = new Game(false, undefined, undefined, undefined, undefined, (name) => jingles.push(name));
+  const foe = knows("raise-bunting", 5, "wickling");
+  const shown = open(knows("button-bop", 5), foe);
+  rest();
+  roll = 0.999;
+  pick(BAG, "Capsule");
+  expect(rest().slice(0, 3)).toEqual([
+    "You threw a capsule!",
+    "It slipped straight out.",
+    "The wild Wickling used Raise Bunting!",
+  ]);
+  expect(shown.foe?.species).toBe("wickling");
+  expect(shown.ask).toEqual({ kind: "choices", at: 0 });
+  roll = 0;
+  pick(BAG, "Grand Capsule");
+  expect(rest()).toEqual(["You threw a capsule!", "Wickling is caught!"]);
+  expect([shown.foe, ended?.over, jingles]).toEqual([null, "caught", ["caught"]]);
+  expect(ended?.sides.foe.team[0]).toMatchObject({ species: "wickling", hp: foe.hp });
+});
+
+test("the capsule is shown between its messages, and a caught one stays", () => {
+  const shown = open(knows("button-bop", 5), knows("raise-bunting", 5));
+  rest();
+  for (const [draw, last] of [
+    [0.999, undefined],
+    [0, { shakes: 3, caught: true, calm: false }],
+  ] as const) {
+    roll = draw;
+    byKeys(BAG, "Capsule");
+    expect([said(), shown.capsule]).toEqual(["You threw a capsule!", undefined]);
+    game.pressA();
+    wait(1000);
+    expect([game.top?.kind, shown.capsule?.shakes]).toEqual(["battle", last?.shakes ?? 0]);
+    expect(shown.foe).not.toBeNull();
+    // A catch takes the longest: 3800.
+    wait(3000);
+    expect(game.top?.kind).toBe("say");
+    if (last) expect(shown.capsule).toMatchObject(last);
+    else expect(shown.capsule).toBeUndefined();
+    rest();
+  }
+});
+
+test("a battle closed in the middle of a throw just stops", () => {
+  const shown = open(knows("button-bop", 5), knows("raise-bunting", 5));
+  rest();
+  byKeys(BAG, "Capsule");
+  said();
   game.pressA();
-  expect(rest()).toEqual(["Not built yet."]);
+  wait(600);
+  expect(shown.capsule).toBeDefined();
+  game.restart();
+  wait(5000);
+  expect([game.top, ended]).toEqual([undefined, null]);
+});
+
+test("a double tap on Team or Bag opens it and picks nothing", () => {
+  const shown = open([knows("button-bop", 5), knows("button-bop", 5)], knows("button-bop", 5));
+  rest();
+  for (const choice of [TEAM, BAG]) {
+    wait(310);
+    tapOn(choiceBox(LAYOUT, choice));
+    const opened = top();
+    wait(100);
+    for (const label of labels()) tapOn(rowOf(label));
+    expect(game.top).toBe(opened);
+    game.pressB();
+    expect(shown.ask).toEqual({ kind: "choices", at: choice });
+  }
+});
+
+test("another trainer’s creature can’t be caught, and trying costs no turn", () => {
+  const shown = open(knows("button-bop", 5), knows("button-bop", 5), false);
+  rest();
+  byKeys(BAG);
+  expect(rest()).toEqual(["You can’t catch another trainer’s creature."]);
   expect(shown.ask).toEqual({ kind: "choices", at: 2 });
+});
+
+test("the capsules say they are test items, and that fits", () => {
+  open(knows("button-bop", 5), knows("button-bop", 5));
+  rest();
+  byKeys(BAG);
+  for (const { help } of top().rows) {
+    expect(help).toMatch(/^Test item\. /);
+    expect(canWrite(help)).toBe(true);
+    expect(wrap(help, 136).length).toBeLessThan(3);
+  }
+});
+
+/** Someone has to go in: B is no way out, then the second one goes. Gives what is said. */
+function sendSecond() {
+  expect([top().b, labels().length]).toEqual(["", 2]);
+  game.pressB();
+  expect(rest()).toEqual(["Someone has to go in."]);
+  keys("down");
+  keys();
+  return rest();
+}
+
+test("after a faint you choose who goes in, and the foe hasn’t moved", () => {
+  const team = [knows("button-bop", 3), { ...knows("button-bop", 30), name: "Bo" }];
+  const shown = open(team, knows("button-bop", 30, "wickling"));
+  rest();
+  keys();
+  keys();
+  expect(rest().at(-1)).toBe("Oakub fainted!");
+  expect([shown.mate, shown.ask]).toEqual([null, null]);
+  expect(sendSecond()).toEqual(["Bo, you’re up!"]);
+  expect(shown.mate).toMatchObject({ name: "Bo", hp: shown.mate!.max });
+  expect(shown.ask).toEqual({ kind: "choices", at: 0 });
+});
+
+test("a faint from poison at the end of a turn asks too", () => {
+  const you: Creature = { ...knows("raise-bunting", 30), hp: 1, status: { kind: "poison" } };
+  open([you, knows("button-bop", 30)], knows("raise-bunting", 30));
+  rest();
+  keys();
+  keys();
+  expect(rest().slice(-2)).toEqual(["Oakub is hurt by the poison!", "Oakub fainted!"]);
+  expect(sendSecond()).toEqual(["Oakub, you’re up!"]);
+});
+
+test("one that faints as it rests doesn’t act for the next one", () => {
+  // The burn takes one health after the attack, and the last one after the rest.
+  const you: Creature = { ...knows("last-firework", 5), hp: 2, status: { kind: "burn" } };
+  const shown = open([you, knows("button-bop", 30)], knows("sleeves-up", 60, "wickling"));
+  rest();
+  keys();
+  keys();
+  const all = rest();
+  expect(all).toContain("Oakub must rest this turn.");
+  expect(all.at(-1)).toBe("Oakub fainted!");
+  expect(sendSecond()).toEqual(["Oakub, you’re up!"]);
+  expect(shown.ask).toEqual({ kind: "choices", at: 0 });
+});
+
+test("both faint: it is won, or with more foes someone still has to go in", () => {
+  const last = { ...knows("button-bop", 30), hp: 1, moves: [{ id: "button-bop", uses: 0 }] };
+  const team = [last as Creature, knows("button-bop", 30)];
+  open(team, knows("raise-bunting", 3));
+  rest();
+  keys();
+  expect(rest().slice(-3)).toEqual(["The wild Oakub fainted!", "Oakub fainted!", "You won!"]);
+  expect(ended?.over).toBe("won");
+
+  ended = null;
+  open(team, [knows("raise-bunting", 3), knows("raise-bunting", 3)]);
+  rest();
+  keys();
+  expect(rest().at(-1)).toBe("Oakub fainted!");
+  expect(sendSecond()).toEqual(["Oakub, you’re up!"]);
+  expect(ended).toBeNull();
+});
+
+test("when the last one faints it is over, with nothing to choose", () => {
+  open([knows("button-bop", 3), { ...knows("button-bop", 3), hp: 0 }], knows("button-bop", 30));
+  rest();
+  keys();
+  keys();
+  expect(rest().slice(-2)).toEqual(["Oakub fainted!", "You lost the battle."]);
+  expect(ended?.over).toBe("lost");
 });
 
 test("a direction held under a message doesn’t move the cursor when the choices come", () => {
@@ -224,7 +504,15 @@ test("a direction held while a bar drains doesn’t move the cursor when the cho
 
 test("every message can be written and fits on two lines", () => {
   const seen = new Set<string>();
-  const as = (species: SpeciesId) => show(create(species, 5, () => 0.5));
+  // Collected and checked once: there are too many messages for an `expect` each.
+  const wrong: string[] = [];
+  const made = new Map(
+    (Object.keys(SPECIES) as SpeciesId[]).map((id) => [id, show(create(id, 5, () => 0.5))]),
+  );
+  const as = (species: SpeciesId, name?: string) => {
+    const shown = made.get(species)!;
+    return { ...shown, name: name ?? shown.name };
+  };
   const stats: StageStat[] = [
     "attack",
     "defense",
@@ -235,23 +523,20 @@ test("every message can be written and fits on two lines", () => {
     "evasion",
   ];
   const moves = [...(Object.keys(MOVES) as MoveId[]), LAST_RESORT] as const;
-  const play = (species: SpeciesId, event: Event, canRun = true) => {
+  const play = (species: SpeciesId, event: Event, canRun = true, name?: string) => {
     const it = {
       game: {
         say([lines]: string[][]) {
           seen.add(lines.join(" "));
-          expect(lines.length, lines.join(" ")).toBeLessThanOrEqual(2);
-          for (const line of lines) {
-            expect(canWrite(line), line).toBe(true);
-            expect(measure(line), line).toBeLessThan(140);
-          }
+          const fits = lines.every((line) => canWrite(line) && measure(line) < 140);
+          if (lines.length > 2 || !fits) wrong.push(lines.join(" / "));
         },
         jingle() {},
       },
       state: { canRun },
-      shown: { mate: as(species), foe: as(species) },
+      shown: { mate: as(species, name), foe: as(species, name) },
     } as unknown as Fight;
-    (PLAY[event.kind] as Play<Event>)(it, event);
+    (PLAY[event.kind] as Play<Event>)(it, event)?.(10_000);
   };
   for (const species of Object.keys(SPECIES) as SpeciesId[])
     for (const side of ["you", "foe"] as SideId[]) {
@@ -263,8 +548,36 @@ test("every message can be written and fits on two lines", () => {
         for (const by of [-2, -1, 1, 2])
           play(species, { kind: "stage", side, stat, by, stages: by });
       for (const canRun of [true, false]) play(species, { kind: "stuck", side }, canRun);
+      for (const status of STATUSES)
+        for (const kind of ["status", "cured"] as const) play(species, { kind, side, status });
+      for (const by of ["sleep", "freeze", "paralysis", "flinch", "recharge"] as const)
+        play(species, { kind: "held", side, by });
+      for (const now of ["starts", "goesOn", "hitsSelf", "ends"] as const)
+        play(species, { kind: "confusion", side, now });
+      for (const by of ["burn", "poison", "recoil"] as const)
+        play(species, { kind: "hurt", side, by });
+      for (const by of ["drain", "heal"] as const) play(species, { kind: "healed", side, by });
+      for (const kind of ["protected", "blocked"] as const) play(species, { kind, side });
+      play(species, { kind: "hits", side, count: 5 });
+      for (const copied of Object.keys(SPECIES) as SpeciesId[])
+        play(species, { kind: "copied", side, species: copied });
     }
   for (const how of ["won", "lost", "ran"] as const) play("oakub", { kind: "over", how });
+
+  // The widest a name can be.
+  const name = "Mmmmmmmma";
+  expect([isName(name), measure(name)]).toEqual([true, 52]);
+  const creature = { ...create("oakub", 5, () => 0.5), name };
+  for (const side of ["you", "foe"] as SideId[]) {
+    for (const shakes of [0, 1, 2, 3])
+      play("oakub", { kind: "capsule", side: "you", shakes, caught: false }, true, name);
+    play("oakub", { kind: "capsule", side: "you", shakes: 3, caught: true }, true, name);
+    play("oakub", { kind: "sent", side, creature }, true, name);
+    play("oakub", { kind: "fainted", side }, true, name);
+    play("oakub", { kind: "copied", side, species: "orchardrake" }, true, name);
+  }
+
+  expect(wrong).toEqual([]);
 
   expect(seen).toContain(`The wild Oakub used ${LAST_STRAW.name}!`);
   expect(seen).toContain("Oakub’s special attack went up a lot.");
