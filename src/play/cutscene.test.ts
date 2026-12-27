@@ -24,11 +24,16 @@ afterEach(() => {
 function start(
   zone: Partial<ZoneFile> & { grid: string },
   [x, y]: [number, number],
-  { calm = false, others = {} as Record<string, ZoneFile>, heard = [] as string[] } = {},
+  {
+    calm = false,
+    others = {} as Record<string, ZoneFile>,
+    heard = [] as string[],
+    random = Math.random,
+  } = {},
 ) {
   Object.assign(ZONES, build({ street: { name: "", kind: "outside", ...zone }, ...others }));
   const hear = (name: string) => heard.push(name);
-  const game = new Game(calm, undefined, hear, undefined, undefined, hear);
+  const game = new Game(calm, undefined, hear, undefined, undefined, hear, random);
   game.at = { zone: "street", x, y };
   return game;
 }
@@ -420,4 +425,45 @@ test("nobody else sets off while a scene plays", () => {
   finish(game);
   wait(game, 4000);
   expect(spots(game).a).not.toEqual([0, 0, "down"]);
+});
+
+/** Tall grass where every step on foot meets something. */
+const GRASS = {
+  grid: "wwww",
+  wild: { grass: [{ who: "nibbin", levels: [2, 2], chance: 100 }] },
+} satisfies Partial<ZoneFile> & { grid: string };
+
+test("being walked through tall grass by a scene never starts a battle", () => {
+  const game = start(GRASS, [0, 0], { random: () => 0 });
+  game.play([{ do: "walk", who: "hero", to: [2, 0] }]);
+  expect(finish(game)).toEqual([]);
+  wait(game, 100);
+  expect([game.at.x, game.screens]).toEqual([2, []]);
+
+  game.hold("right");
+  wait(game, 400);
+  expect([game.at.x, game.screens[0]?.kind]).toEqual([3, "battle"]);
+});
+
+test("a step to where a scene is due plays the scene, not a battle", () => {
+  const scenes: Record<string, Scene> = {
+    wait: { if: { not: ["neighbour-met"] }, at: [[1, 0]], do: [say("Wait!")] },
+  };
+  const game = start({ ...GRASS, scenes }, [0, 0], { random: () => 0 });
+  const step = (dir: Dir) => {
+    game.hold(dir);
+    wait(game, 400);
+    game.hold(null);
+  };
+  step("right");
+  expect([game.at.x, game.screens.map(({ kind }) => kind)]).toEqual([1, ["say"]]);
+  finish(game);
+  wait(game, 100);
+  expect(game.screens).toEqual([]);
+
+  // With nothing due, the same tile can meet something.
+  game.at = { zone: "street", x: 0, y: 0 };
+  game.world.flags.add("neighbour-met");
+  step("right");
+  expect([game.at.x, game.screens[0]?.kind]).toEqual([1, "battle"]);
 });

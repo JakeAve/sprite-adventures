@@ -1,0 +1,206 @@
+import { expect, test } from "vite-plus/test";
+import { create, healed, movesAt, statsOf, type Creature } from "../creatures/creature";
+import { MOVES } from "../creatures/moves";
+import { expAt } from "../creatures/rules";
+import { SPECIES, type SpeciesId } from "../creatures/species";
+import { STATS } from "../creatures/types";
+import { readParty, starter } from "./party";
+import { BadSave } from "./save";
+
+const all = (value: unknown) => Object.fromEntries(STATS.map((stat) => [stat, value]));
+const oakub = (level = 10) => create("oakub", level, () => 0.5);
+const EXP = [10, 11].map((level) => expAt(SPECIES.oakub.curve, level));
+/** One creature read from a file, and what was put right. */
+const one = (change: object, base: Creature = oakub()) => {
+  const { party, repairs } = readParty([{ ...base, ...change }]);
+  expect(party).toHaveLength(1);
+  return { ...party[0], repairs };
+};
+
+test("every creature comes back as it was, new or worn", () => {
+  for (const species of Object.keys(SPECIES) as SpeciesId[])
+    for (const level of [1, 16, 100]) {
+      const made = create(species, level, () => 0.7);
+      const worn = structuredClone(made);
+      worn.hp = 1;
+      worn.moves[0].uses = 0;
+      worn.training = { ...worn.training, speed: 252, hp: 252, attack: 6 };
+      if (level < 100) worn.exp = expAt(SPECIES[species].curve, level + 1) - 1;
+      const raw: unknown[] = JSON.parse(JSON.stringify([made, worn]));
+      expect(readParty(raw)).toStrictEqual({ party: [made, worn], repairs: [] });
+    }
+});
+
+test("the order of a creature’s fields means nothing", () => {
+  const turned = (v: object) => Object.fromEntries(Object.entries(v).reverse());
+  const made = oakub();
+  const raw = turned({ ...made, hidden: turned(made.hidden), moves: made.moves.map(turned) });
+  expect(readParty([raw])).toEqual({ party: [made], repairs: [] });
+});
+
+test.each<[string, object, Partial<Creature>]>([
+  ["no level, from exp", { level: undefined }, { level: 10 }],
+  ["a level in words", { level: "50" }, { level: 10 }],
+  ["a level that is NaN", { level: NaN, exp: EXP[1] }, { level: 11 }],
+  ["no level or exp", { level: null, exp: null }, { level: 1, exp: 0 }],
+  ["a level with a fraction", { level: 10.4 }, { level: 10 }],
+  ["a level too low", { level: -3 }, { level: 1, exp: 8 }],
+  ["a level too high", { level: 1e300 }, { level: 100, exp: 1_059_860 }],
+  ["an endless level", { level: Infinity }, { level: 100 }],
+  ["too little exp", { exp: 0 }, { level: 10, exp: EXP[0] }],
+  ["too much exp", { exp: 1e300 }, { level: 10, exp: EXP[1] - 1 }],
+  ["no exp", { exp: undefined }, { exp: EXP[0] }],
+  ["no gender", { gender: undefined }, { gender: "male" }],
+  ["hidden values missing", { hidden: undefined }, { hidden: all(0) as Creature["hidden"] }],
+  [
+    "hidden values out of range",
+    { hidden: { ...all(99), hp: -1, speed: "9" } },
+    { hidden: { ...all(31), hp: 0, speed: 0 } as Creature["hidden"] },
+  ],
+  [
+    "too much training",
+    { training: { ...all(0), hp: 9999, attack: -5 } },
+    { training: { ...all(0), hp: 252 } as Creature["training"] },
+  ],
+  [
+    "too much training in all",
+    { training: all(252) },
+    { training: { ...all(0), hp: 252, attack: 252, defense: 6 } as Creature["training"] },
+  ],
+  ["no moves", { moves: [] }, { moves: oakub().moves }],
+  ["moves missing", { moves: undefined }, { moves: oakub().moves }],
+  [
+    "the same move twice",
+    {
+      moves: [
+        { id: "button-bop", uses: 3 },
+        { id: "button-bop", uses: 9 },
+      ],
+    },
+    { moves: [{ id: "button-bop", uses: 3 }] },
+  ],
+  [
+    "more than four moves",
+    { moves: [...oakub().moves, { id: "chamomile", uses: 1 }] },
+    { moves: oakub().moves },
+  ],
+  [
+    "uses missing and out of range",
+    {
+      moves: [{ id: "button-bop" }, { id: "sleeves-up", uses: 1e9 }, { id: "burr-toss", uses: -1 }],
+    },
+    {
+      moves: [
+        { id: "button-bop", uses: MOVES["button-bop"].uses },
+        { id: "sleeves-up", uses: MOVES["sleeves-up"].uses },
+        { id: "burr-toss", uses: 0 },
+      ],
+    },
+  ],
+  ["no health", { hp: undefined }, { hp: statsOf(oakub()).hp }],
+  ["health that is NaN", { hp: NaN }, { hp: statsOf(oakub()).hp }],
+  ["too much health", { hp: 5000 }, { hp: statsOf(oakub()).hp }],
+])("%s", (_, change, fixed) => {
+  const { repairs, ...creature } = one(change);
+  expect(creature).toMatchObject(fixed);
+  expect(repairs.length).toBeGreaterThan(0);
+});
+
+test("moves are worked out for the level that was put right", () => {
+  const { moves } = one({ level: 1e9, moves: [] });
+  expect(moves.map(({ id }) => id)).toEqual(movesAt("oakub", 100));
+});
+
+test.each<[SpeciesId, unknown, Creature["gender"]]>([
+  ["boltoro", "female", "male"],
+  ["bellowmoo", "male", "female"],
+  ["leviafold", "male", "none"],
+  ["oakub", "none", "male"],
+  ["oakub", "__proto__", "male"],
+])("%s can’t be %s, so it is %s", (species, gender, fixed) => {
+  expect(
+    one(
+      { gender },
+      create(species, 10, () => 0.5),
+    ).gender,
+  ).toBe(fixed);
+});
+
+test("nobody, or nobody standing", () => {
+  expect(readParty([]).party).toEqual([starter()]);
+  const down = { ...oakub(), hp: 0, moves: [{ id: "button-bop" as const, uses: 0 }] };
+  const { party, repairs } = readParty([down, down]);
+  expect(party).toEqual([healed(down), healed(down)]);
+  expect(repairs).toHaveLength(1);
+  // One still standing is enough.
+  expect(readParty([down, oakub()])).toEqual({ party: [down, oakub()], repairs: [] });
+});
+
+test("more than six are kept", () => {
+  const many = Array.from({ length: 9 }, (_, i) => oakub(i + 1));
+  expect(readParty(many)).toEqual({ party: many, repairs: [] });
+});
+
+/** As JSON, where `__proto__` can be a field like any other. */
+const withField = (key: string, base: object) =>
+  JSON.parse(JSON.stringify({ ...base, extra: 1 }).replace('"extra"', `"${key}"`)) as unknown;
+const move = oakub().moves[0];
+const NAMES = ["moonling", "__proto__", "constructor", "toString", ""];
+
+test.each<[string, unknown, newer: boolean]>([
+  ["null", null, false],
+  ["a list", [], false],
+  ["a string", "oakub", false],
+  ["no species", { level: 5 }, false],
+  ["a species that isn’t a name", { ...oakub(), species: ["oakub"] }, false],
+  ["moves that aren’t a list", { ...oakub(), moves: "button-bop" }, false],
+  ["a move that is null", { ...oakub(), moves: [null] }, false],
+  ["a move with no name", { ...oakub(), moves: [{ uses: 3 }] }, false],
+  ...NAMES.flatMap((name): [string, unknown, boolean][] => [
+    [`species "${name}"`, { ...oakub(), species: name }, true],
+    [`move "${name}"`, { ...oakub(), moves: [{ id: name, uses: 1 }] }, true],
+    [`field "${name}"`, withField(name, oakub()), true],
+    [`stat "${name}"`, { ...oakub(), hidden: withField(name, oakub().hidden) }, true],
+    [`field of a move "${name}"`, { ...oakub(), moves: [withField(name, move)] }, true],
+  ]),
+  // Past the four that are kept.
+  ["a fifth move nobody knows", { ...oakub(), moves: [...oakub().moves, { id: "new" }] }, true],
+])("refuses %s", (_, raw, newer) => {
+  let error: unknown;
+  try {
+    readParty([oakub(), raw]);
+  } catch (e) {
+    error = e;
+  }
+  expect(error).toBeInstanceOf(BadSave);
+  expect(error).toMatchObject({ newer });
+});
+
+test("anything in any field is put right for good, or refused", () => {
+  let deep: unknown = 0;
+  for (let i = 0; i < 100_000; i++) deep = [deep];
+  const odd = [null, undefined, NaN, Infinity, -Infinity, -0, 0.5, -1, 1e300, 2 ** 53];
+  const values = [...odd, "", "5", "__proto__", true, [], [[]], [null], {}, deep, [deep]];
+  let kept = 0;
+  const go = (raw: unknown) => {
+    let read;
+    try {
+      read = readParty([raw, oakub()]);
+    } catch (error) {
+      expect(error).toBeInstanceOf(BadSave);
+      return;
+    }
+    kept++;
+    expect(read.party).toHaveLength(2);
+    expect(readParty(read.party)).toEqual({ party: read.party, repairs: [] });
+    expect(JSON.parse(JSON.stringify(read.party))).toEqual(read.party);
+  };
+  for (const value of values) {
+    go(value);
+    for (const key of Object.keys(oakub())) go({ ...oakub(), [key]: value });
+    for (const key of ["hidden", "training"]) go({ ...oakub(), [key]: { ...all(1), hp: value } });
+    go({ ...oakub(), moves: [{ ...move, uses: value }] });
+    go({ ...oakub(), moves: [{ ...move, id: value }] });
+  }
+  expect(kept).toBeGreaterThan(100);
+});

@@ -1,5 +1,6 @@
 import { NAMES } from "../sheets";
 import type { When } from "./draw";
+import { wildProblems } from "./encounters";
 import { place } from "./outdoors";
 import { explore, openWorld, steps, wayOut } from "./roam";
 import {
@@ -71,6 +72,7 @@ export function problems(ids: ZoneId[]): string[] {
       ...things(zone, walked),
       ...movers(zone, walked),
       ...scenes(zone, walked, cleared),
+      ...wildProblems(zone),
       ...(STAGING.includes(id)
         ? []
         : [

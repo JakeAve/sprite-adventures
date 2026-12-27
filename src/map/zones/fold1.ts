@@ -52,4 +52,12 @@ TT................................B...........................TT
     },
     { at: [59, 7], says: [["Fold 1", "East: Flyleaf"]] },
   ],
+  wild: {
+    grass: [
+      { who: "nibbin", levels: [2, 4], chance: 50 },
+      { who: "pomlet", levels: [2, 4], chance: 50, when: ["morning"] },
+      { who: "inchlet", levels: [2, 4], chance: 50, when: ["day"] },
+      { who: "dewmite", levels: [2, 4], chance: 50, when: ["night"] },
+    ],
+  },
 } satisfies ZoneFile;

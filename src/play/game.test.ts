@@ -1,4 +1,5 @@
 import { beforeEach, expect, test } from "vite-plus/test";
+import { create, healed } from "../creatures/creature";
 import { ahead, DIRS, keyOf, move, tileAt, type Dir } from "../map/rules";
 import { SPOTS } from "../map/staging";
 import type { Moves, Step } from "../map/story";
@@ -12,7 +13,7 @@ import {
   type ZoneFile,
   type ZoneId,
 } from "../map/zones";
-import { sample, type Driver } from "./battle";
+import { arrange, FRAME, sample, type Driver } from "./battle";
 import { gift } from "./cutscene";
 import { BAD_LINKS, Game } from "./game";
 import source from "./game.ts?raw";
@@ -23,8 +24,13 @@ import { SAVE_TEXT, sliderBox } from "./screens";
 import { camera } from "./view";
 
 let game: Game;
+/** What every random draw gives. At first nothing wild is met; 0 meets something at each step. */
+let roll: number;
+const newGame = (calm = false, sound?: Game["sound"], jingle?: Game["jingle"]) =>
+  new Game(calm, undefined, sound, undefined, undefined, jingle, () => roll);
 beforeEach(() => {
-  game = new Game();
+  roll = 0.99;
+  game = newGame();
   // Most tests are about the staging map.
   put("valley", 8, 9, "down");
 });
@@ -63,7 +69,7 @@ test("a flick shorter than a frame still turns", () => {
 
 test("speed does not depend on the frame rate", () => {
   const far = [7, 16, 33].map((frame) => {
-    const g = new Game();
+    const g = newGame();
     g.dir = "right";
     g.running = true;
     g.hold("right");
@@ -148,7 +154,7 @@ test("a pushed boulder slides with the hero behind it", () => {
 
 test("getting on to surf is a hop to a waiting raft, splashing on landing", () => {
   const heard: string[] = [];
-  game = new Game(false, undefined, (name) => heard.push(name));
+  game = newGame(false, (name) => heard.push(name));
   put("valley", 18, 11, "right");
   game.pressA();
   game.tick(200);
@@ -314,7 +320,7 @@ test("a direction held while the menu opens does not move the cursor", () => {
 
 test("moving around makes its sounds", () => {
   const heard: string[] = [];
-  game = new Game(false, undefined, (name) => heard.push(name));
+  game = newGame(false, (name) => heard.push(name));
   put("valley", 12, 9, "up");
   walk("up", 200);
   expect(heard).toEqual(["door"]);
@@ -339,7 +345,7 @@ test("moving around makes its sounds", () => {
 test("finding an item and being seen play a jingle, not a sound", () => {
   const heard: string[] = [];
   const hear = (name: string) => heard.push(name);
-  game = new Game(false, undefined, hear, undefined, undefined, hear);
+  game = newGame(false, hear, hear);
   game.jump(16); // Item on the ground
   game.pressA();
   expect(heard).toEqual(["found"]);
@@ -355,7 +361,7 @@ test("cutting plays out on the tile, unless calm", () => {
   put("valley", 3, 16, "up");
   game.pressA();
   expect(game.effects).toMatchObject([{ kind: "cut", at: { x: 3, y: 15 } }]);
-  game = new Game(true);
+  game = newGame(true);
   put("valley", 3, 16, "up");
   game.pressA();
   expect([game.effects, tileAt(game.world, { zone: "valley", x: 3, y: 15 })]).toEqual([[], "."]);
@@ -432,7 +438,7 @@ __..#
       },
     }),
   );
-  game = new Game();
+  game = newGame();
   try {
     run();
   } finally {
@@ -483,7 +489,7 @@ test("walking, surfing, hopping and sliding carry on over a joined edge", () => 
 });
 
 test("a new game walks from your house to Fold 1 and back, and in and out of every door", () => {
-  game = new Game();
+  game = newGame();
   expect([where(), game.dir]).toEqual(["flyleaf,6,7", "down"]);
   glide("down", "flyleaf,6,8");
   glide("right", "flyleaf,8,8");
@@ -585,53 +591,114 @@ test("in the dark without a light, you can still walk to the mat and leave", () 
   expect(where()).toBe("valley,3,6");
 });
 
-test("a battle opens over the map, takes input, and changes nothing", () => {
+const SAMPLE = sample("oakub", { hero: "boy", place: "field", when: "day" })!;
+const ask = () => (game.screens[0]?.kind === "battle" ? game.screens[0].state().ask : null);
+/** Closes messages until you can choose, or until `last` is on screen in full. */
+const listen = (last?: string) => {
+  for (let i = 0; i < 50 && game.top && !ask(); i++) {
+    wait(3000);
+    if (game.top?.kind !== "say") continue;
+    if (game.top.lines().join(" ") === last) return;
+    game.pressA();
+  }
+};
+/** Both use their first move, so one side has to be much weaker. */
+const against = (you: number, foe: number) => ({
+  ...SAMPLE,
+  you: create("oakub", you, () => 0.5),
+  foe: create("wickling", foe, () => 0.5),
+});
+
+test.each([
+  ["You won!", against(50, 2), 0],
+  ["You lost the battle.", against(2, 50), 0],
+  ["You got away.", against(50, 2), 3],
+])("a linked battle ends with “%s” and changes nothing", (last, battle, choice) => {
   const before = toSave(game);
   game.pressMenu();
-  game.openSample(sample("oakub", { hero: "boy", place: "field", when: "day" })!);
-  const ask = () => (game.screens[0]?.kind === "battle" ? game.screens[0].state().ask : null);
+  game.openSample(battle, () => 0.5);
+  listen();
+  expect([game.screens.length, ask()]).toEqual([1, { kind: "choices", at: 0 }]);
+  if (choice) {
+    game.hold("down");
+    game.hold("right");
+    game.hold(null);
+  }
   game.pressA();
-  expect([ask()?.kind, game.b]).toEqual(["moves", "Back"]);
-  game.pressA();
+  if (!choice) game.pressA();
+  listen(last);
   expect(game.top?.kind).toBe("say");
-  wait(1000);
   game.pressA();
-  expect([game.top?.kind, ask()?.kind]).toEqual(["battle", "moves"]);
-  game.pressB();
-  expect(ask()).toEqual({ kind: "choices", at: 0 });
-  game.hold("down");
-  game.hold("right");
-  game.hold(null);
-  expect(ask()?.at).toBe(3);
-  game.pressA();
-  expect(game.free).toBe(true);
+  game.tick(10);
+  expect(game.screens).toEqual([]);
   expect(toSave(game)).toEqual(before);
 });
 
-test("before a creature is out, only Run does anything", () => {
-  game.openSample(sample("girl", { hero: "boy", place: "field", when: "day" })!);
-  game.pressA();
-  expect(game.top?.kind).toBe("say");
-  wait(1000);
-  game.pressA();
+test("what was held or pressed twice at the end of a battle does nothing on the map", () => {
+  // Facing a sign, so A would read it.
+  put("valley", 10, 9, "up");
+  game.openSample(against(50, 2), () => 0.5);
+  listen();
   game.hold("down");
   game.hold("right");
   game.pressA();
-  expect(game.free).toBe(true);
+  listen("You got away.");
+  game.hold("left");
+  game.tap(80, 120);
+  game.tick(10);
+  expect(game.screens).toEqual([]);
+  // A full screen sends a tap on nothing to A.
+  expect(game.tap(80, 120)).toBe(false);
+  game.pressA();
+  game.pressB();
+  game.pressMenu();
+  // The pad says the same direction again as a thumb moves.
+  game.hold("left");
+  wait(1000);
+  expect([where(), game.dir, game.running, game.screens]).toEqual(["valley,10,9", "up", false, []]);
+  expect(game.a).toBe("Read");
+
+  game.hold(null);
+  walk("left", 300);
+  expect(where()).not.toBe("valley,10,9");
 });
 
 test("a double tap on a message over a battle only closes it", () => {
-  game.openSample(sample("oakub", { hero: "boy", place: "field", when: "day" })!);
+  game.openSample(SAMPLE, () => 0.5);
+  listen();
   game.pressA();
-  game.pressA();
+  const { bottom } = arrange(FRAME);
+  const row = () => game.tap(bottom[0] + 18, bottom[1] + 6);
+  game.say([["Wait."]]);
   wait(1000);
-  const row = () => game.tap(20, 100);
   row();
   row();
-  expect(game.top?.kind).toBe("battle");
+  expect([game.top?.kind, ask()?.kind]).toEqual(["battle", "moves"]);
   wait(300);
   row();
-  expect(game.top?.kind).toBe("say");
+  game.tick(10);
+  expect([game.top?.kind, ask()]).toEqual(["say", null]);
+});
+
+test("a battle gets time only while nothing is over it", () => {
+  let spent = 0;
+  const state = { ...SAMPLE.look, mate: null, foe: null, ask: null };
+  game.openBattle({ state, pick: () => {}, back: () => {}, tick: (ms) => (spent += ms) });
+  game.tick(10);
+  expect(spent).toBe(10);
+
+  game.say([["Wait."]]);
+  wait(1000);
+  expect(spent).toBe(10);
+  game.pressA();
+  game.tick(10);
+  expect(spent).toBe(20);
+
+  game.fade = { spent: 0, to: null };
+  while (game.fade) game.tick(10);
+  expect(spent).toBe(20);
+  game.tick(10);
+  expect(spent).toBe(30);
 });
 
 test("people in sight stay put over a join, and a way puts them back home", () => {
@@ -694,7 +761,7 @@ function withMover(
     one: { at, who: "elder", dir: "left", says: [["Hello."]], moves },
   } satisfies ZoneFile["people"];
   Object.assign(ZONES, build({ street: { name: "", kind: "outside", grid, people } }));
-  game = new Game();
+  game = newGame();
   try {
     run();
   } finally {
@@ -792,7 +859,7 @@ test("the music follows the place, the title and battles", () => {
   wait(400);
   expect([game.scene, tune()]).toEqual([{ ...outside, surfing: true }, "Little Boat"]);
 
-  const state = sample("oakub", { hero: "boy", place: "water", when: "day" })!;
+  const state = { ...SAMPLE.look, mate: null, foe: null, ask: null };
   const driver: Driver = { state, pick: () => {}, back: () => {} };
   game.openBattle(driver);
   expect(tune()).toBe("Scuffle");
@@ -804,4 +871,206 @@ test("the music follows the place, the title and battles", () => {
   expect([game.scene.music, tune()]).toEqual([null, undefined]);
   game.screens = [];
   expect(tune()).toBe("Little Boat");
+});
+
+/** One step, with something wild there. */
+const stepInto = (dir: Dir) => {
+  roll = 0;
+  game.hold(dir);
+  game.tick(300);
+  game.hold(null);
+  roll = 0.5;
+};
+const fighting = () => game.screens[0]?.kind === "battle";
+/** Turns to Run from a new battle, or uses the first move. */
+const choose = (what: "move" | "run") => {
+  listen();
+  if (what === "run") {
+    game.hold("down");
+    game.hold("right");
+    game.hold(null);
+  }
+  game.pressA();
+  if (ask()?.kind === "moves") game.pressA();
+};
+const strong = () => create("oakub", 50, () => 0.5);
+/** Faints from its own last resort, whoever it meets. */
+const doomed = () => {
+  const you = create("oakub", 5, () => 0.5);
+  return { ...you, hp: 1, moves: you.moves.map(({ id }) => ({ id, uses: 0 })) };
+};
+
+test("a step in tall grass can start a battle; a turn, a bump, a door and a fall can’t", () => {
+  put("valley", 1, 12, "up");
+  roll = 0;
+  game.hold("left");
+  wait(60);
+  game.hold(null);
+  wait(500);
+  expect([game.dir, fighting()]).toEqual(["left", false]);
+  walk("left", 1000);
+  expect([where(), fighting()]).toEqual(["valley,1,12", false]);
+
+  // Both land on cave floor.
+  const stairs = ZONES.room.ways.stairs.at;
+  put("room", stairs[0], stairs[1] + 1, "up");
+  walk("up", 100);
+  expect([game.at.zone, fighting()]).toEqual(["cave", false]);
+  put("cave", 13, 4, "down");
+  walk("down", 100);
+  expect([where(), fighting()]).toEqual(["cave,13,8", false]);
+
+  put("valley", 1, 12, "right");
+  game.party = [{ ...strong(), hp: 0 }];
+  stepInto("right");
+  expect([where(), fighting()]).toEqual(["valley,2,12", false]);
+  game.party.push(strong());
+  stepInto("right");
+  expect([where(), fighting()]).toEqual(["valley,3,12", true]);
+  expect(game.screens[0]).toMatchObject({ kind: "battle", music: "Scuffle" });
+});
+
+test("a step over a joined edge can start a battle, but not one into a trainer’s view", () => {
+  withPair(() => {
+    const cave = [{ who: "cobblet" as const, levels: [2, 2] as [number, number], chance: 100 }];
+    for (const zone of ["west", "east"])
+      Object.assign(ZONES[zone], { kind: "cave", wild: { cave } });
+    put("west", 4, 1, "right");
+    stepInto("right");
+    expect([where(), fighting()]).toEqual(["east,0,0", true]);
+
+    game.restart();
+    put("west", 3, 6, "right");
+    stepInto("right");
+    expect([where(), game.screens.map(({ kind }) => kind)]).toEqual(["west,4,6", ["say"]]);
+    game.pressA();
+    game.screens = [];
+    stepInto("right");
+    expect([where(), game.screens]).toEqual(["east,0,5", []]);
+  });
+});
+
+test.each([
+  ["move", "You won!", ["wonWild"]],
+  ["run", "You got away.", []],
+] as const)("a wild battle: %s, and only who fought changes", (what, last, jingles) => {
+  const heard: string[] = [];
+  game = newGame(false, undefined, (name) => heard.push(name));
+  const party = [{ ...strong(), hp: 0 }, { ...strong(), hp: 40 }, doomed()];
+  game.party = [...party];
+  put("valley", 1, 12, "right");
+  stepInto("right");
+  const before = toSave(game);
+  choose(what);
+  listen(last);
+  expect([heard, game.scene.music]).toEqual([jingles, what === "move" ? null : "Scuffle"]);
+  expect(toSave(game)).toEqual(before);
+  game.pressA();
+  game.tick(10);
+  // On the way to black, which is at 160.
+  for (let t = 0; t < 150; t += 10) {
+    game.tick(10);
+    game.pressMenu();
+    expect([game.darkness > 0, fighting(), game.screens.length]).toEqual([true, true, 1]);
+    expect(toSave(game)).toEqual(before);
+  }
+  wait(400);
+  expect([game.free, game.scene.music, where()]).toEqual([true, undefined, "valley,2,12"]);
+  const [first, fought, third] = game.party;
+  expect([first, third]).toEqual([party[0], party[2]]);
+  const used = what === "move" ? 1 : 0;
+  expect(fought.moves[0].uses).toBe(party[1].moves[0].uses - used);
+  expect(fought).toEqual({ ...party[1], hp: fought.hp, moves: fought.moves });
+  expect(fought.hp).toBeLessThanOrEqual(40);
+});
+
+test.each([
+  ["from water", false, ["valley", 20, 11, "right"]],
+  ["from water, calm", true, ["valley", 20, 11, "right"]],
+  ["from the dark", false, ["cave", 3, 11, "up"]],
+  ["from the dark, calm", true, ["cave", 3, 11, "up"]],
+] as const)("losing %s takes you to the safe place", (_, calm, [zone, x, y, dir]) => {
+  game = newGame(calm);
+  game.party = [{ ...strong(), hp: 0 }, doomed()];
+  game.safe = { zone: "valley", x: 17, y: 17 };
+  put(zone, x, y, dir);
+  game.lamp = zone === "cave";
+  game.biking = zone === "cave";
+  const moved = { zone, x: 1, y: 1 };
+  game.world.cleared.add(keyOf(moved));
+  stepInto(dir);
+  expect(fighting()).toBe(true);
+  choose("move");
+  listen("You lost the battle.");
+  game.pressA();
+  listen("You hurry back to safety.");
+  expect(game.screens.map(({ kind }) => kind)).toEqual(["say"]);
+  expect([
+    where(),
+    game.dir,
+    game.biking,
+    game.lamp,
+    game.surfing,
+    game.world.cleared.size,
+  ]).toEqual(["valley,17,17", "down", false, false, false, 0]);
+  expect(game.party).toEqual([strong(), healed(doomed())]);
+  expect(read(toSave(game)).repairs).toEqual([]);
+  game.pressA();
+  walk("up", 700);
+  expect(where()).not.toBe("valley,17,17");
+});
+
+test.each(["load", "restart"] as const)("%s drops a battle, even as it fades out", (how) => {
+  const state = read({ version: 1, party: [create("minnet", 9, () => 0.5)] }).state;
+  for (const fading of [false, true]) {
+    game.restart();
+    game.party = [doomed()];
+    put("valley", 1, 12, "right");
+    stepInto("right");
+    choose("move");
+    if (fading) {
+      listen("You lost the battle.");
+      game.pressA();
+      wait(50);
+      expect([fighting(), game.darkness > 0]).toEqual([true, true]);
+    }
+    if (how === "load") game.load(state);
+    else game.restart();
+    const after = toSave(game);
+    wait(1000);
+    expect([game.free, toSave(game)]).toEqual([true, after]);
+    expect(after.party[0].species).toBe(how === "load" ? "minnet" : "oakub");
+  }
+});
+
+test("losing puts people back home, and nobody is where you end up", () => {
+  withMover("....", [1, 0], () => {
+    game.safe = { zone: "street", x: 1, y: 0 };
+    game.party = [doomed()];
+    put("valley", 1, 12, "right");
+    game.world.flags.add("neighbour-met");
+    game.world.people.valley = [];
+    stepInto("right");
+    choose("move");
+    listen("You lost the battle.");
+    game.pressA();
+    wait(400);
+    expect(where()).toBe("street,1,0");
+    expect(game.world.people.street.map(({ at }) => at)).not.toContainEqual([1, 0]);
+    expect(game.world.people.street).toHaveLength(1);
+    expect(game.world.people.valley.length).toBeGreaterThan(0);
+  });
+});
+
+test("a key still held from a battle pushes nobody aside", () => {
+  withMover("....", [1, 0], () => {
+    put("street", 0, 0, "right");
+    game.hold("right");
+    wait(200);
+    const state = { ...SAMPLE.look, mate: null, foe: null, ask: null };
+    game.openBattle({ state, pick: () => {}, back: () => {} })();
+    // Long enough together, but too soon for anyone to wander off.
+    wait(500);
+    expect([where(), game.world.people.street[0].at]).toEqual(["street,0,0", [1, 0]]);
+  });
 });
