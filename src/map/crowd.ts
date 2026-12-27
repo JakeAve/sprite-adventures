@@ -35,6 +35,8 @@ const RETRY = 250;
 
 const dirs = Object.keys(DIRS) as Dir[];
 const none: Can = () => false;
+/** Scenes go on in the dark. */
+const lit: Can = (ability) => ability === "light";
 
 /** `by` is the way from where they set off, while they are on the move. `next` counts turns and stops. */
 type Pace = { by?: Spot; spent: number; wait: number; next: number };
@@ -79,12 +81,21 @@ export class Crowd {
     const who = world.people[zone]?.find((one) => one.id === id);
     if (!who || this.paceOf(who).by) return false;
     who.dir = dir;
-    const from = who.at;
-    const to = this.next(world, placeOf(zone, from), dir, taken);
-    if (!to) return false;
-    this.glide(who, to);
-    who.from = from;
+    if (!this.next(world, placeOf(zone, who.at), dir, taken)) return false;
+    this.send(who, dir);
     return true;
+  }
+
+  /** Start someone on a step without asking whether they may take it. */
+  send(who: Stander, dir: Dir) {
+    const [x, y] = who.at;
+    who.dir = dir;
+    this.glide(who, [x + DIRS[dir][0], y + DIRS[dir][1]]);
+    who.from = [x, y];
+  }
+
+  isMoving(who: Stander) {
+    return this.paceOf(who).by !== undefined;
   }
 
   /**
@@ -110,16 +121,14 @@ export class Crowd {
         delete who.from;
         if (!isInWay(who.at)) continue;
 
-        const { at: home, moves } = ZONES[zone].people[who.id];
+        const { moves } = ZONES[zone].people[who.id];
         const walks = moves && !("turn" in moves);
         const at = placeOf(zone, who.at);
         const isFree = (to: Place) =>
           to.zone === zone &&
           WALK.includes(tileAt(world, to)) &&
           this.canStop(world, to) &&
-          !path.some((one) => same(one, to)) &&
-          // At home they would be still, and could shut the hero in.
-          (walks || !same(to, placeOf(zone, home)));
+          !path.some((one) => same(one, to));
         const isAside = (to: Place) => !same(to, hero) && isFree(to);
         const swaps = step.how === "walk" && isFree(hero);
         const to = swaps
@@ -128,7 +137,7 @@ export class Crowd {
         if (to) {
           // The rest keep facing the way they were put.
           if (walks && swaps) who.dir = dirs.find((way) => same(ahead(at, way), hero))!;
-          this.glide(who, to);
+          this.glide(who, [to.x, to.y]);
         } else {
           // Nowhere at all to put them. They are back the next time people are gathered.
           world.people[zone] = world.people[zone].filter((one) => one !== who);
@@ -140,6 +149,17 @@ export class Crowd {
   /** The shortest way for someone to walk between two tiles of a zone, past everyone in it. */
   route(world: World, from: Place, to: Place, taken: Place[]): Dir[] | undefined {
     return this.search(world, from, taken, (at) => same(at, to))?.way;
+  }
+
+  /**
+   * The way to the closest tile that is `ok` in a scene. It may cross places where nobody can stop,
+   * like the front of a door, and water for a hero who is on it.
+   */
+  wayTo(world: World, from: Place, taken: Place[], ok: (at: Place) => boolean) {
+    return this.search(world, from, taken, ok, (at) => {
+      const tile = tileAt(world, at);
+      return tile !== "_" && `${WALK}~`.includes(tile);
+    });
   }
 
   /** Where to draw someone, in tiles of their zone, and which frame of their sheet. */
@@ -161,12 +181,13 @@ export class Crowd {
     return PAUSE + this.roll() * MORE;
   }
 
-  private glide(who: Stander, { x, y }: Place) {
+  private glide(who: Stander, [x, y]: Spot) {
     const seen = this.look(who);
     const pace = this.paceOf(who);
     pace.by = [x - seen.x, y - seen.y];
     pace.spent = 0;
     who.at = [x, y];
+    who.moved = true;
   }
 
   /** Start a step, or wait before the next thing to do. */
@@ -212,7 +233,7 @@ export class Crowd {
    * Ground people may stop on: not ice, nor where a way, a ledge or a waterfall puts the hero. Nor
    * where something was cleared or a boulder began, since it comes back when the hero leaves the zone.
    */
-  private canStop(world: World, at: Place) {
+  canStop(world: World, at: Place) {
     const zone = ZONES[at.zone];
     let kept = this.kept.get(zone);
     if (!kept) this.kept.set(zone, (kept = landings(at.zone)));
@@ -221,23 +242,36 @@ export class Crowd {
   }
 
   /** Where a step takes someone, if they may take it. */
-  private next(world: World, from: Place, dir: Dir, taken: Place[]): Place | undefined {
-    const step = move(world, from, dir, none);
+  private next(
+    world: World,
+    from: Place,
+    dir: Dir,
+    taken: Place[],
+    may = (at: Place) => this.canStop(world, at),
+    can = none,
+  ): Place | undefined {
+    const step = move(world, from, dir, can);
     return step.how === "walk" &&
       step.to.zone === from.zone &&
       !taken.some((at) => same(at, step.to)) &&
-      this.canStop(world, step.to)
+      may(step.to)
       ? step.to
       : undefined;
   }
 
   /** The closest tile on foot that is `ok`, and the way there. */
-  private search(world: World, from: Place, taken: Place[], ok: (at: Place) => boolean) {
+  private search(
+    world: World,
+    from: Place,
+    taken: Place[],
+    ok: (at: Place) => boolean,
+    may?: (at: Place) => boolean,
+  ) {
     const reached = new Map([[keyOf(from), { at: from, way: [] as Dir[] }]]);
     for (const one of reached.values()) {
       if (ok(one.at)) return one;
       for (const dir of dirs) {
-        const to = this.next(world, one.at, dir, taken);
+        const to = this.next(world, one.at, dir, taken, may, may && lit);
         if (to && !reached.has(keyOf(to)))
           reached.set(keyOf(to), { at: to, way: [...one.way, dir] });
       }

@@ -97,11 +97,15 @@ export function gather(world: World, when: When, hero?: Place, zones = Object.ke
   }
 }
 
-/** Someone who wanders, walks a path or is away from home, so they can be asked to make way. */
-export function isLoose(zone: ZoneId, { id, at, from }: Stander): boolean {
+/**
+ * Someone who wanders, walks a path, is away from home or has been, so they can be asked to make way.
+ * Someone still who is back home may have shut in a hero who went past.
+ */
+export function isLoose(zone: ZoneId, { id, at, from, moved }: Stander): boolean {
   const { at: home, moves } = ZONES[zone].people[id];
   return (
     (moves !== undefined && !("turn" in moves)) ||
+    moved === true ||
     from !== undefined ||
     at[0] !== home[0] ||
     at[1] !== home[1]
@@ -286,15 +290,20 @@ export type Act =
 /** What the action key would do here, or null. Changes nothing, so it can label a button. */
 export function act(world: World, from: Place, dir: Dir, can: Can): Act | null {
   const here = floorAt(world, from);
+  // Someone stepping off the tile is already on their way.
+  const talk = (at: Place): Act | null => {
+    const [x, y] = personAt(world, at)!.at;
+    return x === at.x && y === at.y ? { does: "talk", at } : null;
+  };
   let at = ahead(from, dir);
   let tile = tileAt(world, at);
   if (tile === "c") {
     // Talk across a counter.
     at = ahead(at, dir);
     tile = tileAt(world, at);
-    return tile === "N" ? { does: "talk", at } : null;
+    return tile === "N" ? talk(at) : null;
   }
-  if (tile === "N") return { does: "talk", at };
+  if (tile === "N") return talk(at);
   if ("SbVt".includes(tile)) return { does: "read", at };
   if (tile === "i") return { does: "take", at };
   if (tile === "C" && can("cut")) return { does: "cut", at };

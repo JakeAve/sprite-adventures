@@ -4,6 +4,7 @@ import {
   ahead,
   DIRS,
   floorAt,
+  gather,
   isLoose,
   keyOf,
   landings,
@@ -277,14 +278,17 @@ test("people who stand still are never moved, or left at home to shut the hero i
   const watcher = person(1, 0, { dir: "right", watches: true, moves: { turn: ["right"] } });
   inStreet({ grid: "...", people: { a: watcher } }, (world) => {
     expect(pass(world, street(0), "right").made).toBe(false);
-    // Away from home with the hero on it: a swap would shut the hero in at the end.
+    // Back home after a swap, where someone solid would shut the hero in at the end.
     const [a] = world.people.street;
     a.at = [2, 0];
     expect(pass(world, street(1), "right")).toEqual({ made: true, how: "walk", to: "street,2,0" });
-    expect([a.at, a.dir, isLoose("street", a)]).toEqual([[0, 0], "right", true]);
+    expect([a.at, a.dir, isLoose("street", a)]).toEqual([[1, 0], "right", true]);
     const crowd = new Crowd(dice());
     for (let i = 0; i < 1000; i++) crowd.tick(world, 100, [street(2)], true);
-    expect([a.at, a.dir]).toEqual([[0, 0], "right"]);
+    expect([a.at, a.dir]).toEqual([[1, 0], "right"]);
+    expect(pass(world, street(2), "left")).toEqual({ made: true, how: "walk", to: "street,1,0" });
+    gather(world, "day", street(0));
+    expect(isLoose("street", world.people.street[0])).toBe(false);
   });
 });
 

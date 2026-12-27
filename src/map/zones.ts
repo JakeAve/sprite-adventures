@@ -47,8 +47,11 @@ export type Person = {
   moves?: Moves;
   watches?: true;
 };
-/** Someone who is here now. `id` is their key in `people`, and `from` the tile they are stepping off. */
-export type Stander = { id: string; at: Spot; from?: Spot; dir: Dir };
+/**
+ * Someone who is here now. `id` is their key in `people`, `from` the tile they are stepping off, and
+ * `moved` is set once they have left their first tile.
+ */
+export type Stander = { id: string; at: Spot; from?: Spot; dir: Dir; moved?: true };
 /** What an `S`, `b`, `V` or `t` says. */
 export type Sign = { at: Spot; says: string[][] };
 export type BattlePlace = "field" | "forest" | "water" | "cave" | "indoors";

@@ -1,9 +1,19 @@
 import { beforeEach, expect, test } from "vite-plus/test";
 import { ahead, DIRS, keyOf, move, tileAt, type Dir } from "../map/rules";
 import { SPOTS } from "../map/staging";
-import type { Moves } from "../map/story";
-import { around, build, wayFrom, wordsAt, ZONES, type ZoneFile, type ZoneId } from "../map/zones";
+import type { Moves, Step } from "../map/story";
+import {
+  around,
+  build,
+  wayFrom,
+  wordsAt,
+  ZONES,
+  type Person,
+  type ZoneFile,
+  type ZoneId,
+} from "../map/zones";
 import { sample } from "./battle";
+import { gift } from "./cutscene";
 import { BAD_LINKS, Game } from "./game";
 import source from "./game.ts?raw";
 import { canWrite, LINE_HEIGHT, measure, wrap } from "./lettering";
@@ -175,9 +185,28 @@ test("every line can be written and fits its panel", () => {
   );
   expect(said).toContain("No bikes indoors.");
   expect(said).toContain("without a light.");
-  const words = Object.values(ZONES).flatMap(({ people, signs }) =>
-    [...Object.values(people), ...signs].map(({ says }) => says),
-  );
+  const inSteps = (steps: Step[]) =>
+    steps.flatMap((step) =>
+      step.do === "say" ? [step.says] : step.do === "give" ? [gift(step.what)] : [],
+    );
+  const inZones = (zones: typeof ZONES) =>
+    Object.values(zones).flatMap(({ people, signs, scenes }) => [
+      ...[...Object.values(people), ...signs].map(({ says }) => says),
+      ...Object.values(people).flatMap(({ talks = [] }) =>
+        talks.flatMap((talk) => ("do" in talk ? inSteps(talk.do) : [talk.says])),
+      ),
+      ...Object.values(scenes).flatMap((scene) => inSteps(scene.do)),
+    ]);
+  // No zone has every kind yet, so look for each in one made up.
+  const give: Step = { do: "give", what: "it", flag: "gentleman-parcel" };
+  const one = { at: [0, 0], who: "elder", dir: "down", says: [["a"]] } satisfies Person;
+  const talks: Person["talks"] = [{ says: [["b"]] }, { do: [{ do: "say", says: [["c"]] }] }];
+  const scenes = { all: { if: {}, do: [give] } };
+  const made = build({
+    made: { name: "", kind: "inside", grid: ".", people: { one: { ...one, talks } }, scenes },
+  });
+  expect(inZones(made).flat(2)).toEqual(["a", "b", "c", "You got it."]);
+  const words = inZones(ZONES);
   words.push(wordsAt({ zone: "room", x: 2, y: 3 }));
   for (const line of [...words, ...Object.values(BAD_LINKS), said].flat(2)) {
     expect(canWrite(line), line).toBe(true);

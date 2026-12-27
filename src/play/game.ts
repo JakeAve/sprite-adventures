@@ -22,8 +22,19 @@ import {
   type Dir,
 } from "../map/rules";
 import { SPOTS } from "../map/staging";
-import { around, isDark, personAt, START, wordsAt, ZONES, type Place } from "../map/zones";
+import type { Facts, Scene, Step } from "../map/story";
+import {
+  around,
+  isDark,
+  personAt,
+  START,
+  wordsAt,
+  ZONES,
+  type Place,
+  type ZoneId,
+} from "../map/zones";
 import { battle, CHOICES, FRAME, type BattleState, type Driver, type Room } from "./battle";
+import { Cutscene, facing, sceneAt, talkTo } from "./cutscene";
 import type { State } from "./save";
 import { menu, options, say, title, type Screen } from "./screens";
 import { newSettings } from "./settings";
@@ -112,11 +123,15 @@ export class Game {
   /** Taps on a battle count from here on. */
   private tapsFrom = 0;
   effects: Effect[] = [];
+  /** What is playing out, during which nothing but turning a page can be pressed. */
+  scene: Cutscene | null = null;
   foot = 0;
   /** Goes up when the map looks different, so the drawing knows to repaint. */
   changes = 0;
 
-  private crowd = new Crowd();
+  readonly crowd = new Crowd();
+  /** Scenes seen since the hero last moved, so standing still doesn't start one again. */
+  private ran = new Set<Scene>();
   private held: Dir | null = null;
   /** How long the hero has been walking into what is ahead. */
   private leaned = 0;
@@ -146,9 +161,17 @@ export class Game {
   get surfing() {
     return isSurfing(this.world, this.at);
   }
+  private get facts(): Facts {
+    return { flags: this.world.flags, when: this.when };
+  }
+  /** True from the moment a scene is due. */
+  private get staged() {
+    return this.scene !== null || sceneAt(this.at, this.facts, this.ran) !== undefined;
+  }
   /** Turning and walking on the spot can be interrupted; a real step cannot. */
   private get busy() {
     return (
+      this.staged ||
       this.fade !== null ||
       (this.motion !== null && this.motion.how !== "bump" && this.motion.how !== "turn")
     );
@@ -164,7 +187,7 @@ export class Game {
     return offer.does === "whirl" ? "Calm" : offer.does[0].toUpperCase() + offer.does.slice(1);
   }
   get b() {
-    return this.top?.b ?? (this.running ? "Walk" : "Run");
+    return this.top?.b ?? (this.staged ? "" : this.running ? "Walk" : "Run");
   }
   get free() {
     return !this.top && !this.busy;
@@ -178,7 +201,7 @@ export class Game {
     this.repeatAt = this.clock + REPEAT_AFTER;
     if (dir) this.steer(dir);
     // Start at once: a quick flick can be over before the next tick.
-    if (dir && !this.top && !this.fade && !this.motion) this.begin();
+    if (dir && !this.top && !this.fade && !this.motion && !this.scene) this.begin();
   }
   /** Move the cursor, if a menu is open. */
   private steer(dir: Dir) {
@@ -200,7 +223,7 @@ export class Game {
     if (this.top) {
       this.sound("select");
       this.top.back();
-    } else this.running = !this.running;
+    } else if (!this.staged) this.running = !this.running;
   }
   pressMenu() {
     if (this.top?.kind === "menu") this.pressB();
@@ -345,11 +368,23 @@ export class Game {
     });
   }
 
+  /**
+   * Play a scene, once any step under way is over. It takes the place of one already playing. `talker`
+   * turns to the hero, and `zone` is where the people in it are, if not where the hero is.
+   */
+  play(steps: Step[], talker?: string, zone?: ZoneId) {
+    this.scene = new Cutscene(this, steps, talker, zone);
+  }
+
   private perform(offer: Act) {
     this.motion = null;
-    if (offer.does === "talk" || offer.does === "read") {
+    if (offer.does === "talk") {
       this.sound("select");
-      this.say(personAt(this.world, offer.at)?.person.says ?? wordsAt(offer.at));
+      const { id, person } = personAt(this.world, offer.at)!;
+      this.play(talkTo(person, this.facts), id, offer.at.zone);
+    } else if (offer.does === "read") {
+      this.sound("select");
+      this.say(wordsAt(offer.at));
     } else if (offer.does === "surf" && !this.calm) {
       this.biking = false;
       this.travel("board", offer.to, BOARD);
@@ -384,6 +419,17 @@ export class Game {
     this.foot ^= 1;
   }
 
+  /** For a scene: one step at walking pace, whatever is held. */
+  stride(dir: Dir) {
+    this.dir = dir;
+    this.travel("walk", ahead(this.at, dir), WALK);
+  }
+  /** Be on another tile, in this zone or one joined to it. */
+  moveTo(to: Place) {
+    if (to.zone !== this.at.zone) this.arrive(to, "join");
+    else this.at = to;
+  }
+
   private pace(dir: Dir) {
     if (this.surfing) return WALK;
     if (!this.biking) return this.running ? RUN : WALK;
@@ -392,6 +438,12 @@ export class Game {
 
   /** Start the next step, if there is one to take. */
   private begin(): boolean {
+    const scene = sceneAt(this.at, this.facts, this.ran);
+    if (scene) {
+      this.ran.add(scene);
+      this.play(scene.do);
+      return false;
+    }
     const rolling = this.biking && isSlope(this.world, this.at);
     const dir = this.held ?? (rolling ? "down" : null);
     if (!dir) {
@@ -466,6 +518,7 @@ export class Game {
       this.effects = [];
     }
     this.at = to;
+    this.ran.clear();
     // Over a join, whoever may be in sight stays where they are.
     const near = how === "join" ? around(to.zone).map(({ zone }) => zone) : [];
     const far = Object.keys(ZONES).filter((zone) => !near.includes(zone));
@@ -480,9 +533,10 @@ export class Game {
     const wasWatched = this.isWatched(before);
     this.motion = null;
     // First, because it clears the effects of the zone left behind.
-    if (motion.to.zone !== before.zone) this.arrive(motion.to, "join");
-    else this.at = motion.to;
-    const moved = keyOf(before) !== keyOf(this.at);
+    this.moveTo(motion.to);
+    // Being walked about by a scene sets nothing off.
+    const moved = !this.scene && keyOf(before) !== keyOf(this.at);
+    if (moved) this.ran.clear();
     if (motion.how === "hop") this.sound("land");
     if (motion.how === "board") {
       this.sound("splash");
@@ -511,7 +565,7 @@ export class Game {
     this.advance(ms);
     // After the hero, so nobody takes a tile the hero is about to step to.
     const taken = this.motion ? [this.at, this.motion.to] : [this.at];
-    this.crowd.tick(this.world, ms, taken, !this.top && !this.fade);
+    this.crowd.tick(this.world, ms, taken, !this.top && !this.fade && !this.staged);
   }
   private advance(ms: number) {
     this.clock += ms;
@@ -543,7 +597,11 @@ export class Game {
     }
     // Spare time carries into the next step, so speed does not depend on the frame rate.
     for (let left = ms; left > 0 && !this.top && !this.fade;) {
-      if (!this.motion && !this.begin()) return;
+      if (!this.motion && this.scene) {
+        this.scene.tick(left);
+        // The hero is let go on the next tick.
+        if (this.scene.done) this.scene = null;
+      } else if (!this.motion && !this.begin()) return;
       const motion = this.motion as Motion | null;
       if (!motion) return;
       const used = Math.min(left, motion.ms - motion.spent);
@@ -644,9 +702,7 @@ export class Game {
     if (place.zone !== this.at.zone) this.arrive(place);
     this.at = place;
     if (this.surfing) this.biking = false;
-    const [dx, dy] = [x - place.x, y - place.y];
-    if (Math.abs(dx) > Math.abs(dy)) this.dir = dx > 0 ? "right" : "left";
-    else if (dy) this.dir = dy > 0 ? "down" : "up";
+    this.dir = facing(place, { zone, x, y }) ?? this.dir;
   }
   /** Carry on from a save. */
   load(state: State) {
@@ -663,7 +719,8 @@ export class Game {
     this.changes++;
   }
   private stop() {
-    this.motion = this.fade = null;
+    this.motion = this.fade = this.scene = null;
+    this.ran.clear();
     // A push cut short leaves the picture without its boulder.
     this.changes++;
     this.screens = [];
