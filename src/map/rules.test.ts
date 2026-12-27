@@ -37,8 +37,8 @@ test("with every ability you can reach everything and never get stuck", () => {
   const missed = everyTile
     .filter(({ tile, at }) => ".fpwE=s~iCR@".includes(tile) && !places.has(keyOf(at)))
     .map(({ at }) => keyOf(at));
-  // Behind the professor, and behind the shop counter.
-  expect(missed).toEqual(["flyleaf-lab,6,2", "room,8,1", "room,7,2", "room,8,2"]);
+  // Behind the shop counter.
+  expect(missed).toEqual(["room,8,1", "room,7,2", "room,8,2"]);
 }, 20_000);
 
 test("with no abilities you can still never get stuck, and stay off gated ground", () => {

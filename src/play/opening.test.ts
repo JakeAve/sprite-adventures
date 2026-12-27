@@ -255,9 +255,8 @@ const TALKS = (() => {
     row.split("").flatMap((_, x) =>
       (Object.keys(DIRS) as Dir[]).flatMap((dir) => {
         const offer = canStand(world, lab(x, y)) && act(world, lab(x, y), dir, () => false);
-        // The tile behind is shut in by the professor, so nobody gets there.
-        const talks = offer && offer.does === "talk" && keyOf(offer.at) === keyOf(lab(6, 3));
-        return talks && y > 2 ? [{ at: lab(x, y), dir }] : [];
+        const talks = offer && offer.does === "talk" && keyOf(offer.at) === keyOf(lab(6, 2));
+        return talks ? [{ at: lab(x, y), dir }] : [];
       }),
     ),
   );
@@ -322,22 +321,16 @@ function reopen() {
   expect(toSave(state)).toEqual(saved);
 }
 
-test("the professor can be talked to from three sides", () => {
-  expect(TALKS.map(({ at }) => keyOf(at)).sort()).toEqual([
-    "flyleaf-lab,5,3",
-    "flyleaf-lab,6,4",
-    "flyleaf-lab,7,3",
-  ]);
+test("the professor can only be talked to from in front", () => {
+  expect(TALKS.map(({ at }) => keyOf(at))).toEqual(["flyleaf-lab,6,3"]);
 });
 
 const FIRSTS = STARTERS.flatMap((yours, i) =>
-  TALKS.flatMap((from) =>
-    [true, false].map((win) => ({ yours, i, from, win, where: keyOf(from.at) })),
-  ),
+  TALKS.flatMap((from) => [true, false].map((win) => ({ yours, i, from, win }))),
 );
-test.each(FIRSTS)("$yours from $where, won: $win", ({ yours, i, from, win }) => {
-  // With fades from one side, to see both.
-  toProfessor(seeded(7), from, from !== TALKS[0]);
+test.each(FIRSTS)("$yours, won: $win", ({ yours, i, from, win }) => {
+  // With fades for one starter, to see both.
+  toProfessor(seeded(7), from, i > 0);
   const { flags } = game.world;
   const id = `rival-1-${yours}`;
   /** All that a battle changes. */
@@ -400,10 +393,10 @@ test("before the choice, Tam waits and doesn't battle", () => {
 });
 
 test("a game from before the opening finds only the professor, with no scene", () => {
-  Object.assign(game, { at: lab(6, 4), dir: "up" });
+  Object.assign(game, { at: lab(6, 3), dir: "up" });
   wait(1000);
   expect(game.world.people[LAB].map((who) => who.id)).toEqual(["professor"]);
-  expect(talk(lab(6, 4), "up")[0]).toBe("Rest at the healing house when your team is tired.");
+  expect(talk(lab(6, 3), "up")[0]).toBe("Rest at the healing house when your team is tired.");
 });
 
 const EDITED: [string, Place][] = [

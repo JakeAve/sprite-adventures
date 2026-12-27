@@ -1,15 +1,15 @@
 /**
  * Indoor sheets, and the emblems that hang outside. Columns and rows count from 0.
  *
- * - floor 4x2: house planks, healing, shop, gym. Rows: two versions, for x + y even and odd.
- * - room-wall 4x3: the same columns. Rows: cut top, upper face, lower face with skirting.
+ * - floor 5x2: house planks, healing, shop, gym, lab. Rows: two versions, for x + y even and odd.
+ * - room-wall 5x3: the same columns. Rows: cut top, upper face, lower face with skirting.
  * - wall-piece 2x1: window, picture. Both go over an upper face.
  * - rug 3x9: left, middle, right. Rows: top, middle, bottom for house, then healing, then gym.
  * - mat 1x1: exit mat. Two go side by side.
  * - stairs 2x1: up, down.
  * - counter, table 4x2: left end, middle, right end, single. Rows: more of it below, front showing.
  * - bed 1x2: pillow end, foot end.
- * - furniture 8x2: books, goods, herb jars, trophies, screen, plant, stove, pennant.
+ * - furniture 9x2: books, goods, herb jars, trophies, screen, plant, stove, pennant, machine.
  *   Rows: top half, which goes over the back wall, and bottom half.
  * - emblem 3x2: healing, shop, gym. Rows: day, lit.
  */
@@ -19,6 +19,7 @@ import {
   get,
   INK,
   line,
+  path,
   poly,
   rect,
   set,
@@ -35,7 +36,7 @@ const IRON = ["#3c4458", "#5c667c", "#8c98ac"];
 
 type Style = { floor: string[]; top: string; lip: string; face: string[]; skirting: string[] };
 
-/** House, healing, shop, gym. Pairs are shade, base. */
+/** House, healing, shop, gym, lab. Pairs are shade, base. */
 const STYLES: Style[] = [
   {
     floor: ["#cca880", "#d8b48e"],
@@ -65,6 +66,13 @@ const STYLES: Style[] = [
     face: ["#c0c8d8", "#d0d8e4"],
     skirting: ["#48547c", "#6474a0"],
   },
+  {
+    floor: ["#b0c8cc", "#c4d8d8"],
+    top: "#305c64",
+    lip: "#78b0b0",
+    face: ["#d4e0dc", "#e8f0e8"],
+    skirting: ["#3c7478", "#589898"],
+  },
 ];
 
 function tile(ground?: string) {
@@ -88,6 +96,12 @@ function floor([shade, base]: string[], kind: number, odd: number) {
     rect(b, 0, 15, 16, 1, shade);
     rect(b, odd ? 15 : 7, 0, 1, 16, shade);
   }
+  // Big tiles, with a small dark one where four corners meet.
+  if (kind === 4) {
+    rect(b, 0, 15, 16, 1, shade);
+    rect(b, 15, 0, 1, 16, shade);
+    if (odd) rect(b, 6, 6, 3, 3, shade);
+  }
   return b;
 }
 
@@ -96,12 +110,14 @@ function roomWall({ top, lip, face, skirting }: Style, kind: number, row: number
   const b = tile(face[1]);
   if (kind === 0) for (const x of [2, 10]) rect(b, x, 0, 4, 16, face[0]);
   if (kind === 2) for (const x of [7, 15]) rect(b, x, 0, 1, 16, face[0]);
+  if (kind === 4) rect(b, 15, 0, 1, 16, face[0]);
   if (row === 1) {
     rect(b, 0, 0, 16, 2, lip);
     rect(b, 0, 2, 16, 1, face[0]);
   } else {
     if (kind === 1) rect(b, 0, 3, 16, 10, face[0]);
     if (kind === 1 || kind === 3) rect(b, 0, 2, 16, 1, lip);
+    if (kind === 4) rect(b, 0, 7, 16, 2, lip);
     rect(b, 0, 12, 16, 4, skirting[0]);
     rect(b, 0, 12, 16, 1, skirting[1]);
   }
@@ -424,6 +440,50 @@ function pennant() {
   return b;
 }
 
+/** Dials over a roll of paper, with a trace on it. */
+function machine() {
+  const b = buf(16, 32);
+  rect(b, 1, 2, 14, 28, IRON[2]);
+  rect(b, 13, 2, 2, 28, IRON[1]);
+  rect(b, 1, 2, 14, 1, "#b4c0cc");
+  for (const [x, colour] of [
+    [3, GOLD[1]],
+    [8, TREE[3]],
+  ] as const) {
+    rect(b, x, 5, 4, 4, WHITE);
+    for (const [i, j] of [
+      [0, 0],
+      [3, 0],
+      [0, 3],
+      [3, 3],
+    ])
+      set(b, x + i, 5 + j, IRON[1]);
+    line(b, x + 1, 7, x + 2, 6, ROOF[2]);
+    rect(b, x + 1, 10, 2, 1, colour);
+  }
+  rect(b, 2, 12, 11, 8, IRON[0]);
+  rect(b, 3, 13, 9, 7, WHITE);
+  path(
+    b,
+    [
+      [3, 17],
+      [5, 17],
+      [6, 14],
+      [8, 18],
+      [9, 16],
+      [11, 16],
+    ],
+    WATER[1],
+  );
+  // The paper runs out over the front.
+  rect(b, 3, 20, 9, 5, WALL[2]);
+  rect(b, 3, 20, 9, 1, WALL[0]);
+  rect(b, 3, 24, 9, 1, WALL[0]);
+  for (const x of [3, 6, 9]) rect(b, x, 27, 2, 1, IRON[0]);
+  rect(b, 1, 30, 14, 2, IRON[0]);
+  return b;
+}
+
 const halves = (b: Sprite) =>
   [0, 256].map((from) => ({ w: 16, h: 16, p: b.p.slice(from, from + 256) }));
 
@@ -542,7 +602,7 @@ export const SHEETS = {
   table: ends(table),
   bed,
   furniture: () => {
-    const pieces = [books, goods, herbs, trophies, screen, plant, stove, pennant];
+    const pieces = [books, goods, herbs, trophies, screen, plant, stove, pennant, machine];
     const cut = pieces.map((draw) => halves(draw()));
     return sheet(
       "tiles",

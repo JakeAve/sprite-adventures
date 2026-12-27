@@ -11,6 +11,7 @@
     ["healing", "Healing center"],
     ["shop", "Shop"],
     ["gym", "Gym"],
+    ["lab", "Lab"],
   ];
   const TIMES: [When, string][] = [
     ["morning", "Morning"],
