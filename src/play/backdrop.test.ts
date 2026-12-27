@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { newWorld, type Dir } from "../map/rules";
 import { drawEmblem, drawRoom } from "../map/room-scene";
-import { drawOutdoors } from "../map/scene";
+import { drawWild } from "../map/wild-scene";
 import { SIGHT, ZONES } from "../map/zones";
 import { makeBackdrop, squareRows } from "./backdrop";
 import { Game } from "./game";
 import { camera } from "./view";
 
-vi.mock("../map/scene", () => ({ loadTiles: async () => ({}), drawOutdoors: vi.fn() }));
+vi.mock("../map/wild-scene", () => ({ loadWild: async () => ({}), drawWild: vi.fn() }));
 vi.mock("../map/room-scene", () => ({
   loadRooms: async () => ({}),
   drawRoom: vi.fn(),
@@ -19,13 +19,13 @@ const loaded = () => new Promise((done) => setTimeout(done));
 let made: { width: number; height: number }[];
 beforeEach(() => {
   made = [];
-  for (const drawn of [drawOutdoors, drawRoom, drawEmblem]) vi.mocked(drawn).mockReset();
+  for (const drawn of [drawWild, drawRoom, drawEmblem]) vi.mocked(drawn).mockReset();
   vi.stubGlobal("document", {
     createElement: () => {
       const canvas = {
         width: 0,
         height: 0,
-        getContext: () => ({ canvas, translate() {} }),
+        getContext: () => ({ canvas, translate() {}, drawImage() {} }),
       };
       made.push(canvas);
       return canvas;
@@ -36,12 +36,12 @@ afterEach(() => void vi.unstubAllGlobals());
 
 test("both sides of the edge see the same letters, as far as the player can see", () => {
   const world = newWorld();
-  // Flyleaf's corner is at 64,-6 in Fold 1. A square's letters start 2 tiles before it.
+  // Flyleaf's corner is at 64,-6 in Fold 1. A square's letters start 3 tiles before it.
   const letters = (zone: "flyleaf" | "fold1") => {
     const [x, y] = zone === "flyleaf" ? [-SIGHT, 0] : [64 - SIGHT, -6];
     return [0, 16].flatMap((dy) => {
       const [left, right] = [0, 16].map((dx) => squareRows(world, zone, x + dx, y + dy));
-      return left.map((row, i) => (row.slice(2, 18) + right[i].slice(2, 18)).slice(0, 2 * SIGHT));
+      return left.map((row, i) => (row.slice(3, 19) + right[i].slice(3, 19)).slice(0, 2 * SIGHT));
     });
   };
   expect(letters("flyleaf")).toEqual(letters("fold1"));
@@ -101,14 +101,14 @@ test.each([
   expect(made.length).toBeLessThanOrEqual(36);
 
   // Paint the rest of the ring. The grass is placed by the land's tiles, so each square has its own.
-  for (let i = 0; i < 40; i++) draw();
-  vi.mocked(drawOutdoors).mockClear();
+  for (let i = 0; i < 160; i++) draw();
+  vi.mocked(drawWild).mockClear();
   draw();
-  expect(drawOutdoors).not.toHaveBeenCalled();
+  expect(drawWild).not.toHaveBeenCalled();
   // Getting here some other way starts again.
   game.jump(30);
   draw();
-  expect(vi.mocked(drawOutdoors).mock.calls.map((call) => call[4])).toContainEqual([-2, -2]);
+  expect(vi.mocked(drawWild).mock.calls.map((call) => call[5])).toContainEqual([-3, -3]);
 });
 
 test("an emblem is over the same door from both sides of the edge", async () => {
@@ -117,12 +117,12 @@ test("an emblem is over the same door from both sides of the edge", async () => 
   // Where each emblem goes in the land, whose first tile is Fold 1's.
   const doors: string[] = [];
   let from: readonly [number, number] = [0, 0];
-  vi.mocked(drawOutdoors).mockImplementation((...args) => void (from = args[4]!));
+  vi.mocked(drawWild).mockImplementation((...args) => void (from = args[5]!));
   vi.mocked(drawEmblem).mockImplementation((_, __, kind, x, y) => {
     doors.push(`${kind} ${from[0] + x},${from[1] + y}`);
   });
   const draw = await screen(game, [800, 360]);
-  for (let i = 0; i < 40; i++) draw();
+  for (let i = 0; i < 160; i++) draw();
   // Flyleaf's corner is at 64,-6, and its healing house has its door at 22,11.
   expect(new Set(doors)).toEqual(new Set(["healing 86,5"]));
 
@@ -131,7 +131,7 @@ test("an emblem is over the same door from both sides of the edge", async () => 
   expect(game.at.zone).toBe("flyleaf");
   doors.length = 0;
   game.when = "night";
-  for (let i = 0; i < 40; i++) draw();
+  for (let i = 0; i < 160; i++) draw();
   expect(new Set(doors)).toEqual(new Set(["healing 86,5"]));
 });
 
@@ -154,12 +154,12 @@ test("a room is painted once, however the time and the world change", async () =
   ]);
 });
 
-test("the next light is painted a square at a time, and then there is nothing left", async () => {
+test("the next light is painted a band at a time, and then there is nothing left", async () => {
   const game = new Game();
   Object.assign(game, { at: { zone: "fold1", x: 58, y: 8 }, dir: "right", biking: true });
   const [now, later] = [makeBackdrop(), makeBackdrop()];
   await loaded();
-  const painted = vi.mocked(drawOutdoors).mock.calls;
+  const painted = vi.mocked(drawWild).mock.calls;
   const ctx = { drawImage() {} } as unknown as CanvasRenderingContext2D;
   const area = (): [number, number, number, number] => {
     const { rows } = ZONES[game.at.zone];
@@ -168,7 +168,7 @@ test("the next light is painted a square at a time, and then there is nothing le
   };
   /** Gives how many frames it took. */
   const getReady = () => {
-    for (let frames = 1; frames < 200; frames++) {
+    for (let frames = 1; frames < 400; frames++) {
       if (now.draw(ctx, game, "day", area())) continue;
       const before = painted.length;
       const done = later.ready(game, "night", area());
@@ -198,7 +198,7 @@ test("the next light is painted a square at a time, and then there is nothing le
   nothingLeft();
   // Both place their grass by the same land, so it does not move as one fades into the other.
   const from = (light: string) =>
-    painted.filter((call) => call[3] === light).map((call) => call[4]!.join());
+    painted.filter((call) => call[3] === light).map((call) => call[5]!.join());
   expect(from("night").length).toBeGreaterThan(0);
   expect(from("day")).toEqual(expect.arrayContaining(from("night")));
   // Something in view changes.
@@ -210,4 +210,42 @@ test("the next light is painted a square at a time, and then there is nothing le
   expect(from("night").length).toBeGreaterThan(0);
   nothingLeft();
   expect(made.length).toBeLessThanOrEqual(72);
+});
+
+test("a cut in view repaints only what is near it, and nothing beyond a zone with no joins", async () => {
+  const game = new Game();
+  Object.assign(game, { at: { zone: "valley", x: 3, y: 14 } });
+  const backdrop = makeBackdrop();
+  await loaded();
+  let [right, bottom] = [0, 0];
+  const drawImage = (_: unknown, ...n: number[]) => {
+    expect(Math.min(n[4], n[5])).toBeGreaterThanOrEqual(0);
+    [right, bottom] = [Math.max(right, n[4] + n[6]), Math.max(bottom, n[5] + n[7])];
+  };
+  const ctx = { drawImage } as unknown as CanvasRenderingContext2D;
+  const draw = () => backdrop.draw(ctx, game, "day", [-40, -40, 600, 600]);
+  for (let i = 0; i < 160; i++) draw();
+  expect([right, bottom]).toEqual([28 * 16, 24 * 16]);
+
+  const painted = vi.mocked(drawWild).mock.calls;
+  const letters = () => painted.map((call) => call[2].join("")).join("");
+  painted.length = 0;
+  game.world.cleared.add("valley,3,15");
+  game.changes++;
+  expect(draw()).toBe(true);
+  // The bush is beside the line between two squares.
+  expect(painted).toHaveLength(2);
+  expect(letters()).not.toContain("C");
+  expect(letters().length).toBeLessThan(22 * 22);
+  // An item is part of the picture until it is taken.
+  painted.length = 0;
+  game.world.taken.add("valley,13,14");
+  game.changes++;
+  draw();
+  expect(letters()).not.toContain("i");
+  painted.length = 0;
+  game.world.taken.clear();
+  game.changes++;
+  draw();
+  expect(letters()).toContain("i");
 });

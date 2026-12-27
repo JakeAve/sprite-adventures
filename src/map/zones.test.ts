@@ -99,9 +99,9 @@ const pair = (west: string, east = EAST) => ({
 
 test("a sound pair of zones has no problems", () => {
   expect(check(pair(WEST))).toEqual([]);
-  // With a way round the ledge, which has no finished tile yet.
-  const { west, east } = pair("TTTTTT\nT.v...\nT.....\nT.....\nTTTTTT", `${EAST}\nTTTTTT\nTTTTTT`);
-  expect(check({ west: { ...west, standIn: true }, east })).toEqual([]);
+  // With a way round the ledge.
+  const files = pair("TTTTTT\nT.v...\nT.....\nT.....\nTTTTTT", `${EAST}\nTTTTTT\nTTTTTT`);
+  expect(check(files)).toEqual([]);
 });
 
 const person = (x: number, y: number, more: Partial<Person> = {}): Person => ({
@@ -197,6 +197,34 @@ test("sound zones with people, talks and scenes have no problems", () => {
   ).toEqual([]);
 });
 
+/** A house with an emblem over its door, which is at 2,3. */
+const emblem = (kind: "healing" | "shop", grid: string) => ({
+  a: outside(grid, { ways: { door: { at: [2, 3], to: "b/door", emblem: kind } } }),
+});
+const inside = (grid: string, more: Partial<ZoneFile> = {}): ZoneFile => ({
+  name: "",
+  kind: "inside",
+  room: "house",
+  grid,
+  ...more,
+});
+
+test("a sound room, and an emblem on a roof or a high wall, have no problems", () => {
+  const signs = [
+    { at: [1, 2], says: [["Books."]] },
+    { at: [2, 2], says: [["A screen."]] },
+  ] satisfies ZoneFile["signs"];
+  const room = inside("#oP#\n####\n#bV#\n#..#\n####", { signs });
+  expect(check({ a: room })).toEqual([]);
+  const healing = inside("#oa#\n####\n#..#\n####", { room: "healing" });
+  expect(check({ a: healing })).toEqual([]);
+  const found = [
+    check(emblem("healing", "T222T\nT222T\nTHHHT\nTHDHT\nT...T\nTTTTT")),
+    check(emblem("shop", "T111T\nTHHHT\nTHHHT\nTHDHT\nT...T\nTTTTT")),
+  ].flat();
+  expect(found.filter((one) => one.includes("emblem"))).toEqual([]);
+});
+
 /** Someone at 1,2 in `field`, who looks along the row below the landing. */
 const trainer = (more: Partial<Trainer> = {}, about: Partial<Person> = {}): Person =>
   person(1, 2, {
@@ -231,34 +259,6 @@ test("sound trainers have no problems, and are known by title, prize and id", ()
   expect([isTrainerId("valley-juno"), isTrainerId("field-al")]).toEqual([true, false]);
   expect(withZones(withTrainer(), () => isTrainerId("field-al"))).toBe(true);
   expect(Object.keys(TRAINER_KINDS).filter((who) => !NAMES.people.includes(who))).toEqual([]);
-});
-
-/** A house with an emblem over its door, which is at 2,3. */
-const emblem = (kind: "healing" | "shop", grid: string) => ({
-  a: outside(grid, { ways: { door: { at: [2, 3], to: "b/door", emblem: kind } } }),
-});
-const inside = (grid: string, more: Partial<ZoneFile> = {}): ZoneFile => ({
-  name: "",
-  kind: "inside",
-  room: "house",
-  grid,
-  ...more,
-});
-
-test("a sound room, and an emblem on a roof or a high wall, have no problems", () => {
-  const signs = [
-    { at: [1, 2], says: [["Books."]] },
-    { at: [2, 2], says: [["A screen."]] },
-  ] satisfies ZoneFile["signs"];
-  const room = inside("#oP#\n####\n#bV#\n#..#\n####", { signs });
-  expect(check({ a: room })).toEqual([]);
-  const healing = inside("#oa#\n####\n#..#\n####", { room: "healing" });
-  expect(check({ a: healing })).toEqual([]);
-  const found = [
-    check(emblem("healing", "T222T\nT222T\nTHHHT\nTHDHT\nT...T\nTTTTT")),
-    check(emblem("shop", "T111T\nTHHHT\nTHHHT\nTHDHT\nT...T\nTTTTT")),
-  ].flat();
-  expect(found.filter((one) => one.includes("emblem"))).toEqual([]);
 });
 
 const door = (to: string): Partial<ZoneFile> => ({
@@ -314,6 +314,25 @@ const BROKEN: Record<string, [files: Record<string, ZoneFile>, problem: string]>
   "a one-way join": [
     { west: outside(WEST, toEast), east: outside(EAST) },
     "west joins east (right, by 0), but east does not join back (left, by 0).",
+  ],
+  "a join between two lands": [
+    (() => {
+      const { west, east } = pair(WEST);
+      return { west: { ...west, land: "forest" as const }, east };
+    })(),
+    "west joins east (right, by 0), but west is forest and east is grass.",
+  ],
+  "a finished cave with a tile that has no picture": [
+    { a: outside("###\n#f#\n###", { kind: "cave" }) },
+    'a cannot be drawn: No tile for "f" at column 1, row 1.',
+  ],
+  "an item on a path": [
+    { a: outside("TTT\nTpT\nTTT", { items: { pebble: [1, 1] } }) },
+    'The item pebble at a,1,1 is on "p", but it can only lie on "." or ",".',
+  ],
+  "an item in a room": [
+    { a: inside("###\n###\n#.#\n###", { items: { pebble: [1, 2] } }) },
+    "The item pebble at a,1,2 is in a room, where items are not drawn yet.",
   ],
   "a join to nowhere": [
     { west: outside(WEST, toEast) },

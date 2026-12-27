@@ -1,7 +1,6 @@
 import { NAMES } from "../sheets";
 import type { When } from "./draw";
 import { wildProblems } from "./encounters";
-import { place } from "./outdoors";
 import { placeRoom } from "./rooms";
 import { explore, openWorld, steps, wayOut } from "./roam";
 import {
@@ -22,6 +21,7 @@ import {
 } from "./rules";
 import { holds, type Cond, type Facts, type Step } from "./story";
 import { trainerProblems } from "./trainers";
+import { placeWild } from "./wild";
 import {
   around,
   corner,
@@ -30,6 +30,7 @@ import {
   SIGHT,
   START,
   wayFrom,
+  withItems,
   ZONES,
   type Join,
   type Person,
@@ -113,12 +114,12 @@ function shape(zone: Zone): string[] {
   ];
 }
 
-function drawn({ id, kind, rows, standIn, room }: Zone): string[] {
-  if (standIn) return [];
+function drawn(zone: Zone): string[] {
+  const { id, kind, rows, room, land } = zone;
   if (kind === "inside" && !room) return [`${id} is inside and finished, so it needs a \`room\`.`];
   try {
     if (room) placeRoom(rows, room);
-    else place(rows, "day");
+    else placeWild(withItems(zone), "night", land);
     return [];
   } catch (error) {
     return [`${id} cannot be drawn: ${(error as Error).message}.`];
@@ -142,6 +143,9 @@ function joined(zone: Zone, join: Join, world: World): string[] {
   const found: string[] = [];
   if (!other.joins.some((j) => j.side === OPPOSITE[side] && j.to === zone.id && j.by === -by))
     found.push(`${name}, but ${to} does not join back (${OPPOSITE[side]}, by ${-by}).`);
+
+  if (other.land !== zone.land)
+    found.push(`${name}, but ${zone.id} is ${zone.land} and ${to} is ${other.land}.`);
 
   const crosses = shared.some(({ at: from }) => {
     if (!canStand(world, from)) return false;
@@ -273,6 +277,15 @@ function things(zone: Zone, world: World): string[] {
       return !opens || tile === "V"
         ? []
         : [`The ${opens} at ${zone.id},${x},${y} open from “${tile}”, not a screen.`];
+    }),
+    ...Object.entries(zone.items).flatMap(([item, spot]) => {
+      const at = placeIn(zone, spot);
+      const says = `The item ${item} at ${keyOf(at)}`;
+      if (zone.room) return [`${says} is in a room, where items are not drawn yet.`];
+      const tile = zone.rows[at.y]?.[at.x] ?? "";
+      return tile && ".,".includes(tile)
+        ? []
+        : [`${says} is on "${tile}", but it can only lie on "." or ",".`];
     }),
     ...Object.entries(zone.items).flatMap(([item, spot]) =>
       Object.values(ZONES)
