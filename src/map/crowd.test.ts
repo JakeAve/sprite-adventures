@@ -71,7 +71,7 @@ T.C.~~.O.~
 T........T
 TTTTTTTTTT`,
     ways: { door: { at: [2, 2], to: "street/door" } },
-    items: { "test-item": [7, 1] },
+    items: { "test-item": [7, 1, "bandage"] },
     people: {
       a: person(1, 5, { moves: { wander: 9 } }),
       b: person(8, 5, { moves: { wander: 3 } }),

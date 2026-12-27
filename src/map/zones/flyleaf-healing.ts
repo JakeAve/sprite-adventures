@@ -15,7 +15,23 @@ export default {
       at: KEEPER.healing,
       who: "healer",
       dir: "down",
-      says: [["Welcome to Flyleaf’s", "healing house."], ["I’m still setting up."]],
+      says: [],
+      talks: [
+        {
+          do: [
+            {
+              do: "say",
+              says: [
+                ["Welcome to Flyleaf’s", "healing house."],
+                ["Let me look after your", "team."],
+              ],
+            },
+            // In front of the counter.
+            { do: "heal", at: [8, 5] },
+            { do: "say", says: [["All better. Take care", "out there."]] },
+          ],
+        },
+      ],
     },
   },
   signs: [

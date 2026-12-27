@@ -27,7 +27,7 @@ export default {
     warp1: { at: [14, 1], to: "cave/warp2" },
     warp2: { at: [14, 7], to: "cave/warp1" },
   },
-  items: { "cave-behind-hole": [9, 11] },
+  items: { "cave-behind-hole": [9, 11, "grand-capsule"] },
   dark: [[0, 7, 7, 6]],
   wild: {
     cave: [

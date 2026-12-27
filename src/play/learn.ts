@@ -15,7 +15,7 @@ export const SURE: ListFrame = {
 };
 
 /** Opens a list whose rows ignore quick presses at first, before it can be read. */
-export function openSlow(game: Game, frame: ListFrame, rows: Row[], back: () => void) {
+export function openSlow(game: Game, frame: ListFrame, rows: Row[], back: () => void, start = 0) {
   const opened = game.clock;
   const slow = rows.map((row) => ({
     ...row,
@@ -23,7 +23,7 @@ export function openSlow(game: Game, frame: ListFrame, rows: Row[], back: () => 
       if (game.clock - opened >= 300) row.go();
     },
   }));
-  const screen = list(frame, slow, back) as Screen & { kind: "list" };
+  const screen = list(frame, slow, back, start) as Screen & { kind: "list" };
   game.open(screen);
   return screen;
 }

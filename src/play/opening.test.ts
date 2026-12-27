@@ -191,6 +191,7 @@ test("a new game keeps nothing of the one before", () => {
     return toSave(game);
   };
   const fresh = play();
+  expect(fresh.bag).toEqual({ capsule: 5 });
   Object.assign(game, {
     at: START,
     safe: START,
@@ -204,6 +205,7 @@ test("a new game keeps nothing of the one before", () => {
     party: [create("oakub", 50, () => 0.5)],
     kept: [create("oakub", 9, () => 0.5)],
     money: 7,
+    bag: new Map([["bandage", 3]]),
     boxes: ["Mine"],
     seen: new Set(["nibbin"]),
     caught: new Set(["nibbin"]),
@@ -383,6 +385,24 @@ test.each(FIRSTS)("$yours, won: $win", ({ yours, i, from, win }) => {
   game.hold("left");
   wait(800);
   expect(game.at.zone).toBe("fold1");
+});
+
+test("the healer is no trouble with nobody, and a loss then wakes you there", () => {
+  const counter: Place = { zone: "flyleaf-healing", x: 8, y: 5 };
+  toProfessor(seeded(7), { at: counter, dir: "up" });
+  listen(() => game.pressA());
+  // While it goes dark.
+  wait(2000);
+  expect(listen(() => game.pressA()).at(-1)).toBe("All better. Take care out there.");
+  expect([game.free, game.party, game.safe]).toEqual([true, [], counter]);
+  reopen();
+
+  Object.assign(game, TALKS[0]);
+  game.pressA();
+  playOn(1, false, () => {});
+  expect(keyOf(game.at)).toBe(keyOf(counter));
+  expect(game.party).toEqual(game.party.map(healed));
+  reopen();
 });
 
 test("before the choice, Tam waits and doesn't battle", () => {

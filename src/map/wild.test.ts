@@ -228,7 +228,12 @@ test.each(Object.entries(WILDS))("every part of the %s can be reached", (_, { ro
     name: "Wild",
     kind: "cave" as const,
     grid: rows.join("\n").replaceAll("i", "."),
-    items: Object.fromEntries(find("i").map((at) => [`item-${at.join("-")}`, at])),
+    items: Object.fromEntries(
+      find("i").map(([x, y]) => [
+        `item-${x}-${y}`,
+        [x, y, "bandage"] as [number, number, "bandage"],
+      ]),
+    ),
     ways: Object.fromEntries(
       find("DMXmudq%0").map((at) => {
         const id = `way-${at.join("-")}`;

@@ -161,7 +161,7 @@ test("sound zones with people, talks and scenes have no problems", () => {
           do: [
             { do: "turn", who: "walker", to: "hero" },
             { do: "walk", who: "walker", to: "hero" },
-            { do: "give", what: "Parcel", flag: "gentleman-parcel" },
+            { do: "give", item: "bandage", flag: "gentleman-parcel" },
           ],
         },
       ],
@@ -327,11 +327,11 @@ const BROKEN: Record<string, [files: Record<string, ZoneFile>, problem: string]>
     'a cannot be drawn: No tile for "f" at column 1, row 1.',
   ],
   "an item on a path": [
-    { a: outside("TTT\nTpT\nTTT", { items: { pebble: [1, 1] } }) },
+    { a: outside("TTT\nTpT\nTTT", { items: { pebble: [1, 1, "bandage"] } }) },
     'The item pebble at a,1,1 is on "p", but it can only lie on "." or ",".',
   ],
   "an item in a room": [
-    { a: inside("###\n###\n#.#\n###", { items: { pebble: [1, 2] } }) },
+    { a: inside("###\n###\n#.#\n###", { items: { pebble: [1, 2, "bandage"] } }) },
     "The item pebble at a,1,2 is in a room, where items are not drawn yet.",
   ],
   "a join to nowhere": [
@@ -396,7 +396,7 @@ const BROKEN: Record<string, [files: Record<string, ZoneFile>, problem: string]>
   ],
   "a sign with no words": [{ a: outside("TTT\nTST\nT.T\nTTT") }, "The sign at a,1,1 has no words."],
   "an item id used twice": [
-    { a: outside("TTT\nT.T\nTTT", { items: { "valley-lake": [1, 1] } }) },
+    { a: outside("TTT\nT.T\nTTT", { items: { "valley-lake": [1, 1, "bandage"] } }) },
     "The item valley-lake at a,1,1 has the same id as one in valley.",
   ],
   "a pit behind a one-way ledge": [
@@ -423,6 +423,10 @@ const BROKEN: Record<string, [files: Record<string, ZoneFile>, problem: string]>
       }),
     },
     "a,2,1 has no way out without a push, with boulders at a,1,1.",
+  ],
+  "healing that puts you in a wall": [
+    withScene({ do: "heal", at: [0, 1] }),
+    "The scene a/meet puts hero on a,0,1, which nobody can stop on.",
   ],
   "a person who shuts a corridor at night": [
     (() => {
@@ -606,12 +610,12 @@ test("a zone that does not exist is reported", () => {
 test("a way out is a real route to another zone", () => {
   const { west, east } = pair("TTTTTT\nT.C...\nTTTTTT");
   const files = {
-    west: { ...west, items: { shell: [16, 1] } } satisfies ZoneFile,
+    west: { ...west, items: { shell: [16, 1, "bandage"] } } satisfies ZoneFile,
     east,
     // The landing is taken up, and only reached by the hop.
     hop: outside(".>..", {
       joins: [{ side: "right", to: "east", by: -1 }],
-      items: { pebble: [2, 0] },
+      items: { pebble: [2, 0, "bandage"] },
     }),
     // Both edges lead back into the zone.
     loop: outside("X.X", {

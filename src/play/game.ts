@@ -3,6 +3,8 @@ import { create, healed, nameOf, type Creature } from "../creatures/creature";
 import { evolutionOf } from "../creatures/growth";
 import { SPECIES } from "../creatures/species";
 import type { Random } from "../creatures/types";
+import { BAG, withMore, without, type Bag } from "../items/bag";
+import { itemName } from "../items/items";
 import { Crowd } from "../map/crowd";
 import type { When } from "../map/draw";
 import { meet } from "../map/encounters";
@@ -42,6 +44,7 @@ import {
   type Place,
   type ZoneId,
 } from "../map/zones";
+import { openBag } from "./bag";
 import { backdropAt, battle, FRAME, type Driver, type Room, type Sample } from "./battle";
 import { BOX, boxName } from "./boxes";
 import { openIndex } from "./creature-index";
@@ -59,7 +62,7 @@ import { menu, options, say, title, type Screen } from "./screens";
 import { newSettings } from "./settings";
 import type { Sound } from "./sounds";
 import { openBoxes } from "./storage";
-import { openTeam } from "./team";
+import { NOBODY, openTeam } from "./team";
 import type { Jingle } from "./tunes";
 
 export const ABILITIES: Ability[] = ["surf", "cut", "smash", "push", "climb", "whirl", "light"];
@@ -146,6 +149,7 @@ export class Game {
   kept: Creature[] = [];
   /** Whole, and never below 0 or above `MONEY.most`. */
   money = MONEY.start;
+  bag: Bag = new Map(BAG.start);
   /** Where losing takes you. */
   safe = START;
   /** Names of the boxes, "" for none. */
@@ -430,10 +434,10 @@ export class Game {
           help: "Your creatures.",
           go: () => {
             if (this.party.length) openTeam(this, this.party);
-            else this.say([["You have no creatures yet."]]);
+            else this.say([[NOBODY]]);
           },
         },
-        later("Bag", "Items and quick slots."),
+        { label: "Bag", help: "What you carry.", go: () => openBag(this) },
         { label: "Index", help: "Creatures you have seen.", go: () => openIndex(this) },
         later("Map", "Where you are."),
         later("Player", "Badges, money and time."),
@@ -496,12 +500,13 @@ export class Game {
         this.look,
         this.random,
         (end) =>
-          // The party changes only here, all at once, so half a battle can't be saved.
+          // The party and bag change only here, all at once, so half a battle can't be saved.
           this.dip(() => {
             close();
             const { team } = end.sides.you;
             const places = ready(this.party, team);
             this.party = team;
+            this.bag = without(this.bag, end.spent);
             // Only those that were sent in, which happens in order.
             for (const { species } of end.sides.foe.team.slice(0, end.sides.foe.active + 1))
               mark(this, species, "seen");
@@ -577,6 +582,14 @@ export class Game {
     );
     this.open(screen);
   }
+  /** For a scene. Heals the team, and makes this the safe place. */
+  rest(safe: Place) {
+    this.jingle("healed");
+    this.dip(() => {
+      this.party = this.party.map(healed);
+      this.safe = safe;
+    });
+  }
   private retreat() {
     const lost = Math.floor(this.money / 10);
     this.money -= lost;
@@ -616,16 +629,21 @@ export class Game {
       this.sound(offer.does === "surf" ? "splash" : "waterfall");
       this.biking = false;
       this.travel(offer.does === "surf" ? "walk" : "slide", offer.to, WALK);
+    } else if (offer.does === "take") {
+      const { zone, x, y } = offer.at;
+      const [, , item] = Object.values(ZONES[zone].items).find(([i, j]) => i === x && j === y)!;
+      clear(this.world, offer);
+      this.bag = withMore(this.bag, item, 1);
+      this.changes++;
+      this.jingle("found");
+      this.say([wrap(`You found a ${itemName(item)}.`, 139)]);
     } else {
       clear(this.world, offer);
       this.changes++;
       const breaks = offer.does === "cut" || offer.does === "smash";
       if ((breaks && !this.calm) || offer.does === "whirl")
         this.effects.push({ kind: offer.does, at: offer.at, spent: 0 });
-      if (offer.does === "take") {
-        this.jingle("found");
-        this.say([["You found a parcel."]]);
-      } else this.sound(offer.does);
+      this.sound(offer.does);
     }
   }
 
@@ -969,6 +987,7 @@ export class Game {
     this.caught = new Set();
     this.money = MONEY.start;
     this.name = NAME;
+    this.bag = new Map(BAG.start);
     this.dir = "down";
     this.biking = this.lamp = this.running = false;
     this.changes++;

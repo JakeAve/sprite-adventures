@@ -1,0 +1,65 @@
+import { expect, test } from "vite-plus/test";
+import { create, statsOf, type Creature } from "../creatures/creature";
+import { BAG, withMore, without, type Bag } from "./bag";
+import { GOODS, isItem, itemName, type ItemId } from "./items";
+import { useOn } from "./use";
+
+const well = create("oakub", 50, () => 0.5);
+const full = statsOf(well).hp;
+const hurt: Creature = { ...well, hp: full - 30 };
+const ill: Creature = { ...well, status: { kind: "sleep", turns: 2 } };
+const fainted: Creature = { ...well, hp: 0 };
+
+test.each<[ItemId, Partial<Record<"hurt" | "ill" | "fainted", Partial<Creature>>>]>([
+  ["capsule", {}],
+  ["fine-capsule", {}],
+  ["grand-capsule", {}],
+  ["bandage", { hurt: { hp: full - 10 } }],
+  ["big-bandage", { hurt: { hp: full } }],
+  ["tea-bag", { ill: { status: null } }],
+  ["wake-up-bell", { fainted: { hp: Math.ceil(full / 2) } }],
+])("%s changes only those it helps", (item, helps) => {
+  const before = structuredClone({ well, hurt, ill, fainted });
+  expect(useOn(item, well)).toBeNull();
+  for (const [key, creature] of Object.entries({ hurt, ill, fainted })) {
+    const change = helps[key as keyof typeof helps];
+    expect(useOn(item, creature)).toEqual(change ? { ...creature, ...change } : null);
+  }
+  expect({ well, hurt, ill, fainted }).toEqual(before);
+});
+
+test("half of an odd full health is rounded up", () => {
+  const odd = [1, 2, 3, 4, 5, 6, 7, 8]
+    .map((level) => create("oakub", level, () => 0.5))
+    .find(({ hp }) => hp % 2 === 1)!;
+  expect(useOn("wake-up-bell", { ...odd, hp: 0 })?.hp).toBe((odd.hp + 1) / 2);
+});
+
+test("every name fits after “a”", () => {
+  for (const { name } of Object.values(GOODS)) expect(name).toMatch(/^[B-DF-HJ-NP-TV-Z]/);
+});
+
+test("only real items are items", () => {
+  expect(itemName("tea-bag")).toBe("Tea Bag");
+  for (const id of ["new-thing", "toString", "__proto__"]) {
+    expect(isItem(id)).toBe(false);
+    expect(itemName(id)).toBe("something new");
+  }
+});
+
+test("counts go up to the most and down to nothing, in a new bag each time", () => {
+  const bag: Bag = new Map([["bandage", 2]]);
+  expect([...withMore(bag, "tea-bag", 1)]).toEqual([
+    ["bandage", 2],
+    ["tea-bag", 1],
+  ]);
+  expect(withMore(bag, "bandage", BAG.most).get("bandage")).toBe(BAG.most);
+  expect(withMore(bag, "bandage", -2).size).toBe(0);
+  expect(withMore(bag, "tea-bag", 0).size).toBe(1);
+  expect(() => withMore(bag, "bandage", -3)).toThrow(RangeError);
+
+  expect(without(bag, [])).toEqual(bag);
+  expect(without(bag, ["bandage", "bandage"]).size).toBe(0);
+  expect(() => without(bag, ["bandage", "tea-bag"])).toThrow(RangeError);
+  expect([...bag]).toEqual([["bandage", 2]]);
+});
