@@ -1,16 +1,13 @@
 import type { ZoneFile } from "../zones";
 
 /**
- * A crooked fishing village on a small bay.
- *
- * Closed for now: the trees at the top of the path, row 0, columns 8 and 9, open to Fold 2. To open
- * them, edit both files. The north sign says the path is closed, so change that too.
+ * A crooked fishing village on a small bay. The path at the top goes up to Fold 2.
  */
 export default {
   name: "Jotterby",
   kind: "outside",
   grid: `
-TTTTTTTTTTTTTTTTTTTTTTTTTTTT
+TTTTTTTTppTTTTTTTTTTTTTTTTTT
 TTTTTTTTppTTTTTTTTTTTTTTTTTT
 TT.T...SppL..f...TT..T....TT
 TT......pp..11111..T.....fTT
@@ -34,7 +31,10 @@ TT,,,,,,,,~~~~~~~~,,,~~~~,TT
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 ~~~~~~~~~~~~~~~~~~~~~~r~~~~~
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~`,
-  joins: [{ side: "right", to: "fold1", by: 4 }],
+  joins: [
+    { side: "right", to: "fold1", by: 4 },
+    { side: "up", to: "fold2", by: 2 },
+  ],
   ways: {
     healing: { at: [21, 10], to: "jotterby-healing/out", emblem: "healing" },
     shop: { at: [14, 7], to: "jotterby-shop/out", emblem: "shop" },
@@ -68,13 +68,7 @@ TT,,,,,,,,~~~~~~~~,,,~~~~,TT
     },
   },
   signs: [
-    {
-      at: [7, 2],
-      says: [
-        ["Jotterby", "North: Fold 2"],
-        ["The path north is closed", "for now."],
-      ],
-    },
+    { at: [7, 2], says: [["Jotterby", "North: Fold 2"]] },
     { at: [24, 14], says: [["Jotterby", "East: Fold 1"]] },
     { at: [23, 11], says: [["Healing house", "Tired teams, come in."]] },
     { at: [15, 8], says: [["Shop", "Capsules, bandages and tea"]] },

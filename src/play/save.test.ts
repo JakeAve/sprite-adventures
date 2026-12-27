@@ -487,6 +487,8 @@ test("every zone that has shipped is still there", () => {
     "flyleaf-lab",
     "flyleaf-rival",
     "fold1",
+    "fold2",
+    "fold2-papermaker",
     "jotterby",
     "jotterby-angler",
     "jotterby-healing",

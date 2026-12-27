@@ -94,7 +94,7 @@ test("a species lives where the tables have it, with its times joined", () => {
     { zone: "cave", ground: "cave", when: ["morning", "day", "night"] },
   ]);
   const pomlet = homesOf("pomlet");
-  expect(pomlet.map(({ zone }) => zone).sort()).toEqual(["fold1", "valley"]);
+  expect(pomlet.map(({ zone }) => zone).sort()).toEqual(["fold1", "fold2", "valley"]);
   for (const { ground, when } of pomlet) expect([ground, when]).toEqual(["grass", ["morning"]]);
   expect(homesOf("oakub")).toEqual([]);
   withZone({ wild: { grass: [wild({ who: "oakub" })], water: [wild({ who: "oakub" })] } }, () =>
