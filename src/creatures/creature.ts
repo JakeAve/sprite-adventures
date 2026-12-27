@@ -1,7 +1,10 @@
 import { MOVES, type MoveId } from "./moves";
 import { expAt, HIDDEN_MAX, MAX_LEVEL, statsAt } from "./rules";
 import { SPECIES, type SpeciesId } from "./species";
-import { STATS, type Gender, type Random, type Stats } from "./types";
+import { STATS, type Gender, type Random, type Stats, type Status } from "./types";
+
+/** A lasting status. `turns` is how many more turns sleep will lose: at 0 it wakes. */
+export type Ailment = { kind: Exclude<Status, "sleep"> } | { kind: "sleep"; turns: number };
 
 /** One individual. Plain JSON, so a save can hold it as it is. */
 export type Creature = {
@@ -13,6 +16,7 @@ export type Creature = {
   training: Stats;
   moves: { id: MoveId; uses: number }[];
   hp: number;
+  status: Ailment | null;
 };
 
 const NONE: Stats = { hp: 0, attack: 0, defense: 0, spAttack: 0, spDefense: 0, speed: 0 };
@@ -36,6 +40,7 @@ export function create(species: SpeciesId, level: number, random: Random): Creat
     training: { ...NONE },
     moves: movesAt(species, level).map((id) => ({ id, uses: MOVES[id].uses })),
     hp: 0,
+    status: null,
   };
   creature.hp = statsOf(creature).hp;
   return creature;
@@ -49,6 +54,7 @@ export const healed = (creature: Creature): Creature => ({
   ...creature,
   moves: creature.moves.map(({ id }) => ({ id, uses: MOVES[id].uses })),
   hp: statsOf(creature).hp,
+  status: null,
 });
 
 /** The last four moves learned by this level, oldest first. */

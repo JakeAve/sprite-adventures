@@ -1,9 +1,16 @@
 import { expect, test } from "vite-plus/test";
-import { create, healed, movesAt, statsOf, type Creature } from "../creatures/creature";
+import {
+  create,
+  healed,
+  movesAt,
+  statsOf,
+  type Ailment,
+  type Creature,
+} from "../creatures/creature";
 import { MOVES } from "../creatures/moves";
 import { expAt } from "../creatures/rules";
 import { SPECIES, type SpeciesId } from "../creatures/species";
-import { STATS } from "../creatures/types";
+import { STATS, STATUSES } from "../creatures/types";
 import { readParty, starter } from "./party";
 import { BadSave } from "./save";
 
@@ -136,6 +143,39 @@ test("nobody, or nobody standing", () => {
   expect(readParty([down, oakub()])).toEqual({ party: [down, oakub()], repairs: [] });
 });
 
+test("no status, or any status, is no repair", () => {
+  const ailments = STATUSES.map((kind): Ailment =>
+    kind === "sleep" ? { kind, turns: 2 } : { kind },
+  );
+  for (const status of [null, ...ailments])
+    expect(one({ status })).toMatchObject({ status, repairs: [] });
+  const old: unknown[] = JSON.parse(JSON.stringify([{ ...oakub(), status: undefined }]));
+  expect(readParty(old)).toStrictEqual({ party: [oakub()], repairs: [] });
+});
+
+test.each<[string, unknown, Creature["status"]]>([
+  ["a status in words", "burn", null],
+  ["a status with no kind", {}, null],
+  ["a kind that isn’t text", { kind: 5 }, null],
+  ["sleep with no turns", { kind: "sleep" }, { kind: "sleep", turns: 0 }],
+  ["sleep turns in words", { kind: "sleep", turns: "2" }, { kind: "sleep", turns: 0 }],
+  ["too many sleep turns", { kind: "sleep", turns: 9 }, { kind: "sleep", turns: 3 }],
+  ["sleep turns below 0", { kind: "sleep", turns: -1 }, { kind: "sleep", turns: 0 }],
+  ["sleep turns with a fraction", { kind: "sleep", turns: 1.4 }, { kind: "sleep", turns: 1 }],
+  ["turns on a burn", { kind: "burn", turns: 2 }, { kind: "burn" }],
+])("%s", (_, status, fixed) => {
+  const read = one({ status });
+  expect(read.status).toEqual(fixed);
+  expect(read.repairs).toEqual(["status of oakub"]);
+});
+
+test("a fainted creature keeps no status", () => {
+  const down = { ...oakub(), hp: 0, status: { kind: "poison" } };
+  const { party, repairs } = readParty([down, oakub()]);
+  expect(party[0]).toMatchObject({ hp: 0, status: null });
+  expect(repairs).toEqual(["status of oakub"]);
+});
+
 test("more than six are kept", () => {
   const many = Array.from({ length: 9 }, (_, i) => oakub(i + 1));
   expect(readParty(many)).toEqual({ party: many, repairs: [] });
@@ -162,6 +202,12 @@ test.each<[string, unknown, newer: boolean]>([
     [`field "${name}"`, withField(name, oakub()), true],
     [`stat "${name}"`, { ...oakub(), hidden: withField(name, oakub().hidden) }, true],
     [`field of a move "${name}"`, { ...oakub(), moves: [withField(name, move)] }, true],
+    [`status "${name}"`, { ...oakub(), status: { kind: name } }, true],
+    [
+      `field of a status "${name}"`,
+      { ...oakub(), status: withField(name, { kind: "burn" }) },
+      true,
+    ],
   ]),
   // Past the four that are kept.
   ["a fifth move nobody knows", { ...oakub(), moves: [...oakub().moves, { id: "new" }] }, true],
@@ -201,6 +247,8 @@ test("anything in any field is put right for good, or refused", () => {
     for (const key of ["hidden", "training"]) go({ ...oakub(), [key]: { ...all(1), hp: value } });
     go({ ...oakub(), moves: [{ ...move, uses: value }] });
     go({ ...oakub(), moves: [{ ...move, id: value }] });
+    go({ ...oakub(), status: { kind: value } });
+    go({ ...oakub(), status: { kind: "sleep", turns: value } });
   }
   expect(kept).toBeGreaterThan(100);
 });
