@@ -373,14 +373,19 @@ test.each(FIRSTS)("$yours, won: $win", ({ yours, i, from, win }) => {
   Object.assign(game, { at: lab(8, 3), dir: "right" });
   wait(1000);
   expect([game.free, game.a]).toEqual([true, ""]);
-  expect(talk(from.at, from.dir)[0]).toBe(
-    win ? "Well battled, both of you." : "Everyone loses some. You two will grow together.",
-  );
-  expect(talk({ ...HOME, x: 6 }, "left")[0]).toBe(
+  const later = "Rest at the healing house when your team is tired.";
+  const professor = () => talk(from.at, from.dir)[0];
+  expect([professor(), professor()]).toEqual([
+    win ? later : "Everyone loses some. You two will grow together.",
+    later,
+  ]);
+  const mom = () => talk({ ...HOME, x: 6 }, "left")[0];
+  expect([mom(), mom()]).toEqual([
     win
       ? "You and Tam battled already? That was quick."
       : "Tam won this one? You were brave to try, Ash.",
-  );
+    "Take care, Ash.",
+  ]);
   Object.assign(game, { at: { zone: "flyleaf", x: 1, y: 15 }, dir: "left" });
   game.hold("left");
   wait(800);

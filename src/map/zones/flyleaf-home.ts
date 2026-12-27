@@ -27,14 +27,16 @@ export default {
           ],
         },
         {
-          if: { has: ["rival-1-fought"], not: ["rival-1-won"] },
+          if: { has: ["rival-1-fought"], not: ["rival-1-won", "rival-1-mom"] },
+          sets: "rival-1-mom",
           says: [
             ["Tam won this one? You were", "brave to try, {name}."],
             ["You’re both rested now. Fold", "1 is west, when you’re ready."],
           ],
         },
         {
-          if: { has: ["rival-1-won"] },
+          if: { has: ["rival-1-won"], not: ["rival-1-mom"] },
+          sets: "rival-1-mom",
           says: [
             ["You and Tam battled already?", "That was quick."],
             ["Fold 1 is west of town. Take", "care out there."],

@@ -32,11 +32,6 @@ const RIVALS = {
   stillet: rival("stillet", "oakub", 3),
 };
 
-const WELL_BATTLED = [
-  ["Well battled, both of you."],
-  ["Rest at the healing house,", "then try Fold 1, to the west."],
-];
-
 /** Losing ends this at the battle, so anything that has to last is set before it. */
 function firstBattle(yours: Starter): Scene {
   const who = `rival-${yours}`;
@@ -60,7 +55,13 @@ function firstBattle(yours: Starter): Scene {
       { do: "leave", who },
       { do: "turn", who: "professor", to: "hero" },
       { do: "turn", who: "hero", to: "professor" },
-      { do: "say", says: WELL_BATTLED },
+      {
+        do: "say",
+        says: [
+          ["Well battled, both of you."],
+          ["Rest at the healing house,", "then try Fold 1, to the west."],
+        ],
+      },
     ],
   };
 }
@@ -100,13 +101,14 @@ export default {
           ],
         },
         {
-          if: { has: ["rival-1-fought"], not: ["rival-1-won"] },
+          // Said once. After a win, the scene has said it.
+          if: { has: ["rival-1-fought"], not: ["rival-1-won", "rival-1-professor"] },
+          sets: "rival-1-professor",
           says: [
             ["Everyone loses some. You two", "will grow together."],
             ["Try Fold 1, to the west. Take", "your time."],
           ],
         },
-        { if: { has: ["rival-1-won"] }, says: WELL_BATTLED },
       ],
     },
     rival: {
