@@ -18,35 +18,78 @@ export type Screen = {
   drag?: (x: number, y: number, start: boolean) => boolean;
 } & (
   | { kind: "say"; lines: () => string[]; full: () => boolean }
-  | { kind: "title"; age: () => number }
+  | { kind: "title"; age: () => number; open: () => boolean; rows: Row[]; at: () => number }
   | { kind: "menu" | "options"; rows: Row[]; at: () => number }
 );
 
 const LETTERS_A_SECOND = 45;
 
-/** The first thing seen. A press skips the intro, the next one starts the game. */
+export const titleMenu = (rows: number): Box => [40, 64, 82, rows * ROW + 8];
+export const titleRow = (i: number): Box => [46, 68 + i * ROW, 72, ROW];
+
+/** The first thing seen. A press skips the intro, the next opens the choices. */
 export function title(
   clock: () => number,
-  start: () => void,
+  rows: Row[],
   /** For less motion: no intro to sit through. */
   instant: boolean,
 ): Screen {
   // A finite start, or everything that moves afterwards stops.
   let since = clock() - (instant ? INTRO : 0);
+  let open = false;
+  let opened = 0;
+  let at = 0;
+  const toggle = () => {
+    open = !open;
+    opened = clock();
+  };
   const age = () => clock() - since;
-  const ok = () => {
-    if (age() < INTRO) since = clock() - INTRO;
-    else start();
+  /** True if the press was used up skipping the intro. */
+  const skipped = () => {
+    if (age() >= INTRO) return false;
+    since = clock() - INTRO;
+    return true;
   };
   return {
     kind: "title",
-    a: "Start",
-    b: "",
+    get a() {
+      return open ? "Pick" : "Start";
+    },
+    get b() {
+      return open ? "Back" : "";
+    },
     age,
-    ok,
-    back: ok,
-    // Anywhere, including the edges of a full phone screen.
-    taps: () => [[[-1000, -1000, 3000, 3000], ok]],
+    rows,
+    at: () => at,
+    open: () => open,
+    ok: () => {
+      if (skipped()) return;
+      if (open) rows[at].go();
+      else toggle();
+    },
+    back: () => {
+      if (!skipped()) toggle();
+    },
+    get move() {
+      if (!open) return undefined;
+      return (dir: Dir) => {
+        const step = dir === "up" ? -1 : dir === "down" ? 1 : 0;
+        at = (at + step + rows.length) % rows.length;
+      };
+    },
+    taps() {
+      // Anywhere opens the choices, including the edges of a full phone screen.
+      if (!open) return [[[-1000, -1000, 3000, 3000], this.ok]];
+      return rows.map((row, i) => [
+        titleRow(i),
+        () => {
+          // The second of a double tap lands before the choices can be read.
+          if (clock() - opened < 300) return;
+          at = i;
+          row.go();
+        },
+      ]);
+    },
   };
 }
 

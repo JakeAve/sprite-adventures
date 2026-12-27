@@ -3,6 +3,7 @@ import { ahead, DIRS, keyOf, move, tileAt, type Dir } from "../map/rules";
 import { SPOTS, WAYS, type ZoneId } from "../map/staging";
 import { BAD_LINKS, Game, LINES } from "./game";
 import { canWrite, measure } from "./lettering";
+import { read } from "./save";
 import { camera } from "./view";
 
 let game: Game;
@@ -252,13 +253,40 @@ test("cutting plays out on the tile, unless calm", () => {
   expect([game.effects, tileAt(game.world, { zone: "valley", x: 3, y: 15 })]).toEqual([[], "."]);
 });
 
-test("the title takes a press to skip its intro and another to start", () => {
+test("the title: skip the intro, open the choices, start a new game", () => {
   game.openTitle();
+  const top = game.top;
+  if (top?.kind !== "title") throw new Error("no title");
   game.pressA();
-  expect([game.top?.kind, game.fade]).toEqual(["title", null]);
   // Still a real number, or the prompt, clouds and twinkling stop.
-  expect(game.top?.kind === "title" && Number.isFinite(game.top.age())).toBe(true);
+  expect([top.open(), Number.isFinite(top.age())]).toEqual([false, true]);
+  game.pressA();
+  expect([top.open(), top.rows.map((row) => row.label)]).toEqual([true, ["New game", "Load file"]]);
   game.pressA();
   wait(600);
   expect([game.top, game.free]).toEqual([undefined, true]);
+});
+
+test("Continue loads the recent game behind the fade", () => {
+  const state = read({ version: 1, at: { zone: "cave", x: 1, y: 2 } }).state;
+  game.openTitle(state);
+  game.pressA();
+  game.pressA();
+  game.pressA();
+  wait(200);
+  expect([where(), game.top, game.darkness > 0]).toEqual(["cave,1,2", undefined, true]);
+  wait(600);
+  expect(game.free).toBe(true);
+});
+
+test("a double tap on the title only opens the choices", () => {
+  game.openTitle();
+  wait(3000);
+  game.tap(80, 70);
+  game.tap(80, 70);
+  wait(600);
+  expect(game.top?.kind).toBe("title");
+  game.tap(80, 70);
+  wait(600);
+  expect(game.top).toBeUndefined();
 });

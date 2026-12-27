@@ -223,16 +223,28 @@ export class Game {
     return this.top?.drag?.(x, y, start) ?? false;
   }
 
-  openTitle() {
-    const screen = title(
-      () => this.clock,
-      () => {
-        if (this.fade) return;
-        if (this.calm) this.close(screen);
-        else this.fade = { spent: 0, to: null, done: () => this.close(screen) };
-      },
-      this.calm,
-    );
+  openTitle(last: State | null = null, loadFile = () => {}) {
+    /** Dip to black, leave the title, then do what was picked. */
+    const leave = (then?: () => void) => {
+      if (this.fade) return;
+      const done = () => {
+        this.close(screen);
+        then?.();
+      };
+      if (this.calm) done();
+      else this.fade = { spent: 0, to: null, done };
+    };
+    const rows = [
+      { label: "New game", help: "Start from the beginning.", go: () => leave() },
+      { label: "Load file", help: "Open a saved game.", go: loadFile },
+    ];
+    if (last)
+      rows.unshift({
+        label: "Continue",
+        help: "Carry on from your last save.",
+        go: () => leave(() => this.load(last)),
+      });
+    const screen = title(() => this.clock, rows, this.calm);
     this.screens.push(screen);
   }
 
@@ -424,14 +436,18 @@ export class Game {
     for (const effect of this.effects) effect.spent += ms;
     this.effects = this.effects.filter((effect) => effect.spent < EFFECT);
     if (this.fade) {
-      this.fade.spent += ms;
+      const fade = this.fade;
+      fade.spent += ms;
       if (this.fade.to && this.fade.spent >= FADE) {
         this.arrive(this.fade.to);
         this.fade.to = null;
       }
-      if (this.fade.done && this.fade.spent >= FADE) {
-        this.fade.done();
-        this.fade.done = undefined;
+      const { done } = fade;
+      if (done && fade.spent >= FADE) {
+        fade.done = undefined;
+        done();
+        // Loading a save stops everything, but the picture still has to fade back in.
+        this.fade = fade;
       }
       if (this.fade.spent >= FADE * 2) this.fade = null;
       return;
