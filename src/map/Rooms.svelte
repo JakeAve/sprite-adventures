@@ -53,7 +53,7 @@
   <h1>Rooms</h1>
   <p>
     A sample room of each kind, then a street with each building's emblem over its door.
-    <a href="#map">See the staging map</a> or <a href="#play">play</a>.
+    <a href="#map">See the whole map</a> or <a href="#play">play</a>.
   </p>
 
   {#await sheets then [tiles, outdoors]}

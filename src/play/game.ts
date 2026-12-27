@@ -121,6 +121,8 @@ export class Game {
   foot = 0;
   /** Goes up when the map looks different, so the drawing knows to repaint. */
   changes = 0;
+  /** Goes up when the hero gets somewhere other than by crossing a join, so nothing on screen carries over. */
+  entries = 0;
 
   private held: Dir | null = null;
   /** `held` is left over from a battle, and does nothing until it changes. */
@@ -390,7 +392,7 @@ export class Game {
   }
   private retreat() {
     this.party = this.party.map(healed);
-    this.arrive(this.safe, true);
+    this.arrive(this.safe, "edge");
     this.biking = this.lamp = false;
     this.dir = "down";
     this.say([["You hurry back to safety."]]);
@@ -492,7 +494,7 @@ export class Game {
     else {
       const { to, how } = step;
       this.travel("walk", ahead(this.at, dir), this.pace(dir), () =>
-        how === "edge" ? this.arrive(to, true) : this.leave(to),
+        how === "edge" ? this.arrive(to, "edge") : this.leave(to),
       );
     }
     return true;
@@ -505,8 +507,9 @@ export class Game {
     if (this.calm) this.arrive(to);
     else this.fade = { spent: 0, to };
   }
-  private arrive(to: Place, edge = false) {
-    if (edge || to.zone !== this.at.zone) {
+  private arrive(to: Place, how: "way" | "edge" | "join" = "way") {
+    if (how !== "join") this.entries++;
+    if (how === "edge" || to.zone !== this.at.zone) {
       reset(this.world, this.at.zone);
       this.changes++;
       this.effects = [];
@@ -521,7 +524,7 @@ export class Game {
     const wasWatched = this.isWatched(before);
     this.motion = null;
     // First, because it clears the effects of the zone left behind.
-    if (motion.to.zone !== before.zone) this.arrive(motion.to);
+    if (motion.to.zone !== before.zone) this.arrive(motion.to, "join");
     else this.at = motion.to;
     const moved = keyOf(before) !== keyOf(this.at);
     if (motion.how === "hop") this.sound("land");
@@ -694,6 +697,7 @@ export class Game {
     this.motion = this.fade = null;
     // A push cut short leaves the picture without its boulder.
     this.changes++;
+    this.entries++;
     this.screens = [];
     this.effects = [];
     this.held = null;

@@ -79,8 +79,7 @@ export const BACKDROPS = ["field", "forest", "water", "cave", "indoors"] as cons
 export type Backdrop = (typeof BACKDROPS)[number];
 
 export function backdropAt(zone: ZoneId, surfing: boolean): Backdrop {
-  const { kind, battle } = ZONES[zone];
-  return surfing && kind === "outside" ? "water" : battle;
+  return surfing ? "water" : ZONES[zone].battle;
 }
 
 /**

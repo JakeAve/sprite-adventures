@@ -1,5 +1,6 @@
 import { NAMES } from "../sheets";
 import { wildProblems } from "./encounters";
+import { place } from "./outdoors";
 import { explore, openWorld, steps, wayOut } from "./roam";
 import {
   act,
@@ -56,6 +57,7 @@ export function problems(ids: ZoneId[]): string[] {
     if (!zone) return [`${id} does not exist.`];
     return [
       ...shape(zone),
+      ...drawn(zone),
       ...zone.joins.flatMap((join) => joined(zone, join, cleared)),
       ...edges(zone),
       ...ways(zone),
@@ -84,6 +86,16 @@ function shape(zone: Zone): string[] {
       LETTERS.includes(tile) ? [] : [`${keyOf(at)} has an unknown letter, "${tile}".`],
     ),
   ];
+}
+
+function drawn({ id, rows, standIn }: Zone): string[] {
+  if (standIn) return [];
+  try {
+    place(rows, "day");
+    return [];
+  } catch (error) {
+    return [`${id} cannot be drawn: ${(error as Error).message}.`];
+  }
 }
 
 function joined(zone: Zone, join: Join, world: World): string[] {

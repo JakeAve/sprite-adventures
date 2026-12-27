@@ -16,13 +16,13 @@ test("calming a whirlpool starts on the frame the ambient swirl was showing", ()
   const world = newWorld();
   const game = { clock: 12345, calm: false, at, world } as unknown as Game;
 
-  drawWater(canvas, game, "day");
+  drawWater(canvas, game, "day", [360, 100, 40, 40]);
   const ambient = pixels;
   expect(ambient.length).toBeGreaterThan(0);
 
   world.cleared.add("valley,23,7");
   pixels = [];
-  drawWater(canvas, game, "day");
+  drawWater(canvas, game, "day", [360, 100, 40, 40]);
   drawCalming(canvas, { kind: "whirl", at, spent: 0 }, "day");
   expect(pixels).toEqual(ambient);
 });
