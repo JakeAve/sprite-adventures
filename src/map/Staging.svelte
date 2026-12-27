@@ -5,6 +5,7 @@
   import { drawOutdoors, loadTiles, type Tiles } from "./scene";
   import { SPOTS, ZONES, type ZoneId } from "./staging";
   import { TOWN } from "./town";
+  import Wild from "./Wild.svelte";
 
   const SCALE = 2;
   const NAMES: [ZoneId, string][] = [
@@ -61,8 +62,8 @@
 <div class="page">
   <h1>Staging map</h1>
   <p>
-    A sample home town in the finished tiles, then every obstacle in one small place, for building
-    the controls. The terrain below the town is a stand-in.
+    A sample home town, forest, shore and cave in the finished tiles, then every obstacle in one
+    small place, for building the controls. The obstacles there are stand-ins.
     <a href="#play">Play it</a>
   </p>
 
@@ -103,6 +104,7 @@
         <p>The home town didn't load. Reload the page to try again.</p>
       {/await}
     </section>
+    <Wild {when} />
   {/if}
 
   {#each PLACES as { zone, name, width, height } (zone)}
