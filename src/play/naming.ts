@@ -109,10 +109,11 @@ export function naming(
     type: (key) => {
       if (key.length > 1 && !["Backspace", "Escape", "Shift"].includes(key)) return false;
       if (early()) return true;
+      const char = key === "'" ? "’" : key;
       if (key === "Backspace") remove();
       else if (key === "Escape") finish(null);
-      else if (key.length === 1 && canWrite(key)) {
-        add(key);
+      else if (key.length === 1 && canWrite(char)) {
+        add(char);
         at = DONE;
       }
       return true;

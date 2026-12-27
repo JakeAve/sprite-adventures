@@ -60,7 +60,7 @@ test("Shift, backtick and letters the font lacks do nothing", () => {
   type("a");
   screen.move!("down");
   const at = screen.at();
-  expect(type("Shift", "`", "é", "'", "@")).toEqual([true, true, true, true, true]);
+  expect(type("Shift", "`", "é", "@")).toEqual([true, true, true, true]);
   expect([screen.name(), screen.at(), given]).toEqual(["a", at, []]);
 });
 
@@ -92,7 +92,8 @@ test("taps, the cursor and typing give the same name", () => {
     expect(given).toEqual(["Mo J-’"]);
   }
   open();
-  type(..."Mo J-’".split(""));
+  // A keyboard has the straight one.
+  type(..."Mo J-'".split(""));
   screen.ok();
   expect(given).toEqual(["Mo J-’"]);
 });

@@ -10,6 +10,16 @@ type Raw = Record<string, unknown>;
 
 const PARTY_MAX = 6;
 
+/** A place in the party, or a safe one once it is full. */
+export function addCaught(
+  { party, kept }: { party: Creature[]; kept: Creature[] },
+  creature: Creature,
+): "party" | "kept" {
+  const to = party.length < PARTY_MAX ? "party" : "kept";
+  (to === "party" ? party : kept).push(creature);
+  return to;
+}
+
 /** The same every time, because `read` compares a save with a fresh game. */
 export const starter = (): Creature => create("oakub", 5, () => 0.5);
 
