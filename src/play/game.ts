@@ -64,6 +64,8 @@ export const ABILITIES: Ability[] = ["surf", "cut", "smash", "push", "climb", "w
 /** Also the names of their sheets. */
 export const HEROES = ["boy", "girl"] as const;
 export type Hero = (typeof HEROES)[number];
+/** For a player who gives no name. */
+export const NAME = "Robin";
 export const QUICK = ["Bike", "Lamp"] as const;
 
 /** Milliseconds a tile. Starting guesses, to tune by feel. */
@@ -130,6 +132,8 @@ export class Game {
   at = START;
   dir: Dir = "down";
   hero: Hero = "boy";
+  /** Said in place of `{name}`. */
+  name = NAME;
   abilities = new Set<Ability>(ABILITIES);
   when: When = "day";
   running = false;
@@ -386,7 +390,7 @@ export class Game {
   say(pages: string[][], then = () => {}) {
     this.motion = null;
     const screen = say(
-      pages,
+      pages.map((lines) => lines.map((line) => line.replaceAll("{name}", () => this.name))),
       () => this.clock,
       () => {
         this.close(screen);
@@ -415,7 +419,14 @@ export class Game {
     });
     const screen = menu(
       [
-        { label: "Team", help: "Your creatures.", go: () => openTeam(this, this.party) },
+        {
+          label: "Team",
+          help: "Your creatures.",
+          go: () => {
+            if (this.party.length) openTeam(this, this.party);
+            else this.say([["You have no creatures yet."]]);
+          },
+        },
         later("Bag", "Items and quick slots."),
         { label: "Index", help: "Creatures you have seen.", go: () => openIndex(this) },
         later("Map", "Where you are."),
@@ -540,7 +551,7 @@ export class Game {
     );
   }
   /** It is yours before it is named, so nothing that happens then can lose it. `then` runs last. */
-  private keep(creature: Creature, then: () => void) {
+  keep(creature: Creature, then: () => void) {
     const to = addCaught(this, creature);
     const screen = naming(
       `Name your ${SPECIES[creature.species].name}?`,
@@ -933,6 +944,7 @@ export class Game {
     this.seen = new Set();
     this.caught = new Set();
     this.money = MONEY.start;
+    this.name = NAME;
     this.dir = "down";
     this.biking = this.lamp = this.running = false;
     this.changes++;

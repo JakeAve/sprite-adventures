@@ -6,13 +6,27 @@ import type { Spot } from "./zones";
  * Things that have happened, by lasting ids that save files use. A flag is set once and never
  * cleared. Never rename or remove one that has shipped.
  */
-export const FLAGS = ["neighbour-met", "gentleman-parcel"] as const;
+export const FLAGS = [
+  "neighbour-met",
+  "gentleman-parcel",
+  "new-game",
+  "chose-oakub",
+  "chose-wickling",
+  "chose-stillet",
+  "rival-1-fought",
+] as const;
 export type Flag = (typeof FLAGS)[number];
 
 /** Every part given has to hold: all of `has`, none of `not`, and one of `time`. */
 export type Cond = { has?: Flag[]; not?: Flag[]; time?: When[] };
 /** What conditions are asked about. A save can hold flags this version doesn't know. */
 export type Facts = { flags: ReadonlySet<string>; when: When };
+
+/** A new game before the first creature is chosen. The only time the party can be empty. */
+export const WAITING: Cond = {
+  has: ["new-game"],
+  not: ["chose-oakub", "chose-wickling", "chose-stillet"],
+};
 
 /** The only place that answers a condition. With none, the answer is yes. */
 export const holds = ({ has, not, time }: Cond = {}, { flags, when }: Facts): boolean =>
