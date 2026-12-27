@@ -10,13 +10,13 @@ export const WALL = ["#d8b890", "#ecd4ac", "#fff0d4", "#fffaf0"];
 export const WOOD = ["#5c3c3c", "#7c5044", "#a87050", "#d09c70"];
 const LIT = "#ffdc78";
 
-function tile(ground?: string) {
+export function tile(ground?: string) {
   const b = buf(16, 16);
   if (ground) rect(b, 0, 0, 16, 16, ground);
   return b;
 }
 
-const blade = (b: Sprite, x: number, y: number, w: number, h: number, c: string) =>
+export const blade = (b: Sprite, x: number, y: number, w: number, h: number, c: string) =>
   poly(
     b,
     [
@@ -58,10 +58,10 @@ function tallGrass() {
   return b;
 }
 
-type Open = { left: boolean; right: boolean; top: boolean; bottom: boolean };
+export type Open = { left: boolean; right: boolean; top: boolean; bottom: boolean };
 
 /** Every mix of open sides. Column: none, left, right, both. Row: none, top, bottom, both. */
-const edges = (draw: (open: Open) => Sprite) =>
+export const edges = (draw: (open: Open) => Sprite) =>
   [0, 1, 2, 3].map((row) =>
     [0, 1, 2, 3].map((col) =>
       draw({ left: !!(col & 1), right: !!(col & 2), top: !!(row & 1), bottom: !!(row & 2) }),
@@ -69,7 +69,7 @@ const edges = (draw: (open: Open) => Sprite) =>
   );
 
 /** Clears the outer corners, so the grass below rounds them off. */
-function round(b: Sprite, { left, right, top, bottom }: Open) {
+export function round(b: Sprite, { left, right, top, bottom }: Open) {
   for (const [x, y, cut] of [
     [0, 0, left && top],
     [15, 0, right && top],
