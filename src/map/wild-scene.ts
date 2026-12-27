@@ -28,6 +28,10 @@ const NAMES: WildSheet[] = [
   "waterfall",
   "whirlpool",
   "ripple",
+  "counter",
+  "beehive",
+  "paper-roll",
+  "hushboard",
 ];
 
 export async function loadWild(): Promise<WildTiles> {

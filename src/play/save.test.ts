@@ -611,6 +611,11 @@ test("every zone that has shipped is still there", () => {
     "pinholedark",
     "room",
     "valley",
+    "waxham",
+    "waxham-healing",
+    "waxham-inventor",
+    "waxham-mill",
+    "waxham-shop",
   ]);
 });
 

@@ -5,9 +5,6 @@ import type { ZoneFile } from "../zones";
  *
  * Gus watches all of the gap in column 28, so nobody gets past him. Keep it that narrow, and keep the
  * pool on this side of it. The way through needs no ability; only the side cave does.
- *
- * Closed for now: the wall at the bottom, row 31, column 33, becomes the way out to Waxham. The sign
- * beside it says it is closed, so change that too.
  */
 export default {
   name: "Pinhole Cave",
@@ -44,9 +41,10 @@ export default {
 #####...........############.........###
 #######...S..#################.S...#####
 #######...######################...#####
-########m###############################`,
+########m########################m######`,
   ways: {
     out: { at: [8, 31], to: "fold3/pinhole" },
+    waxham: { at: [33, 31], to: "waxham/pinhole" },
     dark: { at: [20, 4], to: "pinholedark/out" },
   },
   people: {
@@ -90,7 +88,7 @@ export default {
       ],
     },
     { at: [22, 6], says: [["No pinholes past here.", "Bring a light."]] },
-    { at: [31, 29], says: [["Waxham is this way.", "It’s closed for now."]] },
+    { at: [31, 29], says: [["This way to Waxham.", "Mind the bright bit."]] },
   ],
   wild: {
     cave: [

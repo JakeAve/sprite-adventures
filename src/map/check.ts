@@ -45,7 +45,7 @@ import {
 /** Made for trying obstacles, so their ledges and boulders may trap you until you leave. */
 const STAGING = ["valley", "room", "cave"];
 
-const LETTERS = ".,xfpw=Es_~@YT#BrHc123ov<>CROgDMXmudq%0SbVtLPaelzy";
+const LETTERS = ".,xfpw=Es_~@YT#BrHc123ov<>CROgDMXmudq%0SbVtLPaelzyhnk";
 const WAYS = "DMXmudq%0";
 /** What has to say something when you read it. A table without words is a plain table. */
 const READ: Record<string, string> = { S: "sign", b: "shelf", V: "screen" };

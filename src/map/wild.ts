@@ -1,5 +1,5 @@
 import { TILE, type When } from "./draw";
-import { place, type Pool, type Stamp } from "./outdoors";
+import { place, STACKS, type Pool, type Stack, type Stamp } from "./outdoors";
 import type { Spot } from "./zones";
 
 /*
@@ -9,6 +9,7 @@ import type { Spot } from "./zones";
  * Ground   , sand  = bridge, left to right only  E steps  s slope  _ ice
  * Water    @ whirlpool  Y waterfall
  * Solid    # cliff, or cave wall  r rock, in water unless it is in a cave
+ * Standing c counter  h beehive  n paper roll  k hushboard stack, the last three two tiles tall
  * Ledges   v < > hop over in that direction
  * Cleared  C bush  R cracked rock  O boulder  g hole a boulder fills
  * Ways     M cave mouth  q ladder  % hole  0 warp panel  and in a cave only: m exit  u stairs
@@ -19,6 +20,8 @@ import type { Spot } from "./zones";
  */
 export type Land = "grass" | "forest" | "cave";
 export type WildSheet =
+  | Stack
+  | "counter"
   | "forest-floor"
   | "cave-floor"
   | "sand"
@@ -72,7 +75,7 @@ export function placeWild(
       throw new Error(`No tile for "${letter}" at column ${x}, row ${y}`);
     if ("=EsM".includes(letter)) return "p";
     if (isWater(letter)) return "~";
-    return `,#v<>CROg%i_q0r${cave ? "mu" : ""}`.includes(letter) ? "." : letter;
+    return `,#v<>CROg%i_q0rchnk${cave ? "mu" : ""}`.includes(letter) ? "." : letter;
   };
   const placed = place(
     rows.map((row, y) =>
@@ -149,7 +152,15 @@ export function placeWild(
       if (icy(tx, ty)) flat.push({ sheet: "ice", ...edges(tx, ty, icy), ...spot });
       standing.push({ sheet: "rock", col: icy(tx, ty) ? 1 : 0, row: 0, ...spot });
     } else if (SINGLE[letter]) standing.push({ sheet: SINGLE[letter], col: 0, row: 0, ...spot });
-    else if (letter === "_") flat.push({ sheet: "ice", ...edges(tx, ty, icy), ...spot });
+    else if (letter === "c") {
+      const [left, right] = [among("c")(tx - 1, ty), among("c")(tx + 1, ty)];
+      const col = left ? (right ? 1 : 2) : right ? 0 : 3;
+      standing.push({ sheet: "counter", col, row: among("c")(tx, ty + 1) ? 0 : 1, ...spot });
+    } else if (STACKS[letter]) {
+      const sheet = STACKS[letter];
+      standing.push({ sheet, col: 0, row: 0, x: spot.x, y: spot.y - TILE });
+      standing.push({ sheet, col: 0, row: 1, ...spot });
+    } else if (letter === "_") flat.push({ sheet: "ice", ...edges(tx, ty, icy), ...spot });
     else if (letter === "=")
       flat.push({ sheet: "bridge", ...edges(tx, ty, among("=")), col: 0, ...spot });
     else if (LEDGES.includes(letter)) {
@@ -166,9 +177,11 @@ export function placeWild(
   };
   rows.forEach((row, ty) => row.split("").forEach((letter, tx) => put(letter, tx, ty)));
 
-  // The top half of a tree or a lamp belongs to the row its foot is on.
+  // The top half of anything two tiles tall belongs to the row its foot is on.
   const foot = ({ sheet, row, y }: WildStamp) =>
-    ["tree", "pale-tree", "lamp"].includes(sheet) && row === 0 ? y + TILE : y;
+    ["tree", "pale-tree", "lamp", ...Object.values(STACKS)].includes(sheet) && row === 0
+      ? y + TILE
+      : y;
   standing.sort((a, b) => foot(a) - foot(b));
   return { ground: [...floor, ...sand, ...laid, ...flat], pools: placed.pools, standing };
 }

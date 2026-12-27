@@ -227,6 +227,7 @@ test("every line can be written and fits its panel", () => {
   const inZones = (zones: typeof ZONES) =>
     Object.values(zones).flatMap(({ people, signs, scenes }) => [
       ...[...Object.values(people), ...signs].map(({ says }) => says),
+      ...signs.flatMap(({ later }) => (later ? [later.says] : [])),
       ...Object.values(people).flatMap(({ trainer: one }) =>
         one ? [one.says, ...inSteps(one.wins ?? [])] : [],
       ),

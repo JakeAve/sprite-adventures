@@ -48,6 +48,10 @@ export const ROUTE: Stop[] = [
   { id: "fold3-ned", rest: true, level: { oakub: 9, wickling: 9, stillet: 9 } },
   { id: "fold3-iris", rest: true, level: { oakub: 10, wickling: 10, stillet: 10 } },
   { id: "pinhole-gus", level: { oakub: 10.8, wickling: 10.3, stillet: 11 } },
+  { id: "mill-one", rest: true, level: { oakub: 11, wickling: 11, stillet: 11 } },
+  { id: "mill-two", rest: true, level: { oakub: 11.7, wickling: 11.3, stillet: 11.6 } },
+  { id: "mill-three", rest: true, level: { oakub: 12.1, wickling: 12, stillet: 12.1 } },
+  { id: "mill-felt-battle", rest: true, level: { oakub: 13, wickling: 13, stillet: 13 } },
 ];
 
 const SEEDS = 100;

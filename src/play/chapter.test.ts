@@ -17,7 +17,16 @@ import {
   type Dir,
 } from "../map/rules";
 import type { Flag, Step } from "../map/story";
-import { HOME, signAt, START, wayFrom, ZONES, type Place, type ZoneId } from "../map/zones";
+import {
+  HOME,
+  signAt,
+  START,
+  wayFrom,
+  wordsAt,
+  ZONES,
+  type Place,
+  type ZoneId,
+} from "../map/zones";
 import { STARTERS } from "./battle";
 import { ABILITIES, Game } from "./game";
 import { read, SAVES, TIMES, toSave, type State } from "./save";
@@ -48,6 +57,11 @@ const GYM_DOOR = place("gusset-gym", 7, 13);
 const STAIRS = place("gusset-gym", 5, 3);
 const TWILL: Spot = { at: place("gusset-loft", 7, 3), dir: "up" };
 const JOTTERBY = place("jotterby-healing", 8, 5);
+const MILL_DOOR = place("waxham-mill", 3, 14);
+const LEVER = place("waxham-mill", 8, 3);
+const FELT: Spot = { at: place("waxham-mill", 6, 5), dir: "left" };
+/** Below the hive hall's door to be. */
+const HALL = place("waxham", 23, 9);
 
 /** In order. What has happened, and where to go next. The last one that holds is where a game is. */
 const STAGES: { name: string; flags: Flag[]; goal: Place }[] = [
@@ -57,7 +71,17 @@ const STAGES: { name: string; flags: Flag[]; goal: Place }[] = [
   {
     name: "with the first badge",
     flags: ["packet-got", "packet-given", "badge-1"],
-    goal: CAVE_END,
+    goal: MILL_DOOR,
+  },
+  {
+    name: "with Felt gone",
+    flags: ["packet-got", "packet-given", "badge-1", "mill-felt"],
+    goal: LEVER,
+  },
+  {
+    name: "with the mill settled",
+    flags: ["packet-got", "packet-given", "badge-1", "mill-felt", "mill-clear"],
+    goal: HALL,
   },
 ];
 
@@ -83,17 +107,21 @@ const TRAINERS: { id: string; forced: boolean; to: Place }[] = [
   { id: "fold3-vera", forced: false, to: ROAD_END },
   { id: "pinhole-moss", forced: false, to: CAVE_END },
   { id: "pinhole-gus", forced: true, to: CAVE_END },
+  { id: "mill-one", forced: true, to: LEVER },
+  { id: "mill-two", forced: true, to: LEVER },
+  { id: "mill-three", forced: true, to: LEVER },
+  { id: "mill-felt-battle", forced: true, to: LEVER },
 ];
 
 /** A side of a zone that is shut for now, and the only zones you can go to from there. */
-const EDGES: { zone: ZoneId; side: Dir; to: ZoneId[]; hows: string[] }[] = [
-  {
-    zone: "pinhole",
-    side: "right",
-    to: ["fold3", "pinholedark"],
-    hows: ["biking", "walking"],
-  },
-];
+const EDGES: { zone: ZoneId; side: Dir; to: ZoneId[]; hows: string[] }[] = (
+  ["up", "right"] as const
+).map((side) => ({
+  zone: "waxham",
+  side,
+  to: ["pinhole", "waxham-healing", "waxham-inventor", "waxham-mill", "waxham-shop"],
+  hows: ["biking", "walking"],
+}));
 
 const WON: Flag[] = ["new-game", "chose-oakub", "rival-1-fought", "rival-1-won"];
 const LOST = WON.slice(0, 3);
@@ -125,6 +153,13 @@ const SCENES: { name: string; flags: Flag[]; from: Spot; done: Flag[] }[] = [
     from: TWILL,
     done: ["gym-1-disc" as Flag],
   })),
+  { name: "beating Felt", flags: WON, from: FELT, done: ["mill-felt"] },
+  {
+    name: "a beaten Felt who is still there",
+    flags: [...WON, "mill-felt-battle" as string as Flag],
+    from: FELT,
+    done: ["mill-felt"],
+  },
 ];
 /** What comes with a flag, once. */
 const GIFTS: [Flag, string][] = [
@@ -269,7 +304,7 @@ const game = (flags: Iterable<string>, { at, dir }: Spot, calm = true) => {
 };
 /** Too strong to lose by attacking, and short of the level it changes at. */
 const FIGHTER: Creature = {
-  ...create("oakub", 14, () => 0.5),
+  ...create("bruinut", 25, () => 0.5),
   moves: [
     { id: "button-bop", uses: 35 },
     { id: "sleeves-up", uses: 30 },
@@ -527,6 +562,8 @@ test.each(EDGES)(
       const last = far.get(line);
       if (!last || (at.x - last.x) * dx + (at.y - last.y) * dy > 0) far.set(line, at);
     }
+    // A way is one of `to`, not an edge.
+    for (const [line, at] of far) if (wayFrom(ahead(at, side))) far.delete(line);
     const tried = new Set<string>();
     for (const at of far.values()) {
       const onWater = floorAt(newWorld(), at) === "~";
@@ -747,3 +784,185 @@ test(
   },
   SLOW,
 );
+
+// 8. Waxham and the mill.
+
+test("from inside Waxham, no ability opens the edges or the hive hall", () => {
+  const found = explore([place("waxham", 4, 7)], () => true, "waxham");
+  const all = found.flatMap(({ world, at }) => steps(world, at, () => true));
+  const out = new Set(all.map(({ at }) => at.zone));
+  for (const zone of ["waxham", "pinhole"]) out.delete(zone);
+  expect([...out].sort()).toEqual([
+    "waxham-healing",
+    "waxham-inventor",
+    "waxham-mill",
+    "waxham-shop",
+  ]);
+});
+
+const MILL = ["mill-one", "mill-two", "mill-three", "mill-felt-battle"];
+const inMill = (one: Game) => one.world.people["waxham-mill"].map(({ id }) => id);
+/** Goes on from anywhere in the mill to the end, talking to a beaten Felt if he is still there. */
+function settle(one: Game) {
+  for (let tries = 0; !one.world.flags.has("mill-clear"); tries++) {
+    expect(tries).toBeLessThan(8);
+    one.tick(400);
+    const { flags } = one.world;
+    walk(one, flags.has("mill-felt") || !flags.has(MILL[3]) ? LEVER : FELT.at);
+    if (!one.cutscene) {
+      one.dir = FELT.dir;
+      if (!flags.has("mill-felt")) one.pressA();
+      one.tick(20);
+    }
+    play(one, true);
+  }
+}
+
+test(
+  "the mill from the door: each loss puts you back by the last one beaten, and the lever ends it",
+  () => {
+    const one = game(WON, { at: MILL_DOOR, dir: "up" });
+    let safe = JOTTERBY;
+    for (const id of MILL)
+      for (const win of [false, true]) {
+        one.tick(400);
+        if (one.at.zone === JOTTERBY.zone) Object.assign(one, { at: MILL_DOOR });
+        walk(one, LEVER);
+        if (!win) one.party = one.party.map((hurt) => ({ ...hurt, hp: 1 }));
+        play(one, win);
+        expect([id, one.world.flags.has(id)]).toEqual([id, win]);
+        // Felt’s crash is the only win that doesn’t heal.
+        if (win && id !== MILL[3]) {
+          expect(keyOf(one.safe)).not.toBe(keyOf(safe));
+          expect(one.party).toEqual(one.party.map(healed));
+          safe = one.safe;
+        } else expect(keyOf(win ? one.safe : one.at)).toBe(keyOf(safe));
+        expect(one.world.flags.has("mill-felt")).toBe(win && id === MILL[3]);
+      }
+    expect(inMill(one)).not.toContain("felt");
+    expect(one.world.flags).not.toContain("mill-clear");
+
+    walk(one, LEVER);
+    expect(one.cutscene).not.toBeNull();
+    play(one, true);
+    expect(one.world.flags).toContain("mill-clear");
+    expect(keyOf(one.safe)).toBe(keyOf(LEVER));
+    // Once only.
+    one.tick(400);
+    for (const at of [place("waxham-mill", 8, 5), LEVER]) {
+      walk(one, at);
+      one.tick(20);
+      expect([keyOf(one.at), one.cutscene]).toEqual([keyOf(at), null]);
+    }
+    // Out, and in again: everyone has gone home.
+    walk(one, place("waxham", 23, 24));
+    walk(one, LEVER);
+    expect([keyOf(one.at), inMill(one)]).toEqual([keyOf(LEVER), []]);
+  },
+  SLOW,
+);
+
+test(
+  "after Felt you can leave, or save and reload, and the lever still waits",
+  () => {
+    const one = game([...WON, ...MILL, "mill-felt"], { at: place("waxham-mill", 8, 5), dir: "up" });
+    walk(one, place("waxham", 23, 24));
+    walk(one, place("waxham-mill", 7, 3));
+    expect([one.cutscene, inMill(one)]).toEqual([null, ["beekeeper", "one", "two", "three"]]);
+    const { state, repairs } = read(toSave(one));
+    expect(repairs).toEqual([]);
+    const later = game([], { at: MILL_DOOR, dir: "up" });
+    later.load(state);
+    for (const each of [one, later]) {
+      walk(each, LEVER);
+      play(each, true);
+      expect(each.world.flags).toContain("mill-clear");
+    }
+  },
+  SLOW,
+);
+
+test(
+  "a save from any moment from Felt’s battle to the end of the lever leads on",
+  () => {
+    const one = game([...WON, ...MILL.slice(0, 3)], { at: place("waxham-mill", 8, 6), dir: "up" });
+    const saves = new Set<string>();
+    const keep = () => saves.add(JSON.stringify(toSave(one)));
+    for (const to of [place("waxham-mill", 8, 5), LEVER]) {
+      one.tick(400);
+      walk(one, to);
+      keep();
+      play(one, true, keep);
+    }
+    const found = [...saves].map((save) => JSON.parse(save) as { flags: string[] });
+    // Beaten, but not yet gone; gone, but the lever is up; and the end.
+    const has = (flag: string, not?: string) =>
+      found.some(({ flags }) => flags.includes(flag) && !(not && flags.includes(not)));
+    expect([has(MILL[3], "mill-felt"), has("mill-felt", "mill-clear"), has("mill-clear")]).toEqual([
+      true,
+      true,
+      true,
+    ]);
+    for (const save of found) {
+      const { state, repairs } = read(save);
+      expect(repairs).toEqual([]);
+      const later = game([], FELT);
+      later.load(state);
+      settle(later);
+      expect([...later.world.flags]).toEqual(expect.arrayContaining(["mill-felt", "mill-clear"]));
+    }
+  },
+  SLOW,
+);
+
+test.each<[Flag[], string[]]>([
+  [[], ["beekeeper", "one", "two", "three", "felt"]],
+  [["mill-felt"], ["beekeeper", "one", "two", "three"]],
+  [["mill-felt", "mill-clear"], []],
+])("in the mill after %j: %j", (flags, people) => {
+  for (const when of TIMES)
+    expect(
+      newWorld({ flags: new Set(flags), when }).people["waxham-mill"].map(({ id }) => id),
+    ).toEqual(people);
+});
+
+test(
+  "with nobody who can battle, the mill lets you in and out, and nothing is settled",
+  () => {
+    for (const party of [[EGG, { ...FIGHTER, hp: 0 }], [{ ...FIGHTER, hp: 0 }]]) {
+      const one = game(WON, { at: MILL_DOOR, dir: "up" });
+      one.party = party;
+      walk(one, LEVER);
+      expect([keyOf(one.at), one.cutscene]).toEqual([keyOf(LEVER), null]);
+      one.dir = "up";
+      one.pressA();
+      play(one, true);
+      for (const id of MILL) {
+        // Next to them, but only where nobody else is in between.
+        Object.assign(one, trainerOf(id).beside[0]);
+        one.tick(400);
+        one.pressA();
+        play(one, true);
+      }
+      expect([...one.world.flags]).toEqual(WON);
+      // The beekeeper puts that right.
+      Object.assign(one, { at: place("waxham-mill", 3, 13) });
+      walk(one, place("waxham-mill", 3, 12));
+      one.dir = "left";
+      one.pressA();
+      play(one, true);
+      expect(steady(one.party)).toEqual(party.map((each) => (each.egg ? EGG : healed(each))));
+      one.tick(400);
+      settle(one);
+      expect([...one.world.flags]).toEqual(expect.arrayContaining(MILL));
+    }
+  },
+  SLOW,
+);
+
+test("the lever says one thing before it is pulled, and another after", () => {
+  const facts = (flags: string[]) => ({ flags: new Set(flags), when: "day" as const });
+  const at = ahead(LEVER, "up");
+  expect(wordsAt(at, facts(["mill-felt"]))).toBe(signAt(at)!.says);
+  expect(wordsAt(at, facts(["mill-felt", "mill-clear"]))).toBe(signAt(at)!.later!.says);
+});
