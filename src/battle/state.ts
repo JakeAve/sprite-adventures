@@ -1,5 +1,6 @@
 import { statsOf, type Creature } from "../creatures/creature";
 import type { MoveId } from "../creatures/moves";
+import type { SpeciesId } from "../creatures/species";
 import type { Random, StageStat, Status } from "../creatures/types";
 import type { LAST_RESORT } from "./move";
 
@@ -49,6 +50,7 @@ export type Event =
   | { kind: "hits"; side: SideId; count: number }
   | { kind: "protected"; side: SideId }
   | { kind: "blocked"; side: SideId }
+  | { kind: "copied"; side: SideId; species: SpeciesId }
   | { kind: "cost"; side: SideId }
   | { kind: "nothing"; side: SideId }
   | { kind: "fainted"; side: SideId }
@@ -93,6 +95,10 @@ export const other = (side: SideId): SideId => (side === "you" ? "foe" : "you");
 
 export const activeOf = ({ sides }: State, side: SideId): Creature =>
   sides[side].team[sides[side].active];
+
+/** What it looks like and fights as. Its health, status and level stay those of `activeOf`. */
+export const bodyOf = (state: State, side: SideId): Creature =>
+  state.sides[side].marks.copy ?? activeOf(state, side);
 
 export const usable = (creature: Creature): number[] =>
   creature.moves.flatMap(({ uses }, at) => (uses > 0 ? [at] : []));

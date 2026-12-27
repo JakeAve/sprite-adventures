@@ -5,7 +5,7 @@ import { SPECIES } from "../creatures/species";
 import { effectiveness, type BattleMove, type Effect } from "../creatures/types";
 import { cure } from "./conditions";
 import { EFFECTS, type Apply } from "./effects";
-import { activeOf, other, setHealth, usable, type Battle, type SideId } from "./state";
+import { activeOf, bodyOf, other, setHealth, usable, type Battle, type SideId } from "./state";
 import { STEPS } from "./steps";
 
 export const LAST_RESORT = "last-straw";
@@ -33,9 +33,9 @@ export function moveAt(creature: Creature, at: number): BattleMove {
 }
 
 export function useMove(battle: Battle, side: SideId, at: number): void {
-  const creature = activeOf(battle.state, side);
-  const slot = slotAt(creature, at);
-  const move = moveAt(creature, at);
+  const body = bodyOf(battle.state, side);
+  const slot = slotAt(body, at);
+  const move = moveAt(body, at);
   if (!STEPS.beforeMove.every((step) => step(battle, side, move))) return;
 
   if (slot) slot.uses--;
@@ -53,6 +53,7 @@ export function useMove(battle: Battle, side: SideId, at: number): void {
 
   if (move === LAST_STRAW) {
     battle.emit({ kind: "cost", side });
+    const creature = activeOf(battle.state, side);
     const quarter = Math.max(1, Math.round(statsOf(creature).hp / 4));
     setHealth(battle, side, creature.hp - quarter);
   }
@@ -89,11 +90,11 @@ export function strike(battle: Battle, side: SideId, move: BattleMove): number {
 }
 
 function fighterOf({ state }: Battle, side: SideId, move: BattleMove): Fighter {
-  const creature = activeOf(state, side);
+  const body = bodyOf(state, side);
   return {
-    level: creature.level,
-    types: move === LAST_STRAW ? [] : SPECIES[creature.species].types,
-    stats: statsOf(creature),
+    level: activeOf(state, side).level,
+    types: move === LAST_STRAW ? [] : SPECIES[body.species].types,
+    stats: statsOf(body),
     stages: state.sides[side].stages,
   };
 }
@@ -118,8 +119,7 @@ const onFoe = (effect: Effect): boolean =>
 
 function applyEffects(battle: Battle, side: SideId, move: BattleMove, dealt: number): void {
   for (const effect of move.effects ?? []) {
-    const apply = EFFECTS[effect.does] as Apply<Effect> | undefined;
-    if (!apply) continue;
+    const apply = EFFECTS[effect.does] as Apply<Effect>;
     if ("chance" in effect && battle.random() * 100 >= effect.chance) continue;
     const spared =
       activeOf(battle.state, other(side)).hp === 0 || (move.kind !== "support" && dealt === 0);

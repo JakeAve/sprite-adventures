@@ -1,5 +1,15 @@
 import type { BattleMove, Effect } from "../creatures/types";
-import { afflict, confuse, drain, flinch, heal, protect, recharge, recoil } from "./conditions";
+import {
+  afflict,
+  confuse,
+  copy,
+  drain,
+  flinch,
+  heal,
+  protect,
+  recharge,
+  recoil,
+} from "./conditions";
 // `move.ts` imports this file too. That is safe while neither uses the other outside a function.
 import { strike } from "./move";
 import { activeOf, other, type Battle, type SideId } from "./state";
@@ -13,11 +23,11 @@ export type Apply<E> = (
 ) => void;
 
 /**
- * Table 2: what a move does besides damage, by `does` in the move data. An effect with no entry
- * does nothing yet. `side` is who used the move, and `dealt` is the health it took. The chance
- * is already drawn. An effect on the other side is skipped if it fainted or a hit took nothing.
+ * Table 2: what a move does besides damage, by `does` in the move data. `side` is who used the
+ * move, and `dealt` is the health it took. The chance is already drawn. An effect on the other
+ * side is skipped if it fainted or a hit took nothing.
  */
-export const EFFECTS: { [Does in Effect["does"]]?: Apply<Effect & { does: Does }> } = {
+export const EFFECTS: { [Does in Effect["does"]]: Apply<Effect & { does: Does }> } = {
   stage,
   status: afflict,
   confuse,
@@ -28,6 +38,7 @@ export const EFFECTS: { [Does in Effect["does"]]?: Apply<Effect & { does: Does }
   heal,
   protect,
   hits,
+  copy,
 };
 
 function stage(battle: Battle, side: SideId, effect: Effect & { does: "stage" }): void {

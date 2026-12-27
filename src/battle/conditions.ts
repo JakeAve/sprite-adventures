@@ -2,7 +2,7 @@ import { statsOf } from "../creatures/creature";
 import { damage, rollSpread } from "../creatures/rules";
 import { SPECIES } from "../creatures/species";
 import type { BattleMove, Effect, Status, Type } from "../creatures/types";
-import { activeOf, other, setHealth, type Battle, type SideId } from "./state";
+import { activeOf, bodyOf, other, setHealth, type Battle, type SideId } from "./state";
 
 type Part = Effect & { does: "drain" | "recoil" | "heal" };
 
@@ -33,7 +33,8 @@ export function afflict(
 ): void {
   const foe = other(side);
   const target = activeOf(battle.state, foe);
-  if (SPECIES[target.species].types.some((type) => IMMUNE[status].includes(type))) {
+  const { types } = SPECIES[bodyOf(battle.state, foe).species];
+  if (types.some((type) => IMMUNE[status].includes(type))) {
     // Only a support move gets here without taking health. A hit's side effect fails silently.
     if (dealt === 0) battle.emit({ kind: "noEffect", side: foe });
     return;
@@ -100,6 +101,18 @@ export function protect({ state, emit }: Battle, side: SideId): void {
   emit({ kind: "protected", side });
 }
 
+export function copy({ state, emit }: Battle, side: SideId): void {
+  const mine = state.sides[side];
+  // Otherwise two of these could give each other new uses for ever.
+  if (mine.marks.copy) return;
+  const foe = other(side);
+  const body = structuredClone(bodyOf(state, foe));
+  for (const slot of body.moves) slot.uses = 5;
+  mine.marks.copy = { ...body, status: null };
+  mine.stages = { ...state.sides[foe].stages };
+  emit({ kind: "copied", side, species: body.species });
+}
+
 export function resting({ state, emit }: Battle, side: SideId): boolean {
   if (state.sides[side].marks.recharge === 0) return true;
   emit({ kind: "held", side, by: "recharge" });
@@ -147,7 +160,7 @@ export function dazed(battle: Battle, side: SideId): boolean {
   if (random() >= 1 / 3) return true;
 
   const creature = activeOf(state, side);
-  const self = { level: creature.level, types: [], stats: statsOf(creature), stages };
+  const self = { level: creature.level, types: [], stats: statsOf(bodyOf(state, side)), stages };
   const amount = damage(self, self, SELF_HIT, { crit: false, spread: rollSpread(random) });
   emit({ kind: "confusion", side, now: "hitsSelf" });
   setHealth(battle, side, creature.hp - amount);

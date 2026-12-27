@@ -3,9 +3,11 @@ import { create, statsOf, type Ailment, type Creature } from "../creatures/creat
 import type { MoveId } from "../creatures/moves";
 import type { SpeciesId } from "../creatures/species";
 import type { Status } from "../creatures/types";
+import { LAST_RESORT } from "./move";
 import { activeOf, enter, newBattle, type Choice, type Event, type State } from "./state";
 import { STEPS } from "./steps";
 import { turn } from "./turn";
+import { choose } from "./wild";
 
 /** At full health it does nothing and draws nothing. */
 const IDLE: MoveId = "broth-bowl";
@@ -437,4 +439,82 @@ test("a blocked last resort still costs a quarter", () => {
   foe.moves[0].uses = 0;
   const { events } = play(against("storm-shutters", foe), []);
   expect(kinds(events).slice(-3)).toEqual(["blocked", "cost", "health"]);
+});
+
+/** You copy the foe, which has a second move. */
+const copied = (status: Ailment | null = null, foe: Partial<Creature> = {}) => {
+  const state = newBattle(
+    [knows("borrowed-shape", 50, "prismite", status)],
+    [{ ...knows(IDLE, 30), ...foe }],
+  );
+  state.sides.foe.team[0].moves.push({ id: "button-bop", uses: 9 });
+  return state;
+};
+const SECOND = { you: { kind: "move", at: 1 }, foe: FIRST } as const;
+
+test("a copy fights as the foe, and is itself after the battle", () => {
+  const start = copied();
+  const before = structuredClone(activeOf(start, "you"));
+  const { state, events } = play(start, []);
+  expect(events[1]).toEqual({ kind: "copied", side: "you", species: "oakub" });
+  state.sides.foe.team[0].hp = 1;
+
+  // The same speed now, so the first draw is the tie.
+  const end = play(state, [0, ...HIT], SECOND);
+  expect(end.events[0]).toEqual({ kind: "used", side: "you", move: "button-bop", uses: 4 });
+  expect(end.state.over).toBe("won");
+  expect(activeOf(end.state, "you")).toEqual({
+    ...before,
+    moves: [{ id: "borrowed-shape", uses: 8 }],
+  });
+  expect(activeOf(end.state, "foe").moves[1].uses).toBe(9);
+});
+
+test("a copy has the foe's stages, types and speed for running", () => {
+  const start = copied(null, { ...knows("candle-drip", 30, "wickling") });
+  start.sides.foe.stages.attack = 2;
+  // The foe can't burn the shape it has itself.
+  const { state, events } = play(start, [0, 0]);
+  expect(state.sides.you.stages.attack).toBe(2);
+  expect(events).toContainEqual({ kind: "noEffect", side: "you" });
+
+  const slow = newBattle([knows("borrowed-shape", 5, "prismite")], [knows(IDLE, 40)]);
+  const fled = play(play(slow, []).state, [], { you: { kind: "run" }, foe: FIRST });
+  expect(fled.state.over).toBe("ran");
+});
+
+test("a wild copy picks from the moves it copied", () => {
+  const state = newBattle([knows(IDLE)], [knows("borrowed-shape", 20, "prismite")]);
+  state.sides.you.team[0].moves.push({ id: "button-bop", uses: 0 });
+  const after = play(state, []).state;
+  expect(choose(after, () => 0.9)).toEqual({ kind: "move", at: 1 });
+});
+
+test("a numb or burned copy keeps its penalty", () => {
+  // Not a tie, because it is half as fast. Then it draws to move.
+  const numb = play(copied({ kind: "paralysis" }), [0.5]).state;
+  const { events } = play(numb, [0.5, ...HIT], SECOND);
+  expect(of(events, "used")[0]).toMatchObject({ side: "foe" });
+
+  const took = (status: Ailment | null) => {
+    const { events } = play(play(copied(status), []).state, [0, ...HIT], SECOND);
+    const hit = events.find((e) => e.kind === "health" && e.side === "foe");
+    return max(knows(IDLE)) - (hit?.kind === "health" ? hit.hp : 0);
+  };
+  expect(took({ kind: "burn" })).toBe(Math.floor(took(null) / 2));
+});
+
+test("two that only copy each other run out of uses", () => {
+  let state = newBattle(
+    [knows("borrowed-shape", 30, "prismite")],
+    [knows("borrowed-shape", 20, "prismite")],
+  );
+  const seen: Event[] = [];
+  for (let i = 0; i < 7; i++) {
+    const next = turn(state, BOTH, () => 0.5);
+    state = next.state;
+    seen.push(...next.events);
+  }
+  expect(of(seen, "copied")).toHaveLength(2);
+  expect(of(seen, "used")).toContainEqual(expect.objectContaining({ move: LAST_RESORT }));
 });

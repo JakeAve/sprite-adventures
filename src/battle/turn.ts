@@ -4,6 +4,7 @@ import type { Random } from "../creatures/types";
 import { KINDS, type Kind } from "./choices";
 import {
   activeOf,
+  bodyOf,
   other,
   record,
   type Battle,
@@ -22,9 +23,9 @@ import { STEPS } from "./steps";
  *    confused creature to hit itself, unless it recovers, and one for the spread if it does; one
  *    for a numb creature to lose its turn. Resting, sleep and flinching draw nothing.
  * 4. For each move: accuracy, unless it never misses; then critical and spread, unless it is a
- *    support move; then one for each effect with a chance and an entry in `EFFECTS`, in the
- *    data's order, even at 100% or if the target has fainted. A target the move's type can't
- *    touch draws nothing, and neither does a blocked move.
+ *    support move; then one for each effect with a chance, in the data's order, even at 100% or
+ *    if the target has fainted. A target the move's type can't touch draws nothing, and neither
+ *    does a blocked move.
  * 5. Right after its effect's own draw, one for the length of a new sleep or confusion, only if
  *    it takes hold.
  * 6. After the first of several hits: one for how many, even if the target has fainted, then
@@ -64,13 +65,13 @@ const kindOf = (choice: Choice) => KINDS[choice.kind] as Kind<Choice>;
 
 function firstToAct(battle: Battle, choices: Record<SideId, Choice>): SideId {
   const order = (side: SideId) =>
-    kindOf(choices[side]).order(activeOf(battle.state, side), choices[side]);
+    kindOf(choices[side]).order(bodyOf(battle.state, side), choices[side]);
   const by = order("foe") - order("you") || speedOf(battle, "you") - speedOf(battle, "foe");
   return by > 0 || (by === 0 && battle.random() < 0.5) ? "you" : "foe";
 }
 
 function speedOf(battle: Battle, side: SideId): number {
-  const { speed } = statsOf(activeOf(battle.state, side));
+  const { speed } = statsOf(bodyOf(battle.state, side));
   return STEPS.speed.reduce(
     (now, step) => step(battle, side, now),
     staged(speed, battle.state.sides[side].stages.speed),
