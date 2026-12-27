@@ -1,0 +1,469 @@
+import { afterEach, expect, test } from "vite-plus/test";
+import { DIRS, isLoose, keyOf, type Dir } from "../map/rules";
+import type { Facts, Scene, Step } from "../map/story";
+import { build, ZONES, type Person, type ZoneFile } from "../map/zones";
+import { talkTo } from "./cutscene";
+import { Game } from "./game";
+import { read, toSave } from "./save";
+
+const dirs = Object.keys(DIRS) as Dir[];
+const person = (x: number, y: number, more: Partial<Person> = {}): Person => ({
+  at: [x, y],
+  who: "elder",
+  dir: "down",
+  says: [["Hello."]],
+  ...more,
+});
+const say = (text: string): Step => ({ do: "say", says: [[text]] });
+
+afterEach(() => {
+  delete ZONES.street;
+  delete ZONES.lane;
+});
+/** A game in a zone called `street`, with the hero on a tile of it. */
+function start(
+  zone: Partial<ZoneFile> & { grid: string },
+  [x, y]: [number, number],
+  {
+    calm = false,
+    others = {} as Record<string, ZoneFile>,
+    heard = [] as string[],
+    random = Math.random,
+  } = {},
+) {
+  Object.assign(ZONES, build({ street: { name: "", kind: "outside", ...zone }, ...others }));
+  const hear = (name: string) => heard.push(name);
+  const game = new Game(calm, undefined, hear, undefined, undefined, hear, random);
+  game.at = { zone: "street", x, y };
+  return game;
+}
+const wait = (game: Game, ms: number) => {
+  for (let t = 0; t < ms; t += 10) game.tick(10);
+};
+/** Tick until the scene is over, turning pages. Says what was said. */
+function finish(game: Game, press: (game: Game) => void = () => {}) {
+  const said: string[] = [];
+  let last = game.top;
+  for (let t = 0; game.cutscene; t++) {
+    if (t > 6000) throw new Error("the scene hangs");
+    press(game);
+    if (t % 20 === 0) game.pressA();
+    game.tick(10);
+    if (game.top !== last && game.top?.kind === "say") said.push(keyed(game.top));
+    last = game.top;
+  }
+  return said;
+}
+/** The whole first page, typed out or not. */
+const keyed = (screen: NonNullable<Game["top"]>) => {
+  if (screen.kind !== "say") return "";
+  if (!screen.full()) screen.ok();
+  return screen.lines().join(" ");
+};
+const spots = (game: Game) =>
+  Object.fromEntries(game.world.people.street.map(({ id, at, dir }) => [id, [...at, dir]]));
+const end = (game: Game) => ({
+  at: keyOf(game.at),
+  dir: game.dir,
+  running: game.running,
+  biking: game.biking,
+  people: spots(game),
+  flags: [...game.world.flags],
+  taken: [...game.world.taken],
+});
+
+test("the first talk that holds wins, and `says` is the fallback", () => {
+  const one = person(0, 0, {
+    talks: [
+      { if: { has: ["gentleman-parcel"] }, says: [["Parcel."]] },
+      { if: { time: ["night"] }, do: [{ do: "wait", ms: 1 }] },
+      { if: { not: ["neighbour-met"] }, sets: "neighbour-met", says: [["First."]] },
+    ],
+  });
+  const at = (when: Facts["when"], ...flags: string[]) =>
+    talkTo(one, { flags: new Set(flags), when });
+  expect(at("night", "gentleman-parcel")).toEqual([say("Parcel.")]);
+  expect(at("night")).toEqual([{ do: "wait", ms: 1 }]);
+  expect(at("day")).toEqual([{ do: "set", flag: "neighbour-met" }, say("First.")]);
+  expect(at("day", "neighbour-met")).toEqual([say("Hello.")]);
+});
+
+test("they turn to the hero, across a counter too, and back if at home", () => {
+  for (const calm of [false, true]) {
+    const game = start({ grid: "...\n.c.\n...", people: { a: person(1, 0) } }, [1, 2], { calm });
+    const [a] = game.world.people.street;
+    a.dir = "left";
+    game.dir = "up";
+    expect(game.a).toBe("Talk");
+    game.pressA();
+    expect([game.a, game.b, game.free]).toEqual(["", "", false]);
+    wait(game, 20);
+    expect([game.top?.kind, a.dir]).toEqual(["say", "down"]);
+    finish(game);
+    expect([a.dir, game.free]).toEqual(["left", true]);
+
+    // Away from home they stay as they are.
+    a.at = [0, 2];
+    game.dir = "left";
+    game.pressA();
+    finish(game);
+    expect(a.dir).toBe("right");
+  }
+});
+
+test("someone stepping up is waited for, and someone leaving can't be talked to", () => {
+  const game = start({ grid: ".....", people: { a: person(2, 0) } }, [0, 0]);
+  const [a] = game.world.people.street;
+  game.dir = "right";
+  game.crowd.step(game.world, "street", "a", "left", []);
+  game.tick(10);
+  expect(game.a).toBe("Talk");
+  game.pressA();
+  wait(game, 100);
+  expect([game.top, a.dir]).toEqual([undefined, "left"]);
+  wait(game, 300);
+  expect([game.top?.kind, a.from, a.dir]).toEqual(["say", undefined, "left"]);
+  finish(game);
+  game.crowd.step(game.world, "street", "a", "right", []);
+  expect(game.a).toBe("");
+  game.pressA();
+  expect(game.cutscene).toBeNull();
+});
+
+const EVERYTHING: Step[] = [
+  { do: "come", who: "guest", at: [6, 3] },
+  { do: "turn", who: "hero", to: "guest" },
+  { do: "walk", who: "guest", to: "hero" },
+  { do: "say", says: [["One."], ["Two.", "Three."]] },
+  { do: "give", what: "a parcel", flag: "gentleman-parcel" },
+  { do: "give", what: "a parcel", flag: "gentleman-parcel" },
+  { do: "walk", who: "hero", to: [5, 1] },
+  { do: "wait", ms: 300 },
+  { do: "turn", who: "hero", to: "left" },
+  { do: "set", flag: "neighbour-met" },
+  { do: "walk", who: "a", to: [2, 3] },
+  { do: "turn", who: "a", to: "hero" },
+  { do: "leave", who: "guest" },
+  say("Bye."),
+];
+const YARD = {
+  grid: `
+TTTTTTTTT
+T.wwww..T
+T.....C.T
+T..i..~~T
+TTTTTTTTT`,
+  people: {
+    a: person(1, 1),
+    guest: person(1, 3, { if: { time: ["night"] } }),
+    trainer: person(7, 1, { dir: "left", watches: true }),
+  },
+  scenes: { all: { if: { not: ["gentleman-parcel"] }, at: [[3, 2]], do: EVERYTHING } },
+} satisfies Partial<ZoneFile> & { grid: string };
+
+test("no press, hold or tap changes how a scene with every kind of step ends", () => {
+  const ends = new Set<string>();
+  for (const calm of [false, true])
+    for (let seed = 0; seed <= 15; seed++) {
+      const heard: string[] = [];
+      const game = start(YARD, [2, 2], { calm, heard });
+      let n = seed + 1;
+      const roll = (below: number) => (n = (n * 16807) % 2147483647) % below;
+      const press = () => {
+        if (!seed) return;
+        const at = [roll(160), roll(144)] as const;
+        const tries = [
+          () => game.hold(dirs[roll(4)]),
+          () => game.hold(null),
+          () => game.pressA(),
+          () => game.pressB(),
+          () => game.pressMenu(),
+          () => game.pressQuick(roll(2)),
+          () => game.tap(...at),
+          () => game.drag(...at, true),
+        ];
+        for (let i = roll(4); i > 0; i--) tries[roll(tries.length)]();
+      };
+      // Still held when the scene starts.
+      game.hold("right");
+      while (!game.motion || game.motion.how === "turn") game.tick(10);
+      if (!seed) game.hold(null);
+      while (game.motion) game.tick(10);
+      press();
+      wait(game, 10);
+      expect(game.cutscene).not.toBeNull();
+      const said = finish(game, press);
+      if (!seed) expect(said).toEqual(["One.", "You got a parcel.", "Bye."]);
+      ends.add(JSON.stringify(end(game)));
+      expect(heard).not.toContain("spotted");
+      expect(heard).not.toContain("grass");
+      expect(heard.filter((name) => name === "found")).toHaveLength(1);
+    }
+  expect([...ends].map((one) => JSON.parse(one) as object)).toEqual([
+    {
+      at: "street,5,1",
+      dir: "left",
+      running: false,
+      biking: false,
+      people: { a: [2, 3, "right"], trainer: [7, 1, "left"] },
+      flags: ["gentleman-parcel", "neighbour-met"],
+      taken: [],
+    },
+  ]);
+});
+
+test("a walk with no way through ends all the same", () => {
+  const people = { a: person(0, 0), b: person(2, 0) };
+  const scene = (steps: Step[], hero: [number, number] = [4, 0]): Record<string, unknown> => {
+    const game = start({ grid: "....._.\nTTTTTTT\n.......", people }, hero);
+    game.play(steps);
+    finish(game);
+    return { hero: keyOf(game.at), ...spots(game) };
+  };
+  // Past a person, onto a person, past the hero, and over a wall.
+  expect(scene([{ do: "walk", who: "a", to: [3, 0] }]).a).toEqual([3, 0, "down"]);
+  expect(scene([{ do: "walk", who: "a", to: [2, 0] }]).a).toEqual([1, 0, "right"]);
+  expect(scene([{ do: "walk", who: "a", to: [3, 0] }], [1, 0]).a).toEqual([3, 0, "down"]);
+  expect(scene([{ do: "walk", who: "b", to: [5, 2] }]).b).toEqual([5, 2, "down"]);
+  expect(scene([{ do: "walk", who: "a", to: "hero" }]).a).toEqual([3, 0, "down"]);
+  expect(scene([{ do: "walk", who: "hero", to: [1, 0] }]).hero).toBe("street,1,0");
+  expect(scene([{ do: "walk", who: "hero", to: [2, 0] }]).hero).toBe("street,3,0");
+  // Nobody can stop on the hero's tile, and one already there stays.
+  expect(scene([{ do: "walk", who: "b", to: [4, 0] }]).b).toEqual([3, 0, "right"]);
+  expect(scene([{ do: "walk", who: "b", to: "hero" }], [3, 0]).b).toEqual([2, 0, "down"]);
+});
+
+test("steps for someone who isn't here do nothing, and `come` moves someone who is", () => {
+  const people = { a: person(0, 0), owl: person(2, 0, { if: { time: ["night"] } }) };
+  const game = start({ grid: "......", people }, [5, 0]);
+  game.play([
+    { do: "leave", who: "owl" },
+    { do: "walk", who: "owl", to: "hero" },
+    { do: "turn", who: "owl", to: "hero" },
+    { do: "turn", who: "a", to: "owl" },
+    { do: "come", who: "a", at: [3, 0] },
+    { do: "come", who: "owl", at: [3, 0] },
+    { do: "say", says: [] },
+  ]);
+  finish(game);
+  expect(spots(game)).toEqual({ a: [3, 0, "down"], owl: [2, 0, "down"] });
+  // Back at home, but not there when the hero went past.
+  expect(isLoose("street", game.world.people.street[1])).toBe(true);
+});
+
+test("doors and landings: people go by and stop beside them, and only the hero may stand there", () => {
+  const files = {
+    grid: "TTDTT\n.....\nTTTTT",
+    ways: { door: { at: [2, 0], to: "street/door" } },
+    people: { a: person(0, 1) },
+  } satisfies Partial<ZoneFile> & { grid: string };
+  let game = start(files, [2, 1]);
+  game.play([{ do: "walk", who: "a", to: "hero" }]);
+  finish(game);
+  expect(spots(game).a).toEqual([1, 1, "right"]);
+
+  game = start(files, [4, 1]);
+  game.play([{ do: "walk", who: "a", to: "hero" }]);
+  wait(game, 350);
+  // On foot, not put there.
+  expect(game.world.people.street[0].from).toBeDefined();
+  finish(game);
+  expect(spots(game).a).toEqual([3, 1, "right"]);
+
+  game = start(files, [4, 1]);
+  game.play([{ do: "walk", who: "hero", to: [2, 1] }]);
+  finish(game);
+  expect([keyOf(game.at), game.dir, game.fade]).toEqual(["street,2,1", "left", null]);
+});
+
+test("a scene works for a hero who is mid-step, surfing or on a bike", () => {
+  const steps: Step[] = [{ do: "walk", who: "hero", to: [0, 0] }];
+  const water = start({ grid: ".~~~" }, [2, 0]);
+  water.dir = "right";
+  water.hold("right");
+  expect(water.motion).not.toBeNull();
+  water.play(steps);
+  water.tick(10);
+  expect(water.motion?.by).toEqual([1, 0]);
+  finish(water);
+  expect([keyOf(water.at), water.surfing]).toEqual(["street,0,0", false]);
+
+  const bike = start({ grid: "...." }, [3, 0]);
+  bike.biking = true;
+  bike.play(steps);
+  finish(bike, () => bike.pressQuick(0));
+  expect([keyOf(bike.at), bike.biking]).toEqual(["street,0,0", true]);
+
+  // Through a door: the step is finished, and the scene plays on the other side.
+  const ways: ZoneFile["ways"] = {
+    door: { at: [1, 0], to: "street/out" },
+    out: { at: [3, 2], front: [3, 1] },
+  };
+  const door = start({ grid: "TDTT\n....\nTTTT", ways }, [1, 1]);
+  door.dir = "up";
+  door.hold("up");
+  door.play([{ do: "walk", who: "hero", to: [2, 1] }]);
+  finish(door);
+  expect(keyOf(door.at)).toBe("street,2,1");
+});
+
+test("a talk over a joined edge moves the people on the far side", () => {
+  const lane: ZoneFile = {
+    name: "",
+    kind: "outside",
+    grid: "...",
+    joins: [{ side: "left", to: "street", by: 0 }],
+    people: {
+      a: person(0, 0, {
+        talks: [
+          {
+            do: [
+              { do: "walk", who: "a", to: [2, 0] },
+              { do: "walk", who: "hero", to: [1, 0] },
+              { do: "turn", who: "a", to: "hero" },
+            ],
+          },
+        ],
+      }),
+    },
+  };
+  const joins: ZoneFile["joins"] = [{ side: "right", to: "lane", by: 0 }];
+  const game = start({ grid: "...", joins }, [2, 0], { others: { lane } });
+  game.dir = "right";
+  game.pressA();
+  finish(game);
+  expect([keyOf(game.at), game.world.people.lane[0]]).toMatchObject([
+    "lane,1,0",
+    { at: [2, 0], dir: "left" },
+  ]);
+});
+
+const scene = (more: Partial<Scene>): Scene => ({ if: {}, do: [say("Hi.")], ...more });
+
+test("a scene on a spot plays once for each time the hero arrives", () => {
+  const scenes = {
+    stop: scene({ at: [[1, 0]], do: [say("Stop."), { do: "walk", who: "hero", to: [2, 0] }] }),
+    back: scene({ at: [[2, 0]], do: [say("Back."), { do: "walk", who: "hero", to: [1, 0] }] }),
+  };
+  const game = start({ grid: "....", scenes }, [0, 0]);
+  game.dir = "right";
+  const arrive = (dir: Dir) => {
+    game.hold(dir);
+    while (game.motion?.how !== "walk") game.tick(10);
+    game.hold(null);
+    const said: string[] = [];
+    for (let i = 0; i < 3; i++) {
+      wait(game, 400);
+      said.push(...(game.top ? [keyed(game.top)] : []), ...finish(game));
+    }
+    return said;
+  };
+  // Each walks the hero onto the other's spot, and that is the end of it.
+  expect(arrive("right")).toEqual(["Stop.", "Back."]);
+  expect(keyOf(game.at)).toBe("street,1,0");
+  arrive("left");
+  expect(arrive("right")).toEqual(["Stop.", "Back."]);
+});
+
+test("a flag set in a scene starts the next one when it ends, never inside it", () => {
+  const scenes = {
+    first: scene({
+      if: { not: ["neighbour-met"] },
+      do: [{ do: "set", flag: "neighbour-met" }, { do: "wait", ms: 50 }, say("One."), say("Two.")],
+    }),
+    second: scene({
+      if: { has: ["neighbour-met"], not: ["gentleman-parcel"] },
+      do: [{ do: "give", what: "a parcel", flag: "gentleman-parcel" }],
+    }),
+  };
+  const game = start({ grid: "...", scenes }, [0, 0]);
+  // Due already, so nothing can get in first.
+  game.pressMenu();
+  game.pressB();
+  game.pressQuick(0);
+  expect([game.top, game.running, game.biking]).toEqual([undefined, false, false]);
+  game.tick(10);
+  expect(finish(game)).toEqual(["One.", "Two."]);
+  expect(game.free).toBe(false);
+  game.tick(10);
+  expect(finish(game)).toEqual(["You got a parcel."]);
+  wait(game, 100);
+  expect([game.cutscene, game.free]).toEqual([null, true]);
+});
+
+test("loading, jumping and starting again end a scene half way", () => {
+  const steps: Step[] = [say("One."), { do: "set", flag: "neighbour-met" }];
+  for (const leave of [
+    (game: Game) => game.load(read({ version: 1 }).state),
+    (game: Game) => game.jump(0),
+    (game: Game) => game.restart(),
+  ])
+    for (const half of [0, 100, 300]) {
+      const game = start({ grid: "....", people: { a: person(3, 0) } }, [0, 0]);
+      game.play([{ do: "walk", who: "a", to: [2, 0] }, ...steps]);
+      wait(game, half);
+      expect(game.cutscene).not.toBeNull();
+      leave(game);
+      expect([game.cutscene, game.top, game.motion, game.free]).toEqual([
+        null,
+        undefined,
+        null,
+        true,
+      ]);
+      wait(game, 1000);
+      expect(toSave(game).flags).toEqual([]);
+      expect(game.at.zone).not.toBe("street");
+    }
+});
+
+test("nobody else sets off while a scene plays", () => {
+  const people = { a: person(0, 0, { moves: { path: [[5, 0]] } }) };
+  const game = start({ grid: "......\n......", people }, [0, 1]);
+  game.play([{ do: "wait", ms: 10_000 }]);
+  wait(game, 9000);
+  expect(spots(game).a).toEqual([0, 0, "down"]);
+  finish(game);
+  wait(game, 4000);
+  expect(spots(game).a).not.toEqual([0, 0, "down"]);
+});
+
+/** Tall grass where every step on foot meets something. */
+const GRASS = {
+  grid: "wwww",
+  wild: { grass: [{ who: "nibbin", levels: [2, 2], chance: 100 }] },
+} satisfies Partial<ZoneFile> & { grid: string };
+
+test("being walked through tall grass by a scene never starts a battle", () => {
+  const game = start(GRASS, [0, 0], { random: () => 0 });
+  game.play([{ do: "walk", who: "hero", to: [2, 0] }]);
+  expect(finish(game)).toEqual([]);
+  wait(game, 100);
+  expect([game.at.x, game.screens]).toEqual([2, []]);
+
+  game.hold("right");
+  wait(game, 400);
+  expect([game.at.x, game.screens[0]?.kind]).toEqual([3, "battle"]);
+});
+
+test("a step to where a scene is due plays the scene, not a battle", () => {
+  const scenes: Record<string, Scene> = {
+    wait: { if: { not: ["neighbour-met"] }, at: [[1, 0]], do: [say("Wait!")] },
+  };
+  const game = start({ ...GRASS, scenes }, [0, 0], { random: () => 0 });
+  const step = (dir: Dir) => {
+    game.hold(dir);
+    wait(game, 400);
+    game.hold(null);
+  };
+  step("right");
+  expect([game.at.x, game.screens.map(({ kind }) => kind)]).toEqual([1, ["say"]]);
+  finish(game);
+  wait(game, 100);
+  expect(game.screens).toEqual([]);
+
+  // With nothing due, the same tile can meet something.
+  game.at = { zone: "street", x: 0, y: 0 };
+  game.world.flags.add("neighbour-met");
+  step("right");
+  expect([game.at.x, game.screens[0]?.kind]).toEqual([1, "battle"]);
+});

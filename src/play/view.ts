@@ -165,19 +165,18 @@ export function makeView(
     if (boarding) raft(ctx, boarding.x * TILE, boarding.y * TILE, game.dir);
 
     const inView: { y: number; draw: () => void }[] = [];
-    for (const near of land)
-      for (const { at: spot, who, dir } of Object.values(ZONES[near.zone].people)) {
-        // Asked for before they come into view.
-        const sheet = figures(who);
-        const [px, py] = [(near.x + spot[0]) * TILE, (near.y + spot[1]) * TILE];
-        const seen = px < cx + width && px + TILE > cx && py - TILE < cy + height && py + TILE > cy;
-        if (!sheet || !seen) continue;
-        const draw = () => {
-          drawPerson(ctx, sheet, dir, 0, px, py, light);
-          cover(ctx, game, front, px, py);
-        };
-        inView.push({ y: py, draw });
-      }
+    for (const one of game.people) {
+      // Asked for before they come into view.
+      const sheet = figures(one.who);
+      const [px, py] = [Math.round(one.x * TILE), Math.round(one.y * TILE)];
+      const seen = px < cx + width && px + TILE > cx && py - TILE < cy + height && py + TILE > cy;
+      if (!sheet || !seen) continue;
+      const draw = () => {
+        drawPerson(ctx, sheet, one.dir, one.frame, px, py, light);
+        cover(ctx, game, front, px, py);
+      };
+      inView.push({ y: py, draw });
+    }
     const drawPlayer = () => {
       // The raft gives a little as he lands on it.
       const dip = game.surfing && game.effects.some((e) => e.kind === "splash" && e.spent < 100);

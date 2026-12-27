@@ -2,8 +2,19 @@ import { beforeEach, expect, test } from "vite-plus/test";
 import { create, healed } from "../creatures/creature";
 import { ahead, DIRS, keyOf, move, tileAt, type Dir } from "../map/rules";
 import { SPOTS } from "../map/staging";
-import { around, build, wayFrom, wordsAt, ZONES, type ZoneId } from "../map/zones";
+import type { Moves, Step } from "../map/story";
+import {
+  around,
+  build,
+  wayFrom,
+  wordsAt,
+  ZONES,
+  type Person,
+  type ZoneFile,
+  type ZoneId,
+} from "../map/zones";
 import { arrange, FRAME, sample, type Driver } from "./battle";
+import { gift } from "./cutscene";
 import { BAD_LINKS, Game } from "./game";
 import source from "./game.ts?raw";
 import { canWrite, LINE_HEIGHT, measure, wrap } from "./lettering";
@@ -185,9 +196,28 @@ test("every line can be written and fits its panel", () => {
   );
   expect(said).toContain("No bikes indoors.");
   expect(said).toContain("without a light.");
-  const words = Object.values(ZONES).flatMap(({ people, signs }) =>
-    [...Object.values(people), ...signs].map(({ says }) => says),
-  );
+  const inSteps = (steps: Step[]) =>
+    steps.flatMap((step) =>
+      step.do === "say" ? [step.says] : step.do === "give" ? [gift(step.what)] : [],
+    );
+  const inZones = (zones: typeof ZONES) =>
+    Object.values(zones).flatMap(({ people, signs, scenes }) => [
+      ...[...Object.values(people), ...signs].map(({ says }) => says),
+      ...Object.values(people).flatMap(({ talks = [] }) =>
+        talks.flatMap((talk) => ("do" in talk ? inSteps(talk.do) : [talk.says])),
+      ),
+      ...Object.values(scenes).flatMap((scene) => inSteps(scene.do)),
+    ]);
+  // No zone has every kind yet, so look for each in one made up.
+  const give: Step = { do: "give", what: "it", flag: "gentleman-parcel" };
+  const one = { at: [0, 0], who: "elder", dir: "down", says: [["a"]] } satisfies Person;
+  const talks: Person["talks"] = [{ says: [["b"]] }, { do: [{ do: "say", says: [["c"]] }] }];
+  const scenes = { all: { if: {}, do: [give] } };
+  const made = build({
+    made: { name: "", kind: "inside", grid: ".", people: { one: { ...one, talks } }, scenes },
+  });
+  expect(inZones(made).flat(2)).toEqual(["a", "b", "c", "You got it."]);
+  const words = inZones(ZONES);
   words.push(wordsAt({ zone: "room", x: 2, y: 3 }));
   for (const line of [...words, ...Object.values(BAD_LINKS), said].flat(2)) {
     expect(canWrite(line), line).toBe(true);
@@ -540,6 +570,7 @@ test("the dark is refused once a press, and can be closed and walked away from",
 test("a bike rolls to a stop at the dark, and says nothing", () => {
   const grid = "s\ns\n.";
   Object.assign(ZONES, build({ hill: { name: "", kind: "outside", grid, dark: [[0, 2, 1, 1]] } }));
+  game = new Game();
   try {
     game.abilities.delete("light");
     put("hill", 0, 0, "down");
@@ -668,6 +699,145 @@ test("a battle gets time only while nothing is over it", () => {
   expect(spent).toBe(20);
   game.tick(10);
   expect(spent).toBe(30);
+});
+
+test("people in sight stay put over a join, and a way puts them back home", () => {
+  withPair(() => {
+    const [guard] = game.world.people.east;
+    guard.at = [2, 5];
+    put("west", 4, 1, "right");
+    game.hold("right");
+    wait(300);
+    game.hold(null);
+    wait(600);
+    expect(game.at.zone).toBe("east");
+    expect(game.world.people.east[0].at).toEqual([2, 5]);
+
+    put("valley", 12, 9, "up");
+    walk("up", 200);
+    expect(game.at.zone).toBe("room");
+    expect(game.world.people.east[0].at).toEqual([3, 5]);
+  });
+});
+
+test("over a join, people come and go with the time where the hero can't see", () => {
+  const night = { who: "elder", dir: "down", says: [], if: { time: ["night"] } } as const;
+  const day = { ...night, if: { time: ["day"] } } as const;
+  const people = { owl: { ...night, at: [30, 0] }, near: { ...night, at: [5, 0] } } as const;
+  const larks = { lark: { ...day, at: [31, 0] }, close: { ...day, at: [6, 0] } } as const;
+  const grid = ".".repeat(40);
+  const files = {
+    west: { grid: "...", joins: [{ side: "right", to: "east", by: 0 }] },
+    east: {
+      grid,
+      joins: [{ side: "left", to: "west", by: 0 }],
+      people: { ...people, ...larks },
+    },
+  } as unknown as Record<string, ZoneFile>;
+  Object.assign(ZONES, build(files));
+  game = new Game();
+  try {
+    const here = () => game.world.people.east.map(({ id }) => id).sort();
+    expect(here()).toEqual(["close", "lark"]);
+    put("west", 2, 0, "right");
+    game.when = "night";
+    walk("right", 300);
+    expect(game.at.zone).toBe("east");
+    expect(here()).toEqual(["close", "owl"]);
+  } finally {
+    delete ZONES.west;
+    delete ZONES.east;
+  }
+});
+
+/** Run with one zone added, called `street`, with one person in it. */
+function withMover(
+  grid: string,
+  at: [number, number],
+  run: () => void,
+  moves: Moves = { wander: 1 },
+) {
+  const people = {
+    one: { at, who: "elder", dir: "left", says: [["Hello."]], moves },
+  } satisfies ZoneFile["people"];
+  Object.assign(ZONES, build({ street: { name: "", kind: "outside", grid, people } }));
+  game = newGame();
+  try {
+    run();
+  } finally {
+    delete ZONES.street;
+  }
+}
+
+test("walking into someone who moves about for 400 ms makes them swap places", () => {
+  for (const frame of [7, 10, 33])
+    withMover("....", [1, 0], () => {
+      put("street", 0, 0, "right");
+      game.hold("right");
+      let t = 0;
+      for (; t + frame < 400; t += frame) game.tick(frame);
+      expect(game.world.people.street[0].at).toEqual([1, 0]);
+      game.tick(frame);
+      game.tick(frame);
+      expect(game.world.people.street[0].at).toEqual([0, 0]);
+      expect(game.motion?.how).toBe("walk");
+      game.tick(260);
+      expect(where()).toBe("street,1,0");
+    });
+});
+
+test("someone below a ledge moves aside after 400 ms, and the hop goes ahead", () => {
+  withMover("T.T\nTvT\n...", [1, 2], () => {
+    put("street", 1, 0, "down");
+    game.hold("down");
+    wait(390);
+    expect([game.world.people.street[0].at, game.motion?.how]).toEqual([[1, 2], "bump"]);
+    wait(20);
+    expect(game.motion?.how).toBe("hop");
+    game.hold(null);
+    wait(600);
+    expect(where()).toBe("street,1,2");
+    expect(game.world.people.street[0].at[0]).not.toBe(1);
+  });
+});
+
+test("letting go or turning starts the 400 ms again", () => {
+  withMover("....", [1, 0], () => {
+    put("street", 0, 0, "right");
+    for (let i = 0; i < 3; i++) {
+      game.hold("right");
+      wait(200);
+      game.hold(null);
+      wait(20);
+    }
+    expect(where()).toBe("street,0,0");
+    expect(game.world.people.street[0].at).toEqual([1, 0]);
+  });
+});
+
+test("people walk about, and stop while a menu is open", () => {
+  withMover(
+    "......\n......",
+    [0, 0],
+    () => {
+      put("street", 0, 1, "down");
+      const seen = () => game.people.map(({ x, y }) => [x, y])[0];
+      expect(game.people).toEqual([{ who: "elder", dir: "left", frame: 0, x: 0, y: 0 }]);
+      for (let t = 0; t < 5000 && Number.isInteger(seen()[0]); t += 10) game.tick(10);
+      expect([game.people[0].dir, game.people[0].frame > 0]).toEqual(["right", true]);
+      game.pressMenu();
+      // The step they are on, and no more.
+      wait(300);
+      const stopped = seen();
+      expect(Number.isInteger(stopped[0])).toBe(true);
+      wait(5000);
+      expect(seen()).toEqual(stopped);
+      game.pressMenu();
+      wait(1000);
+      expect(seen()).not.toEqual(stopped);
+    },
+    { path: [[5, 0]] },
+  );
 });
 
 test("the music follows the place, the title and battles", () => {
@@ -899,4 +1069,36 @@ test.each(["load", "restart"] as const)("%s drops a battle, even as it fades out
     expect([game.free, toSave(game)]).toEqual([true, after]);
     expect(after.party[0].species).toBe(how === "load" ? "minnet" : "oakub");
   }
+});
+
+test("losing puts people back home, and nobody is where you end up", () => {
+  withMover("....", [1, 0], () => {
+    game.safe = { zone: "street", x: 1, y: 0 };
+    game.party = [doomed()];
+    put("valley", 1, 12, "right");
+    game.world.flags.add("neighbour-met");
+    game.world.people.valley = [];
+    stepInto("right");
+    choose("move");
+    listen("You lost the battle.");
+    game.pressA();
+    wait(400);
+    expect(where()).toBe("street,1,0");
+    expect(game.world.people.street.map(({ at }) => at)).not.toContainEqual([1, 0]);
+    expect(game.world.people.street).toHaveLength(1);
+    expect(game.world.people.valley.length).toBeGreaterThan(0);
+  });
+});
+
+test("a key still held from a battle pushes nobody aside", () => {
+  withMover("....", [1, 0], () => {
+    put("street", 0, 0, "right");
+    game.hold("right");
+    wait(200);
+    const state = { ...SAMPLE.look, mate: null, foe: null, ask: null };
+    game.openBattle({ state, pick: () => {}, back: () => {} })();
+    // Long enough together, but too soon for anyone to wander off.
+    wait(500);
+    expect([where(), game.world.people.street[0].at]).toEqual(["street,0,0", [1, 0]]);
+  });
 });

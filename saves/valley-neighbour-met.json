@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "at": {
+    "zone": "valley",
+    "x": 7,
+    "y": 8
+  },
+  "dir": "up",
+  "hero": "girl",
+  "when": "day",
+  "abilities": ["surf"],
+  "running": false,
+  "biking": false,
+  "lamp": false,
+  "taken": ["valley-by-path"],
+  "flags": ["neighbour-met"],
+  "cleared": [],
+  "boulders": [[18, 17]]
+}

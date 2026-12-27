@@ -1,0 +1,41 @@
+import type { When } from "./draw";
+import type { Dir } from "./rules";
+import type { Spot } from "./zones";
+
+/**
+ * Things that have happened, by lasting ids that save files use. A flag is set once and never
+ * cleared. Never rename or remove one that has shipped.
+ */
+export const FLAGS = ["neighbour-met", "gentleman-parcel"] as const;
+export type Flag = (typeof FLAGS)[number];
+
+/** Every part given has to hold: all of `has`, none of `not`, and one of `time`. */
+export type Cond = { has?: Flag[]; not?: Flag[]; time?: When[] };
+/** What conditions are asked about. A save can hold flags this version doesn't know. */
+export type Facts = { flags: ReadonlySet<string>; when: When };
+
+/** The only place that answers a condition. With none, the answer is yes. */
+export const holds = ({ has, not, time }: Cond = {}, { flags, when }: Facts): boolean =>
+  (!has || has.every((flag) => flags.has(flag))) &&
+  !not?.some((flag) => flags.has(flag)) &&
+  (!time || time.includes(when));
+
+/** One thing that happens in a scene. `who` is a person in the zone, or `"hero"` for the player. */
+export type Step =
+  | { do: "say"; says: string[][] }
+  | { do: "walk"; who: string; to: Spot | "hero" }
+  /** `to` is a `Dir`, or who to face. */
+  | { do: "turn"; who: string; to: string }
+  | { do: "come"; who: string; at: Spot }
+  | { do: "leave"; who: string }
+  | { do: "set"; flag: Flag }
+  /** Does nothing if the flag is already set, so nothing is given twice. */
+  | { do: "give"; what: string; flag: Flag }
+  | { do: "wait"; ms: number };
+
+/** `sets` is set as the talk starts. */
+export type Talk = { if?: Cond; sets?: Flag } & ({ says: string[][] } | { do: Step[] });
+/** Starts on the spots in `at`, or without it anywhere in the zone, as soon as `if` holds. */
+export type Scene = { if: Cond; at?: Spot[]; do: Step[] };
+/** How someone moves: looks about, stays within so many tiles of home, or walks from stop to stop. */
+export type Moves = { turn: Dir[] } | { wander: number } | { path: Spot[] };
