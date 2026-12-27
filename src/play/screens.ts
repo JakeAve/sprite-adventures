@@ -1,12 +1,12 @@
 import type { SpeciesId } from "../creatures/species";
 import type { Dir } from "../map/rules";
 import type { BattleState } from "./battle";
-import { inView, rowBox, type Box, type ListFrame } from "./panel";
+import { inView, rowBox, type Box, type ListFrame, type ListRow } from "./panel";
 import { FAINTEST, stepped, type Settings } from "./settings";
 import { INTRO } from "./title";
 import type { TuneName } from "./tunes";
 
-export type Row = { label: string; help: string; go: () => void; value?: () => string };
+export type Row = ListRow & { help: string; go: () => void };
 type Listed = { frame: ListFrame; rows: Row[]; at: () => number };
 /** A creature's page, above the rows of its list: its picture, a few facts, then a line or two. */
 export type Page = { species: SpeciesId; facts: string[]; about: string };

@@ -466,7 +466,12 @@ export class Game {
   private openPlayer() {
     const badges = this.badges.map((id) => {
       const { name, ability, says } = BADGES[id];
-      return { label: name, value: () => capital(ability), help: says.at(-1)!.join(" ") };
+      return {
+        label: name,
+        value: () => capital(ability),
+        help: says.at(-1)!.join(" "),
+        badge: id,
+      };
     });
     const none = { label: "No badges yet", help: "Win at a gym to get one." };
     openFacts(this, WIDE, [

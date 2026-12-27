@@ -26,6 +26,7 @@ import { BAD_LINKS, Game } from "./game";
 import source from "./game.ts?raw";
 import { canWrite, isName, LINE_HEIGHT, measure, wrap } from "./lettering";
 import { cueFor } from "./music";
+import { BADGE_W } from "./panel";
 import { MONEY, read, toSave } from "./save";
 import { SAVE_TEXT, sliderBox } from "./screens";
 import { camera } from "./view";
@@ -250,14 +251,17 @@ test("the Player screen shows name, money and badges, and every line fits", () =
     list.rows.find(({ label }) => label === "Player")!.go();
     const { top } = game;
     if (top?.kind !== "list") throw new Error("no list");
-    for (const { label, value, help } of top.rows) {
+    for (const { label, value, help, badge } of top.rows) {
       const shown = value?.() ?? "";
-      expect(9 + measure(label) + 3 + measure(shown), label).toBeLessThanOrEqual(top.frame.area[2]);
+      const left = 9 + (badge ? BADGE_W : 0);
+      expect(left + measure(label) + 3 + measure(shown), label).toBeLessThanOrEqual(
+        top.frame.area[2],
+      );
       expect(canWrite(label + shown + help), label).toBe(true);
       expect(wrap(help, top.frame.help![2] - 20).length, help).toBeLessThanOrEqual(2);
     }
     expect(top.rows.length * top.frame.rowH).toBeLessThanOrEqual(top.frame.area[3]);
-    const rows = top.rows.map(({ label, value }) => [label, value?.()]);
+    const rows = top.rows.map(({ label, value, badge }) => [label, value?.(), badge]);
     game.pressB();
     game.pressB();
     expect(game.top).toBeUndefined();
@@ -266,12 +270,18 @@ test("the Player screen shows name, money and badges, and every line fits", () =
   game.name = "MMMMMMMMa";
   game.money = MONEY.most;
   const first = [
-    ["Name", "MMMMMMMMa"],
-    ["Money", "¤999,999"],
+    ["Name", "MMMMMMMMa", undefined],
+    ["Money", "¤999,999", undefined],
   ];
-  expect(open()).toEqual([...first, ["No badges yet", undefined]]);
-  game.world.flags.add("badge-2").add("badge-1");
-  expect(open()).toEqual([...first, ["Kitetail Badge", "Light"], ["Beeswax Badge", "Cut"]]);
+  expect(open()).toEqual([...first, ["No badges yet", undefined, undefined]]);
+  const [kitetail, beeswax] = [
+    ["Kitetail Badge", "Light", "badge-1"],
+    ["Beeswax Badge", "Cut", "badge-2"],
+  ];
+  game.world.flags.add("badge-2");
+  expect(open()).toEqual([...first, beeswax]);
+  game.world.flags.add("badge-1");
+  expect(open()).toEqual([...first, kitetail, beeswax]);
 });
 
 test("a new game starts with no abilities", () => {

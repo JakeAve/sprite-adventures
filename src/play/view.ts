@@ -3,6 +3,7 @@ import { INK, TILE, type When } from "../map/draw";
 import { SHADE } from "../map/outdoors";
 import { drawPerson } from "../map/people";
 import { floorAt } from "../map/rules";
+import { BADGES, type Badge } from "../map/story";
 import { around, look, onGrid, ZONES } from "../map/zones";
 import { drawFrame, loadSheet, picture, type Sheet } from "../sheets";
 import { makeBackdrop, type Area } from "./backdrop";
@@ -83,6 +84,7 @@ export function makeView(
   HEROES.forEach(figures);
   const stamp = makeStamp(ctx);
   const drawFight = makeBattleView(ctx, stamp);
+  const drawBadge = makeBadges(ctx);
 
   /** The map and all that stands on it. Says whether there was a square to paint. */
   function drawMap(
@@ -187,7 +189,7 @@ export function makeView(
       const state = screen.state();
       // The moves are taller than a message on short screens, and would show above it.
       drawFight(above.length ? { ...state, ask: null } : state, room);
-      drawScreens(ctx, game, above, [room.x, room.y], arrange(room).bottom, stamp);
+      drawScreens(ctx, game, above, [room.x, room.y], arrange(room).bottom, stamp, drawBadge);
       dim(ctx, game.darkness);
       return;
     }
@@ -221,7 +223,7 @@ export function makeView(
       if (other.backdrop.ready(game, next, area)) ready = next;
     }
 
-    drawScreens(ctx, game, game.screens, corner(), [2, 104, 156, 38], stamp);
+    drawScreens(ctx, game, game.screens, corner(), [2, 104, 156, 38], stamp, drawBadge);
     dim(ctx, game.darkness);
   };
 }
@@ -234,6 +236,7 @@ function drawScreens(
   corner: [x: number, y: number],
   talk: Box,
   stamp: Stamp,
+  drawBadge: ReturnType<typeof makeBadges>,
 ) {
   ctx.save();
   ctx.translate(...corner);
@@ -256,7 +259,7 @@ function drawScreens(
       help(ctx, screen);
     } else if (screen.kind === "name") drawNaming(ctx, screen);
     else if (screen.kind !== "title" && screen.kind !== "battle") {
-      drawList(ctx, screen.frame, screen.rows, screen.at(), over);
+      drawList(ctx, screen.frame, screen.rows, screen.at(), over, drawBadge);
       help(ctx, screen);
       if (screen.page) {
         const { species, facts, about } = screen.page;
@@ -281,6 +284,17 @@ function makeStamp(ctx: CanvasRenderingContext2D): Stamp {
     drawFrame(ctx, sheet, col, 0, x + 3, top + 2, "day", true);
     ctx.globalAlpha = 1;
     drawFrame(ctx, sheet, col, 0, x, top, "day", dark);
+  };
+}
+
+/** Draws badges, always by day. The sheet has them in the order of `BADGES`. */
+function makeBadges(ctx: CanvasRenderingContext2D) {
+  const tiles = makeSheets("tiles");
+  // Asked for at the start, so it is here before the Player screen opens.
+  tiles("badge");
+  return (badge: Badge, x: number, y: number) => {
+    const sheet = tiles("badge");
+    if (sheet) drawFrame(ctx, sheet, Object.keys(BADGES).indexOf(badge), 0, x, y, "day");
   };
 }
 
