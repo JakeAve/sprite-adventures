@@ -35,6 +35,50 @@ const STILL = {
   pale: ["#d4e4f0", "#fff6e4"],
   beak: ["#c88820", "#f0a028"],
 };
+const blush = (b: Sprite, x: number, y: number) => rect(b, x, y, 3, 2, "#f4a090");
+const LEG = "#22304c";
+/* Wickling's shell, before it builds up into a volcano */
+function coil(b: Sprite, x: number, y: number, rx: number, ry: number) {
+  const r = WICK;
+  ell(b, x, y, rx, ry, r.main);
+  ell(b, x, y + 1, rx * 0.65, ry * 0.65, r.glow);
+  for (let a = 0; a < 20; a += 0.02) {
+    const d = 0.8 + a * 0.85;
+    if (d > rx * 0.58) break;
+    for (const k of [0, 1])
+      set(b, x + k + Math.cos(a) * d, y + 1 + Math.sin(a) * d * (ry / rx), r.main[0]);
+  }
+}
+const tuft = (b: Sprite, x: number, y: number) => {
+  const r = STILL.main;
+  poly(
+    b,
+    [
+      [x - 2, y + 4],
+      [x - 6, y - 4],
+      [x + 2, y + 2],
+    ],
+    r[1],
+  );
+  poly(
+    b,
+    [
+      [x, y + 3],
+      [x + 3, y - 6],
+      [x + 5, y + 3],
+    ],
+    r[1],
+  );
+  poly(
+    b,
+    [
+      [x + 3, y + 4],
+      [x + 10, y - 2],
+      [x + 7, y + 5],
+    ],
+    r[0],
+  );
+};
 /* Oak line: the acorn cap grows into a canopy */
 function caps(b: Sprite, cx: number, cy: number, rx: number, ry: number, cut: number) {
   const r = OAK.cap;
@@ -222,37 +266,34 @@ function crater(b: Sprite, x: number, y: number, w: number) {
 function wickling() {
   const b = buf(),
     r = WICK;
+  ell(b, 29, 50, 24, 5.5, r.alt);
+  coil(b, 40, 37, 14, 13);
+  crater(b, 40, 25, 5);
+  rect(b, 38, 26, 2, 4, r.glow[1]);
   puffs(b, [
-    [41, 5, 4, 3.5],
-    [36, 9, 3.5, 3],
+    [44, 19, 3, 2.5],
+    [48, 16, 2.5, 2],
   ]);
-  ell(b, 28, 48, 25, 6, r.alt);
-  ell(b, 12, 41, 7, 10, r.alt);
-  poly(
+  for (const [x0, x] of [
+    [13, 9],
+    [23, 27],
+  ]) {
+    line(b, x0, 30, x - 1, 22, r.alt[0], 3);
+    ell(b, x, 21, 6, 6.5, [WHITE, WHITE], { seams: false });
+    eye(b, x - 2, 18, 5, 7);
+  }
+  ell(b, 18, 39, 15, 12, r.alt);
+  blush(b, 7, 41);
+  blush(b, 26, 41);
+  path(
     b,
     [
-      [24, 24],
-      [31, 12],
-      [42, 12],
-      [49, 24],
+      [16, 43],
+      [18, 44],
+      [20, 43],
     ],
-    (x) => (x > 40 ? r.main[0] : r.main[1]),
+    INK,
   );
-  ell(b, 36, 32, 19, 17, r.main, { seams: false });
-  ell(b, 36, 33, 12, 11, r.glow);
-  for (let a = 0; a < 10.4; a += 0.04) {
-    const d = 1.2 + a * 0.98;
-    for (const k of [0, 1])
-      set(b, 36 + k + Math.cos(a + 1) * d * 1.05, 33 + Math.sin(a + 1) * d, r.main[0]);
-  }
-  crater(b, 36.5, 13, 6);
-  rect(b, 33, 14, 2, 5, r.glow[1]);
-  rect(b, 38, 14, 2, 3, r.glow[0]);
-  stalk(b, 8, 29, 5, 15);
-  stalk(b, 15, 29, 18, 14);
-  ell(b, 11, 33, 9, 8, r.alt);
-  line(b, 5, 37, 9, 38, INK);
-  set(b, 10, 37, INK);
   return b;
 }
 function glowhorl() {
@@ -338,53 +379,31 @@ function volconch() {
 /* Still line: the wings grow into an umbrella */
 function stillet() {
   const b = buf(),
-    r = STILL,
-    d = r.alt[0];
-  line(b, 29, 40, 27, 53, "#22304c", 2);
-  line(b, 37, 40, 39, 53, "#22304c", 2);
-  line(b, 23, 53, 28, 53, "#22304c");
-  line(b, 35, 53, 40, 53, "#22304c");
+    r = STILL;
+  for (const x of [23, 34]) {
+    rect(b, x, 46, 2, 8, LEG);
+    rect(b, x - 2, 54, 6, 1, LEG);
+  }
+  ell(b, 29, 41, 13, 10, r.main);
+  ell(b, 29, 43, 8, 7, r.pale);
+  ell(b, 16, 41, 4, 7, r.alt, { rot: 0.5 });
+  ell(b, 42, 41, 4, 7, r.alt, { rot: -0.5 });
+  tuft(b, 28, 9);
+  ell(b, 29, 24, 17, 14, r.main);
+  eye(b, 18, 21, 4, 6);
+  eye(b, 36, 21, 4, 6);
   poly(
     b,
     [
-      [40, 28],
-      [55, 34],
-      [53, 38],
-      [42, 38],
-    ],
-    d,
-  );
-  [
-    [25, 30],
-    [21, 26],
-    [19, 21],
-    [19, 16],
-    [20, 13],
-  ].forEach(([x, y], i) => ell(b, x, y, 5 - i * 0.3, 5, r.pale));
-  ell(b, 33, 33, 13, 9, r.main);
-  ell(b, 37, 33, 9, 5.5, r.alt, { rot: 0.25 });
-  ell(b, 20, 11, 8, 7, r.main);
-  poly(
-    b,
-    [
-      [13, 9],
-      [1, 13],
-      [13, 15],
+      [24, 28],
+      [34, 28],
+      [29, 36],
     ],
     r.beak[1],
   );
-  ell(b, 29, 5, 3.5, 3.5, r.main);
-  poly(
-    b,
-    [
-      [23, 7],
-      [27, 2],
-      [31, 8],
-      [25, 11],
-    ],
-    r.main[1],
-  );
-  eye(b, 16, 9, 3, 4);
+  line(b, 25, 30, 32, 30, r.beak[0]);
+  blush(b, 15, 29);
+  blush(b, 40, 29);
   return b;
 }
 function wadelle() {
@@ -698,35 +717,24 @@ const bcone = (b: Sprite, tiers: Quad[]) =>
 function wicklingBack() {
   const b = back(),
     r = WICK;
-  puffs(b, [
-    [19, 4, 5, 4],
-    [25, 8, 4, 3],
-  ]);
-  bstalk(b, 46, 26, 44, 13);
-  bstalk(b, 52, 26, 53, 16);
-  ell(b, 49, 31, 8.5, 8.5, r.alt);
-  ell(b, 48, 42, 8, 10, r.alt, { seams: false });
-  ell(b, 29, 51, 30, 7, r.alt);
-  poly(
-    b,
-    [
-      [9, 26],
-      [18, 12],
-      [31, 12],
-      [40, 26],
-    ],
-    (x) => (x > 29 ? r.main[0] : r.main[1]),
-  );
-  ell(b, 24, 35, 23.5, 20, r.main, { seams: false });
-  ell(b, 30, 36, 11, 13, r.glow);
-  for (let a = 0; a < 11; a += 0.03) {
-    const d = 1.2 + a * 1.05;
-    for (const k of [0, 1])
-      set(b, 29.5 + k + Math.cos(1 - a) * d * 0.84, 36 + Math.sin(1 - a) * d, r.main[0]);
+  // The head is beyond the shell, so it and its eyes are drawn first.
+  for (const [x0, x] of [
+    [33, 29],
+    [46, 50],
+  ]) {
+    line(b, x0, 24, x - 1, 13, r.alt[0], 3);
+    ell(b, x, 11, 6.5, 7, r.alt);
   }
-  crater(b, 24.5, 13, 7);
-  rect(b, 20, 14, 3, 6, r.glow[1]);
-  rect(b, 27, 14, 2, 4, r.glow[0]);
+  ell(b, 40, 31, 16, 14, r.alt);
+  ell(b, 29, 50, 29, 9, r.alt);
+  coil(b, 22, 37, 19, 17);
+  crater(b, 22, 21, 6.5);
+  rect(b, 19, 22, 3, 5, r.glow[1]);
+  puffs(b, [
+    [16, 13, 4, 3.5],
+    [11, 8, 3, 2.5],
+  ]);
+  blush(b, 51, 35);
   return b;
 }
 function glowhorlBack() {
@@ -793,76 +801,30 @@ function volconchBack() {
 function stilletBack() {
   const b = back(),
     r = STILL;
+  ell(b, 27, 46, 18, 14, r.main);
+  ell(b, 9, 42, 5, 10, r.alt, { rot: 0.5 });
+  ell(b, 45, 42, 5, 10, r.alt, { rot: -0.5 });
   poly(
     b,
     [
-      [45, 10],
-      [57, 14],
-      [45, 17],
-    ],
-    r.beak[1],
-  );
-  [
-    [32, 36],
-    [35, 30],
-    [37, 25],
-    [38, 20],
-  ].forEach(([x, y], i) => ell(b, x, y, 7 - i * 0.5, 6, r.pale));
-  ell(b, 27, 6, 5, 4.5, r.main);
-  poly(
-    b,
-    [
-      [24, 8],
-      [30, 2],
-      [36, 9],
-      [29, 13],
-    ],
-    r.main[1],
-  );
-  ell(b, 38, 13, 10.5, 9, r.main);
-  ell(b, 25, 46, 21, 14, r.main);
-  // Folded wings: layered feathers that meet over the tail.
-  poly(
-    b,
-    [
-      [3, 50],
-      [5, 41],
-      [14, 34],
-      [23, 36],
-      [26, 50],
-    ],
-    r.alt[1],
-  );
-  poly(
-    b,
-    [
-      [26, 50],
-      [29, 36],
-      [38, 35],
-      [45, 42],
-      [46, 50],
+      [22, 50],
+      [27, 39],
+      [32, 50],
     ],
     r.alt[0],
   );
-  for (const [x, y] of [
-    [9, 41],
-    [15, 39],
-    [7, 47],
-    [14, 46],
-    [20, 43],
-  ]) {
-    line(b, x, y, x + 3, y + 3, r.alt[0]);
-    line(b, x + 3, y + 3, x + 5, y, r.alt[0]);
-  }
-  for (const [x, y] of [
-    [31, 40],
-    [37, 40],
-    [33, 46],
-    [40, 46],
-  ]) {
-    line(b, x, y, x + 2, y + 3, r.alt[1]);
-    line(b, x + 2, y + 3, x + 5, y, r.alt[1]);
-  }
+  tuft(b, 27, 7);
+  poly(
+    b,
+    [
+      [45, 24],
+      [55, 29],
+      [44, 31],
+    ],
+    r.beak[1],
+  );
+  ell(b, 28, 23, 20, 17, r.main);
+  blush(b, 44, 29);
   return b;
 }
 function wadelleBack() {
