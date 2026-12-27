@@ -1,6 +1,8 @@
 <script lang="ts">
+  import { SPECIES } from "../creatures/species";
   import type { Ability } from "../map/rules";
   import { SPOTS } from "../map/staging";
+  import { STARTERS } from "./battle";
   import { ABILITIES, HEROES, type Game } from "./game";
   import { devSaves, SAVES, TIMES } from "./save";
   import { play, SOUNDS, type Sound } from "./sounds";
@@ -107,6 +109,18 @@
             </optgroup>
           {/if}
         {/await}
+      </select>
+    </label>
+    <label>
+      Open a battle
+      <select
+        onchange={(e) => {
+          openSave(e.currentTarget.value);
+          close();
+        }}
+      >
+        <option value="" disabled selected>Pick yours</option>
+        {#each STARTERS as id (id)}<option value="#battle={id}">{SPECIES[id].name}</option>{/each}
       </select>
     </label>
     <div>

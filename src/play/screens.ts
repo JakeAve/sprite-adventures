@@ -1,4 +1,5 @@
 import type { Dir } from "../map/rules";
+import type { BattleState } from "./battle";
 import { rowBox, type Box, type ListFrame } from "./panel";
 import { FAINTEST, visible, type Settings } from "./settings";
 import { INTRO } from "./title";
@@ -19,6 +20,7 @@ export type Screen = {
   drag?: (x: number, y: number, start: boolean) => boolean;
 } & (
   | { kind: "say"; lines: () => string[]; full: () => boolean }
+  | { kind: "battle"; state: () => BattleState; spoken: () => string }
   | ({ kind: "title"; age: () => number; open: () => boolean } & Listed)
   | ({ kind: "list" | "menu" | "options" } & Listed)
 );
@@ -51,12 +53,12 @@ export const SAVE_TEXT = {
 };
 
 /** Up and down go round from one end to the other. */
-function step(at: number, dir: Dir, count: number) {
+export function step(at: number, dir: Dir, count: number) {
   const by = dir === "up" ? -1 : dir === "down" ? 1 : 0;
   return count ? (at + by + count) % count : 0;
 }
 
-function rowTaps(frame: ListFrame, count: number, at: number, pick: (i: number) => void) {
+export function rowTaps(frame: ListFrame, count: number, at: number, pick: (i: number) => void) {
   const taps: [Box, () => void][] = [];
   for (let i = 0; i < count; i++) {
     const box = rowBox(frame, count, at, i);

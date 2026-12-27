@@ -3,10 +3,14 @@ import { drawBoulder, drawTree, drawZone, INK, TILE } from "../map/draw";
 import { drawPeople, loadPeople, PEOPLE, type Cast } from "../map/people";
 import { isTallGrass, keyOf, tileAt, type World } from "../map/rules";
 import { ZONES } from "../map/staging";
+import type { SpeciesId } from "../creatures/species";
 import { drawFrame, loadSheet, type Sheet } from "../sheets";
+import { drawBackdrop } from "./backdrops";
+import { arrange, type BattleState, type Room } from "./battle";
+import { drawBattle, type Stamp } from "./battle-view";
 import { HEROES, type Game, type Hero } from "./game";
 import { measure, wrap, write } from "./lettering";
-import { drawList, drawMore, drawPanel, drawText, PICK } from "./panel";
+import { drawList, drawMore, drawPanel, drawText, PICK, type Box } from "./panel";
 import { SLIDER, type Screen } from "./screens";
 import { FAINTEST } from "./settings";
 import { drawSmash } from "./smash";
@@ -78,6 +82,7 @@ export function makeView(
     if (cast.size < Object.keys(PEOPLE).length) setTimeout(askForPeople, 5000);
   };
   void askForPeople();
+  const drawFight = makeBattleView(ctx);
 
   return () => {
     const { width, height } = ctx.canvas;
@@ -98,6 +103,18 @@ export function makeView(
         drawList(ctx, top.frame, top.rows, top.at());
         ctx.restore();
       }
+      dim(ctx, game.darkness);
+      return;
+    }
+    const under = game.screens.findIndex(({ kind }) => kind === "battle");
+    const screen = game.screens[under];
+    if (screen?.kind === "battle") {
+      const { room } = game;
+      const above = game.screens.slice(under + 1);
+      const state = screen.state();
+      // The moves are taller than a message on short screens, and would show above it.
+      drawFight(above.length ? { ...state, ask: null } : state, room);
+      drawScreens(ctx, game, above, [room.x, room.y], arrange(room).bottom);
       dim(ctx, game.darkness);
       return;
     }
@@ -141,27 +158,83 @@ export function makeView(
     ctx.restore();
     if (game.unlit) darken(ctx, hx + TILE / 2 - cx, hy + TILE / 2 - cy);
 
-    ctx.save();
-    ctx.translate(...corner());
-    for (const screen of game.screens) {
-      if (screen.kind === "say") {
-        drawPanel(ctx, [2, 104, 156, 38]);
-        drawText(ctx, screen.lines(), 12, 111, 14);
-        if (screen.full() && (game.calm || game.clock % 900 < 600)) drawMore(ctx, 144, 132);
-      } else if (screen.kind === "options") {
-        // Its values line up with the slider, not the right edge.
-        const labels = screen.rows.map(({ label }) => ({ label }));
-        drawList(ctx, screen.frame, labels, screen.at());
-        drawText(ctx, [screen.rows[0].value!()], SLIDER[0], SLIDER[1] - screen.frame.rowH);
-        slider(ctx, game.settings.buttons);
-        help(ctx, screen);
-      } else if (screen.kind !== "title") {
-        drawList(ctx, screen.frame, screen.rows, screen.at());
-        help(ctx, screen);
-      }
-    }
-    ctx.restore();
+    drawScreens(ctx, game, game.screens, corner(), [2, 104, 156, 38]);
     dim(ctx, game.darkness);
+  };
+}
+
+/** Menus and messages, from the frame's corner. `talk` is the panel that messages go in. */
+function drawScreens(
+  ctx: CanvasRenderingContext2D,
+  game: Game,
+  screens: Screen[],
+  corner: [x: number, y: number],
+  talk: Box,
+) {
+  ctx.save();
+  ctx.translate(...corner);
+  for (const screen of screens) {
+    if (screen.kind === "say") {
+      const [x, y, , h] = talk;
+      drawPanel(ctx, talk);
+      drawText(ctx, screen.lines(), x + 10, y + 7, 14);
+      if (screen.full() && (game.calm || game.clock % 900 < 600))
+        drawMore(ctx, x + 142, y + h - 10);
+    } else if (screen.kind === "options") {
+      // Its values line up with the slider, not the right edge.
+      const labels = screen.rows.map(({ label }) => ({ label }));
+      drawList(ctx, screen.frame, labels, screen.at());
+      drawText(ctx, [screen.rows[0].value!()], SLIDER[0], SLIDER[1] - screen.frame.rowH);
+      slider(ctx, game.settings.buttons);
+      help(ctx, screen);
+    } else if (screen.kind !== "title" && screen.kind !== "battle") {
+      drawList(ctx, screen.frame, screen.rows, screen.at());
+      help(ctx, screen);
+    }
+  }
+  ctx.restore();
+}
+
+/** Draws battles. It keeps the background, which takes thousands of rectangles at night. */
+function makeBattleView(ctx: CanvasRenderingContext2D) {
+  const sheets = new Map<SpeciesId, Sheet | null>();
+  const askFor = (species: SpeciesId) => {
+    sheets.set(species, null);
+    loadSheet("creatures", species).then(
+      (sheet) => sheets.set(species, sheet),
+      (error: unknown) => {
+        console.error(error);
+        setTimeout(askFor, 5000, species);
+      },
+    );
+  };
+  const stamp: Stamp = (species, view, x, y) => {
+    const sheet = sheets.get(species);
+    if (sheet === undefined) askFor(species);
+    if (!sheet) return;
+    const [col, top] = view === "front" ? [0, y] : [1, y - 6];
+    ctx.globalAlpha = 0.3;
+    drawFrame(ctx, sheet, col, 0, x + 3, top + 2, "day", true);
+    ctx.globalAlpha = 1;
+    drawFrame(ctx, sheet, col, 0, x, top, "day");
+  };
+  const ground = document.createElement("canvas");
+  let painted = "";
+  return (state: BattleState, room: Room) => {
+    const { place, when } = state;
+    const key = JSON.stringify([place, when, room]);
+    if (key !== painted) {
+      ground.width = room.w;
+      ground.height = room.h;
+      const pen = ground.getContext("2d")!;
+      pen.translate(room.x, room.y);
+      drawBackdrop(pen, place, when, room, arrange(room));
+      painted = key;
+    }
+    ctx.save();
+    ctx.translate(room.x, room.y);
+    drawBattle(ctx, state, room, stamp, () => ctx.drawImage(ground, -room.x, -room.y));
+    ctx.restore();
   };
 }
 
@@ -301,7 +374,7 @@ function treesInFront(
 }
 
 /** What the picked row does, in the middle of its own panel. */
-function help(ctx: CanvasRenderingContext2D, screen: Exclude<Screen, { kind: "say" }>) {
+function help(ctx: CanvasRenderingContext2D, screen: Exclude<Screen, { kind: "say" | "battle" }>) {
   const box = screen.frame.help;
   if (!box) return;
   const [x, y, w, h] = box;

@@ -3,7 +3,7 @@
  * Everything is a pure function of `age`, and draws with flat rectangles only, so the icons
  * and share image come from the same code (scripts/brand.mjs).
  */
-import { BACKS, COLOURS } from "./backs";
+import { drawBack } from "./backs";
 import { measure, write, type Pen } from "./lettering";
 
 /** Milliseconds until the intro has finished. */
@@ -200,28 +200,6 @@ function ribbon(pen: Pen, cx: number, top: number, age: number) {
   });
 }
 
-/** A hero from behind, with a hard shadow. */
-function hero(pen: Pen, who: keyof typeof BACKS, x: number, y: number, shade: number) {
-  // They take a little of the dusk, as people do in the world. Mixed once, not per pixel.
-  const tinted = Object.fromEntries(
-    Object.entries(COLOURS).map(([key, c]) => [key, mix(c, "#6c3460", shade)]),
-  );
-  for (const [dx, dy, shadow] of [
-    [3, 2, true],
-    [0, 0, false],
-  ] as const)
-    BACKS[who].forEach((row, j) => {
-      // A run of one colour is one rectangle.
-      let from = 0;
-      for (let i = 1; i <= row.length; i++) {
-        if (row[i] === row[from]) continue;
-        if (row[from] !== ".")
-          box(pen, shadow ? NAVY : tinted[row[from]], x + from + dx, y + j + dy, i - from, 1);
-        from = i;
-      }
-    });
-}
-
 /** The same scatter every time. */
 const scatter = (n: number) => (Math.sin(n * 127.1) * 43758.5) % 1;
 const spread = (n: number) => Math.abs(scatter(n));
@@ -362,8 +340,10 @@ export function drawTitle(pen: Pen, w: number, h: number, { age, prompt, still, 
   const climb = Math.round((1 - overshoot(part(age, 700, 700))) * 60) + duck;
   const breath = (offset: number) => (idle && (idle + offset) % 2200 < 1100 ? 1 : 0);
   if (age > 700) {
-    hero(pen, "boy", cx - 60, h - 49 + climb + breath(0), dusk * 0.18);
-    hero(pen, "girl", cx + 2, h - 49 + climb + breath(600), dusk * 0.18);
+    // They take a little of the dusk, as people do in the world.
+    const tint = (c: string) => mix(c, "#6c3460", dusk * 0.18);
+    drawBack(pen, "boy", cx - 60, h - 49 + climb + breath(0), tint, NAVY);
+    drawBack(pen, "girl", cx + 2, h - 49 + climb + breath(600), tint, NAVY);
   }
 
   // Short pictures, like the share image, tuck the name up so it clears their hats.
