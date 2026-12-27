@@ -612,6 +612,7 @@ test("every zone that has shipped is still there", () => {
     "room",
     "valley",
     "waxham",
+    "waxham-gym",
     "waxham-healing",
     "waxham-inventor",
     "waxham-mill",

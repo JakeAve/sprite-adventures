@@ -52,6 +52,15 @@ export const ROUTE: Stop[] = [
   { id: "mill-two", rest: true, level: { oakub: 11.7, wickling: 11.3, stillet: 11.6 } },
   { id: "mill-three", rest: true, level: { oakub: 12.1, wickling: 12, stillet: 12.1 } },
   { id: "mill-felt-battle", rest: true, level: { oakub: 13, wickling: 13, stillet: 13 } },
+  { id: "rival-2", rest: true, once: true, level: { oakub: 13.6, wickling: 13.1, stillet: 13.5 } },
+  { id: "waxham-gym-ivy", rest: true, level: { oakub: 14, wickling: 13.7, stillet: 13.9 } },
+  { id: "waxham-gym-cole", rest: true, level: { oakub: 14.1, wickling: 14, stillet: 14 } },
+  {
+    id: "waxham-skep",
+    rest: true,
+    gives: { badges: 1 },
+    level: { oakub: 14.5, wickling: 14, stillet: 14.2 },
+  },
 ];
 
 const SEEDS = 100;

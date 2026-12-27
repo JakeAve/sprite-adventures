@@ -6,7 +6,9 @@ import type { ZoneFile } from "../zones";
  *
  * Closed for now, all with walls that no ability opens:
  * - The trees at the top, columns 15 and 16, and on the right, rows 16 and 17.
- * - The hive hall, whose door goes at 23,8. Change the sign at 27,8 with it.
+ *
+ * The hive hall is shut until the mill is settled. The scene `hive-shut` covers the only tile its door
+ * opens from.
  */
 export default {
   name: "Waxham",
@@ -20,7 +22,7 @@ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
 #######........pp.f.2222222...TT
 ####M##...ccc..pp.f.2222222f..TT
 TT..pS.........pp...HoHHHoH...TT
-TT..ppppppppppppp...HoHHHoHS..TT
+TT..ppppppppppppp...HoHDHoHS..TT
 TT..ppppppppppppppppppppppp...TT
 TT.............pppppppppppp...TT
 TT.f....33333..pp..11111......TT
@@ -44,6 +46,7 @@ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT`,
     pinhole: { at: [4, 6], to: "pinhole/waxham" },
     healing: { at: [10, 15], to: "waxham-healing/out", emblem: "healing" },
     shop: { at: [21, 15], to: "waxham-shop/out", emblem: "shop" },
+    gym: { at: [23, 8], to: "waxham-gym/out", emblem: "gym" },
     mill: { at: [23, 23], to: "waxham-mill/out" },
     inventor: { at: [7, 23], to: "waxham-inventor/out" },
   },
@@ -117,13 +120,34 @@ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT`,
       ],
     },
   },
+  scenes: {
+    "hive-shut": {
+      if: { not: ["mill-clear"] },
+      at: [[23, 9]],
+      do: [
+        { do: "turn", who: "hero", to: "up" },
+        {
+          do: "say",
+          says: [["The hive hall is shut. A note", "says “At the mill. Arguing.”"]],
+        },
+        { do: "walk", who: "hero", to: [23, 10] },
+      ],
+    },
+  },
   signs: [
     { at: [17, 2], says: [["Pulpwood, to the north, is", "closed for now."]] },
     { at: [28, 15], says: [["The way east is closed", "for now."]] },
     { at: [5, 7], says: [["Waxham", "West: Pinhole Cave"]] },
     { at: [13, 15], says: [["Healing house", "Tired teams, come in."]] },
     { at: [18, 15], says: [["Shop", "Please wipe the honey off."]] },
-    { at: [27, 8], says: [["Hive hall", "Closed for now."]] },
+    {
+      at: [27, 8],
+      says: [["Hive hall", "Closed for now."]],
+      later: {
+        if: { has: ["mill-clear"] },
+        says: [["Hive hall", "Please don’t wear stripes."]],
+      },
+    },
     { at: [19, 23], says: [["Pulp Mill", "Please knock loudly."]] },
     { at: [10, 23], says: [["The inventor’s house", "If it hums, don’t touch it."]] },
   ],
