@@ -1164,7 +1164,8 @@ test.each([
     if (after[1]) {
       listen("Your team is full.");
       game.pressA();
-      listen(`${end === "name" ? "M" : "Nibbin"} will wait somewhere safe.`);
+      listen(`${end === "name" ? "M" : "Nibbin"} went to Box 1.`);
+      expect(game.top?.kind === "say" && game.top.lines().join(" ")).toContain("went to Box 1.");
       game.pressA();
     }
     expect(game.free).toBe(true);
@@ -1223,6 +1224,7 @@ test.each([false, true])(
     wait(600);
     expect(game.free).toBe(true);
     expect(loaded().party[0]).toMatchObject({ species: "bruinut", level: 17, name: "Moss" });
+    expect([...loaded().caught]).toEqual(expect.arrayContaining(["oakub", "bruinut"]));
   },
 );
 
@@ -1245,6 +1247,32 @@ test("at level 100 a stopped one is asked after every win, but not after running
   game.pressA();
   wait(600);
   expect(game.free).toBe(true);
+});
+
+test("running from a wild creature marks it as seen, not caught", () => {
+  put("valley", 1, 12, "right");
+  stepInto("right");
+  choose("run");
+  listen("You got away.");
+  expect([...loaded().seen]).toEqual(["oakub"]);
+  game.pressA();
+  wait(600);
+  expect(game.free).toBe(true);
+  expect([...loaded().seen].sort()).toEqual(["nibbin", "oakub"]);
+  expect([...loaded().caught]).toEqual(["oakub"]);
+});
+
+test("a catch past a full box says the name of the next one", () => {
+  game.party = Array.from({ length: 6 }, strong);
+  game.kept = Array.from({ length: 20 }, strong);
+  game.boxes = ["", "Pals"];
+  catchOne();
+  wait(600);
+  const { top } = game;
+  if (top?.kind !== "name") throw new Error("not asked for a name");
+  top.type("Escape");
+  listen("Nibbin went to Pals.");
+  expect(game.top?.kind === "say" && game.top.lines()).toEqual(["Nibbin went to Pals."]);
 });
 
 test("nobody evolves after a loss", () => {
@@ -1272,7 +1300,8 @@ test.each([1, 6])("after a catch with %i in the team, naming comes before evolut
     expect(kinds()).toEqual(["say"]);
     listen("Your team is full.");
     game.pressA();
-    listen("M will wait somewhere safe.");
+    listen("M went to Box 1.");
+    expect(game.top?.kind === "say" && game.top.lines()).toEqual(["M went to Box 1."]);
     expect(kinds()).toEqual(["say"]);
     game.pressA();
   }
