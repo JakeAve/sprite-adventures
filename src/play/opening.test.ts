@@ -326,6 +326,7 @@ function reopen() {
 }
 
 const AGAIN = "The papermaker’s hut is on Fold 2, north of Jotterby.";
+const ASK = "Now, a small favor. My papermaker is past Jotterby.";
 const LOST = "Everyone loses some. You two will grow together.";
 const NEXT = "Gusset has a gym, up past Fold 2. Mind the kites.";
 
@@ -423,7 +424,11 @@ test("a game from before the opening finds only the professor, with no scene", (
   Object.assign(game, { at: lab(6, 3), dir: "up" });
   wait(1000);
   expect(game.world.people[LAB].map((who) => who.id)).toEqual(["professor"]);
-  expect(talk(lab(6, 3), "up")[0]).toBe(AGAIN);
+  expect(talk(lab(6, 3), "up")).toEqual([
+    ASK,
+    "She lives on Fold 2, and has a packet for me. Please get it.",
+  ]);
+  expect(talk(lab(6, 3), "up")).toEqual([AGAIN]);
   // The papermaker's part, by hand.
   game.world.flags.add("packet-got");
   game.pressA();
@@ -445,7 +450,8 @@ const STAGES: [string, Flag[], string][] = [
   ["won", [...CHOSE, "rival-1-won"], AGAIN],
   ["lost, not talked to", CHOSE, LOST],
   ["lost, talked to", [...CHOSE, "rival-1-professor"], AGAIN],
-  ["an old save", [], AGAIN],
+  ["an old save", [], ASK],
+  ["an old save, asked", ["rival-1-professor"], AGAIN],
   ["no new-game or choice, won", ["rival-1-fought", "rival-1-won"], AGAIN],
   ["no new-game or choice, lost", ["rival-1-fought"], LOST],
 ];

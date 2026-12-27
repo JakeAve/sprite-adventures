@@ -127,6 +127,12 @@ export default {
           says: [["Everyone loses some. You two", "will grow together."], ...ERRAND],
         },
         {
+          // A save that never fought Tam was never asked.
+          if: { not: ["rival-1-fought", "rival-1-professor", "packet-given"] },
+          sets: "rival-1-professor",
+          says: ERRAND,
+        },
+        {
           if: { not: ["packet-given"] },
           says: [["The papermaker’s hut is on", "Fold 2, north of Jotterby."]],
         },
