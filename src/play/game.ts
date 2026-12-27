@@ -703,7 +703,7 @@ export class Game {
     } else if (offer.does === "read") {
       this.sound("select");
       const opens = signAt(offer.at)?.opens;
-      this.say(wordsAt(offer.at), opens && (() => openBoxes(this)));
+      this.say(wordsAt(offer.at, this.facts), opens && (() => openBoxes(this)));
     } else if (offer.does === "fish") this.cast(offer.at);
     else if (offer.does === "surf" && offer.fish) this.askWater(offer.to);
     else if (offer.does === "surf" && !this.calm) {

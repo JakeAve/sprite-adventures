@@ -36,7 +36,7 @@ TT...11111.....pp...33333333..TT
 TT.L.11111.ccc.ppLh.33333333..TT
 TT...11111.....pp...33333333n.TT
 TT.h.HoHoH.fLf.pph..HoHHHHoH..TT
-TT...HoDoHS....pp..SHoHHHHoHk.TT
+TT...HoDoHS....pp..SHoHDHHoHk.TT
 TT.f.pppppppppppppppppppp.....TT
 TT...pppppppppppppppppppp.....TT
 TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
@@ -44,6 +44,7 @@ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT`,
   ways: {
     healing: { at: [10, 15], to: "waxham-healing/out", emblem: "healing" },
     shop: { at: [21, 15], to: "waxham-shop/out", emblem: "shop" },
+    mill: { at: [23, 23], to: "waxham-mill/out" },
     inventor: { at: [7, 23], to: "waxham-inventor/out" },
   },
   // Whoever is here always is, so nobody can shut you in. Only their words change.
@@ -123,7 +124,7 @@ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT`,
     { at: [13, 15], says: [["Healing house", "Tired teams, come in."]] },
     { at: [18, 15], says: [["Shop", "Please wipe the honey off."]] },
     { at: [27, 8], says: [["Hive hall", "Closed for now."]] },
-    { at: [19, 23], says: [["Pulp Mill", "Closed for now."]] },
+    { at: [19, 23], says: [["Pulp Mill", "Please knock loudly."]] },
     { at: [10, 23], says: [["The inventor’s house", "If it hums, don’t touch it."]] },
   ],
 } satisfies ZoneFile;

@@ -47,6 +47,7 @@ const PLACES: Record<string, TuneName | undefined> = {
   pinhole: "Drip Hollow",
   pinholedark: "Drip Hollow",
   waxham: "Dew Morning",
+  "waxham-mill": "Held Breath",
   pulpwood: "Under Leaves",
   fold4: "Open Road",
   cardstoke: "Market Stalls",

@@ -56,4 +56,7 @@ export const SPOTS: [name: string, zone: ZoneId, x: number, y: number][] = [
   ["Kite loft, by Twill", "gusset-loft", 3, 6],
   ["Waxham, by the cave", "waxham", 4, 8],
   ["Waxham, middle", "waxham", 15, 16],
+  ["Pulp Mill, door", "waxham", 23, 24],
+  ["Pulp Mill, by Felt", "waxham-mill", 8, 9],
+  ["Pulp Mill, lever", "waxham-mill", 8, 3],
 ];

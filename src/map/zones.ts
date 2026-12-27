@@ -2,7 +2,7 @@ import type { ItemId } from "../items/items";
 import type { Ground, Wild } from "./encounters";
 import type { Emblem, RoomKind } from "./rooms";
 import type { Dir } from "./rules";
-import type { Cond, Moves, Scene, Talk } from "./story";
+import { holds, type Cond, type Facts, type Moves, type Scene, type Talk } from "./story";
 import type { Trainer } from "./trainers";
 import type { Land } from "./wild";
 
@@ -68,6 +68,8 @@ export type Sign = {
   says: string[][];
   /** What a screen opens once it is read. */
   opens?: "boxes";
+  /** What it says instead, once this holds. */
+  later?: { if: Cond; says: string[][] };
 };
 export type BattlePlace = "field" | "forest" | "water" | "cave" | "indoors";
 
@@ -240,7 +242,11 @@ export const signAt = (at: Place): Sign | undefined =>
   ZONES[at.zone].signs.find((sign) => isAt(sign.at, at));
 
 /** What a sign, shelf, screen or table says. */
-export const wordsAt = (at: Place): string[][] => signAt(at)?.says ?? [["A plain table."]];
+export function wordsAt(at: Place, facts?: Facts): string[][] {
+  const sign = signAt(at);
+  const later = facts && sign?.later;
+  return (later && holds(later.if, facts) ? later : sign)?.says ?? [["A plain table."]];
+}
 
 export const isDark = ({ zone, x, y }: Place): boolean =>
   ZONES[zone].dark.some(([l, t, w, h]) => x >= l && x < l + w && y >= t && y < t + h);

@@ -611,6 +611,7 @@ test("every zone that has shipped is still there", () => {
     "waxham",
     "waxham-healing",
     "waxham-inventor",
+    "waxham-mill",
     "waxham-shop",
   ]);
 });
