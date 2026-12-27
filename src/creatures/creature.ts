@@ -1,0 +1,52 @@
+import { MOVES, type MoveId } from "./moves";
+import { expAt, HIDDEN_MAX, MAX_LEVEL, statsAt } from "./rules";
+import { SPECIES, type SpeciesId } from "./species";
+import { STATS, type Gender, type Random, type Stats } from "./types";
+
+/** One individual. Plain JSON, so a save can hold it as it is. */
+export type Creature = {
+  species: SpeciesId;
+  level: number;
+  exp: number;
+  gender: Gender;
+  hidden: Stats;
+  training: Stats;
+  moves: { id: MoveId; uses: number }[];
+  hp: number;
+};
+
+const NONE: Stats = { hp: 0, attack: 0, defense: 0, spAttack: 0, spDefense: 0, speed: 0 };
+
+/** A new creature at full health. Draws its gender, if it has one, then its hidden values. */
+export function create(species: SpeciesId, level: number, random: Random): Creature {
+  if (!Number.isInteger(level) || level < 1 || level > MAX_LEVEL)
+    throw new RangeError(`No such level: ${level}`);
+
+  const { curve, femaleIn8 } = SPECIES[species];
+  const gender = femaleIn8 === null ? "none" : random() * 8 < femaleIn8 ? "female" : "male";
+  const hidden = { ...NONE };
+  for (const stat of STATS) hidden[stat] = Math.floor(random() * (HIDDEN_MAX + 1));
+
+  const creature: Creature = {
+    species,
+    level,
+    exp: expAt(curve, level),
+    gender,
+    hidden,
+    training: { ...NONE },
+    moves: movesAt(species, level).map((id) => ({ id, uses: MOVES[id].uses })),
+    hp: 0,
+  };
+  creature.hp = statsOf(creature).hp;
+  return creature;
+}
+
+export const statsOf = ({ species, level, hidden, training }: Creature): Stats =>
+  statsAt(SPECIES[species].base, level, hidden, training);
+
+/** The last four moves learned by this level, oldest first. */
+export const movesAt = (species: SpeciesId, level: number): MoveId[] =>
+  SPECIES[species].learns
+    .filter(([at]) => at <= level)
+    .slice(-4)
+    .map(([, move]) => move);
