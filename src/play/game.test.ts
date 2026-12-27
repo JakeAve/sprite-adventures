@@ -12,7 +12,11 @@ import { SAVE_TEXT, sliderBox } from "./screens";
 import { camera } from "./view";
 
 let game: Game;
-beforeEach(() => (game = new Game()));
+beforeEach(() => {
+  game = new Game();
+  // Most tests are about the staging map.
+  put("valley", 8, 9, "down");
+});
 
 const put = (zone: ZoneId, x: number, y: number, dir: Dir) => {
   game.at = { zone, x, y };
@@ -183,6 +187,7 @@ test("every line can be written and fits its panel", () => {
     expect(canWrite(line), line).toBe(true);
     expect(measure(line), line).toBeLessThan(140);
   }
+  for (const page of words.flat()) expect(page.length, page[0]).toBeLessThanOrEqual(2);
 });
 
 test("every choice, value and help line can be written and fits", () => {
@@ -227,6 +232,9 @@ test("the camera stops at the edges and centres a small map", () => {
   expect(camera(64, 128, 144)).toBe(-8);
   // An odd screen size must not leave the map half a pixel off.
   expect(camera(200, 448, 167)).toBe(125);
+  // A map that carries on into the next never stops the camera.
+  expect(camera(0, 448, 160, true)).toBe(-72);
+  expect(camera(440, 448, 160, true)).toBe(368);
 });
 
 test("every door, stair, hole, panel and edge leads where it should", () => {
@@ -404,14 +412,14 @@ __..#
 }
 /** Tick until the hero stops, checking that the picture never jumps and never fades. */
 function glide(dir: Dir | null, stop: string) {
-  const frame = around("west");
+  const frame = around(game.at.zone);
   const seen = () => {
     const corner = frame.find(({ zone }) => zone === game.at.zone)!;
     return [game.spot.x + corner.x, game.spot.y + corner.y];
   };
   let last = seen();
   game.hold(dir);
-  for (let t = 0; t < 3000; t += 10) {
+  for (let t = 0; t < 10_000; t += 10) {
     game.tick(10);
     const now = seen();
     // The fastest here is a slide, at 67 ms a tile.
@@ -442,6 +450,27 @@ test("walking, surfing, hopping and sliding carry on over a joined edge", () => 
     glide("right", "east,2,3");
     glide("left", "west,2,4");
   });
+});
+
+test("a new game walks from your house to Fold 1 and back, and in and out of every door", () => {
+  game = new Game();
+  expect([where(), game.dir]).toEqual(["flyleaf,6,7", "down"]);
+  glide("down", "flyleaf,6,8");
+  glide("right", "flyleaf,8,8");
+  glide("down", "flyleaf,8,14");
+  glide("left", "fold1,60,8");
+  glide("right", "flyleaf,8,14");
+  glide("up", "flyleaf,8,8");
+  glide("left", "flyleaf,6,8");
+  glide("up", "flyleaf,6,7");
+
+  for (const [name, { at }] of Object.entries(ZONES.flyleaf.ways)) {
+    put("flyleaf", at[0], at[1] + 1, "up");
+    walk("up", 200);
+    expect(game.at.zone).toBe(`flyleaf-${name}`);
+    walk("down", 200);
+    expect(where()).toBe(`flyleaf,${at[0]},${at[1] + 1}`);
+  }
 });
 
 test("jumping onto water over the edge keeps its raft and its splash", () => {

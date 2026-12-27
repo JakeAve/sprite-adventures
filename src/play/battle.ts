@@ -5,7 +5,7 @@ import { SPECIES, type SpeciesId } from "../creatures/species";
 import type { Gender } from "../creatures/types";
 import type { When } from "../map/draw";
 import type { Dir } from "../map/rules";
-import type { ZoneId } from "../map/zones";
+import { ZONES, type ZoneId } from "../map/zones";
 import { NAMES } from "../sheets";
 import type { Hero } from "./game";
 import { BATTLE_TUNES } from "./music";
@@ -79,9 +79,7 @@ export const BACKDROPS = ["field", "forest", "water", "cave", "indoors"] as cons
 export type Backdrop = (typeof BACKDROPS)[number];
 
 export function backdropAt(zone: ZoneId, surfing: boolean): Backdrop {
-  if (zone === "cave") return "cave";
-  if (zone === "room") return "indoors";
-  return surfing ? "water" : "field";
+  return surfing ? "water" : ZONES[zone].battle;
 }
 
 /**

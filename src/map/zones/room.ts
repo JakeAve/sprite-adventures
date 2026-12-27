@@ -2,7 +2,7 @@ import type { ZoneFile } from "../zones";
 
 /** Shorter than the 10 by 9 screen on purpose. */
 export default {
-  name: "Inside",
+  name: "Staging house",
   kind: "inside",
   standIn: true,
   grid: `

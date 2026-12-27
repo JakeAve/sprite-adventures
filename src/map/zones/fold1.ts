@@ -1,0 +1,55 @@
+import type { ZoneFile } from "../zones";
+
+/**
+ * The shore path between Jotterby and Flyleaf.
+ *
+ * Closed for now: the trees at the west end, rows 8 and 9, open to Jotterby, and the stream at the
+ * top, columns 44 to 47, comes from Lake Watermark. To open one, edit both files. The west sign says
+ * the path is closed, so change that too.
+ *
+ * The fences in columns 17, 34 and 50 become ledges, `>`, once those have a finished tile.
+ */
+export default {
+  name: "Fold 1",
+  kind: "outside",
+  grid: `
+TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT~~~~TTTTTTTTTTTTTTTT
+TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT~~~~TTTTTTTTTTTTTTTT
+TT............TT.B....wwwwwwT...............~~~~..B...........TT
+TT...wwwwwww..TT.B....wwwwww...........T...~~~~~~.Bwwwwww.....TT
+TT...wwwwwww..TT.B....wwwwww..wwwwwwww.....~~~~~~.Bwwwwww..T..TT
+TT...wwwwwww..TT.B............wwwwwwww.....~~~~~~.Bwwwwww.....TT
+TT...wwwwwww..TT.B............wwwwwwww............B.......f...TT
+TT..S............B.pppppppppppwwwwwwww...T.................S..TT
+TTppppppppppf......ppppppppppp......................pppppppppppp
+TTppppppppppp......pp.......pppppppppp....f..ppppppppppppppppppp
+TT.........pppppppppp..f....pppppppppp.......ppppppppp..........
+TT....f....pppppppppp...............ppppppppppp.......f.......TT
+TT..T........wwwwwwww...TTT.......B.ppppppppppp..f..........T.TT
+TT......T....wwwwwwww...TTT....f..B.....wwwwwwww........T.....TT
+TT...........wwwwwwww.............B.....wwwwwwww..............TT
+TT................................B...........................TT
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~`,
+  joins: [{ side: "right", to: "flyleaf", by: -6 }],
+  people: {
+    angler: {
+      at: [42, 4],
+      who: "angler",
+      dir: "right",
+      says: [["This water comes down", "from Lake Watermark."], ["Nothing’s biting today."]],
+    },
+  },
+  signs: [
+    {
+      at: [4, 7],
+      says: [
+        ["Fold 1", "West: Jotterby"],
+        ["The path west is closed", "for now."],
+      ],
+    },
+    { at: [59, 7], says: [["Fold 1", "East: Flyleaf"]] },
+  ],
+} satisfies ZoneFile;
