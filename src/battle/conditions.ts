@@ -59,8 +59,7 @@ export function confuse(battle: Battle, side: SideId): void {
   const foe = other(side);
   const { marks } = battle.state.sides[foe];
   if (marks.confused > 0) return;
-  // 2 to 5 turns, and the one it recovers on.
-  marks.confused = 3 + Math.floor(battle.random() * 4);
+  marks.confused = 2 + Math.floor(battle.random() * 4);
   battle.emit({ kind: "confusion", side: foe, now: "starts" });
 }
 

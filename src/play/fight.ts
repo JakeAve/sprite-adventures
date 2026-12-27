@@ -1,4 +1,4 @@
-import { activeOf, usable, type Choice, type Event, type State } from "../battle/state";
+import { activeOf, bodyOf, usable, type Choice, type Event, type State } from "../battle/state";
 import { turn } from "../battle/turn";
 import { choose } from "../battle/wild";
 import { SPECIES } from "../creatures/species";
@@ -19,7 +19,7 @@ export type Fight = {
 /** What each choice does. */
 export const PICKS: Record<(typeof CHOICES)[number], (fight: Fight) => void> = {
   Fight: ({ state, shown, act }) => {
-    const you = activeOf(state, "you");
+    const you = bodyOf(state, "you");
     // With nothing left to use, the engine uses the last resort.
     if (usable(you).length === 0) act({ kind: "move", at: 0 });
     else shown.ask = { kind: "moves", moves: you.moves, at: 0 };
@@ -40,6 +40,12 @@ export function fight(
   const foe = show(activeOf(state, "foe"));
   const shown: BattleState = { ...look, mate: null, foe, ask: null };
   const ask = () => {
+    const { state } = now;
+    if (state.sides.you.marks.recharge > 0) {
+      // It can only rest, so there is nothing to ask.
+      now.act({ kind: "move", at: usable(bodyOf(state, "you"))[0] ?? 0 });
+      return;
+    }
     shown.ask = { kind: "choices", at: 0 };
   };
   const now: Fight = {

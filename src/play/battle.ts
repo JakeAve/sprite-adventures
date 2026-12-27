@@ -87,6 +87,8 @@ export function backdropAt(zone: ZoneId, surfing: boolean): Backdrop {
  */
 export type Shown = {
   species: SpeciesId;
+  /** What it has turned into. */
+  looks?: SpeciesId;
   level: number;
   gender: Gender;
   hp: number;

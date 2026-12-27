@@ -4,7 +4,7 @@ import { newBattle, type Event, type SideId, type State } from "../battle/state"
 import { create, type Creature } from "../creatures/creature";
 import { MOVES, type MoveId } from "../creatures/moves";
 import { SPECIES, type SpeciesId } from "../creatures/species";
-import type { StageStat } from "../creatures/types";
+import { STATUSES, type StageStat } from "../creatures/types";
 import { choiceBox, arrange, FRAME, show, type BattleState } from "./battle";
 import { fight, type Fight } from "./fight";
 import { PLAY, type Play } from "./fight-events";
@@ -181,6 +181,48 @@ test("the list shows the uses that are left", () => {
   expect(shown.ask).toMatchObject({ moves: [{ id: "raise-bunting", uses: 4 }] });
 });
 
+test("tags follow the messages, and last as long as what they say", () => {
+  const shown = open(knows("carpet-shuffle", 30), knows("wrong-turning", 20, "wickling"));
+  rest();
+  keys();
+  keys();
+  rest();
+  expect(shown.foe).toMatchObject({ status: "paralysis" });
+  expect(shown.mate?.confused).toBe(true);
+  expect(shown.mate?.status).toBeUndefined();
+  // Every draw is a half, so it is confused for 4 tries and never hits itself.
+  for (let i = 0; i < 4; i++) {
+    expect(shown.mate?.confused).toBe(true);
+    // Fight, then the only move.
+    keys();
+    keys();
+    rest();
+  }
+  expect(shown.foe?.status).toBe("paralysis");
+});
+
+test("a creature that must rest isn’t asked, and is asked again after", () => {
+  const shown = open(knows("last-firework", 5), knows("sleeves-up", 60, "wickling"));
+  rest();
+  keys();
+  keys();
+  const all = rest();
+  expect(all).toContain("Oakub must rest this turn.");
+  expect(all.filter((line) => line === "The wild Wickling used Sleeves Up!")).toHaveLength(2);
+  expect(shown.ask).toEqual({ kind: "choices", at: 0 });
+});
+
+test("a copy keeps its name and shows the foe’s look and moves", () => {
+  const shown = open(knows("borrowed-shape", 30, "prismite"), knows("raise-bunting", 20));
+  rest();
+  keys();
+  keys();
+  expect(rest()).toContain("Prismite now looks like Oakub!");
+  expect(shown.mate).toMatchObject({ species: "prismite", looks: "oakub" });
+  keys();
+  expect(shown.ask).toMatchObject({ moves: [{ id: "raise-bunting", uses: 5 }] });
+});
+
 test("Team and Bag aren’t built", () => {
   const shown = open(knows("button-bop", 5), knows("button-bop", 5));
   rest();
@@ -262,6 +304,19 @@ test("every message can be written and fits on two lines", () => {
         for (const by of [-2, -1, 1, 2])
           play(species, { kind: "stage", side, stat, by, stages: by });
       for (const canRun of [true, false]) play(species, { kind: "stuck", side }, canRun);
+      for (const status of STATUSES)
+        for (const kind of ["status", "cured"] as const) play(species, { kind, side, status });
+      for (const by of ["sleep", "freeze", "paralysis", "flinch", "recharge"] as const)
+        play(species, { kind: "held", side, by });
+      for (const now of ["starts", "goesOn", "hitsSelf", "ends"] as const)
+        play(species, { kind: "confusion", side, now });
+      for (const by of ["burn", "poison", "recoil"] as const)
+        play(species, { kind: "hurt", side, by });
+      for (const by of ["drain", "heal"] as const) play(species, { kind: "healed", side, by });
+      for (const kind of ["protected", "blocked"] as const) play(species, { kind, side });
+      play(species, { kind: "hits", side, count: 5 });
+      for (const copied of Object.keys(SPECIES) as SpeciesId[])
+        play(species, { kind: "copied", side, species: copied });
     }
   for (const how of ["won", "lost", "ran"] as const) play("oakub", { kind: "over", how });
 

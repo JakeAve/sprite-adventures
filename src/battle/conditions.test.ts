@@ -181,9 +181,9 @@ test("a burn halves physical damage only", () => {
 });
 
 test.each([
-  [0, 2],
-  [0.999, 5],
-])("confusion with a draw of %d lasts %d turns, then ends", (draw, turns) => {
+  [0, 1],
+  [0.999, 4],
+])("confusion with a draw of %d risks %d turns, then ends on the next", (draw, turns) => {
   // The foe moves after it is confused, so its first turn is this one.
   let { state, events } = play(against("wrong-turning"), [0, 0, draw, 0.5]);
   const seen = [...events];
@@ -348,6 +348,13 @@ test.each([
 test("several hits stop at a faint, and the count is still drawn", () => {
   const { events } = play(against("running-stitch", { hp: 1 }), [...HIT, 0.99]);
   expect(kinds(events)).toEqual(["used", "effective", "health", "fainted", "over"]);
+
+  // The first hit leaves some health, and the second takes it. The count comes before the faint.
+  const probe = of(play(against("running-stitch"), [...HIT, 0, 0.5, 0.5]).events, "health")[0];
+  const took = max(knows(IDLE, 20)) - ("hp" in probe ? probe.hp : 0);
+  const later = play(against("running-stitch", { hp: took + 1 }), [...HIT, 0.99, 0.5, 0.5]);
+  expect(kinds(later.events).slice(-4)).toEqual(["health", "hits", "fainted", "over"]);
+  expect(later.events).toContainEqual({ kind: "hits", side: "foe", count: 2 });
 });
 
 test("a hit that is stopped is not counted", () => {

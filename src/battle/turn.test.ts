@@ -108,7 +108,6 @@ test("health is rounded, kept in range, and only told when it changes", () => {
   expect(events).toEqual([
     { kind: "health", side: "foe", hp: 8 },
     { kind: "health", side: "foe", hp: 0 },
-    { kind: "fainted", side: "foe" },
   ]);
   expect(activeOf(state, "foe").hp).toBe(0);
 });

@@ -112,7 +112,6 @@ export function setHealth(battle: Battle, side: SideId, hp: number): void {
   if (next > 0) return;
   creature.status = null;
   battle.fell.push(side);
-  battle.emit({ kind: "fainted", side });
 }
 
 export function record(

@@ -81,8 +81,10 @@ function speedOf(battle: Battle, side: SideId): number {
 /** After every action and every end-of-turn step: faints first, then whether it is over. */
 function settle(battle: Battle): boolean {
   const { state, fell, emit } = battle;
-  for (let side = fell.shift(); side; side = fell.shift())
+  for (let side = fell.shift(); side; side = fell.shift()) {
+    emit({ kind: "fainted", side });
     for (const step of STEPS.afterFaint) step(battle, side);
+  }
 
   const beaten = (side: SideId) => state.sides[side].team.every(({ hp }) => hp === 0);
   // Yours is checked first: with nobody left on either side, you lose.

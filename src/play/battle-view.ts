@@ -92,9 +92,9 @@ export function drawBattle(
   if (backdrop) backdrop();
   else drawBackdrop(pen, place, when, room, layout);
 
-  if (foe) stamp(foe.species, "front", layout.foe[0], layout.foe[1]);
+  if (foe) stamp(foe.looks ?? foe.species, "front", layout.foe[0], layout.foe[1]);
   const [x, y] = layout.mate;
-  if (mate) stamp(mate.species, "back", x, y);
+  if (mate) stamp(mate.looks ?? mate.species, "back", x, y);
   else drawBack(pen, hero, x, y, (c) => partGrade(c, timeIn(place, when)), shadowOn(place, when));
 
   // Move effects go here (story 10): over the creatures, under the panels.
