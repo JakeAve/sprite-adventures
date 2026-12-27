@@ -29,7 +29,7 @@ import {
 } from "../map/rules";
 import { SPOTS } from "../map/staging";
 import type { Facts, Scene, Step } from "../map/story";
-import { prizeOf, titleOf } from "../map/trainers";
+import { prizeOf, titleOf, TRAINER_KINDS } from "../map/trainers";
 import {
   around,
   HOME,
@@ -536,7 +536,8 @@ export class Game {
         this.evolve(places),
       );
     };
-    this.startBattle(foes, won, { name: titleOf(person), skill: trainer.skill });
+    const { tune } = TRAINER_KINDS[person.who];
+    this.startBattle(foes, won, { name: titleOf(person), skill: trainer.skill, tune });
   }
   /** Asks those in these places, in turn, whether to evolve. For after a battle that wasn't lost. */
   evolve([at, ...rest]: number[]): void {

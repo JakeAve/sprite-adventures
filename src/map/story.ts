@@ -14,6 +14,7 @@ export const FLAGS = [
   "chose-wickling",
   "chose-stillet",
   "rival-1-fought",
+  "rival-1-won",
 ] as const;
 export type Flag = (typeof FLAGS)[number];
 

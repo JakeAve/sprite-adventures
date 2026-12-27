@@ -4,6 +4,7 @@ import { pickMove, viewOf, type SkillId } from "../battle/trainer";
 import { turn } from "../battle/turn";
 import { choose } from "../battle/wild";
 import type { Random } from "../creatures/types";
+import type { BattleTune } from "../map/trainers";
 import { CHOICES, show, type BattleState, type Driver, type Sample } from "./battle";
 import { openCapsules } from "./capsules";
 import { PLAY, tell, type Play, type Step } from "./fight-events";
@@ -11,8 +12,8 @@ import type { Game } from "./game";
 import { BATTLE_TUNES } from "./music";
 import { openTeam } from "./team";
 
-/** `name` is the whole title, such as "Netter Juno". */
-export type Opponent = { name: string; skill: SkillId };
+/** `name` is the whole title, such as "Netter Juno". `tune` is `trainer` if left out. */
+export type Opponent = { name: string; skill: SkillId; tune?: BattleTune };
 
 export type Fight = {
   game: Game;
@@ -88,7 +89,7 @@ export function fight(
     trainer,
     state,
     shown,
-    music: trainer && BATTLE_TUNES.trainer,
+    music: trainer && BATTLE_TUNES[trainer.tune ?? "trainer"],
     act(choice) {
       const theirs = trainer
         ? pickMove(viewOf(now.state), trainer.skill, random)

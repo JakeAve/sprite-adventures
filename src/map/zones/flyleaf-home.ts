@@ -26,6 +26,20 @@ export default {
             ["Look for the blue roof, east", "of here."],
           ],
         },
+        {
+          if: { has: ["rival-1-fought"], not: ["rival-1-won"] },
+          says: [
+            ["Tam won this one? You were", "brave to try, {name}."],
+            ["You’re both rested now. Fold", "1 is west, when you’re ready."],
+          ],
+        },
+        {
+          if: { has: ["rival-1-won"] },
+          says: [
+            ["You and Tam battled already?", "That was quick."],
+            ["Fold 1 is west of town. Take", "care out there."],
+          ],
+        },
       ],
     },
   },
