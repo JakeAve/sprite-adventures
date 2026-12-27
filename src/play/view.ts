@@ -14,6 +14,7 @@ import type { Spot } from "./capsule-view";
 import { makeDusk } from "./dusk";
 import { HEROES, type Game } from "./game";
 import { measure, wrap, write } from "./lettering";
+import { drawKites } from "./kites";
 import { drawNaming } from "./naming";
 import { drawList, drawMore, drawPanel, drawText, PICK, type Box } from "./panel";
 import { sliderBox, type Screen } from "./screens";
@@ -81,6 +82,7 @@ export function makeView(
   /** The map in the light that is coming, while it fades in. */
   const over = document.createElement("canvas").getContext("2d")!;
   const figures = makeSheets("people");
+  const tiles = makeSheets("tiles");
   HEROES.forEach(figures);
   const stamp = makeStamp(ctx);
   const drawFight = makeBattleView(ctx, stamp);
@@ -154,6 +156,7 @@ export function makeView(
     inView.push({ y: hy, draw: drawPlayer });
     // From the top, so whoever is nearer goes in front.
     for (const { draw } of inView.sort((a, b) => a.y - b.y)) draw();
+    drawKites(ctx, tiles("kite"), game, light);
     ctx.restore();
     if (game.unlit) darken(ctx, hx + TILE / 2 - cx, hy + TILE / 2 - cy);
     return busy;

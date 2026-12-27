@@ -3,9 +3,6 @@ import type { ZoneFile } from "../zones";
 /**
  * The windy climb from Jotterby to Gusset, along cliffs above the sea.
  *
- * Closed for now: the trees at the top of the path, row 0, columns 11 and 12, open to Gusset. To open
- * them, edit both files. The top sign says the path is closed, so change that too.
- *
  * Poppy, Otis and Mabel each watch a gap five tiles wide from one end of it, so nobody gets past them.
  * Keep the gaps that narrow. The papermaker's hut comes before Otis, for a rest.
  *
@@ -17,7 +14,7 @@ export default {
   name: "Fold 2",
   kind: "outside",
   grid: `
-TTTTTTTTTTTTTTTTTTTTTTTT
+TTTTTTTTTTTppTTTTTTTTTTT
 TTTTTTTTTTTppTTTTTTTTTTT
 TTT...T...SppL...T...TTT
 TT..f......pp.....ww..TT
@@ -81,7 +78,10 @@ TT....ppp.f....wwww..TTT
 TTT...ppS.......T...TTTT
 TTTTT.pp....T..TTTTTTTTT
 TTTTTTppTTTTTTTTTTTTTTTT`,
-  joins: [{ side: "down", to: "jotterby", by: -2 }],
+  joins: [
+    { side: "down", to: "jotterby", by: -2 },
+    { side: "up", to: "gusset", by: -3 },
+  ],
   ways: { papermaker: { at: [9, 37], to: "fold2-papermaker/out" } },
   people: {
     poppy: {
@@ -170,13 +170,7 @@ TTTTTTppTTTTTTTTTTTTTTTT`,
     "fold2-lookout": [21, 19, "capsule"],
   },
   signs: [
-    {
-      at: [10, 2],
-      says: [
-        ["Fold 2", "North: Gusset"],
-        ["The path north is closed", "for now."],
-      ],
-    },
+    { at: [10, 2], says: [["Fold 2", "North: Gusset"]] },
     { at: [4, 37], says: [["Lookout. Hold on to your", "hat, and to small friends."]] },
     { at: [12, 37], says: [["Papermaker", "Wipe your feet. Not on that."]] },
     { at: [8, 61], says: [["Fold 2", "South: Jotterby"]] },

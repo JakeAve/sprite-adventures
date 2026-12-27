@@ -88,6 +88,8 @@ export type ZoneFile = {
    */
   items?: Record<string, [x: number, y: number, item: ItemId]>;
   signs?: Sign[];
+  /** The top left tile of each kite in the sky, two tiles each way. Only over grass, paths and blue roofs. */
+  kites?: Spot[];
   /** The parts you cannot see until you light them. */
   dark?: [x: number, y: number, w: number, h: number][];
   /** What a battle here looks like. By default it follows `kind`. */
@@ -111,6 +113,7 @@ export const build = (files: Record<ZoneId, ZoneFile>): Record<ZoneId, Zone> =>
         scenes: {},
         items: {},
         signs: [],
+        kites: [],
         dark: [],
         battle: BATTLE[file.kind],
         land: file.kind === "cave" ? "cave" : "grass",

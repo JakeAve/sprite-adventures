@@ -40,13 +40,14 @@ const HUT: Spot = { at: place("fold2-papermaker", 5, 5), dir: "up" };
 const PROFESSOR: Spot = { at: place("flyleaf-lab", 6, 3), dir: "up" };
 const ANGLER: Spot = { at: place("jotterby-angler", 5, 5), dir: "up" };
 const TOP = place("fold2", 11, 2);
+const GUSSET = place("gusset", 17, 1);
 const JOTTERBY = place("jotterby-healing", 8, 5);
 
 /** In order. What has happened, and where to go next. The last one that holds is where a game is. */
 const STAGES: { name: string; flags: Flag[]; goal: Place }[] = [
   { name: "before the packet", flags: [], goal: HUT.at },
   { name: "with the packet", flags: ["packet-got"], goal: PROFESSOR.at },
-  { name: "after giving it", flags: ["packet-got", "packet-given"], goal: TOP },
+  { name: "after giving it", flags: ["packet-got", "packet-given"], goal: GUSSET },
 ];
 
 /** Every trainer on the way. `to` is the next place past them. */
@@ -63,10 +64,10 @@ const TRAINERS: { id: string; forced: boolean; to: Place }[] = [
 /** A side of a zone that is shut for now, and the only zones you can go to from there. */
 const EDGES: { zone: ZoneId; side: Dir; to: ZoneId[]; hows: string[] }[] = [
   {
-    zone: "fold2",
+    zone: "gusset",
     side: "up",
-    to: ["fold2-papermaker", "jotterby"],
-    hows: ["biking", "surfing", "walking"],
+    to: ["fold2", "gusset-healing", "gusset-shop"],
+    hows: ["biking", "walking"],
   },
 ];
 
