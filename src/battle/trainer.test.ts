@@ -56,6 +56,13 @@ test("of two moves that would finish it, the surer one", () => {
   expect(pick(state, "sharp", 0)).toBe(1);
 });
 
+test("sharp finishes a creature that is nearly out before anything else", () => {
+  const state = against(knows("tinpan", 60), "candle-drip", "feather-flick");
+  expect(pick(state, "sharp", 0)).toBe(0);
+  state.sides.you.team[0].hp = 1;
+  expect(pick(state, "sharp", 0)).toBe(1);
+});
+
 const nothing = () => {};
 const half = ({ sides }: State) => void (sides.foe.team[0].hp /= 2);
 
