@@ -8,6 +8,8 @@ const all: Can = () => true;
 const none: Can = () => false;
 const valley = (x: number, y: number): Place => ({ zone: "valley", x, y });
 const cave = (x: number, y: number): Place => ({ zone: "cave", x, y });
+/** Flyleaf and the staging map are not joined. */
+const STARTS = [START, valley(8, 9)];
 const everyTile = Object.entries(ZONES).flatMap(([zone, { rows }]) =>
   rows.flatMap((row, y) =>
     row.split("").map((_, x) => {
@@ -29,8 +31,9 @@ test("rows are even, ways join real floor, and spots are on the map", () => {
 });
 
 test("with every ability you can reach everything and never get stuck", () => {
-  const { places, stuck } = roam(START, all);
-  expect(stuck).toEqual([]);
+  const found = STARTS.map((at) => roam(at, all));
+  expect(found.flatMap(({ stuck }) => stuck)).toEqual([]);
+  const places = new Set(found.flatMap((from) => [...from.places]));
   const missed = everyTile
     .filter(({ tile, at }) => ".fpwE=s~iCR@".includes(tile) && !places.has(keyOf(at)))
     .map(({ at }) => keyOf(at));
@@ -39,8 +42,9 @@ test("with every ability you can reach everything and never get stuck", () => {
 }, 20_000);
 
 test("with no abilities you can still never get stuck, and stay off gated ground", () => {
-  const { places, stuck } = roam(START, none);
-  expect(stuck).toEqual([]);
+  const found = STARTS.map((at) => roam(at, none));
+  expect(found.flatMap(({ stuck }) => stuck)).toEqual([]);
+  const places = new Set(found.flatMap((from) => [...from.places]));
   for (const gated of [valley(2, 17), valley(20, 16), valley(25, 6), valley(20, 1), cave(9, 11)])
     expect(places).not.toContain(keyOf(gated));
 });

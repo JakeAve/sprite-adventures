@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "at": {
+    "zone": "fold1",
+    "x": 61,
+    "y": 8
+  },
+  "dir": "right",
+  "hero": "boy",
+  "when": "day",
+  "abilities": [],
+  "running": false,
+  "biking": false,
+  "lamp": false,
+  "taken": [],
+  "cleared": [],
+  "boulders": []
+}

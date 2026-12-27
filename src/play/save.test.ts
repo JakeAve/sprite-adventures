@@ -7,6 +7,12 @@ import { Game } from "./game";
 import { BadSave, read, SAVES, toSave, upgrade } from "./save";
 
 const fresh = () => ({ ...toSave(new Game()) });
+/** The same, but beside a boulder and bushes. */
+const staging = () => {
+  const game = new Game();
+  game.at = { zone: "valley", x: 8, y: 9 };
+  return toSave(game);
+};
 /** The order of a list in a save means nothing. */
 const sorted = (save: object) =>
   Object.fromEntries(
@@ -121,7 +127,7 @@ test("old saves go through each step in order", () => {
 });
 
 test("puts right what the map no longer allows", () => {
-  const wall = read({ ...fresh(), at: { zone: "valley", x: 0, y: 9 } });
+  const wall = read({ ...staging(), at: { zone: "valley", x: 0, y: 9 } });
   expect(keyOf(wall.state.at)).toBe("valley,1,9");
   expect(wall.repairs).toHaveLength(1);
 
@@ -142,20 +148,30 @@ test("puts right what the map no longer allows", () => {
     },
     { cleared: [[8, 9]] },
   ]) {
-    const { state, repairs } = read({ ...fresh(), ...change });
+    const { state, repairs } = read({ ...staging(), ...change });
     expect(repairs).toHaveLength(1);
-    expect(toSave(state)).toEqual(fresh());
+    expect(toSave(state)).toEqual(staging());
   }
 
-  const odd = read({ ...fresh(), taken: ["gone"], lamp: true });
+  const odd = read({ ...staging(), taken: ["gone"], lamp: true });
   expect(odd.repairs).toHaveLength(2);
   // An unknown item may be from a newer version, so saving again keeps it.
-  expect(toSave(odd.state)).toEqual({ ...fresh(), taken: ["gone"] });
+  expect(toSave(odd.state)).toEqual({ ...staging(), taken: ["gone"] });
 });
 
 test("every zone that has shipped is still there", () => {
   // Saves name these. Add each new zone, and never remove one.
-  expect(Object.keys(ZONES).sort()).toEqual(["cave", "room", "valley"]);
+  expect(Object.keys(ZONES).sort()).toEqual([
+    "cave",
+    "flyleaf",
+    "flyleaf-healing",
+    "flyleaf-home",
+    "flyleaf-lab",
+    "flyleaf-rival",
+    "fold1",
+    "room",
+    "valley",
+  ]);
 });
 
 /** Open a save made in `edited`, a zone that is only there for the moment. */
