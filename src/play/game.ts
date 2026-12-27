@@ -47,7 +47,7 @@ import type { Scene as MusicScene } from "./music";
 import { wrap } from "./lettering";
 import { naming } from "./naming";
 import { addCaught, starter } from "./party";
-import type { State } from "./save";
+import { MONEY, type State } from "./save";
 import { menu, options, say, title, type Screen } from "./screens";
 import { newSettings } from "./settings";
 import type { Sound } from "./sounds";
@@ -130,6 +130,8 @@ export class Game {
   party: Creature[] = [starter()];
   /** Creatures there was no room for in the party. */
   kept: Creature[] = [];
+  /** Whole, and never below 0 or above `MONEY.most`. */
+  money = MONEY.start;
   /** Where losing takes you. */
   safe = START;
   motion: Motion | null = null;
@@ -486,11 +488,15 @@ export class Game {
     this.open(screen);
   }
   private retreat() {
+    const lost = Math.floor(this.money / 10);
+    this.money -= lost;
+    this.cutscene = null;
     this.party = this.party.map(healed);
     this.arrive(this.safe, "edge");
     this.biking = this.lamp = false;
     this.dir = "down";
-    this.say([["You hurry back to safety."]]);
+    const cost = lost ? [[`You lost ¤${lost.toLocaleString("en")}.`]] : [];
+    this.say([["You hurry back to safety."], ...cost]);
   }
 
   /**
@@ -850,6 +856,7 @@ export class Game {
     this.at = this.safe = START;
     this.party = [starter()];
     this.kept = [];
+    this.money = MONEY.start;
     this.dir = "down";
     this.biking = this.lamp = this.running = false;
     this.changes++;

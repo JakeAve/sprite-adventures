@@ -244,6 +244,50 @@ test("kept creatures and names are saved, and a save from before them needs no r
   expect(before.state.kept).toEqual([]);
 });
 
+test("money is saved, and a save from before it has the starting amount and no repair", () => {
+  const game = new Game();
+  game.money = 123;
+  const { state, repairs } = read(file(game));
+  expect([state.money, repairs]).toEqual([123, []]);
+  game.restart();
+  expect(game.money).toBe(3000);
+
+  const { money: _, ...old } = fresh();
+  const before = read(old);
+  expect([before.state.money, before.repairs]).toEqual([3000, []]);
+});
+
+test.each<[unknown, number]>([
+  [-5, 0],
+  [1.5, 2],
+  [1e9, 999_999],
+  [Infinity, 999_999],
+  ["x", 3000],
+  ["500", 3000],
+  [null, 3000],
+  [[], 3000],
+  [{}, 3000],
+  [true, 3000],
+])("money of %j is put right once, to %d", (money, right) => {
+  const { state, repairs } = read({ ...fresh(), money });
+  expect([state.money, repairs]).toEqual([right, [`money set to ${right}`]]);
+  const saved = toSave(state);
+  const again = read(saved);
+  expect([toSave(again.state), again.repairs]).toEqual([saved, []]);
+});
+
+test.each([0, 1, 999_999])("money of %d needs no repair", (money) => {
+  const { state, repairs } = read({ ...fresh(), money });
+  expect([state.money, repairs]).toEqual([money, []]);
+});
+
+test("a beaten trainer is no repair, and an unknown one is kept", () => {
+  const flags = ["valley-juno", "moon-juno"];
+  const { state, repairs } = read({ ...fresh(), flags });
+  expect(repairs).toEqual(["no flag called moon-juno"]);
+  expect(toSave(state).flags).toEqual(flags);
+});
+
 test("a damaged creature and a safe place in a wall are put right", () => {
   const fainted = { ...starter(), hp: 0 };
   const { state, repairs } = read({

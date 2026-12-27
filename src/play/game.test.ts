@@ -1040,6 +1040,8 @@ test.each([
   expect(game.party).toEqual([strong(), healed(doomed())]);
   expect(read(toSave(game)).repairs).toEqual([]);
   game.pressA();
+  listen("You lost ¤300.");
+  game.pressA();
   walk("up", 700);
   expect(where()).not.toBe("valley,17,17");
 });
@@ -1270,8 +1272,63 @@ test("nobody evolves after a loss", () => {
   game.pressA();
   listen("You hurry back to safety.");
   game.pressA();
+  listen("You lost ¤300.");
+  game.pressA();
   wait(600);
   expect(game.free).toBe(true);
+});
+
+test.each([
+  [3000, 2700, "You lost ¤300."],
+  [999_999, 900_000, "You lost ¤99,999."],
+  [10, 9, "You lost ¤1."],
+  [9, 9, undefined],
+  [0, 0, undefined],
+])("losing with %d leaves %d, all at once", (money, left, words) => {
+  for (const calm of [false, true]) {
+    game = newGame(calm);
+    game.party = [doomed()];
+    game.money = money;
+    game.safe = { zone: "valley", x: 17, y: 17 };
+    beat("You lost the battle.");
+    const held = () => {
+      const { money: has, party, at } = toSave(game);
+      return JSON.stringify([has, party[0].hp, keyOf(at)]);
+    };
+    const seen = new Set([held()]);
+    game.pressA();
+    seen.add(held());
+    for (let t = 0; t < 400; t += 10) {
+      game.tick(10);
+      seen.add(held());
+    }
+    const { hp } = healed(doomed());
+    expect([...seen]).toEqual([
+      JSON.stringify([money, 1, "valley,2,12"]),
+      JSON.stringify([left, hp, "valley,17,17"]),
+    ]);
+    listen("You hurry back to safety.");
+    game.pressA();
+    if (words) {
+      listen(words);
+      const lines = game.top?.kind === "say" ? game.top.lines() : [];
+      expect(lines).toEqual([words]);
+      expect([canWrite(words), measure(words) <= 139]).toEqual([true, true]);
+      game.pressA();
+    }
+    expect(game.top).toBeUndefined();
+  }
+});
+
+test("losing ends the scene that was playing", () => {
+  game.party = [doomed()];
+  put("valley", 1, 12, "right");
+  stepInto("right");
+  game.play([{ do: "set", flag: "neighbour-met" }]);
+  choose("move");
+  listen();
+  wait(600);
+  expect([game.free, game.world.flags.size]).toEqual([true, 0]);
 });
 
 test.each([1, 6])("after a catch with %i in the team, naming comes before evolution", (team) => {
