@@ -101,7 +101,8 @@ export function makeView(
   const figures = makeSheets("people");
   HEROES.forEach(figures);
   const tiles = makeSheets("tiles");
-  const drawFight = makeBattleView(ctx);
+  const stamp = makeStamp(ctx);
+  const drawFight = makeBattleView(ctx, stamp);
 
   /** The map and all that stands on it. Says whether there was a square to paint. */
   function drawMap(
@@ -214,7 +215,7 @@ export function makeView(
       const state = screen.state();
       // The moves are taller than a message on short screens, and would show above it.
       drawFight(above.length ? { ...state, ask: null } : state, room);
-      drawScreens(ctx, game, above, [room.x, room.y], arrange(room).bottom);
+      drawScreens(ctx, game, above, [room.x, room.y], arrange(room).bottom, stamp);
       dim(ctx, game.darkness);
       return;
     }
@@ -248,7 +249,7 @@ export function makeView(
       if (other.backdrop.ready(game, next, area)) ready = next;
     }
 
-    drawScreens(ctx, game, game.screens, corner(), [2, 104, 156, 38]);
+    drawScreens(ctx, game, game.screens, corner(), [2, 104, 156, 38], stamp);
     dim(ctx, game.darkness);
   };
 }
@@ -260,6 +261,7 @@ function drawScreens(
   screens: Screen[],
   corner: [x: number, y: number],
   talk: Box,
+  stamp: Stamp,
 ) {
   ctx.save();
   ctx.translate(...corner);
@@ -283,15 +285,22 @@ function drawScreens(
     else if (screen.kind !== "title" && screen.kind !== "battle") {
       drawList(ctx, screen.frame, screen.rows, screen.at());
       help(ctx, screen);
+      if (screen.page) {
+        const { species, facts, about } = screen.page;
+        stamp(species, "front", 8, 5);
+        drawText(ctx, facts, 74, 10);
+        drawText(ctx, wrap(about, 140), 10, 66);
+        drawText(ctx, wrap(screen.rows[screen.at()]?.help ?? "", 140), 10, 90);
+      }
     }
   }
   ctx.restore();
 }
 
-/** Draws battles. It keeps the background, which takes thousands of rectangles at night. */
-function makeBattleView(ctx: CanvasRenderingContext2D) {
+/** Draws creatures, for battles and pages. */
+function makeStamp(ctx: CanvasRenderingContext2D): Stamp {
   const creatures = makeSheets("creatures");
-  const stamp: Stamp = (species, view, x, y, dark) => {
+  return (species, view, x, y, dark) => {
     const sheet = creatures(species);
     if (!sheet) return;
     const [col, top] = view === "front" ? [0, y] : [1, y - 6];
@@ -300,6 +309,10 @@ function makeBattleView(ctx: CanvasRenderingContext2D) {
     ctx.globalAlpha = 1;
     drawFrame(ctx, sheet, col, 0, x, top, "day", dark);
   };
+}
+
+/** Draws battles. It keeps the background, which takes thousands of rectangles at night. */
+function makeBattleView(ctx: CanvasRenderingContext2D, stamp: Stamp) {
   const tiles = makeSheets("tiles");
   // Always by day, like the creatures. Each mark above it is a shake, for less motion.
   const drawCapsule = ({ frame, x, y, marks }: Spot) => {

@@ -42,7 +42,7 @@ export function drawCursor(pen: Pen, x: number, y: number) {
 }
 
 /** The first row in view and how many fit, with the picked row near the middle. */
-function inView({ area, rowH }: ListFrame, count: number, at: number) {
+export function inView({ area, rowH }: ListFrame, count: number, at: number) {
   const fits = Math.floor(area[3] / rowH);
   const first = Math.max(0, Math.min(count - fits, at - Math.floor(fits / 2)));
   return { first, fits };
