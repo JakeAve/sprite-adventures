@@ -76,7 +76,7 @@ export function pickMove(view: View, skill: SkillId, random: Random): Choice & {
 
 const bodyIn = ({ mine }: View): Creature => mine.marks.copy ?? mine.team[mine.active];
 
-/** The share of your full health it should take. */
+/** The share of your full health it should take, or 1 if that would finish it. */
 function attackScore(view: View, move: BattleMove, types: boolean): number {
   const { mine, yours } = view;
   const body = bodyIn(view);
@@ -97,8 +97,9 @@ function attackScore(view: View, move: BattleMove, types: boolean): number {
     move,
     { crit: false, spread: 92.5 },
   );
-  // Capped before accuracy, so of two moves that would finish it, the surer one is better.
-  return (Math.min(amount / stats.hp, yours.health) * (move.accuracy ?? 100)) / 100;
+  const share = amount / stats.hp;
+  // Finishing it is worth the most, however little health is left, so the surest way to is best.
+  return ((share < yours.health ? share : 1) * (move.accuracy ?? 100)) / 100;
 }
 
 const supportScore = (view: View, move: BattleMove): number =>
