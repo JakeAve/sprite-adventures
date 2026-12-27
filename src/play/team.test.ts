@@ -1,0 +1,294 @@
+import { beforeEach, expect, test } from "vite-plus/test";
+import { newBattle, type Side } from "../battle/state";
+import { create, statsOf, type Creature } from "../creatures/creature";
+import { MOVES, type MoveId } from "../creatures/moves";
+import { SPECIES, type SpeciesId } from "../creatures/species";
+import { STATUSES } from "../creatures/types";
+import { TAGS } from "./battle";
+import { Game } from "./game";
+import { canWrite, isName, measure, wrap } from "./lettering";
+import { rowBox } from "./panel";
+import { read, toSave } from "./save";
+import { openTeam } from "./team";
+
+let game: Game;
+let sent: number[];
+beforeEach(() => {
+  game = new Game(true);
+  sent = [];
+  game.party = (["oakub", "wickling", "stillet"] as const).map((species) =>
+    create(species, 5, () => 0.5),
+  );
+});
+
+const wait = () => game.tick(300);
+/** The list on top. */
+function top() {
+  const { top } = game;
+  if (top?.kind !== "list") throw new Error(`${top?.kind} is open`);
+  return top;
+}
+const labels = () => top().rows.map(({ label }) => label);
+const picked = () => labels()[top().at()];
+const said = () => (game.top?.kind === "say" ? game.top.lines().join(" ") : null);
+const down = (times = 1) => {
+  for (; times; times--) {
+    game.hold("down");
+    game.hold(null);
+  }
+};
+const byKeys = (label: string) => {
+  down((labels().indexOf(label) - top().at() + labels().length) % labels().length);
+  game.pressA();
+};
+const tapOn = (label: string) => {
+  const { frame, rows, at } = top();
+  const [x, y, w, h] = rowBox(frame, rows.length, at(), labels().indexOf(label))!;
+  return game.tap(x + w / 2, y + h / 2);
+};
+const byTaps = (label: string) => {
+  wait();
+  tapOn(label);
+};
+const order = () => game.party.map(({ species }) => species);
+const fromMenu = () => {
+  game.pressMenu();
+  game.pressA();
+};
+function inBattle(must = false, team = game.party): Side {
+  const side = newBattle(team, [create("nibbin", 3, () => 0.5)]).sides.you;
+  openTeam(game, team, { side, must, send: (at) => sent.push(at) });
+  return side;
+}
+
+test.each([
+  ["keys", byKeys],
+  ["taps", byTaps],
+])("two swap places by %s, and the save keeps it", (_, pick) => {
+  const { party } = game;
+  const all = [...party];
+  fromMenu();
+  expect(labels()).toEqual(["Oakub", "Wickling", "Stillet"]);
+  pick("Oakub");
+  expect(labels()).toEqual(["Moves", "Details", "Swap places"]);
+  pick("Swap places");
+  expect([picked(), game.a, top().rows[2].help]).toEqual(["Oakub", "Swap", "Swap with Oakub."]);
+  pick("Stillet");
+  expect([labels(), picked()]).toEqual([["Stillet", "Wickling", "Oakub"], "Oakub"]);
+  expect(game.party).toBe(party);
+  expect(party).toEqual([all[2], all[1], all[0]]);
+  expect(read(toSave(game)).state.party).toEqual(party);
+  game.pressB();
+  expect([game.top?.kind, game.screens.length]).toEqual(["menu", 1]);
+});
+
+test("a swap can be left, or made with itself, and changes nothing", () => {
+  const before = order();
+  for (const leave of [() => game.pressB(), () => game.pressA()]) {
+    openTeam(game, game.party);
+    byKeys("Wickling");
+    byKeys("Swap places");
+    leave();
+    expect([picked(), game.a, order()]).toEqual(["Wickling", "Pick", before]);
+    game.pressB();
+    expect(game.screens).toEqual([]);
+  }
+});
+
+test("one alone has nobody to swap with", () => {
+  game.party.length = 1;
+  fromMenu();
+  game.pressA();
+  expect(labels()).toEqual(["Moves", "Details"]);
+});
+
+test("going back leaves each cursor where it was", () => {
+  fromMenu();
+  byKeys("Stillet");
+  for (const label of ["Moves", "Details"]) {
+    byKeys(label);
+    expect(game.a).toBe("");
+    down();
+    game.pressA();
+    game.pressB();
+    expect(picked()).toBe(label);
+  }
+  game.pressB();
+  expect(picked()).toBe("Stillet");
+});
+
+test("the list says how each one is", () => {
+  const [first, second, third] = game.party;
+  first.hp = 0;
+  second.status = { kind: "sleep", turns: 2 };
+  third.name = "Tess";
+  third.hp = 7;
+  openTeam(game, game.party);
+  const max = game.party.map((creature) => statsOf(creature).hp);
+  expect(top().rows.map(({ label, value, help }) => [label, value!(), help])).toEqual([
+    ["Oakub", `L5 0/${max[0]}`, "Fainted."],
+    ["Wickling", `Zzz L5 ${max[1]}/${max[1]}`, "Asleep. Fire."],
+    ["Tess", `L5 7/${max[2]}`, "Water."],
+  ]);
+  byKeys("Tess");
+  byKeys("Details");
+  expect(top().rows[0].value!()).toBe("Stillet");
+});
+
+test("in a battle one is sent in, and nobody swaps", () => {
+  inBattle();
+  expect(top().rows[0].help).toBe("In battle now.");
+  byKeys("Stillet");
+  expect(labels()).toEqual(["Send in", "Moves", "Details"]);
+  byKeys("Send in");
+  expect([sent, game.screens]).toEqual([[2], []]);
+});
+
+test("the fainted and the active one stay out, and the lists stay open", () => {
+  game.party[1].hp = 0;
+  inBattle();
+  for (const [name, why] of [
+    ["Oakub", "Oakub is already in battle."],
+    ["Wickling", "Wickling has fainted."],
+  ]) {
+    byKeys(name);
+    byKeys("Send in");
+    expect(said()).toBe(why);
+    game.pressA();
+    expect(picked()).toBe("Send in");
+    game.pressB();
+    expect(picked()).toBe(name);
+  }
+  expect(sent).toEqual([]);
+  game.pressB();
+  expect(game.screens).toEqual([]);
+});
+
+test("when someone must go in, there is no other way out", () => {
+  game.party[0].hp = 0;
+  const side = inBattle(true);
+  side.active = 0;
+  expect(game.b).toBe("");
+  game.pressB();
+  expect(said()).toBe("Someone has to go in.");
+  game.pressA();
+  game.pressMenu();
+  wait();
+  expect(game.tap(80, 130)).toBe(false);
+  expect(labels()).toEqual(["Oakub", "Wickling", "Stillet"]);
+  byTaps("Wickling");
+  expect(game.b).toBe("Back");
+  game.pressB();
+  expect(game.b).toBe("");
+  byTaps("Wickling");
+  byTaps("Send in");
+  expect([sent, game.screens]).toEqual([[1], []]);
+});
+
+test("the second of a double tap picks nothing", () => {
+  inBattle();
+  tapOn("Stillet");
+  expect(labels()).toContain("Oakub");
+  wait();
+  tapOn("Stillet");
+  tapOn("Send in");
+  expect([labels()[0], sent]).toEqual(["Send in", []]);
+  byKeys("Send in");
+  expect(sent).toEqual([2]);
+
+  // Nor does one on a message pick what is under it.
+  inBattle();
+  byTaps("Oakub");
+  byTaps("Send in");
+  expect(said()).toBe("Oakub is already in battle.");
+  game.pressA();
+  wait();
+  tapOn("Send in");
+  wait();
+  game.tap(120, 100);
+  game.tap(120, 100);
+  expect(picked()).toBe("Send in");
+});
+
+/** Every row of the open list fits its panel, with a gap between its two parts. */
+function fits() {
+  const { frame, rows } = top();
+  const bad = rows.flatMap(({ label, value, help }) => {
+    const across = 9 + measure(label) + (value ? 3 + measure(value()) : 0);
+    const room = frame.area[2] - (rows.length * frame.rowH > frame.area[3] ? 10 : 0);
+    const lines = help ? wrap(help, 136) : [];
+    const ok =
+      across <= room &&
+      (!help || frame.help) &&
+      lines.length <= 2 &&
+      canWrite(label + (value?.() ?? "") + help);
+    return ok ? [] : [`${label} ${value?.()} ${help}`];
+  });
+  expect(bad).toEqual([]);
+}
+const saidFits = () => {
+  if (game.top?.kind !== "say") throw new Error("nothing said");
+  const lines = game.top.lines();
+  expect(lines.length).toBeLessThanOrEqual(2);
+  for (const line of lines) expect([canWrite(line), measure(line) <= 139]).toEqual([true, true]);
+  game.pressA();
+};
+
+test("everything fits, for every species at level 100 with the longest name", () => {
+  const name = "Mmmaaaaaaa";
+  expect([isName(name), name.length, measure(name)]).toEqual([true, 10, 52]);
+  const kind = STATUSES.toSorted((a, b) => measure(TAGS[b]) - measure(TAGS[a]))[0];
+  const training = {
+    hp: 252,
+    attack: 252,
+    defense: 252,
+    spAttack: 252,
+    spDefense: 252,
+    speed: 252,
+  };
+  const all = (Object.keys(SPECIES) as SpeciesId[]).map((species): Creature => {
+    const creature = { ...create(species, 100, () => 0.999), training, name };
+    return { ...creature, hp: statsOf(creature).hp, status: { kind } as Creature["status"] };
+  });
+  expect(all.length).toBe(100);
+  for (const creature of all) {
+    for (const level of [99, 100]) {
+      openTeam(game, [{ ...creature, level }, creature]);
+      fits();
+      game.pressA();
+      fits();
+      byKeys("Details");
+      fits();
+      game.pressB();
+      byKeys("Swap places");
+      down();
+      fits();
+      game.screens = [];
+    }
+    inBattle(true, [creature, { ...creature, hp: 0 }]);
+    fits();
+    game.pressB();
+    saidFits();
+    game.pressA();
+    fits();
+    game.pressA();
+    saidFits();
+    game.pressB();
+    down();
+    game.pressA();
+    game.pressA();
+    saidFits();
+    game.screens = [];
+  }
+});
+
+test("every move fits", () => {
+  const moves = (Object.keys(MOVES) as MoveId[]).map((id) => ({ id, uses: MOVES[id].uses }));
+  for (let i = 0; i < moves.length; i += 4) {
+    openTeam(game, [{ ...game.party[0], moves: moves.slice(i, i + 4) }]);
+    game.pressA();
+    game.pressA();
+    fits();
+    game.screens = [];
+  }
+});

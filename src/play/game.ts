@@ -32,6 +32,7 @@ import type { State } from "./save";
 import { menu, options, say, title, type Screen } from "./screens";
 import { newSettings } from "./settings";
 import type { Sound } from "./sounds";
+import { openTeam } from "./team";
 import type { Jingle } from "./tunes";
 
 export const ABILITIES: Ability[] = ["surf", "cut", "smash", "push", "climb", "whirl", "light"];
@@ -117,7 +118,7 @@ export class Game {
   /** The canvas around the frame, for screens that use all of it. */
   room: Room = FRAME;
   clock = 0;
-  /** Taps on a battle count from here on. */
+  /** Taps on anything but a message count from here on. */
   private tapsFrom = 0;
   effects: Effect[] = [];
   foot = 0;
@@ -251,7 +252,7 @@ export class Game {
   }
   /** True if there was something there to tap. */
   tap(x: number, y: number) {
-    if (this.top?.kind === "battle" && this.clock < this.tapsFrom) return true;
+    if (this.top && this.top.kind !== "say" && this.clock < this.tapsFrom) return true;
     const hit = this.top
       ?.taps()
       .find(([[l, t, w, h]]) => x >= l && x < l + w && y >= t && y < t + h);
@@ -309,7 +310,13 @@ export class Game {
     );
     this.screens.push(screen);
   }
-  private close(screen: Screen) {
+  open(screen: Screen) {
+    // A direction still held must not move the new cursor, nor a double tap pick from it.
+    this.repeatAt = Infinity;
+    this.tapsFrom = this.clock + 300;
+    this.screens.push(screen);
+  }
+  close(screen: Screen) {
     this.screens = this.screens.filter((s) => s !== screen);
   }
   private openMenu() {
@@ -320,7 +327,7 @@ export class Game {
     });
     const screen = menu(
       [
-        later("Team", "Your creatures."),
+        { label: "Team", help: "Your creatures.", go: () => openTeam(this, this.party) },
         later("Bag", "Items and quick slots."),
         later("Index", "Creatures you have seen."),
         later("Map", "Where you are."),
@@ -336,16 +343,13 @@ export class Game {
       },
     );
     this.motion = null;
-    // A direction still held from walking must not move the cursor.
-    this.repeatAt = Infinity;
-    this.screens.push(screen);
+    this.open(screen);
     this.sound("menu");
   }
 
   private openOptions() {
     const screen = options(this.settings, () => this.close(screen));
-    this.repeatAt = Infinity;
-    this.screens.push(screen);
+    this.open(screen);
   }
 
   /** Returns what closes it. */
