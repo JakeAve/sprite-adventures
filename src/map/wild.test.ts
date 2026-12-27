@@ -1,8 +1,8 @@
-import { expect, test } from "vite-plus/test";
+import { afterEach, expect, test } from "vite-plus/test";
 import { act, clear, DIRS, move, newWorld, type Dir } from "./rules";
-import { ZONES, type Place } from "./staging";
 import { flowing, placeWild, type Land, type WildStamp } from "./wild";
 import { WILDS } from "./wild-maps";
+import { build, ZONES, type Place, type Spot } from "./zones";
 
 const show = ({ col, row, x, y }: WildStamp) => `${x / 16},${y / 16}: ${col},${row}`;
 
@@ -137,12 +137,32 @@ test("the three places use every letter, with nothing hidden under a tree", () =
   expect(",.fwTpX~=EsM@Yr#v<>CROg%i_q0mu".split("").filter((c) => !used.includes(c))).toEqual([]);
 });
 
+afterEach(() => {
+  delete ZONES.wild;
+});
+
 test.each(Object.entries(WILDS))("every part of the %s can be reached", (_, { rows }) => {
-  // Walks this map by the game's own rules, which don't know sand yet.
-  ZONES.cave = rows.map((row) => row.replaceAll(",", "."));
+  // Walks this map by the game's own rules. Every way leads to itself.
+  const find = (letters: string) =>
+    rows.flatMap((row, y) =>
+      row.split("").flatMap((c, x): Spot[] => (letters.includes(c) ? [[x, y]] : [])),
+    );
+  const file = {
+    name: "Wild",
+    kind: "cave" as const,
+    grid: rows.join("\n").replaceAll("i", "."),
+    items: Object.fromEntries(find("i").map((at) => [`item-${at.join("-")}`, at])),
+    ways: Object.fromEntries(
+      find("DMXmudq%0").map((at) => {
+        const id = `way-${at.join("-")}`;
+        return [id, { at, front: at, to: `wild/${id}` }];
+      }),
+    ),
+  };
+  Object.assign(ZONES, build({ wild: file }));
   const world = newWorld();
   const y = rows.findIndex((row) => /[Xm]/.test(row));
-  const start: Place = { zone: "cave", x: rows[y].search(/[Xm]/), y };
+  const start: Place = { zone: "wild", x: rows[y].search(/[Xm]/), y };
   const reached = new Set([`${start.x},${start.y}`]);
   const stops = new Map([[`${start.x},${start.y}`, start]]);
   for (const from of stops.values())
@@ -156,7 +176,7 @@ test.each(Object.entries(WILDS))("every part of the %s can be reached", (_, { ro
       else if (step.how === "push") to = step.from;
       else if (step.how === "way" || step.how === "edge")
         reached.add(`${from.x + dx},${from.y + dy}`);
-      else if (step.how !== "bump") to = step.to;
+      else if ("to" in step) to = step.to;
       for (let { x, y } = from; x !== to.x || y !== to.y;) {
         x += dx;
         y += dy;
