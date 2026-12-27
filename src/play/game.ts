@@ -5,6 +5,7 @@ import {
   clear,
   isSlope,
   isSurfing,
+  isTallGrass,
   keyOf,
   move,
   newWorld,
@@ -17,6 +18,7 @@ import {
 } from "../map/rules";
 import { isDark, SPOTS, START, ZONES, type Place } from "../map/staging";
 import { menu, say, type Screen } from "./screens";
+import type { Sound } from "./sounds";
 
 export const ABILITIES: Ability[] = ["surf", "cut", "smash", "push", "climb", "whirl", "light"];
 export const QUICK = ["Bike", "Lamp"] as const;
@@ -29,6 +31,8 @@ const SLIDE = 67;
 const HOP = 533;
 const TURN = 80;
 const FADE = 160;
+/** Walking into a wall repeats faster than the thud should. */
+const BUMP_EVERY = 400;
 /** How long a direction is held before a menu repeats, then how often. */
 const REPEAT_AFTER = 350;
 const REPEAT = 120;
@@ -58,6 +62,16 @@ type Motion = {
   after?: () => void;
 };
 
+/** What each way sounds like, by its tile. A mat is a door indoors and steps out of a cave. */
+const WAY_SOUNDS: Record<string, Sound> = {
+  D: "door",
+  M: "stairs",
+  u: "stairs",
+  q: "stairs",
+  "%": "fall",
+  "0": "warp",
+};
+
 const steps = (a: Place, b: Place) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 
 /** Everything on screen except the drawing. Time only passes through `tick`. */
@@ -82,11 +96,13 @@ export class Game {
   private repeatAt = 0;
   private still = true;
   private menuAt = 0;
+  private bumpedAt = -Infinity;
 
   constructor(
     /** For people who prefer less motion: text appears at once and nothing fades. */
     readonly calm = false,
     readonly openTests = () => {},
+    readonly sound: (name: Sound) => void = () => {},
   ) {}
 
   can = (ability: Ability) => this.abilities.has(ability);
@@ -124,18 +140,28 @@ export class Game {
     if (dir === this.held) return;
     this.held = dir;
     this.repeatAt = this.clock + REPEAT_AFTER;
-    if (dir) this.top?.move?.(dir);
+    if (dir) this.steer(dir);
+  }
+  /** Move the cursor, if a menu is open. */
+  private steer(dir: Dir) {
+    if (!this.top?.move) return;
+    if (dir === "up" || dir === "down") this.sound("cursor");
+    this.top.move(dir);
   }
   pressA() {
-    if (this.top) this.top.ok();
-    else if (this.offer) this.perform(this.offer);
+    if (this.top) {
+      this.sound("select");
+      this.top.ok();
+    } else if (this.offer) this.perform(this.offer);
   }
   pressB() {
-    if (this.top) this.top.back();
-    else this.running = !this.running;
+    if (this.top) {
+      this.sound("select");
+      this.top.back();
+    } else this.running = !this.running;
   }
   pressMenu() {
-    if (this.top?.kind === "menu") this.top.back();
+    if (this.top?.kind === "menu") this.pressB();
     else if (this.free) this.openMenu();
   }
   pressQuick(slot: number) {
@@ -143,15 +169,24 @@ export class Game {
     if (QUICK[slot] === "Bike") {
       if (this.at.zone === "room") this.say([["No bikes indoors."]]);
       else if (this.surfing) this.say([["Not on the water."]]);
-      else this.biking = !this.biking;
+      else {
+        this.biking = !this.biking;
+        this.sound("bike");
+      }
     } else if (this.at.zone !== "cave") this.say([["It’s bright enough here."]]);
     else if (!this.can("light")) this.say([["You can’t light it yet."]]);
-    else this.lamp = !this.lamp;
+    else {
+      this.lamp = !this.lamp;
+      this.sound("lamp");
+    }
   }
   tap(x: number, y: number) {
-    this.top
+    const hit = this.top
       ?.taps()
-      .find(([[l, t, w, h]]) => x >= l && x < l + w && y >= t && y < t + h)?.[1]();
+      .find(([[l, t, w, h]]) => x >= l && x < l + w && y >= t && y < t + h);
+    if (!hit) return;
+    this.sound("select");
+    hit[1]();
   }
 
   say(pages: string[][]) {
@@ -193,18 +228,22 @@ export class Game {
     // A direction still held from walking must not move the cursor.
     this.repeatAt = Infinity;
     this.screens.push(screen);
+    this.sound("menu");
   }
 
   private perform(offer: Act) {
     this.motion = null;
-    if (offer.does === "talk" || offer.does === "read")
+    if (offer.does === "talk" || offer.does === "read") {
+      this.sound("select");
       this.say(LINES[keyOf(offer.at)] ?? LINES.table);
-    else if ("to" in offer) {
+    } else if ("to" in offer) {
+      this.sound(offer.does === "surf" ? "splash" : "waterfall");
       this.biking = false;
       this.travel(offer.does === "surf" ? "walk" : "slide", offer.to, WALK);
     } else {
       clear(this.world, offer);
       this.changes++;
+      this.sound(offer.does === "take" ? "item" : offer.does);
       if (offer.does === "take") this.say([["You found a parcel."]]);
     }
   }
@@ -248,13 +287,22 @@ export class Game {
     if (step.how === "bump") {
       // Rolling into something with no key held should not walk on the spot.
       if (!this.held) return false;
+      if (this.clock - this.bumpedAt >= BUMP_EVERY) {
+        this.bumpedAt = this.clock;
+        this.sound("bump");
+      }
       this.travel("bump", this.at, RUN);
     } else if (step.how === "push") {
       this.changes++;
+      this.sound(this.world.cleared.has(keyOf(step.to)) ? "fill" : "push");
       this.travel("bump", this.at, WALK);
-    } else if (step.how === "hop") this.travel("hop", step.to, HOP / 2);
-    else if (step.how === "slide") this.travel("slide", step.to, SLIDE);
-    else if (step.how === "walk") this.travel("walk", step.to, this.pace(dir));
+    } else if (step.how === "hop") {
+      this.sound("jump");
+      this.travel("hop", step.to, HOP / 2);
+    } else if (step.how === "slide") {
+      this.sound(tileAt(this.world, ahead(this.at, dir)) === "Y" ? "waterfall" : "slide");
+      this.travel("slide", step.to, SLIDE);
+    } else if (step.how === "walk") this.travel("walk", step.to, this.pace(dir));
     else if (tileAt(this.world, this.at) === "m") this.leave(step.to);
     else {
       const { to, how } = step;
@@ -267,6 +315,8 @@ export class Game {
 
   private leave(to: Place) {
     this.motion = null;
+    const tile = tileAt(this.world, this.at);
+    this.sound(WAY_SOUNDS[tile] ?? (this.at.zone === "room" ? "door" : "stairs"));
     if (this.calm) this.arrive(to);
     else this.fade = { spent: 0, to };
   }
@@ -284,9 +334,14 @@ export class Game {
     const before = this.at;
     this.motion = null;
     this.at = motion.to;
+    const moved = keyOf(before) !== keyOf(this.at);
+    if (motion.how === "hop") this.sound("land");
+    if (moved && isTallGrass(this.world, this.at)) this.sound("grass");
     if (motion.after) motion.after();
-    else if (keyOf(before) !== keyOf(this.at) && this.isWatched(this.at) && !this.isWatched(before))
+    else if (moved && this.isWatched(this.at) && !this.isWatched(before)) {
+      this.sound("alert");
       this.say([["Hey! I saw you there."], ["We would battle now, but", "that part isn’t built."]]);
+    }
   }
   private isWatched(at: Place) {
     const x = ZONES[at.zone][at.y]?.indexOf("L") ?? -1;
@@ -307,7 +362,7 @@ export class Game {
     if (this.top) {
       if (this.held && this.top.move && this.clock >= this.repeatAt) {
         this.repeatAt = this.clock + REPEAT;
-        this.top.move(this.held);
+        this.steer(this.held);
       }
       return;
     }

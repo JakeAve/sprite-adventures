@@ -172,3 +172,27 @@ test("a direction held while the menu opens does not move the cursor", () => {
   wait(1000);
   expect(game.top?.kind === "menu" && game.top.at()).toBe(0);
 });
+
+test("moving around makes its sounds", () => {
+  const heard: string[] = [];
+  game = new Game(false, undefined, (name) => heard.push(name));
+  put("valley", 12, 9, "up");
+  walk("up", 200);
+  expect(heard).toEqual(["door"]);
+
+  heard.length = 0;
+  game.jump(4); // Ledges
+  walk(game.dir, 200);
+  expect(heard).toEqual(["jump", "land"]);
+
+  heard.length = 0;
+  put("valley", 1, 12, "right");
+  walk("right", 200);
+  expect(heard).toEqual(["grass"]);
+
+  heard.length = 0;
+  put("valley", 1, 9, "left");
+  walk("left", 1000);
+  expect(heard.filter((name) => name === "bump").length).toBeLessThanOrEqual(3);
+  expect(heard).toContain("bump");
+});
