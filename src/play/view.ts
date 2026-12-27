@@ -1,14 +1,14 @@
-import { CELLS, FACING } from "../../sprites/contract";
-import { drawBoulder, drawTree, drawZone, INK, TILE } from "../map/draw";
-import { drawPeople, everyone, loadPeople, type Cast } from "../map/people";
-import { isTallGrass, keyOf, tileAt, type World } from "../map/rules";
-import { ZONES } from "../map/zones";
-import type { SpeciesId } from "../creatures/species";
-import { drawFrame, loadSheet, type Sheet } from "../sheets";
+import { CELLS, FACING, type Kind } from "../../sprites/contract";
+import { drawBoulder, drawTree, INK, TILE } from "../map/draw";
+import { drawPerson } from "../map/people";
+import { floorAt } from "../map/rules";
+import { around, look, onGrid, ZONES } from "../map/zones";
+import { drawFrame, loadSheet, picture as sheetPicture, type Sheet } from "../sheets";
+import { makeBackdrop, type Area } from "./backdrop";
 import { drawBackdrop } from "./backdrops";
 import { arrange, type BattleState, type Room } from "./battle";
 import { drawBattle, type Stamp } from "./battle-view";
-import { HEROES, type Game, type Hero } from "./game";
+import { HEROES, type Game } from "./game";
 import { measure, wrap, write } from "./lettering";
 import { drawList, drawMore, drawPanel, drawText, PICK, type Box } from "./panel";
 import { SLIDER, type Screen } from "./screens";
@@ -33,22 +33,39 @@ function picture(image: ImageData) {
 
 /**
  * Keep the hero in the middle, stop at the edges, and centre a map smaller than the screen.
- * Always a whole pixel, or the map blurs.
+ * Always a whole pixel, or the map blurs. `open` keeps the hero in the middle even at the edges, for
+ * a map that carries on into the next.
  */
-export function camera(hero: number, map: number, view: number) {
+export function camera(hero: number, map: number, view: number, open = false) {
+  if (open) return hero + TILE / 2 - Math.floor(view / 2);
   if (map <= view) return Math.floor((map - view) / 2);
   return Math.max(0, Math.min(map - view, hero + TILE / 2 - Math.floor(view / 2)));
 }
 
-/** The world as it looks mid-push: the boulder not yet arrived, and its hole still open. */
-function without(world: World, { to, fills }: NonNullable<Game["rolling"]>): World {
-  const key = keyOf(to);
-  return {
-    ...world,
-    boulders: world.boulders.filter((b) => keyOf(b) !== key),
-    cleared: fills ? new Set([...world.cleared].filter((k) => k !== key)) : world.cleared,
+/** Gives a sheet once it is here. Asks the first time, and again 5 seconds after a failure. */
+function makeSheets(kind: Kind) {
+  const sheets = new Map<string, Sheet | null>();
+  const askFor = (name: string) => {
+    sheets.set(name, null);
+    loadSheet(kind, name).then(
+      (sheet) => sheets.set(name, sheet),
+      (error: unknown) => {
+        console.error(error);
+        setTimeout(askFor, 5000, name);
+      },
+    );
+  };
+  return (name: string) => {
+    if (!sheets.has(name)) askFor(name);
+    return sheets.get(name) ?? undefined;
   };
 }
+
+/** What stands in front of people: the still map, and a tree with where it goes from its tile. */
+type Front = {
+  backdrop: ReturnType<typeof makeBackdrop>;
+  tree?: { image: HTMLCanvasElement; dx: number; dy: number };
+};
 
 /**
  * Draws the game, filling the canvas. `corner` is where the frame for menus and dialog goes.
@@ -60,28 +77,13 @@ export function makeView(
   corner: () => [x: number, y: number],
   touch: () => boolean = () => false,
 ) {
-  let zone: HTMLCanvasElement;
   let tree: HTMLCanvasElement;
   let boulder: HTMLCanvasElement;
   let painted = "";
-  const heroes: Partial<Record<Hero, Sheet>> = {};
-  const askFor = (hero: Hero) => {
-    loadSheet("people", hero).then(
-      (sheet) => (heroes[hero] = sheet),
-      (error: unknown) => {
-        console.error(error);
-        setTimeout(askFor, 5000, hero);
-      },
-    );
-  };
-  HEROES.forEach(askFor);
-  let cast: Cast = new Map();
-  const askForPeople = async () => {
-    cast = await loadPeople();
-    painted = "";
-    if (cast.size < everyone().size) setTimeout(askForPeople, 5000);
-  };
-  void askForPeople();
+  const backdrop = makeBackdrop();
+  const figures = makeSheets("people");
+  HEROES.forEach(figures);
+  const tiles = makeSheets("tiles");
   const drawFight = makeBattleView(ctx);
 
   return () => {
@@ -120,41 +122,72 @@ export function makeView(
     }
     const { at, when } = game;
     const light = ZONES[at.zone].kind === "outside" ? when : "day";
-    const key = `${at.zone} ${light} ${game.changes}`;
+    const { standIn, joins, rows } = ZONES[at.zone];
+    const key = `${at.zone} ${light}`;
     if (key !== painted) {
-      const world = game.rolling ? without(game.world, game.rolling) : game.world;
-      zone = picture(drawZone(world, at.zone, when));
-      drawPeople(zone.getContext("2d")!, world, at.zone, when, cast);
       boulder = picture(drawBoulder(at.zone, when));
       tree = picture(drawTree(light));
       painted = key;
     }
+    const finished = standIn ? undefined : tiles("tree");
+    const front: Front = {
+      backdrop,
+      tree: standIn
+        ? { image: tree, dx: -2, dy: -11 }
+        : finished && { image: sheetPicture(finished, light), dx: -8, dy: -16 },
+    };
     const { x, y, lift, lean, frame } = game.spot;
     const [hx, hy] = [Math.round(x * TILE), Math.round(y * TILE)];
-    const cx = camera(hx, zone.width, width);
-    const cy = camera(hy, zone.height, height);
+    const open = joins.length > 0;
+    const cx = camera(hx, rows[0].length * TILE, width, open);
+    const cy = camera(hy, rows.length * TILE, height, open);
+    const area: Area = [cx, cy, width, height];
 
     ctx.fillStyle = VOID;
     ctx.fillRect(0, 0, width, height);
     ctx.save();
     ctx.translate(-cx, -cy);
-    ctx.drawImage(zone, 0, 0);
-    drawWater(ctx, game, light);
-    for (const effect of game.effects.filter((e) => e.at.zone === at.zone))
-      (effect.kind === "whirl" ? drawCalming : drawSmash)(ctx, effect, light);
+    backdrop(ctx, game, area);
+    drawWater(ctx, game, light, area);
+    const land = around(at.zone);
+    for (const effect of game.effects) {
+      const near = land.find(({ zone }) => zone === effect.at.zone);
+      if (!near) continue;
+      const shown = { ...effect, at: { ...at, x: effect.at.x + near.x, y: effect.at.y + near.y } };
+      (effect.kind === "whirl" ? drawCalming : drawSmash)(ctx, shown, light);
+    }
     const { rolling } = game;
     if (rolling) {
       const [bx, by] = [Math.round(rolling.x * TILE), Math.round(rolling.y * TILE)];
       ctx.drawImage(boulder, bx, by);
-      treesInFront(ctx, game, tree, bx, by);
+      treesInFront(ctx, game, front, bx, by);
     }
     const { boarding } = game;
     if (boarding) raft(ctx, boarding.x * TILE, boarding.y * TILE, game.dir);
-    // The raft gives a little as he lands on it.
-    const dip = game.surfing && game.effects.some((e) => e.kind === "splash" && e.spent < 100);
-    const [px, py] = [hx + Math.round(lean[0]), hy + Math.round(lean[1]) + (dip ? 1 : 0)];
-    drawHero(ctx, heroes[game.hero], game, px, py, Math.round(lift), frame, light);
-    if (!lift) cover(ctx, game, zone, tree, px, py);
+
+    const inView: { y: number; draw: () => void }[] = [];
+    for (const one of game.people) {
+      // Asked for before they come into view.
+      const sheet = figures(one.who);
+      const [px, py] = [Math.round(one.x * TILE), Math.round(one.y * TILE)];
+      const seen = px < cx + width && px + TILE > cx && py - TILE < cy + height && py + TILE > cy;
+      if (!sheet || !seen) continue;
+      const draw = () => {
+        drawPerson(ctx, sheet, one.dir, one.frame, px, py, light);
+        cover(ctx, game, front, px, py);
+      };
+      inView.push({ y: py, draw });
+    }
+    const drawPlayer = () => {
+      // The raft gives a little as he lands on it.
+      const dip = game.surfing && game.effects.some((e) => e.kind === "splash" && e.spent < 100);
+      const [px, py] = [hx + Math.round(lean[0]), hy + Math.round(lean[1]) + (dip ? 1 : 0)];
+      drawHero(ctx, figures(game.hero), game, px, py, Math.round(lift), frame, light);
+      if (!lift) cover(ctx, game, front, px, py);
+    };
+    inView.push({ y: hy, draw: drawPlayer });
+    // From the top, so whoever is nearer goes in front.
+    for (const { draw } of inView.sort((a, b) => a.y - b.y)) draw();
     ctx.restore();
     if (game.unlit) darken(ctx, hx + TILE / 2 - cx, hy + TILE / 2 - cy);
 
@@ -197,20 +230,9 @@ function drawScreens(
 
 /** Draws battles. It keeps the background, which takes thousands of rectangles at night. */
 function makeBattleView(ctx: CanvasRenderingContext2D) {
-  const sheets = new Map<SpeciesId, Sheet | null>();
-  const askFor = (species: SpeciesId) => {
-    sheets.set(species, null);
-    loadSheet("creatures", species).then(
-      (sheet) => sheets.set(species, sheet),
-      (error: unknown) => {
-        console.error(error);
-        setTimeout(askFor, 5000, species);
-      },
-    );
-  };
+  const creatures = makeSheets("creatures");
   const stamp: Stamp = (species, view, x, y) => {
-    const sheet = sheets.get(species);
-    if (sheet === undefined) askFor(species);
+    const sheet = creatures(species);
     if (!sheet) return;
     const [col, top] = view === "front" ? [0, y] : [1, y - 6];
     ctx.globalAlpha = 0.3;
@@ -322,54 +344,49 @@ function sideBike(ctx: CanvasRenderingContext2D, x: number, y: number, right: bo
   ctx.fillRect(right ? x + 13 : x + 2, y + 7, 1, 6);
 }
 
-/** Put back what stands in front of the hero: grass over the feet, treetops from the row below. */
-function cover(
-  ctx: CanvasRenderingContext2D,
-  game: Game,
-  zone: HTMLCanvasElement,
-  tree: HTMLCanvasElement,
-  hx: number,
-  hy: number,
-) {
-  const { zone: id } = game.at;
-  const [tx, ty] = [Math.floor(hx / TILE), Math.floor(hy / TILE)];
-  const near = [0, 1].flatMap((dy) => [0, 1].map((dx) => ({ zone: id, x: tx + dx, y: ty + dy })));
-  for (const place of near) {
-    const x = place.x * TILE;
-    const y = place.y * TILE;
-    // Only the strip of this tile that the feet are in.
-    const from = Math.max(y, hy + 9);
-    const to = Math.min(y + TILE, hy + TILE);
-    const left = Math.max(x, hx);
-    const right = Math.min(x + TILE, hx + TILE);
-    if (to > from && right > left && isTallGrass(game.world, place))
-      ctx.drawImage(zone, left, from, right - left, to - from, left, from, right - left, to - from);
-  }
-  treesInFront(ctx, game, tree, hx, hy);
+/** The letter of a tile, also across a join. Nothing beyond a zone that has no joins. */
+function letter({ world, at: { zone } }: Game, x: number, y: number) {
+  const here = { zone, x, y };
+  if (onGrid(here)) return floorAt(world, here);
+  return ZONES[zone].joins.length ? floorAt(world, look(zone, x, y)) : "";
+}
+
+/** Put back what stands in front of someone: grass over the feet, treetops from the row below. */
+function cover(ctx: CanvasRenderingContext2D, game: Game, front: Front, px: number, py: number) {
+  const [tx, ty] = [Math.floor(px / TILE), Math.floor(py / TILE)];
+  for (const dy of [0, 1])
+    for (const dx of [0, 1]) {
+      const [x, y] = [(tx + dx) * TILE, (ty + dy) * TILE];
+      // Only the strip of this tile that the feet are in.
+      const from = Math.max(y, py + 9);
+      const to = Math.min(y + TILE, py + TILE);
+      const left = Math.max(x, px);
+      const right = Math.min(x + TILE, px + TILE);
+      if (to > from && right > left && letter(game, tx + dx, ty + dy) === "w")
+        front.backdrop(ctx, game, [left, from, right - left, to - from]);
+    }
+  treesInFront(ctx, game, front, px, py);
 }
 
 /** Put the treetops from the rows below back over something drawn at these pixels. */
 function treesInFront(
   ctx: CanvasRenderingContext2D,
   game: Game,
-  tree: HTMLCanvasElement,
-  hx: number,
-  hy: number,
+  { tree }: Front,
+  px: number,
+  py: number,
 ) {
-  const { zone: id } = game.at;
-  const [tx, ty] = [Math.floor(hx / TILE), Math.floor(hy / TILE)];
+  if (!tree) return;
+  const [tx, ty] = [Math.floor(px / TILE), Math.floor(py / TILE)];
   // Only that patch: a whole tree put back would show its trunk over the tree below it.
   ctx.save();
   ctx.beginPath();
-  ctx.rect(hx - 1, hy - 6, TILE + 3, TILE + 6);
+  ctx.rect(px - 1, py - 6, TILE + 3, TILE + 6);
   ctx.clip();
-  for (const dy of [1, 2])
-    for (const dx of [-1, 0, 1, 2]) {
-      const place = { zone: id, x: tx + dx, y: ty + dy };
-      const behind = place.y * TILE > hy && place.y < ZONES[id].rows.length;
-      if (behind && tileAt(game.world, place) === "T")
-        ctx.drawImage(tree, place.x * TILE - 2, place.y * TILE - 11);
-    }
+  for (const y of [ty + 1, ty + 2])
+    for (const x of [tx - 1, tx, tx + 1, tx + 2])
+      if (y * TILE > py && letter(game, x, y) === "T")
+        ctx.drawImage(tree.image, x * TILE + tree.dx, y * TILE + tree.dy);
   ctx.restore();
 }
 

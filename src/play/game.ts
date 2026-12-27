@@ -128,6 +128,8 @@ export class Game {
   foot = 0;
   /** Goes up when the map looks different, so the drawing knows to repaint. */
   changes = 0;
+  /** Goes up when the hero gets somewhere other than by crossing a join, so nothing on screen carries over. */
+  entries = 0;
 
   readonly crowd = new Crowd();
   /** Scenes seen since the hero last moved, so standing still doesn't start one again. */
@@ -513,6 +515,7 @@ export class Game {
     else this.fade = { spent: 0, to };
   }
   private arrive(to: Place, how: "way" | "edge" | "join" = "way") {
+    if (how !== "join") this.entries++;
     if (how === "edge" || to.zone !== this.at.zone) {
       reset(this.world, this.at.zone);
       this.effects = [];
@@ -723,6 +726,7 @@ export class Game {
     this.ran.clear();
     // A push cut short leaves the picture without its boulder.
     this.changes++;
+    this.entries++;
     this.screens = [];
     this.effects = [];
     this.held = null;
