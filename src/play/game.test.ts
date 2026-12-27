@@ -850,6 +850,34 @@ test.each([
   expect(where()).not.toBe("valley,17,17");
 });
 
+test("a status outlasts a battle, a save and a load, and losing clears it", () => {
+  game.party = [{ ...strong(), status: { kind: "burn" } }, doomed()];
+  put("valley", 1, 12, "right");
+  stepInto("right");
+  choose("move");
+  listen("You won!");
+  game.pressA();
+  wait(600);
+  expect([game.free, game.party[0].status]).toEqual([true, { kind: "burn" }]);
+
+  const { state, repairs } = read(JSON.parse(JSON.stringify(toSave(game))));
+  expect(repairs).toEqual([]);
+  game.load(state);
+  expect(game.party[0].status).toEqual({ kind: "burn" });
+
+  game.party = [
+    { ...doomed(), status: { kind: "poison" } },
+    { ...strong(), hp: 0 },
+  ];
+  put("valley", 1, 12, "right");
+  stepInto("right");
+  choose("move");
+  listen("You lost the battle.");
+  game.pressA();
+  listen("You hurry back to safety.");
+  expect(game.party).toEqual([healed(doomed()), strong()]);
+});
+
 test.each(["load", "restart"] as const)("%s drops a battle, even as it fades out", (how) => {
   const state = read({ version: 1, party: [create("minnet", 9, () => 0.5)] }).state;
   for (const fading of [false, true]) {
