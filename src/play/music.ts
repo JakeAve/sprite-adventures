@@ -39,6 +39,8 @@ const PLACES: Record<string, TuneName | undefined> = {
   fold2: "First Steps",
   gusset: "Dew Morning",
   kitestring: "Old Stones",
+  kitestring2: "Old Stones",
+  kitestring3: "Old Stones",
   fold3: "First Steps",
   pinhole: "Drip Hollow",
   pinholedark: "Drip Hollow",

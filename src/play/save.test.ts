@@ -601,6 +601,9 @@ test("every zone that has shipped is still there", () => {
     "jotterby-angler",
     "jotterby-healing",
     "jotterby-shop",
+    "kitestring",
+    "kitestring2",
+    "kitestring3",
     "room",
     "valley",
   ]);

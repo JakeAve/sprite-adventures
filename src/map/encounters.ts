@@ -22,10 +22,11 @@ const TIMES: When[] = ["morning", "day", "night"];
 const out = (table: Wild[], when: When) =>
   table.filter((wild) => wild.when?.includes(when) ?? true);
 
+/** A zone with a `cave` table has cave ground on every floor tile, even if it is a tower. */
 export function groundAt(world: World, at: Place): Ground | null {
   if (isSurfing(world, at)) return "water";
   if (isTallGrass(world, at)) return "grass";
-  return ZONES[at.zone].kind === "cave" && WALK.includes(tileAt(world, at)) ? "cave" : null;
+  return ZONES[at.zone].wild.cave && WALK.includes(tileAt(world, at)) ? "cave" : null;
 }
 
 /**

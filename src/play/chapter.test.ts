@@ -39,6 +39,7 @@ type Spot = { at: Place; dir: Dir };
 const HUT: Spot = { at: place("fold2-papermaker", 5, 5), dir: "up" };
 const PROFESSOR: Spot = { at: place("flyleaf-lab", 6, 3), dir: "up" };
 const ANGLER: Spot = { at: place("jotterby-angler", 5, 5), dir: "up" };
+const KEEPER: Spot = { at: place("kitestring3", 5, 6), dir: "left" };
 const TOP = place("fold2", 11, 2);
 const GUSSET = place("gusset", 17, 1);
 const JOTTERBY = place("jotterby-healing", 8, 5);
@@ -59,6 +60,9 @@ const TRAINERS: { id: string; forced: boolean; to: Place }[] = [
   { id: "fold2-otis", forced: true, to: TOP },
   { id: "fold2-lottie", forced: false, to: TOP },
   { id: "fold2-mabel", forced: true, to: TOP },
+  { id: "tower-hal", forced: false, to: KEEPER.at },
+  { id: "tower-june", forced: false, to: KEEPER.at },
+  { id: "tower-odd", forced: false, to: KEEPER.at },
 ];
 
 /** A side of a zone that is shut for now, and the only zones you can go to from there. */
@@ -66,7 +70,7 @@ const EDGES: { zone: ZoneId; side: Dir; to: ZoneId[]; hows: string[] }[] = [
   {
     zone: "gusset",
     side: "up",
-    to: ["fold2", "gusset-healing", "gusset-shop"],
+    to: ["fold2", "gusset-healing", "gusset-shop", "kitestring"],
     hows: ["biking", "walking"],
   },
 ];
@@ -92,11 +96,13 @@ const SCENES: { name: string; flags: Flag[]; from: Spot; done: Flag[] }[] = [
     from: PROFESSOR,
     done: ["packet-given"],
   },
+  { name: "the tower keeper’s disc", flags: WON, from: KEEPER, done: ["tower-disc"] },
 ];
 /** What comes with a flag, once. */
 const GIFTS: [Flag, string][] = [
   ["rod", "fishing-rod"],
   ["packet-given", "crumb-tin"],
+  ["tower-disc", "broom-swat-disc"],
 ];
 
 /** Saves from before the story, and the abilities each keeps. */

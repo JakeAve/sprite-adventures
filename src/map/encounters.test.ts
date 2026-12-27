@@ -29,6 +29,10 @@ test.each<[string, Place, Ground | null]>([
   ["a warp panel", inCave(14, 1), null],
   ["a cave wall", inCave(0, 0), null],
   ["a floor indoors", { zone: "room", x: 4, y: 6 }, null],
+  ["a tower floor", { zone: "kitestring", x: 5, y: 9 }, "cave"],
+  ["a rug in a tower", { zone: "kitestring3", x: 5, y: 6 }, "cave"],
+  ["a tower’s stairs", { zone: "kitestring", x: 5, y: 2 }, null],
+  ["a tower’s mat", { zone: "kitestring", x: 5, y: 10 }, null],
 ])("%s", (_, at, ground) => {
   expect(groundAt(newWorld(), at)).toBe(ground);
 });
@@ -87,6 +91,18 @@ test("each ground has its own rate, and ground with no table draws nothing", () 
   withZone({}, () =>
     expect(meet(newWorld(), { zone: "field", x: 1, y: 1 }, "day", from().random)).toBeNull(),
   );
+});
+
+test("a step in the tower can meet something, and a step in a plain house can’t", () => {
+  for (const zone of ["kitestring", "kitestring2", "kitestring3"]) {
+    const met = (when: "day" | "night", who: number) =>
+      meet(newWorld(), { zone, x: 1, y: 7 }, when, from(0.059, who, 0.99).random);
+    expect(met("day", 0.99)).toEqual({ who: "nibbin", level: 7 });
+    expect(met("night", 0.79)).toEqual({ who: "flitmouse", level: 7 });
+    expect(met("night", 0.81)).toEqual({ who: "webwick", level: 7 });
+  }
+  const house = { zone: "fold2-papermaker", x: 5, y: 5 };
+  expect(meet(newWorld(), house, "night", from().random)).toBeNull();
 });
 
 test("a species lives where the tables have it, with its times joined", () => {
