@@ -112,7 +112,7 @@ function support(battle: Battle, side: SideId, move: BattleMove): void {
   if (quiet) battle.emit({ kind: "nothing", side });
 }
 
-const onFoe = (effect: Effect): boolean =>
+export const onFoe = (effect: Effect): boolean =>
   "who" in effect
     ? effect.who === "foe"
     : effect.does === "status" || effect.does === "confuse" || effect.does === "flinch";
