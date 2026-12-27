@@ -111,6 +111,9 @@ export const ZONES = build(
 
 export const START: Place = { zone: "flyleaf", x: 6, y: 7 };
 
+/** How far the player can see, in tiles: just over half the tallest phone view. */
+export const SIGHT = 14;
+
 export const keyOf = ({ zone, x, y }: Place) => `${zone},${x},${y}`;
 
 /** Where every item is, by its id. */

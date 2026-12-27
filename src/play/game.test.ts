@@ -637,6 +637,36 @@ test("people in sight stay put over a join, and a way puts them back home", () =
   });
 });
 
+test("over a join, people come and go with the time where the hero can't see", () => {
+  const night = { who: "elder", dir: "down", says: [], if: { time: ["night"] } } as const;
+  const day = { ...night, if: { time: ["day"] } } as const;
+  const people = { owl: { ...night, at: [30, 0] }, near: { ...night, at: [5, 0] } } as const;
+  const larks = { lark: { ...day, at: [31, 0] }, close: { ...day, at: [6, 0] } } as const;
+  const grid = ".".repeat(40);
+  const files = {
+    west: { grid: "...", joins: [{ side: "right", to: "east", by: 0 }] },
+    east: {
+      grid,
+      joins: [{ side: "left", to: "west", by: 0 }],
+      people: { ...people, ...larks },
+    },
+  } as unknown as Record<string, ZoneFile>;
+  Object.assign(ZONES, build(files));
+  game = new Game();
+  try {
+    const here = () => game.world.people.east.map(({ id }) => id).sort();
+    expect(here()).toEqual(["close", "lark"]);
+    put("west", 2, 0, "right");
+    game.when = "night";
+    walk("right", 300);
+    expect(game.at.zone).toBe("east");
+    expect(here()).toEqual(["close", "owl"]);
+  } finally {
+    delete ZONES.west;
+    delete ZONES.east;
+  }
+});
+
 /** Run with one zone added, called `street`, with one person in it. */
 function withMover(
   grid: string,

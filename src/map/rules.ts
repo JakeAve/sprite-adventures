@@ -6,6 +6,7 @@ import {
   keyOf,
   onGrid,
   personAt,
+  SIGHT,
   wayFrom,
   ZONES,
   type Place,
@@ -94,6 +95,28 @@ export function gather(world: World, when: When, hero?: Place, zones = Object.ke
       // Nowhere at all to put them.
       else world.people[zone] = world.people[zone].filter((one) => one !== who);
     }
+  }
+}
+
+/**
+ * The same for the zones around the hero, as `around` gives them, but nobody in sight comes, goes or
+ * moves, and whoever is still here stays where they are.
+ */
+export function gatherUnseen(world: World, when: When, hero: Place, near: Place[]) {
+  const fresh: World = { ...world, people: {} };
+  const zones = near.map(({ zone }) => zone);
+  gather(fresh, when, hero, zones);
+  for (const { zone, x, y } of near) {
+    const isSeen = ({ at }: Stander) =>
+      Math.max(Math.abs(x + at[0] - hero.x), Math.abs(y + at[1] - hero.y)) <= SIGHT;
+    const isIn = (list: Stander[], { id }: Stander) => list.some((one) => one.id === id);
+    const now = fresh.people[zone];
+    const kept = world.people[zone].filter((who) => isSeen(who) || isIn(now, who));
+    const come = now.filter((who) => {
+      const at = { zone, x: who.at[0], y: who.at[1] };
+      return !isIn(kept, who) && !isSeen(who) && !personAt({ people: { [zone]: kept } }, at);
+    });
+    world.people[zone] = [...kept, ...come];
   }
 }
 

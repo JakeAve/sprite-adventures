@@ -7,6 +7,7 @@ import {
   clear,
   DIRS,
   gather,
+  gatherUnseen,
   isSlope,
   isSurfing,
   isTallGrass,
@@ -523,9 +524,10 @@ export class Game {
     this.at = to;
     this.ran.clear();
     // Over a join, whoever may be in sight stays where they are.
-    const near = how === "join" ? around(to.zone).map(({ zone }) => zone) : [];
-    const far = Object.keys(ZONES).filter((zone) => !near.includes(zone));
+    const near = how === "join" ? around(to.zone) : [];
+    const far = Object.keys(ZONES).filter((id) => !near.some(({ zone }) => zone === id));
     gather(this.world, this.when, to, far);
+    gatherUnseen(this.world, this.when, to, near);
     this.changes++;
     if (this.kind === "inside") this.biking = false;
     if (this.kind !== "cave") this.lamp = false;

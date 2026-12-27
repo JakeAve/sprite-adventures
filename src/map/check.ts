@@ -24,6 +24,7 @@ import {
   corner,
   look,
   onGrid,
+  SIGHT,
   START,
   wayFrom,
   ZONES,
@@ -34,9 +35,6 @@ import {
   type Zone,
   type ZoneId,
 } from "./zones";
-
-/** How far the player can see, in tiles: just over half the tallest phone view. */
-export const SIGHT = 14;
 
 /** Made for trying obstacles, so their ledges and boulders may trap you until you leave. */
 const STAGING = ["valley", "room", "cave"];
