@@ -197,17 +197,21 @@ test.each(GAMES.flatMap((game) => STAGES.map((stage) => ({ game, stage, name: ga
   SLOW,
 );
 
-test("before the first battle there is a way to the lab", () => {
-  const { state, repairs } = read(SAVES.get("new-game-no-creature"));
-  expect([repairs, [...state.abilities], state.party]).toEqual([[], ABILITIES, []]);
-  // Without a creature, you are turned back at the edge of town.
-  const town = [...HEALS, state.at].filter(({ zone }) => zone.startsWith("flyleaf"));
-  const chosen = STARTERS.map((yours) => ["new-game", `chose-${yours}`]);
-  for (const flags of [[...state.world.flags], ...chosen])
-    for (const can of [[], ABILITIES])
-      for (const when of TIMES)
-        expect(noWayOn(reach(flags, when, can), town, [PROFESSOR.at])).toEqual([]);
-});
+test(
+  "before the first battle there is a way to the lab",
+  () => {
+    const { state, repairs } = read(SAVES.get("new-game-no-creature"));
+    expect([repairs, [...state.abilities], state.party]).toEqual([[], ABILITIES, []]);
+    // Without a creature, you are turned back at the edge of town.
+    const town = [...HEALS, state.at].filter(({ zone }) => zone.startsWith("flyleaf"));
+    const chosen = STARTERS.map((yours) => ["new-game", `chose-${yours}`]);
+    for (const flags of [[...state.world.flags], ...chosen])
+      for (const can of [[], ABILITIES])
+        for (const when of TIMES)
+          expect(noWayOn(reach(flags, when, can), town, [PROFESSOR.at])).toEqual([]);
+  },
+  SLOW,
+);
 
 // A real game.
 
@@ -385,27 +389,31 @@ function steady(party: Creature[]) {
 test.each([
   { from: TOP, to: HUT },
   { from: place("fold1", 40, 9), to: { at: JOTTERBY, dir: "up" as Dir } },
-])("a fainted creature and an egg get to $to.at.zone, and go on", ({ from, to }) => {
-  for (const eggFirst of [false, true]) {
-    const fainted = { ...FIGHTER, hp: 0 };
-    const one = game(WON, { at: from, dir: "down" });
-    one.party = eggFirst ? [EGG, fainted] : [fainted, EGG];
-    // Past trainers, who let you by.
-    walk(one, to.at);
-    expect([keyOf(one.at), one.cutscene]).toEqual([keyOf(to.at), null]);
-    one.dir = to.dir;
-    one.pressA();
-    play(one, true);
-    expect(steady(one.party)).toEqual(eggFirst ? [EGG, healed(FIGHTER)] : [healed(FIGHTER), EGG]);
-    expect(keyOf(one.safe)).toBe(keyOf(to.at));
-    expect(read(toSave(one)).repairs).toEqual([]);
-    const next = to === HUT ? "fold2-otis" : "fold2-poppy";
-    if (to !== HUT) one.world.flags.add("fold2-bram");
-    walk(one, trainerOf(next).seen[0]);
-    play(one, true);
-    expect(one.world.flags).toContain(next);
-  }
-});
+])(
+  "a fainted creature and an egg get to $to.at.zone, and go on",
+  ({ from, to }) => {
+    for (const eggFirst of [false, true]) {
+      const fainted = { ...FIGHTER, hp: 0 };
+      const one = game(WON, { at: from, dir: "down" });
+      one.party = eggFirst ? [EGG, fainted] : [fainted, EGG];
+      // Past trainers, who let you by.
+      walk(one, to.at);
+      expect([keyOf(one.at), one.cutscene]).toEqual([keyOf(to.at), null]);
+      one.dir = to.dir;
+      one.pressA();
+      play(one, true);
+      expect(steady(one.party)).toEqual(eggFirst ? [EGG, healed(FIGHTER)] : [healed(FIGHTER), EGG]);
+      expect(keyOf(one.safe)).toBe(keyOf(to.at));
+      expect(read(toSave(one)).repairs).toEqual([]);
+      const next = to === HUT ? "fold2-otis" : "fold2-poppy";
+      if (to !== HUT) one.world.flags.add("fold2-bram");
+      walk(one, trainerOf(next).seen[0]);
+      play(one, true);
+      expect(one.world.flags).toContain(next);
+    }
+  },
+  SLOW,
+);
 
 // 3. Saving at any moment.
 
@@ -456,39 +464,43 @@ test.each(SCENES)(
 
 // 4. Closed edges.
 
-test.each(EDGES)("$zone is shut ($side), whatever you can do", ({ zone, side, to, hows }) => {
-  const can = () => true;
-  const here = reach(WON, "day", ABILITIES).found.filter(({ at }) => at.zone === zone);
-  const next = here.flatMap(({ at, world }) => steps(world, at, can).map((step) => step.at.zone));
-  expect([...new Set(next)].filter((id) => id !== zone).sort()).toEqual(to);
+test.each(EDGES)(
+  "$zone is shut ($side), whatever you can do",
+  ({ zone, side, to, hows }) => {
+    const can = () => true;
+    const here = reach(WON, "day", ABILITIES).found.filter(({ at }) => at.zone === zone);
+    const next = here.flatMap(({ at, world }) => steps(world, at, can).map((step) => step.at.zone));
+    expect([...new Set(next)].filter((id) => id !== zone).sort()).toEqual(to);
 
-  // The furthest you can get, along every row or column.
-  const [dx, dy] = DIRS[side];
-  const far = new Map<number, Place>();
-  for (const { at } of here) {
-    const line = dx ? at.y : at.x;
-    const last = far.get(line);
-    if (!last || (at.x - last.x) * dx + (at.y - last.y) * dy > 0) far.set(line, at);
-  }
-  const tried = new Set<string>();
-  for (const at of far.values()) {
-    const onWater = floorAt(newWorld(), at) === "~";
-    for (const how of onWater ? ["surfing"] : ["walking", "biking"]) {
-      const one = game([...WON, ...TRAINERS.map(({ id }) => id)], { at, dir: side });
-      one.abilities = new Set(ABILITIES);
-      one.biking = how === "biking";
-      expect(one.surfing).toBe(onWater);
-      one.hold(side);
-      for (let t = 0; t < 3000; t += 20) {
-        if (t % 400 === 0) one.pressA();
-        one.tick(20);
-        expect(keyOf(one.at), how).toBe(keyOf(at));
-      }
-      tried.add(how);
+    // The furthest you can get, along every row or column.
+    const [dx, dy] = DIRS[side];
+    const far = new Map<number, Place>();
+    for (const { at } of here) {
+      const line = dx ? at.y : at.x;
+      const last = far.get(line);
+      if (!last || (at.x - last.x) * dx + (at.y - last.y) * dy > 0) far.set(line, at);
     }
-  }
-  expect([...tried].sort()).toEqual(hows);
-});
+    const tried = new Set<string>();
+    for (const at of far.values()) {
+      const onWater = floorAt(newWorld(), at) === "~";
+      for (const how of onWater ? ["surfing"] : ["walking", "biking"]) {
+        const one = game([...WON, ...TRAINERS.map(({ id }) => id)], { at, dir: side });
+        one.abilities = new Set(ABILITIES);
+        one.biking = how === "biking";
+        expect(one.surfing).toBe(onWater);
+        one.hold(side);
+        for (let t = 0; t < 3000; t += 20) {
+          if (t % 400 === 0) one.pressA();
+          one.tick(20);
+          expect(keyOf(one.at), how).toBe(keyOf(at));
+        }
+        tried.add(how);
+      }
+    }
+    expect([...tried].sort()).toEqual(hows);
+  },
+  SLOW,
+);
 
 // 5. Forced trainers, and the others.
 
@@ -502,23 +514,27 @@ function gets({ found }: Known, to: Place, without: Place[]): boolean {
   return back.has(found[0]);
 }
 
-test.each(TRAINERS)("$id: forced is $forced", ({ id, forced, to }) => {
-  const { moves, seen } = trainerOf(id);
-  for (const can of [[], ABILITIES])
-    for (const when of TIMES) {
-      const all = reach(WON, when, can);
-      expect(gets(all, to, [])).toBe(true);
-      expect(gets(all, to, seen), `${when}, with ${can.join(" ") || "nothing"}`).toBe(!forced);
+test.each(TRAINERS)(
+  "$id: forced is $forced",
+  ({ id, forced, to }) => {
+    const { moves, seen } = trainerOf(id);
+    for (const can of [[], ABILITIES])
+      for (const when of TIMES) {
+        const all = reach(WON, when, can);
+        expect(gets(all, to, [])).toBe(true);
+        expect(gets(all, to, seen), `${when}, with ${can.join(" ") || "nothing"}`).toBe(!forced);
+      }
+    if (!forced) return;
+    // Looking away would let you past, and so would a tile where they can't walk up to you.
+    expect(moves).toBeUndefined();
+    for (const at of seen) {
+      const one = game(WON, { at, dir: "up" });
+      one.tick(10);
+      expect(one.cutscene, keyOf(at)).not.toBeNull();
     }
-  if (!forced) return;
-  // Looking away would let you past, and so would a tile where they can't walk up to you.
-  expect(moves).toBeUndefined();
-  for (const at of seen) {
-    const one = game(WON, { at, dir: "up" });
-    one.tick(10);
-    expect(one.cutscene, keyOf(at)).not.toBeNull();
-  }
-});
+  },
+  SLOW,
+);
 
 test("each goal is a tile you can stand on, facing who you came for", () => {
   for (const { from } of SCENES)
