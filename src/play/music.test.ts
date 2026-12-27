@@ -1,7 +1,7 @@
 import { expect, test } from "vite-plus/test";
 import { BATTLE_TUNES, cueFor, Player, type Cue, type Scene, type Track } from "./music";
 import { CUT, FADE } from "./synth";
-import { TUNES, type Jingle, type Tune } from "./tunes";
+import { JINGLES, TUNES, type Jingle, type Tune } from "./tunes";
 
 const A: Cue = { tune: "Sunny Porch", when: "day" };
 const B: Cue = { tune: "First Steps", when: "day" };
@@ -131,13 +131,25 @@ test("silence lets go of everything", () => {
   expect(idle()).toBe(true);
 });
 
-test.each(Object.entries<Tune>(TUNES))("%s has 8 full bars", (_, tune) => {
+const bars = (mel: string) => mel.split("|").map((bar) => bar.trim().split(/\s+/));
+
+test.each(Object.entries<Tune>({ ...TUNES, ...JINGLES }))("%s has full bars", (name, tune) => {
   const { steps = 8, chords, drums, mel } = tune;
-  expect(chords.split(" ")).toHaveLength(8);
+  const count = chords.split(" ").length;
+  if (name in TUNES) expect(count).toBe(8);
   expect(drums).toMatch(new RegExp(`^[ksh.]{${steps}}$`));
-  const bars = mel.split("|").map((bar) => bar.trim().split(/\s+/));
-  expect(bars.map((bar) => bar.length)).toEqual(Array(8).fill(steps));
-  for (const token of bars.flat()) expect(token).toMatch(/^([A-G]#?\d|[-.])$/);
+  expect(bars(mel).map((bar) => bar.length)).toEqual(Array(count).fill(steps));
+  for (const token of bars(mel).flat()) expect(token).toMatch(/^([A-G]#?\d|[-.])$/);
+});
+
+test("the final challenge quotes the home town, a fourth higher", () => {
+  const up = (token: string) => {
+    const notes = "C C# D D# E F F# G G# A A# B".split(" ");
+    const at = notes.indexOf(token.slice(0, -1)) + 5;
+    return at < 5 ? token : `${notes[at % 12]}${Number(token.at(-1)) + Math.floor(at / 12)}`;
+  };
+  const home = bars(TUNES["Sunny Porch"].mel).slice(0, 2);
+  expect(bars(TUNES["Last Page"].mel).slice(4, 6)).toEqual(home.map((bar) => bar.map(up)));
 });
 
 test("each place, screen and battle has its tune", () => {

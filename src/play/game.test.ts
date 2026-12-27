@@ -298,6 +298,21 @@ test("moving around makes its sounds", () => {
   expect(heard).toContain("bump");
 });
 
+test("finding an item and being seen play a jingle, not a sound", () => {
+  const heard: string[] = [];
+  const hear = (name: string) => heard.push(name);
+  game = new Game(false, undefined, hear, undefined, undefined, hear);
+  game.jump(16); // Item on the ground
+  game.pressA();
+  expect(heard).toEqual(["found"]);
+
+  heard.length = 0;
+  game.screens = [];
+  put("valley", 11, 12, "down");
+  walk("down", 200);
+  expect(heard).toEqual(["spotted"]);
+});
+
 test("cutting plays out on the tile, unless calm", () => {
   put("valley", 3, 16, "up");
   game.pressA();

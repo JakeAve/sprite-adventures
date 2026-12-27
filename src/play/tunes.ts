@@ -232,26 +232,134 @@ export const TUNES = {
     spark: "echo",
     mel: "A4 . C5 . E5 . D#5 E5 | G#4 . B4 . D5 . C#5 D5 | C5 . E5 . A5 . G#5 A5 | B5 - G#5 . E5 . . . | F5 . D5 . A5 . F5 . | E5 . C5 . A4 . C5 . | D#5 . F#5 . A5 . B5 . | G#5 . . E5 . . . .",
   },
+  // The final challenge. Bars 5 and 6 are Sunny Porch's first two, a fourth higher.
+  "Last Page": {
+    bpm: 160,
+    lead: "square",
+    chords: "Dm Bb C Dm F C Bb A7",
+    bass: "drive",
+    comp: "roll",
+    drums: "k.hsk.sh",
+    spark: "echo",
+    mel: "D5 - - A5 - F5 A5 - | A#5 - A5 F5 - D5 F5 - | G5 - E5 G5 C6 - A#5 G5 | A5 - F5 - D6 - - . | A5 - C6 - A5 G5 F5 - | G5 - - C5 E5 - G5 - | D6 - A#5 D6 F6 - D6 - | E6 - C#6 - A5 - C#6 E6",
+  },
 } satisfies Record<string, Tune>;
 
 export type TuneName = keyof typeof TUNES;
 
-export type Jingle =
-  | "spotted"
-  | "rival"
-  | "wonWild"
-  | "wonTrainer"
-  | "wonLeader"
-  | "caught"
-  | "levelUp"
-  | "evolved"
-  | "healed"
-  | "found"
-  | "badge";
+/** Short tunes that play once. The rests at the end let the last note ring. */
+export const JINGLES = {
+  spotted: {
+    bpm: 200,
+    lead: "square",
+    chords: "Em",
+    bass: "waltz",
+    comp: "waltz",
+    drums: "k.s.k...",
+    spark: "echo",
+    mel: "E5 . E5 A#5 B5 - - .",
+  },
+  rival: {
+    bpm: 176,
+    lead: "square",
+    chords: "D",
+    bass: "waltz",
+    comp: "waltz",
+    drums: "k.hsk...",
+    spark: "echo",
+    mel: "D5 . F#5 A5 - G#5 A5 .",
+  },
+  wonWild: {
+    bpm: 160,
+    lead: "pulse",
+    chords: "G C",
+    bass: "two",
+    comp: "waltz",
+    drums: "k.h.s...",
+    spark: "bells",
+    mel: "D5 - G5 B5 - A5 B5 D6 | C6 - - - - - . .",
+  },
+  wonTrainer: {
+    bpm: 184,
+    lead: "pulse",
+    chords: "C D G",
+    bass: "two",
+    comp: "waltz",
+    drums: "k.s.ks..",
+    spark: "bells",
+    mel: "E5 . G5 C6 - B5 G5 - | F#5 . A5 D6 - C6 A5 - | B5 D6 G6 - - - . .",
+  },
+  wonLeader: {
+    bpm: 180,
+    lead: "square",
+    chords: "Ab Bb C",
+    bass: "two",
+    comp: "waltz",
+    drums: "k.skk...",
+    spark: "bells",
+    mel: "C5 - D#5 G#5 - - D#5 G#5 | D5 - F5 A#5 - - C6 D6 | E6 - D6 C6 - - . .",
+  },
+  caught: {
+    bpm: 150,
+    lead: "bell",
+    chords: "Bb F",
+    bass: "two",
+    comp: "arp",
+    drums: "k...h...",
+    spark: "bells",
+    mel: "D5 . F5 . A#5 - A5 G5 | A5 C6 F6 - - - . .",
+  },
+  levelUp: {
+    bpm: 172,
+    lead: "square",
+    chords: "G",
+    bass: "two",
+    comp: "waltz",
+    drums: "k.h.s...",
+    spark: "bells",
+    mel: "D5 G5 A5 B5 . G6 - .",
+  },
+  evolved: {
+    bpm: 180,
+    lead: "bell",
+    chords: "F G C",
+    bass: "hold",
+    comp: "arp",
+    drums: "h.h.h...",
+    spark: "echo",
+    mel: "F5 A5 C6 F6 - C6 A5 - | G5 B5 D6 G6 - D6 B5 - | G5 C6 E6 - C6 - . .",
+  },
+  healed: {
+    bpm: 108,
+    steps: 6,
+    lead: "bell",
+    chords: "G7 Cmaj7",
+    bass: "waltz",
+    comp: "waltz",
+    drums: "......",
+    spark: "echo",
+    mel: "D5 - F5 - B5 - | G5 - C6 - . .",
+  },
+  found: {
+    bpm: 170,
+    lead: "bell",
+    chords: "A",
+    bass: "waltz",
+    comp: "waltz",
+    drums: "h...h...",
+    spark: "bells",
+    mel: "E5 A5 . B5 C#6 A5 - .",
+  },
+  badge: {
+    bpm: 184,
+    lead: "square",
+    chords: "Eb F Bb",
+    bass: "two",
+    comp: "waltz",
+    drums: "k.ssk...",
+    spark: "bells",
+    mel: "A#4 . A#4 D#5 - - G5 - | C5 . C5 F5 - - A5 - | F5 A5 A#5 - - - . .",
+  },
+} satisfies Record<string, Tune>;
 
-/** Short tunes that play once. */
-export const JINGLES: Partial<Record<Jingle, Tune>> = {};
-
-/** How long a tune lasts, once through. */
-export const seconds = ({ bpm, steps = 8, chords }: Tune) =>
-  (chords.split(" ").length * steps * 30) / bpm;
+export type Jingle = keyof typeof JINGLES;

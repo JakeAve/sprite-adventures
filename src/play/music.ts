@@ -19,7 +19,7 @@ export type Scene = {
 };
 
 export const BATTLE_TUNES: Record<
-  "wild" | "trainer" | "rival" | "leader" | "legendary" | "villain",
+  "wild" | "trainer" | "rival" | "leader" | "legendary" | "villain" | "final",
   TuneName
 > = {
   wild: "Scuffle",
@@ -28,6 +28,7 @@ export const BATTLE_TUNES: Record<
   leader: "The Big Seal",
   legendary: "Torn Sky",
   villain: "Mischief",
+  final: "Last Page",
 };
 
 /** By zone id. Any other zone follows its kind. */
@@ -200,7 +201,7 @@ let timer: ReturnType<typeof setInterval> | undefined;
 
 const player = new Player((what, at, bar) =>
   typeof what === "string"
-    ? startTune(context, outputs!.sound.input, JINGLES[what]!, "day", at, bar, false)
+    ? startTune(context, outputs!.sound.input, JINGLES[what], "day", at, bar, false)
     : startTune(context, outputs!.music.input, TUNES[what.tune], what.when, at, bar, true),
 );
 
@@ -232,7 +233,7 @@ export function want(cue: Cue | null) {
 /** Plays over the music, which then carries on. Dropped while silent, not saved up. */
 export function jingle(name: Jingle) {
   const live = running();
-  if (!live || !volumes().sound || !JINGLES[name]) return;
+  if (!live || !volumes().sound) return;
   update();
   player.jingle(name, live.currentTime);
   update();

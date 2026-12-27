@@ -365,8 +365,10 @@ export class Game {
       const breaks = offer.does === "cut" || offer.does === "smash";
       if ((breaks && !this.calm) || offer.does === "whirl")
         this.effects.push({ kind: offer.does, at: offer.at, spent: 0 });
-      this.sound(offer.does === "take" ? "item" : offer.does);
-      if (offer.does === "take") this.say([["You found a parcel."]]);
+      if (offer.does === "take") {
+        this.jingle("found");
+        this.say([["You found a parcel."]]);
+      } else this.sound(offer.does);
     }
   }
 
@@ -482,7 +484,7 @@ export class Game {
     if (moved && isTallGrass(this.world, this.at)) this.sound("grass");
     if (motion.after) motion.after();
     else if (moved && this.isWatched(this.at) && !wasWatched) {
-      this.sound("alert");
+      this.jingle("spotted");
       this.say([["Hey! I saw you there."], ["We would battle now, but", "that part isn’t built."]]);
     }
   }
