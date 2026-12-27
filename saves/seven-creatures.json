@@ -1,20 +1,5 @@
 {
   "version": 1,
-  "at": {
-    "zone": "valley",
-    "x": 8,
-    "y": 9
-  },
-  "dir": "down",
-  "hero": "boy",
-  "when": "day",
-  "abilities": ["surf", "cut", "smash", "push", "climb", "whirl", "light"],
-  "running": false,
-  "biking": false,
-  "lamp": false,
-  "taken": [],
-  "cleared": [],
-  "boulders": [[18, 17]],
   "party": [
     {
       "species": "oakub",
@@ -274,10 +259,5 @@
       "status": null,
       "name": "Tess"
     }
-  ],
-  "safe": {
-    "zone": "valley",
-    "x": 8,
-    "y": 9
-  }
+  ]
 }
