@@ -63,7 +63,7 @@
 <div class="page">
   <h1>The whole map</h1>
   <p>
-    Every place in the game. After them come a sample forest, shore and cave.
+    Every place in the game, then a sample forest, shore and cave.
     <a href="#play">Play the game</a>
   </p>
 
