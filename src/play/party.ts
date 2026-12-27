@@ -26,7 +26,7 @@ export const starter = (): Creature => create("oakub", 5, () => 0.5);
 const isObject = (v: unknown): v is Raw => typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** The nearest whole number in range, or `otherwise` if it isn't a number at all. */
-const whole = (v: unknown, low: number, high: number, otherwise: number) =>
+export const whole = (v: unknown, low: number, high: number, otherwise: number) =>
   typeof v === "number" && !Number.isNaN(v)
     ? Math.max(low, Math.min(high, Math.round(v)))
     : otherwise;

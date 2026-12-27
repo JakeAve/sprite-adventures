@@ -15,13 +15,15 @@ import {
 } from "../map/rules";
 import { gaveUp, newSearch, wayOut } from "../map/roam";
 import { FLAGS, type Flag } from "../map/story";
+import { isTrainerId } from "../map/trainers";
 import { ITEMS, START, ZONES, type Place, type Spot } from "../map/zones";
 import { readBoxes } from "./boxes";
 import { foundBy, readFound } from "./found";
 import { ABILITIES, Game, HEROES, type Hero } from "./game";
-import { readParty } from "./party";
+import { readParty, whole } from "./party";
 
 export const TIMES: When[] = ["morning", "day", "night"];
+export const MONEY = { start: 3000, most: 999_999 };
 
 /**
  * Where a player is in the game, as written to a file. To change it:
@@ -41,7 +43,7 @@ export type Save = {
   lamp: boolean;
   /** Ids from `ITEMS`. */
   taken: string[];
-  /** Ids from `FLAGS`. Where people are is worked out from these and the time. */
+  /** Ids from `FLAGS`, and of beaten trainers. Where people are is worked out from these and the time. */
   flags: string[];
   /** What has moved in the zone the player is in. Every other zone is as it started. */
   cleared: Spot[];
@@ -49,6 +51,7 @@ export type Save = {
   party: Creature[];
   /** Creatures there was no room for in the party. */
   kept: Creature[];
+  money: number;
   /** Where losing takes you. */
   safe: Place;
   /** Names of the boxes `kept` is shown in, "" for none. */
@@ -72,6 +75,7 @@ export type State = Pick<
   | "world"
   | "party"
   | "kept"
+  | "money"
   | "safe"
   | "boxes"
   | "seen"
@@ -109,7 +113,8 @@ const cellsOf = (zone: Place["zone"]) =>
   ZONES[zone].rows.flatMap((row, y) => row.split("").map((_, x): Place => ({ zone, x, y })));
 
 export function toSave(game: State): Save {
-  const { at, dir, hero, when, abilities, running, biking, lamp, world, party, kept, safe } = game;
+  const { at, dir, hero, when, abilities, running, biking, lamp, world, party, kept, money, safe } =
+    game;
   const { seen, caught } = foundBy(game);
   return {
     version: UPGRADES.length + 1,
@@ -131,6 +136,7 @@ export function toSave(game: State): Save {
     boulders: spots(world.boulders.filter((b) => b.zone === at.zone)),
     party: structuredClone(party),
     kept: structuredClone(kept),
+    money,
     safe: { ...safe },
     boxes: [...game.boxes],
     seen: [...seen],
@@ -165,6 +171,8 @@ const CHECKS: Record<keyof Save, (v: unknown) => boolean> = {
   boulders: (v) => listOf(v, isSpot),
   party: Array.isArray,
   kept: Array.isArray,
+  // `read` puts right anything that isn't an amount.
+  money: () => true,
   safe: isPlace,
   // `read` puts these right.
   boxes: () => true,
@@ -224,7 +232,7 @@ export function read(raw: unknown, now?: When): { state: State; repairs: string[
     }
     // Kept even if unknown, as with items.
     world.flags.add(id);
-    if (!FLAGS.includes(id as Flag)) repairs.push(`no flag called ${id}`);
+    if (!FLAGS.includes(id as Flag) && !isTrainerId(id)) repairs.push(`no flag called ${id}`);
   }
 
   const place = ([x, y]: Spot): Place => ({ zone, x, y });
@@ -273,6 +281,9 @@ export function read(raw: unknown, now?: When): { state: State; repairs: string[
   repairs.push(...naming, ...found.repairs);
   const { seen, caught } = foundBy({ ...found, party, kept });
 
+  const money = whole(save.money, 0, MONEY.most, MONEY.start);
+  if (money !== save.money) repairs.push(`money set to ${money}`);
+
   const start = newSearch();
   let safe: Place = { zone: save.safe.zone, x: save.safe.x, y: save.safe.y };
   // As it is on arriving there: everyone home, except whoever lives on that tile.
@@ -296,6 +307,7 @@ export function read(raw: unknown, now?: When): { state: State; repairs: string[
       world,
       party,
       kept,
+      money,
       safe,
       boxes,
       seen,

@@ -1,15 +1,20 @@
 import { beforeEach, expect, test } from "vite-plus/test";
 import { LAST_RESORT, LAST_STRAW } from "../battle/move";
 import { newBattle, type Event, type SideId, type State } from "../battle/state";
+import { pickMove, SKILLS, viewOf, type SkillId } from "../battle/trainer";
+import { turn } from "../battle/turn";
 import { create, type Creature } from "../creatures/creature";
 import { MOVES, type MoveId } from "../creatures/moves";
 import { SPECIES, type SpeciesId } from "../creatures/species";
 import { STATUSES, type StageStat } from "../creatures/types";
+import { titleOf } from "../map/trainers";
+import { ZONES } from "../map/zones";
 import { choiceBox, arrange, FRAME, show, type BattleState } from "./battle";
-import { fight, type Fight } from "./fight";
+import { fight, type Fight, type Opponent } from "./fight";
 import { PLAY, type Play } from "./fight-events";
 import { Game } from "./game";
 import { canWrite, isName, measure, wrap } from "./lettering";
+import { BATTLE_TUNES } from "./music";
 import { rowBox } from "./panel";
 
 const LOOK = { place: "field", when: "day", hero: "boy" } as const;
@@ -28,7 +33,12 @@ beforeEach(() => {
 
 /** Every draw is this, and it can change on the way. */
 let roll: number;
-function open(you: Creature | Creature[], foe: Creature | Creature[], canRun = true): BattleState {
+function open(
+  you: Creature | Creature[],
+  foe: Creature | Creature[],
+  canRun = true,
+  trainer?: Opponent,
+): BattleState {
   const driver = fight(
     game,
     newBattle([you].flat(), [foe].flat(), canRun),
@@ -38,6 +48,7 @@ function open(you: Creature | Creature[], foe: Creature | Creature[], canRun = t
       ended = state;
       game.screens = [];
     },
+    trainer,
   );
   game.openBattle(driver);
   return driver.state;
@@ -650,7 +661,172 @@ test("at level 100 the bar is full and nothing is said", () => {
   expect(shown.mate?.exp).toBe(1);
 });
 
-test("every message can be written and fits on two lines", () => {
+const JUNO: Opponent = { name: "Netter Juno", skill: "sharp" };
+const TRAINERS = Object.values(ZONES).flatMap(({ people }) =>
+  Object.values(people).flatMap((person): Opponent[] =>
+    person.trainer ? [{ name: titleOf(person), skill: person.trainer.skill }] : [],
+  ),
+);
+const duel = (you: Creature | Creature[], foe: Creature | Creature[]) =>
+  open(you, foe, false, JUNO);
+/** One that faints from its own last resort, after the hit. */
+const spent = (): Creature => ({
+  ...knows("button-bop", 30),
+  hp: 1,
+  moves: [{ id: "button-bop", uses: 0 }],
+});
+const music = () => (game.top?.kind === "battle" ? game.top.music : undefined);
+
+test("a trainer opens, sends in the next and is beaten in their own words and tunes", () => {
+  const heard: string[] = [];
+  game = new Game(false, undefined, undefined, undefined, undefined, (name) => heard.push(name));
+  const shown = duel(knows("button-bop", 100), [weak(3), knows("button-bop", 3)]);
+  expect([shown.foe, music()]).toEqual([null, BATTLE_TUNES.trainer]);
+  expect(said()).toBe("Netter Juno wants to battle!");
+  expect(shown.foe).toBeNull();
+  game.pressA();
+  expect(said()).toBe("Netter Juno sent in Wickling!");
+  expect([shown.foe?.species, shown.mate]).toEqual(["wickling", null]);
+  game.pressA();
+  expect(rest()).toEqual(["Oakub, you’re up!"]);
+  keys();
+  keys();
+  expect(rest()).toEqual([
+    "Oakub used Button Bop!",
+    "Their Wickling fainted!",
+    "Netter Juno sent in Oakub!",
+  ]);
+  expect(shown.foe?.species).toBe("oakub");
+  expect([shown.ask, music()]).toEqual([{ kind: "choices", at: 0 }, BATTLE_TUNES.trainer]);
+  keys();
+  keys();
+  expect(rest()).toEqual([
+    "Oakub used Button Bop!",
+    "Their Oakub fainted!",
+    "You beat Netter Juno!",
+  ]);
+  expect([ended?.over, heard]).toEqual(["won", ["wonTrainer"]]);
+});
+
+test("a trainer picks by skill", () => {
+  // Poison can't touch steel, and a wild creature would use it on this draw.
+  const foe = {
+    ...knows("pigswill-pail", 20),
+    moves: (["pigswill-pail", "plow-through"] as const).map((id) => ({ id, uses: 5 })),
+  };
+  roll = 0;
+  duel(knows("raise-bunting", 40, "tinpan"), foe);
+  rest();
+  keys();
+  keys();
+  expect(rest()).toContain("Their Oakub used Plow Through!");
+});
+
+test("refusing to run says one line and uses no turn", () => {
+  const shown = duel(knows("button-bop", 30), knows("button-bop", 30));
+  rest();
+  const { hp } = shown.mate!;
+  for (let i = 0; i < 2; i++) {
+    keys("down", "right");
+    expect(rest()).toEqual(["You can’t run from this battle."]);
+    expect([shown.ask, shown.mate!.hp]).toEqual([{ kind: "choices", at: 0 }, hp]);
+  }
+});
+
+test("both faint: theirs goes in first, then you choose, and B changes nothing", () => {
+  const shown = duel(
+    [spent(), knows("button-bop", 30)],
+    [weak(3), { ...weak(3), hp: 0 }, knows("raise-bunting", 3)],
+  );
+  rest();
+  keys();
+  const all = rest(() => {
+    game.pressB();
+    game.pressB();
+  });
+  expect(all.slice(-2)).toEqual(["Oakub fainted!", "Netter Juno sent in Oakub!"]);
+  expect([shown.mate, shown.foe?.species, shown.ask]).toEqual([null, "oakub", null]);
+  expect(sendSecond()).toEqual(["Oakub, you’re up!"]);
+  expect(shown.ask).toEqual({ kind: "choices", at: 0 });
+  keys();
+  expect(shown.ask?.kind).toBe("moves");
+  game.pressB();
+  expect(rest()).toEqual([]);
+  expect(shown.ask).toEqual({ kind: "choices", at: 0 });
+});
+
+test("the last on both sides faint: lost", () => {
+  duel(spent(), weak(3));
+  rest();
+  keys();
+  expect(rest().slice(-3)).toEqual([
+    "Their Wickling fainted!",
+    "Oakub fainted!",
+    "You lost the battle.",
+  ]);
+  expect(ended?.over).toBe("lost");
+});
+
+test("experience, levels and a new move finish before the next is sent in", () => {
+  const shown = duel(four(5), [weak(16), weak(16)]);
+  rest();
+  keys();
+  keys();
+  const all: string[] = [];
+  for (let i = 0; i < 10 && !shown.ask; i++) {
+    all.push(...rest());
+    expect(shown.foe === null).toBe(!shown.ask);
+    if (shown.ask) break;
+    // Gives up the second move for the first new one, and doesn't learn the rest.
+    const at = all.includes("Oakub learned Burr Toss!") ? 4 : 1;
+    keys(...Array<"down">(at).fill("down"));
+    wait(310);
+    keys("down");
+  }
+  expect(all).toContain("Oakub learned Burr Toss!");
+  expect(all).toContain("Oakub didn’t learn Soft Blanket.");
+  expect(all.filter((line) => line.includes("sent in"))).toHaveLength(1);
+  expect(all.at(-1)).toBe("Netter Juno sent in Wickling!");
+  expect(shown.ask).toEqual({ kind: "choices", at: 0 });
+  keys();
+  expect(shown.ask).toMatchObject({ moves: [{ uses: 4 }, { id: "burr-toss" }, {}, {}] });
+});
+
+test("a trainer battle is over only when a whole team has fainted, yours checked first", () => {
+  const straw = { you: { kind: "move", at: 0 }, foe: { kind: "move", at: 0 } } as const;
+  const over = (you: Creature[], foe: Creature[]) =>
+    turn(newBattle(you, foe, false), straw, () => 0.5).state.over;
+  const well = knows("raise-bunting", 3);
+  expect(over([spent(), well], [weak(3), well])).toBeNull();
+  expect(over([spent()], [weak(3), well])).toBe("lost");
+  expect(over([spent(), well], [weak(3)])).toBe("won");
+  expect(over([spent()], [weak(3)])).toBe("lost");
+});
+
+test.each(Object.keys(SKILLS) as SkillId[])("%s: resting or with no uses left", (skill) => {
+  const after = (foe: Creature, uses: number) => {
+    foe.moves[0].uses = uses;
+    let state = newBattle([knows("raise-bunting", 60)], [foe], false);
+    const events: Event[] = [];
+    for (let i = 0; i < 2; i++) {
+      const theirs = pickMove(viewOf(state), skill, () => 0.5);
+      const next = turn(state, { you: { kind: "move", at: 0 }, foe: theirs }, () => 0.5);
+      state = next.state;
+      events.push(...next.events);
+    }
+    return events;
+  };
+  const rests = { kind: "held", side: "foe", by: "recharge" };
+  for (const uses of [1, 5]) expect(after(knows("last-firework", 5), uses)).toContainEqual(rests);
+  expect(after(knows("button-bop", 30), 0)).toContainEqual(
+    expect.objectContaining({ kind: "used", side: "foe", move: LAST_RESORT }),
+  );
+});
+
+test.each([
+  ["wild", undefined, "The wild"],
+  ["trainer", JUNO, "Their"],
+] as const)("%s: every message can be written and fits on two lines", (_, trainer, their) => {
   const seen = new Set<string>();
   // Collected and checked once: there are too many messages for an `expect` each.
   const wrong: string[] = [];
@@ -671,7 +847,7 @@ test("every message can be written and fits on two lines", () => {
     "evasion",
   ];
   const moves = [...(Object.keys(MOVES) as MoveId[]), LAST_RESORT] as const;
-  const play = (species: SpeciesId, event: Event, canRun = true, name?: string) => {
+  const play = (species: SpeciesId, event: Event, canRun = true, name?: string, by = trainer) => {
     const it = {
       game: {
         calm: true,
@@ -684,6 +860,7 @@ test("every message can be written and fits on two lines", () => {
       },
       state: { canRun, sides: { you: { team: [{ species, moves: [] }] } } },
       shown: { mate: as(species, name), foe: as(species, name) },
+      trainer: by,
     } as unknown as Fight;
     (PLAY[event.kind] as Play<Event>)(it, event)?.(10_000);
   };
@@ -734,15 +911,23 @@ test("every message can be written and fits on two lines", () => {
     play("oakub", { kind: "copied", side, species: "orchardrake" }, true, name);
   }
 
+  for (const one of trainer ? TRAINERS : []) {
+    play("oakub", { kind: "over", how: "won" }, false, undefined, one);
+    for (const species of Object.keys(SPECIES) as SpeciesId[]) {
+      const creature = create(species, 5, () => 0.5);
+      play(species, { kind: "sent", side: "foe", creature }, false, undefined, one);
+    }
+  }
+
   expect(wrong).toEqual([]);
 
-  expect(seen).toContain(`The wild Oakub used ${LAST_STRAW.name}!`);
+  expect(seen).toContain(`${their} Oakub used ${LAST_STRAW.name}!`);
   expect(seen).toContain("Oakub gained 99999 experience!");
   expect(seen).toContain("Oakub grew to level 100!");
   expect(seen).toContain("Oakub learned Button Bop!");
   expect(seen).toContain("Oakub’s special attack went up a lot.");
-  expect(seen).toContain("The wild Oakub’s speed went down a little.");
-  expect(seen).toContain("The wild Oakub takes double damage!");
+  expect(seen).toContain(`${their} Oakub’s speed went down a little.`);
+  expect(seen).toContain(`${their} Oakub takes double damage!`);
 });
 
 test("the opening fits for every creature", () => {
@@ -762,6 +947,22 @@ test("the opening fits for every creature", () => {
         expect(measure(text), text).toBeLessThan(140);
       }
       game.pressA();
+    }
+  }
+});
+
+test("every trainer’s opening fits", () => {
+  expect(TRAINERS.length).toBeGreaterThan(0);
+  for (const trainer of TRAINERS) {
+    game.screens = [];
+    open(knows("button-bop", 5), knows("button-bop", 5), false, trainer);
+    expect(said()).toBe(`${trainer.name} wants to battle!`);
+    const { top } = game;
+    if (top?.kind !== "say") throw new Error("no message");
+    expect(top.lines().length).toBeLessThanOrEqual(2);
+    for (const text of top.lines()) {
+      expect(canWrite(text), text).toBe(true);
+      expect(measure(text), text).toBeLessThan(140);
     }
   }
 });

@@ -67,11 +67,11 @@ export const tell = ({ game }: Pick<Fight, "game">, ...parts: string[]) => {
 };
 
 const shownOn = ({ shown }: Fight, side: SideId) => (side === "you" ? shown.mate : shown.foe)!;
-const who = (fight: Fight, side: SideId, the = "the") => {
+const who = (fight: Fight, side: SideId, their = "their", the = "the") => {
   const { name } = shownOn(fight, side);
-  return side === "you" ? name : `${the} wild ${name}`;
+  return side === "you" ? name : `${fight.trainer ? their : `${the} wild`} ${name}`;
 };
-const Who = (fight: Fight, side: SideId) => who(fight, side, "The");
+const Who = (fight: Fight, side: SideId) => who(fight, side, "Their", "The");
 
 /** What is said after this many shakes, if it got out. */
 const ESCAPES = [
@@ -156,14 +156,7 @@ export const PLAY: { [K in Event["kind"]]: Play<Event & { kind: K }> } = {
     fight.shown[side === "you" ? "mate" : "foe"] = null;
   },
   stuck: (fight, { side }) =>
-    tell(
-      fight,
-      side === "foe"
-        ? `${Who(fight, side)} couldn’t get away.`
-        : fight.state.canRun
-          ? "You couldn’t get away."
-          : "You can’t run from this battle.",
-    ),
+    tell(fight, `${side === "foe" ? Who(fight, side) : "You"} couldn’t get away.`),
   gained: (fight, { creature, amount }) =>
     tell(fight, `${nameOf(creature)} gained`, `${amount} experience!`),
   restGained: (fight) => tell(fight, "The rest of your team", "gained some too!"),
@@ -218,6 +211,7 @@ export const PLAY: { [K in Event["kind"]]: Play<Event & { kind: K }> } = {
     const name = nameOf(creature);
     if (side === "foe") {
       fight.shown.foe = show(creature);
+      if (fight.trainer) return tell(fight, `${fight.trainer.name} sent in`, `${name}!`);
       return tell(fight, `The wild ${name} appeared!`);
     }
     const { mate } = fight.shown;
@@ -228,10 +222,12 @@ export const PLAY: { [K in Event["kind"]]: Play<Event & { kind: K }> } = {
   over: (fight, { how }) => {
     // A catch has been told already.
     if (how === "caught") return;
-    tell(fight, { won: "You won!", lost: "You lost the battle.", ran: "You got away." }[how]);
+    const { trainer } = fight;
+    const won = trainer ? `You beat ${trainer.name}!` : "You won!";
+    tell(fight, { won, lost: "You lost the battle.", ran: "You got away." }[how]);
     if (how !== "won") return;
     fight.music = null;
-    fight.game.jingle("wonWild");
+    fight.game.jingle(trainer ? "wonTrainer" : "wonWild");
   },
 };
 

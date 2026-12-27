@@ -1,5 +1,6 @@
 import { activeOf, bodyOf, usable, type Choice, type Event, type State } from "../battle/state";
 import { sendIn } from "../battle/switch";
+import { pickMove, viewOf, type SkillId } from "../battle/trainer";
 import { turn } from "../battle/turn";
 import { choose } from "../battle/wild";
 import type { Random } from "../creatures/types";
@@ -7,10 +8,16 @@ import { CHOICES, show, type BattleState, type Driver, type Sample } from "./bat
 import { openCapsules } from "./capsules";
 import { PLAY, tell, type Play, type Step } from "./fight-events";
 import type { Game } from "./game";
+import { BATTLE_TUNES } from "./music";
 import { openTeam } from "./team";
+
+/** `name` is the whole title, such as "Netter Juno". */
+export type Opponent = { name: string; skill: SkillId };
 
 export type Fight = {
   game: Game;
+  /** Whose creatures you face. None in the wild. */
+  trainer?: Opponent;
   /** After the last turn. `shown` catches up as its events play. */
   state: State;
   shown: BattleState;
@@ -34,7 +41,12 @@ export const PICKS: Record<(typeof CHOICES)[number], (fight: Fight) => void> = {
     openTeam(game, side.team, { side, must: false, send: (to) => act({ kind: "switch", to }) });
   },
   Bag: openCapsules,
-  Run: ({ act }) => act({ kind: "run" }),
+  Run: (fight) => {
+    if (fight.state.canRun) return fight.act({ kind: "run" });
+    // Off Run, so pressing on doesn't ask again.
+    fight.shown.ask = { kind: "choices", at: 0 };
+    tell(fight, "You can’t run from this battle.");
+  },
 };
 
 /** Runs a battle on screen. `onEnd` gets the final state, and closes the screen. */
@@ -44,12 +56,20 @@ export function fight(
   look: Sample["look"],
   random: Random,
   onEnd: (state: State) => void,
+  trainer?: Opponent,
 ): Driver {
-  const foe = show(activeOf(state, "foe"));
-  const shown: BattleState = { ...look, mate: null, foe, ask: null };
+  const first = activeOf(state, "foe");
+  const foe = show(first);
+  const shown: BattleState = { ...look, mate: null, foe: trainer ? null : foe, ask: null };
   const ask = () => {
     const { state } = now;
-    // First, because a creature that fainted can still be marked as resting.
+    // Before yours, so you choose knowing what you face.
+    if (trainer && activeOf(state, "foe").hp === 0) {
+      const next = state.sides.foe.team.findIndex(({ hp }) => hp > 0);
+      now.play(sendIn(state, "foe", next));
+      return;
+    }
+    // Before resting, because a creature that fainted can still be marked as resting.
     if (activeOf(state, "you").hp === 0) {
       const side = state.sides.you;
       const send = (at: number) => now.play(sendIn(state, "you", at));
@@ -65,10 +85,14 @@ export function fight(
   };
   const now: Fight = {
     game,
+    trainer,
     state,
     shown,
+    music: trainer && BATTLE_TUNES.trainer,
     act(choice) {
-      const theirs = choose(now.state, random);
+      const theirs = trainer
+        ? pickMove(viewOf(now.state), trainer.skill, random)
+        : choose(now.state, random);
       now.play(turn(now.state, { you: choice, foe: theirs }, random));
     },
     play({ state, events }) {
@@ -83,7 +107,12 @@ export function fight(
     },
   };
   const queue: (() => Step | void)[] = [
-    () => tell(now, `A wild ${foe.name} appeared!`),
+    ...(trainer
+      ? [
+          () => tell(now, trainer.name, "wants to battle!"),
+          () => PLAY.sent(now, { kind: "sent", side: "foe", creature: first }),
+        ]
+      : [() => tell(now, `A wild ${foe.name} appeared!`)]),
     () => {
       shown.mate = show(activeOf(state, "you"));
       tell(now, `${shown.mate.name}, you’re up!`);

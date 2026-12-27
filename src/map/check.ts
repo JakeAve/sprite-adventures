@@ -20,6 +20,7 @@ import {
   type World,
 } from "./rules";
 import { holds, type Cond, type Facts, type Step } from "./story";
+import { trainerProblems } from "./trainers";
 import {
   around,
   corner,
@@ -73,6 +74,10 @@ export function problems(ids: ZoneId[]): string[] {
       ...movers(zone, walked),
       ...scenes(zone, walked, cleared),
       ...wildProblems(zone),
+      ...trainerProblems(
+        zone,
+        () => new Set(explore(entries(zone, cleared), all, id).map(({ at }) => keyOf(at))),
+      ),
       ...(STAGING.includes(id)
         ? []
         : [
@@ -380,6 +385,9 @@ function scenes(zone: Zone, walked: World, cleared: World): string[] {
         ...names
           .filter((who) => !isPerson(who))
           .map((who) => `${says} names ${who}, who is not in ${zone.id}.`),
+        ...(step.do === "battle" && !zone.people[step.who]?.trainer
+          ? [`${says} has a battle with ${step.who}, who is not a trainer.`]
+          : []),
         ...(spot === "hero" || !("who" in step) ? [] : ends(says, step.who, placeIn(zone, spot))),
       ];
     });

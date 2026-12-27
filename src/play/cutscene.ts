@@ -11,8 +11,13 @@ import {
 } from "../map/zones";
 import type { Game } from "./game";
 
-/** What someone says or does when you talk to them. */
-export function talkTo({ talks = [], says }: Person, facts: Facts): Step[] {
+/** What someone says or does when you talk to them. `id` is their key in the zone's `people`. */
+export function talkTo({ talks = [], says, trainer }: Person, facts: Facts, id: string): Step[] {
+  if (trainer && !facts.flags.has(trainer.id))
+    return [
+      { do: "say", says: trainer.says },
+      { do: "battle", who: id },
+    ];
   const talk = talks.find((one) => holds(one.if, facts));
   const sets: Step[] = talk?.sets ? [{ do: "set", flag: talk.sets }] : [];
   if (talk && "do" in talk) return [...sets, ...talk.do];
@@ -106,6 +111,7 @@ export class Cutscene {
       game.world.people[this.zone] = this.people.filter(({ id }) => id !== step.who);
     else if (step.do === "set") flags.add(step.flag);
     else if (step.do === "wait") this.wait = step.ms;
+    else if (step.do === "battle") game.fightTrainer(this.zone, step.who);
     else if (!flags.has(step.flag)) {
       flags.add(step.flag);
       game.jingle("found");
