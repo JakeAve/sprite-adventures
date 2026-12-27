@@ -45,6 +45,8 @@ export type Save = {
   cleared: Spot[];
   boulders: Spot[];
   party: Creature[];
+  /** Creatures there was no room for in the party. */
+  kept: Creature[];
   /** Where losing takes you. */
   safe: Place;
 };
@@ -62,6 +64,7 @@ export type State = Pick<
   | "lamp"
   | "world"
   | "party"
+  | "kept"
   | "safe"
 >;
 
@@ -96,7 +99,7 @@ const cellsOf = (zone: Place["zone"]) =>
   ZONES[zone].rows.flatMap((row, y) => row.split("").map((_, x): Place => ({ zone, x, y })));
 
 export function toSave(game: State): Save {
-  const { at, dir, hero, when, abilities, running, biking, lamp, world, party, safe } = game;
+  const { at, dir, hero, when, abilities, running, biking, lamp, world, party, kept, safe } = game;
   return {
     version: UPGRADES.length + 1,
     at: { ...at },
@@ -116,6 +119,7 @@ export function toSave(game: State): Save {
     cleared: spots(cellsOf(at.zone).filter((place) => world.cleared.has(keyOf(place)))),
     boulders: spots(world.boulders.filter((b) => b.zone === at.zone)),
     party: structuredClone(party),
+    kept: structuredClone(kept),
     safe: { ...safe },
   };
 }
@@ -146,6 +150,7 @@ const CHECKS: Record<keyof Save, (v: unknown) => boolean> = {
   cleared: (v) => listOf(v, isSpot),
   boulders: (v) => listOf(v, isSpot),
   party: Array.isArray,
+  kept: Array.isArray,
   safe: isPlace,
 };
 
@@ -240,7 +245,7 @@ export function read(raw: unknown): { state: State; repairs: string[] } {
   if (biking !== save.biking) repairs.push("off the bike");
   if (lamp !== save.lamp) repairs.push("lamp off");
 
-  const { party, repairs: healing } = readParty(save.party);
+  const { party, kept, repairs: healing } = readParty(save.party, save.kept);
   repairs.push(...healing);
 
   const start = newSearch();
@@ -254,7 +259,7 @@ export function read(raw: unknown): { state: State; repairs: string[] } {
   }
 
   return {
-    state: { at, dir, hero, when, abilities, running, biking, lamp, world, party, safe },
+    state: { at, dir, hero, when, abilities, running, biking, lamp, world, party, kept, safe },
     repairs,
   };
 }

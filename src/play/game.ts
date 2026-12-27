@@ -1,5 +1,6 @@
 import { newBattle } from "../battle/state";
-import { create, healed, type Creature } from "../creatures/creature";
+import { create, healed, nameOf, type Creature } from "../creatures/creature";
+import { SPECIES } from "../creatures/species";
 import type { Random } from "../creatures/types";
 import { Crowd } from "../map/crowd";
 import type { When } from "../map/draw";
@@ -41,11 +42,14 @@ import { backdropAt, battle, FRAME, type Driver, type Room, type Sample } from "
 import { Cutscene, facing, sceneAt, talkTo } from "./cutscene";
 import { fight } from "./fight";
 import type { Scene as MusicScene } from "./music";
-import { starter } from "./party";
+import { wrap } from "./lettering";
+import { naming } from "./naming";
+import { addCaught, starter } from "./party";
 import type { State } from "./save";
 import { menu, options, say, title, type Screen } from "./screens";
 import { newSettings } from "./settings";
 import type { Sound } from "./sounds";
+import { openTeam } from "./team";
 import type { Jingle } from "./tunes";
 
 export const ABILITIES: Ability[] = ["surf", "cut", "smash", "push", "climb", "whirl", "light"];
@@ -122,6 +126,8 @@ export class Game {
   biking = false;
   lamp = false;
   party: Creature[] = [starter()];
+  /** Creatures there was no room for in the party. */
+  kept: Creature[] = [];
   /** Where losing takes you. */
   safe = START;
   motion: Motion | null = null;
@@ -131,7 +137,7 @@ export class Game {
   /** The canvas around the frame, for screens that use all of it. */
   room: Room = FRAME;
   clock = 0;
-  /** Taps on a battle count from here on. */
+  /** Taps on anything but a message count from here on. */
   private tapsFrom = 0;
   effects: Effect[] = [];
   /** What is playing out, during which nothing but turning a page can be pressed. */
@@ -238,7 +244,9 @@ export class Game {
     const spot = () => (top.kind === "battle" ? top.state().ask?.at : null);
     const was = spot();
     top.move(dir);
-    if (top.kind === "battle" ? spot() !== was : dir === "up" || dir === "down")
+    if (
+      top.kind === "battle" ? spot() !== was : top.kind === "name" || dir === "up" || dir === "down"
+    )
       this.sound("cursor");
   }
   private get quiet() {
@@ -281,7 +289,7 @@ export class Game {
   }
   /** True if there was something there to tap. */
   tap(x: number, y: number) {
-    if (this.top?.kind === "battle" && this.clock < this.tapsFrom) return true;
+    if (this.top && this.top.kind !== "say" && this.clock < this.tapsFrom) return true;
     const hit = this.top
       ?.taps()
       .find(([[l, t, w, h]]) => x >= l && x < l + w && y >= t && y < t + h);
@@ -339,7 +347,13 @@ export class Game {
     );
     this.screens.push(screen);
   }
-  private close(screen: Screen) {
+  open(screen: Screen) {
+    // A direction still held must not move the new cursor, nor a double tap pick from it.
+    this.repeatAt = Infinity;
+    this.tapsFrom = this.clock + 300;
+    this.screens.push(screen);
+  }
+  close(screen: Screen) {
     this.screens = this.screens.filter((s) => s !== screen);
   }
   private openMenu() {
@@ -350,7 +364,7 @@ export class Game {
     });
     const screen = menu(
       [
-        later("Team", "Your creatures."),
+        { label: "Team", help: "Your creatures.", go: () => openTeam(this, this.party) },
         later("Bag", "Items and quick slots."),
         later("Index", "Creatures you have seen."),
         later("Map", "Where you are."),
@@ -366,16 +380,13 @@ export class Game {
       },
     );
     this.motion = null;
-    // A direction still held from walking must not move the cursor.
-    this.repeatAt = Infinity;
-    this.screens.push(screen);
+    this.open(screen);
     this.sound("menu");
   }
 
   private openOptions() {
     const screen = options(this.settings, () => this.close(screen));
-    this.repeatAt = Infinity;
-    this.screens.push(screen);
+    this.open(screen);
   }
 
   /** Returns what closes it. */
@@ -388,12 +399,13 @@ export class Game {
       () => this.clock,
     );
     this.screens.push(screen);
-    return () => {
-      this.close(screen);
-      // Whatever is still held, or pressed twice, was meant for the battle.
-      this.stale = true;
-      this.quietUntil = this.clock + 300;
-    };
+    return () => this.toMap(screen);
+  }
+  /** Back to the map. Whatever is still held, or pressed twice, was meant for the screen. */
+  private toMap(screen: Screen) {
+    this.close(screen);
+    this.stale = true;
+    this.quietUntil = this.clock + 300;
   }
   /** Test tool: a battle that leaves the game as it was. */
   openSample({ you, foe, look }: Sample, random: Random = Math.random) {
@@ -403,24 +415,43 @@ export class Game {
     );
   }
 
-  /** What this tile has in the wild, if anything, against the first of the party who can fight. */
+  /** What this tile has in the wild, if anything, against the party. */
   private wildBattle() {
-    const at = this.party.findIndex(({ hp }) => hp > 0);
-    const found = at < 0 ? null : meet(this.world, this.at, this.when, this.random);
+    if (this.party.every(({ hp }) => hp === 0)) return;
+    const found = meet(this.world, this.at, this.when, this.random);
     if (!found) return;
     const foe = create(found.who, found.level, this.random);
     const { when, hero } = this;
     const look = { place: backdropAt(this.at.zone, this.surfing), when, hero };
     const close: () => void = this.openBattle(
-      fight(this, newBattle([this.party[at]], [foe]), look, this.random, ({ sides, over }) =>
+      fight(this, newBattle(this.party, [foe]), look, this.random, ({ sides, over }) =>
         // The party changes only here, all at once, so half a battle can't be saved.
         this.dip(() => {
           close();
-          this.party = this.party.with(at, sides.you.team[0]);
+          this.party = sides.you.team;
           if (over === "lost") this.retreat();
+          if (over === "caught") this.keep(sides.foe.team[sides.foe.active]);
         }),
       ),
     );
+  }
+  /** It is yours before it is named, so nothing that happens then can lose it. */
+  private keep(creature: Creature) {
+    const to = addCaught(this, creature);
+    const screen = naming(
+      `Name your ${SPECIES[creature.species].name}?`,
+      (name) => {
+        if (name) creature.name = name;
+        this.toMap(screen);
+        if (to === "kept")
+          this.say([
+            ["Your team is full."],
+            wrap(`${nameOf(creature)} will wait somewhere safe.`, 139),
+          ]);
+      },
+      () => this.clock,
+    );
+    this.open(screen);
   }
   private retreat() {
     this.party = this.party.map(healed);
@@ -786,6 +817,7 @@ export class Game {
     this.world = newWorld({ flags: new Set(), when: this.when });
     this.at = this.safe = START;
     this.party = [starter()];
+    this.kept = [];
     this.dir = "down";
     this.biking = this.lamp = this.running = false;
     this.changes++;

@@ -176,7 +176,15 @@ test("a creature as its panel shows it", () => {
   const oakub = create("oakub", 5, () => 0.5);
   const max = oakub.hp;
   oakub.hp = 7;
-  expect(show(oakub)).toEqual({ species: "oakub", level: 5, gender: "male", hp: 7, max, exp: 0 });
+  expect(show(oakub)).toEqual({
+    species: "oakub",
+    name: "Oakub",
+    level: 5,
+    gender: "male",
+    hp: 7,
+    max,
+    exp: 0,
+  });
 
   oakub.status = { kind: "sleep", turns: 2 };
   expect(show(oakub).status).toBe("sleep");
@@ -313,6 +321,14 @@ test("a battle is read out", () => {
   askMoves(2);
   const { name, type, uses } = MOVES[create("oakub", 5, () => 0.5).moves[0].id];
   expect(spoken()).toBe(`${both} ${name}, ${type}, 3 of ${uses} uses.`);
+});
+
+test("a creature with a name is called by it, even while it looks like another", () => {
+  const { state, screen } = open();
+  const moss = { ...create("oakub", 5, () => 0.5), name: "Moss" };
+  state.mate = { ...show(moss), looks: "wickling" };
+  expect(state.mate.name).toBe("Moss");
+  expect(screen.kind === "battle" && screen.spoken()).toMatch(/^Your Moss, .* Opposing Wickling, /);
 });
 
 test("ailments are read out", () => {

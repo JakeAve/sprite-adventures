@@ -1,11 +1,13 @@
 import { activeOf, bodyOf, usable, type Choice, type Event, type State } from "../battle/state";
+import { sendIn } from "../battle/switch";
 import { turn } from "../battle/turn";
 import { choose } from "../battle/wild";
-import { SPECIES } from "../creatures/species";
 import type { Random } from "../creatures/types";
 import { CHOICES, show, type BattleState, type Driver, type Sample } from "./battle";
+import { openCapsules } from "./capsules";
 import { PLAY, tell, type Play, type Step } from "./fight-events";
 import type { Game } from "./game";
+import { openTeam } from "./team";
 
 export type Fight = {
   game: Game;
@@ -15,6 +17,8 @@ export type Fight = {
   music?: Driver["music"];
   /** Plays a turn. */
   act: (choice: Choice) => void;
+  /** Shows what the engine did, then asks what is next. */
+  play: (result: { state: State; events: Event[] }) => void;
 };
 
 /** What each choice does. */
@@ -25,8 +29,11 @@ export const PICKS: Record<(typeof CHOICES)[number], (fight: Fight) => void> = {
     if (usable(you).length === 0) act({ kind: "move", at: 0 });
     else shown.ask = { kind: "moves", moves: you.moves, at: 0 };
   },
-  Team: (fight) => tell(fight, "Not built yet."),
-  Bag: (fight) => tell(fight, "Not built yet."),
+  Team: ({ game, state, act }) => {
+    const side = state.sides.you;
+    openTeam(game, side.team, { side, must: false, send: (to) => act({ kind: "switch", to }) });
+  },
+  Bag: openCapsules,
   Run: ({ act }) => act({ kind: "run" }),
 };
 
@@ -42,6 +49,13 @@ export function fight(
   const shown: BattleState = { ...look, mate: null, foe, ask: null };
   const ask = () => {
     const { state } = now;
+    // First, because a creature that fainted can still be marked as resting.
+    if (activeOf(state, "you").hp === 0) {
+      const side = state.sides.you;
+      const send = (at: number) => now.play(sendIn(state, "you", at));
+      openTeam(game, side.team, { side, must: true, send });
+      return;
+    }
     if (state.sides.you.marks.recharge > 0) {
       // It can only rest, so there is nothing to ask.
       now.act({ kind: "move", at: usable(bodyOf(state, "you"))[0] ?? 0 });
@@ -55,7 +69,9 @@ export function fight(
     shown,
     act(choice) {
       const theirs = choose(now.state, random);
-      const { state, events } = turn(now.state, { you: choice, foe: theirs }, random);
+      now.play(turn(now.state, { you: choice, foe: theirs }, random));
+    },
+    play({ state, events }) {
       now.state = state;
       shown.ask = null;
       queue.push(
@@ -67,10 +83,10 @@ export function fight(
     },
   };
   const queue: (() => Step | void)[] = [
-    () => tell(now, `A wild ${SPECIES[foe.species].name} appeared!`),
+    () => tell(now, `A wild ${foe.name} appeared!`),
     () => {
       shown.mate = show(activeOf(state, "you"));
-      tell(now, `${SPECIES[shown.mate.species].name}, you’re up!`);
+      tell(now, `${shown.mate.name}, you’re up!`);
     },
     ask,
   ];

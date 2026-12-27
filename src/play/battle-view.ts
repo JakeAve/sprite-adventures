@@ -1,6 +1,6 @@
 import { INK, partGrade } from "../map/draw";
 import { MOVES } from "../creatures/moves";
-import { SPECIES, type SpeciesId } from "../creatures/species";
+import type { SpeciesId } from "../creatures/species";
 import { drawBack } from "./backs";
 import { drawBackdrop, shadowOn, timeIn } from "./backdrops";
 import {
@@ -16,6 +16,7 @@ import {
   type Room,
   type Shown,
 } from "./battle";
+import { capsuleAt, type Spot } from "./capsule-view";
 import { measure, write, type Pen } from "./lettering";
 import { drawLook } from "./move-looks";
 import { drawList, drawPanel, drawText, PICK, type Box } from "./panel";
@@ -31,14 +32,14 @@ const SIGNS = { female: "♀", male: "♂", none: "" };
 
 /** Name, level, health, gender and ailments. Yours adds the numbers and the way to the next level. */
 function drawStatus(pen: Pen, box: Box, shown: Shown, exp?: number) {
-  const { species, level, gender, hp, max } = shown;
+  const { name, level, gender, hp, max } = shown;
   const [x, y, w, h] = box;
   const tag = tagOf(shown);
   drawPanel(pen, exp === undefined && tag ? [x, y, w, h + TAG_ROW] : box);
   const left = x + 6;
   const right = x + w - 4;
   const lv = `L${level}`;
-  drawText(pen, [SPECIES[species].name], left, y + 4);
+  drawText(pen, [name], left, y + 4);
   drawText(pen, [lv], right - measure(lv), y + 4);
 
   const wide = w - 18;
@@ -65,7 +66,7 @@ function drawChoices(pen: Pen, layout: Layout, mate: Mate | null, at: number) {
   const [x] = layout.bottom;
   drawPanel(pen, layout.bottom);
   const [, first, , rowH] = choiceBox(layout, 0);
-  const who = mate ? SPECIES[mate.species].name : "you";
+  const who = mate ? mate.name : "you";
   drawText(pen, ["What will", `${who} do?`], x + 10, first + Math.floor((rowH - 7) / 2), rowH);
   CHOICES.forEach((label, i) => {
     const [cx, cy] = choiceBox(layout, i);
@@ -80,6 +81,7 @@ function drawChoices(pen: Pen, layout: Layout, mate: Mate | null, at: number) {
 /**
  * Draws a battle from the frame's corner, as `arrange` measures it. It fills the canvas.
  * `backdrop` can put down a kept picture of the background instead of drawing it again.
+ * `drawCapsule` draws a thrown capsule, which needs its sheet.
  */
 export function drawBattle(
   pen: Pen,
@@ -87,17 +89,21 @@ export function drawBattle(
   room: Room,
   stamp: Stamp,
   backdrop?: () => void,
+  drawCapsule?: (spot: Spot) => void,
 ): void {
   const { place, when, hero, mate, foe, ask, look } = state;
   const layout = arrange(room);
   if (backdrop) backdrop();
   else drawBackdrop(pen, place, when, room, layout);
 
-  if (foe) stamp(foe.looks ?? foe.species, "front", layout.foe[0], layout.foe[1]);
+  const thrown = state.capsule && capsuleAt(state.capsule, layout);
+  if (foe && !thrown?.inside)
+    stamp(foe.looks ?? foe.species, "front", layout.foe[0], layout.foe[1]);
   const [x, y] = layout.mate;
   if (mate) stamp(mate.looks ?? mate.species, "back", x, y);
   else drawBack(pen, hero, x, y, (c) => partGrade(c, timeIn(place, when)), shadowOn(place, when));
 
+  if (thrown) drawCapsule?.(thrown);
   if (look) {
     const [from, to] = look.by === "you" ? [layout.mate, layout.foe] : [layout.foe, layout.mate];
     drawLook(pen, look.look, from, to, look.spent, look.calm);

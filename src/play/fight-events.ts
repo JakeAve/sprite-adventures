@@ -1,8 +1,11 @@
 import { LAST_RESORT, LAST_STRAW } from "../battle/move";
-import type { Event, SideId } from "../battle/state";
+import { other, type Event, type SideId } from "../battle/state";
+import { nameOf } from "../creatures/creature";
 import { MOVES } from "../creatures/moves";
 import { SPECIES } from "../creatures/species";
 import type { StageStat, Status } from "../creatures/types";
+import { arrange, FRAME, show } from "./battle";
+import { capsuleAt } from "./capsule-view";
 import type { Fight } from "./fight";
 import { wrap } from "./lettering";
 import { lasts, lookOf } from "./move-looks";
@@ -63,11 +66,19 @@ export const tell = ({ game }: Fight, ...parts: string[]) => {
 };
 
 const shownOn = ({ shown }: Fight, side: SideId) => (side === "you" ? shown.mate : shown.foe)!;
-const who = (fight: Fight, side: SideId) => {
-  const { name } = SPECIES[shownOn(fight, side).species];
-  return side === "you" ? name : `the wild ${name}`;
+const who = (fight: Fight, side: SideId, the = "the") => {
+  const { name } = shownOn(fight, side);
+  return side === "you" ? name : `${the} wild ${name}`;
 };
-const Who = (fight: Fight, side: SideId) => who(fight, side).replace(/^t/, "T");
+const Who = (fight: Fight, side: SideId) => who(fight, side, "The");
+
+/** What is said after this many shakes, if it got out. */
+const ESCAPES = [
+  ["It slipped straight out."],
+  ["It wriggled free."],
+  ["It nearly stayed put."],
+  ["So close!", "It got out at the last moment."],
+];
 
 /** How each event of a turn plays on screen. It may only use what the event says. */
 export const PLAY: { [K in Event["kind"]]: Play<Event & { kind: K }> } = {
@@ -152,7 +163,42 @@ export const PLAY: { [K in Event["kind"]]: Play<Event & { kind: K }> } = {
           ? "You couldn’t get away."
           : "You can’t run from this battle.",
     ),
+  capsule: (fight, { side, shakes, caught }) => {
+    tell(fight, "You threw a capsule!");
+    const capsule = { spent: 0, shakes, caught, calm: fight.game.calm };
+    return (ms) => {
+      fight.shown.capsule = capsule;
+      capsule.spent += ms;
+      // When it is done doesn't depend on the layout.
+      if (!capsuleAt(capsule, arrange(FRAME)).done) return false;
+      const target = other(side);
+      if (caught) {
+        tell(fight, `${shownOn(fight, target).name} is caught!`);
+        fight.music = null;
+        fight.game.jingle("caught");
+        fight.shown[target === "you" ? "mate" : "foe"] = null;
+      } else {
+        // A caught one stays where it lies.
+        fight.shown.capsule = undefined;
+        tell(fight, ...ESCAPES[shakes]);
+      }
+      return true;
+    };
+  },
+  sent: (fight, { side, creature }) => {
+    const name = nameOf(creature);
+    if (side === "foe") {
+      fight.shown.foe = show(creature);
+      return tell(fight, `The wild ${name} appeared!`);
+    }
+    const { mate } = fight.shown;
+    fight.shown.mate = show(creature);
+    const back = mate ? [`${mate.name}, come back!`] : [];
+    tell(fight, ...back, `${name}, you’re up!`);
+  },
   over: (fight, { how }) => {
+    // A catch has been told already.
+    if (how === "caught") return;
     tell(fight, { won: "You won!", lost: "You lost the battle.", ran: "You got away." }[how]);
     if (how !== "won") return;
     fight.music = null;

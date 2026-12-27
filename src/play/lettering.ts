@@ -113,6 +113,15 @@ export const measure = (text: string) =>
     text.split("").reduce((w, char) => w + (parsed.get(char)?.width ?? SPACE) + 1, 0) - 1,
   );
 
+/** Something a creature can be called. The widest species name is 52, so it fits wherever they do. */
+export const isName = (text: unknown): text is string =>
+  typeof text === "string" &&
+  text !== "" &&
+  text.length <= 10 &&
+  text.trim() === text &&
+  canWrite(text) &&
+  measure(text) <= 52;
+
 /** Break at spaces to fit a width, and inside a word only if it is too wide by itself. */
 export function wrap(text: string, width: number) {
   const lines: string[] = [];

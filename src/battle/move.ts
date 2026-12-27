@@ -42,6 +42,13 @@ export function useMove(battle: Battle, side: SideId, at: number): void {
   battle.emit({ kind: "used", side, move: slot?.id ?? LAST_RESORT, uses: slot?.uses ?? 0 });
 
   const foe = other(side);
+  // Nobody left to aim at. The use is spent, but not the user's health.
+  const needsFoe =
+    move.kind !== "support" ||
+    (move.effects ?? []).every((effect) => onFoe(effect) || effect.does === "copy");
+  if (needsFoe && activeOf(battle.state, foe).hp === 0)
+    return battle.emit({ kind: "nothing", side });
+
   const aimed = move.kind !== "support" || move.effects?.some(onFoe);
   if (aimed && battle.state.sides[foe].marks.protect === 2)
     battle.emit({ kind: "blocked", side: foe });
