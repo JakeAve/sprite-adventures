@@ -1,7 +1,7 @@
 import { withMore } from "../items/bag";
 import { itemName, type ItemId } from "../items/items";
 import { DIRS, nearest, same, tileAt, WALK, type Dir } from "../map/rules";
-import { holds, type Facts, type Scene, type Step } from "../map/story";
+import { BADGES, holds, type Facts, type Scene, type Step } from "../map/story";
 import {
   around,
   ZONES,
@@ -120,7 +120,15 @@ export class Cutscene {
     else if (step.do === "choose") openStarters(game);
     else if (step.do === "heal") game.rest(this.placeOf(step.at));
     else if (step.do === "shop") openShop(game, step.sells);
-    else if (!flags.has(step.flag)) {
+    else if (step.do === "badge") {
+      const { ability, says } = BADGES[step.flag];
+      if (!flags.has(step.flag)) {
+        flags.add(step.flag);
+        game.abilities.add(ability);
+        game.jingle("badge");
+        game.say(says);
+      }
+    } else if (!flags.has(step.flag)) {
       flags.add(step.flag);
       game.bag = withMore(game.bag, step.item, 1);
       game.jingle("found");

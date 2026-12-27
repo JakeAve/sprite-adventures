@@ -256,6 +256,28 @@ test("a scene goes on only once a creature is chosen and named, and offers it on
   }
 });
 
+test("a badge comes with what it allows, once", () => {
+  for (const calm of [false, true]) {
+    const heard: string[] = [];
+    const game = start({ grid: "..." }, [0, 0], { calm, heard });
+    game.abilities.clear();
+    const badge: Step = { do: "badge", flag: "badge-1" };
+    game.play([badge, badge]);
+    game.tick(10);
+    expect(game.top?.kind).toBe("say");
+    expect([game.gyms, [...game.world.flags], [...game.abilities]]).toEqual([
+      1,
+      ["badge-1"],
+      ["light"],
+    ]);
+    expect(keyed(game.top!)).toBe("You got the Kitetail Badge!");
+    expect(finish(game)).toEqual([]);
+    game.play([badge]);
+    expect(finish(game)).toEqual([]);
+    expect([game.gyms, heard.filter((name) => name === "badge")]).toEqual([1, ["badge"]]);
+  }
+});
+
 test.each(Object.keys(GOODS) as ItemId[])("%s fits when it is found or given", (item) => {
   const game = start({ grid: "..", items: { shell: [1, 0, item] } }, [0, 0]);
   game.dir = "right";

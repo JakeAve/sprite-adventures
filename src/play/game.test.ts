@@ -7,7 +7,7 @@ import { BAG } from "../items/bag";
 import type { ItemId } from "../items/items";
 import { ahead, DIRS, keyOf, move, nearest, tileAt, type Dir } from "../map/rules";
 import { SPOTS } from "../map/staging";
-import type { Moves, Step } from "../map/story";
+import { BADGES, type Moves, type Step } from "../map/story";
 import { TRAINER_KINDS, type Trainer } from "../map/trainers";
 import {
   around,
@@ -26,7 +26,7 @@ import { BAD_LINKS, Game } from "./game";
 import source from "./game.ts?raw";
 import { canWrite, isName, LINE_HEIGHT, measure, wrap } from "./lettering";
 import { cueFor } from "./music";
-import { read, toSave } from "./save";
+import { MONEY, read, toSave } from "./save";
 import { SAVE_TEXT, sliderBox } from "./screens";
 import { camera } from "./view";
 
@@ -198,9 +198,11 @@ test("every line can be written and fits its panel", () => {
   expect(said).toContain("No bikes indoors.");
   expect(said).toContain("without a light.");
   const inSteps = (steps: Step[]) =>
-    steps.flatMap((step) =>
-      step.do === "say" ? [step.says] : step.do === "give" ? [gift(step.item)] : [],
-    );
+    steps.flatMap((step) => {
+      if (step.do === "say") return [step.says];
+      if (step.do === "badge") return [BADGES[step.flag].says];
+      return step.do === "give" ? [gift(step.item)] : [];
+    });
   const inZones = (zones: typeof ZONES) =>
     Object.values(zones).flatMap(({ people, signs, scenes }) => [
       ...[...Object.values(people), ...signs].map(({ says }) => says),
@@ -225,7 +227,7 @@ test("every line can be written and fits its panel", () => {
     },
   });
   expect(inZones(made).flat(2)).toEqual(["a", "Stop.", "b", "c", "You got a Bandage."]);
-  const words = inZones(ZONES);
+  const words = [...inZones(ZONES), ...Object.values(BADGES).map(({ says }) => says)];
   words.push(wordsAt({ zone: "room", x: 2, y: 3 }));
   const widest = "MMMMMMMMa";
   expect([isName(widest), measure(widest)]).toEqual([true, 52]);
@@ -235,6 +237,44 @@ test("every line can be written and fits its panel", () => {
     expect(measure(line), line).toBeLessThan(140);
   }
   for (const page of words.flat()) expect(page.length, page[0]).toBeLessThanOrEqual(2);
+});
+
+test("the Player screen shows name, money and badges, and every line fits", () => {
+  const open = () => {
+    game.pressMenu();
+    const { top: list } = game;
+    if (list?.kind !== "menu") throw new Error("no menu");
+    list.rows.find(({ label }) => label === "Player")!.go();
+    const { top } = game;
+    if (top?.kind !== "list") throw new Error("no list");
+    for (const { label, value, help } of top.rows) {
+      const shown = value?.() ?? "";
+      expect(9 + measure(label) + 3 + measure(shown), label).toBeLessThanOrEqual(top.frame.area[2]);
+      expect(canWrite(label + shown + help), label).toBe(true);
+      expect(wrap(help, top.frame.help![2] - 20).length, help).toBeLessThanOrEqual(2);
+    }
+    expect(top.rows.length * top.frame.rowH).toBeLessThanOrEqual(top.frame.area[3]);
+    const rows = top.rows.map(({ label, value }) => [label, value?.()]);
+    game.pressB();
+    game.pressB();
+    expect(game.top).toBeUndefined();
+    return rows;
+  };
+  game.name = "MMMMMMMMa";
+  game.money = MONEY.most;
+  const first = [
+    ["Name", "MMMMMMMMa"],
+    ["Money", "¤999,999"],
+  ];
+  expect(open()).toEqual([...first, ["No badges yet", undefined]]);
+  game.world.flags.add("badge-2").add("badge-1");
+  expect(open()).toEqual([...first, ["Kitetail Badge", "Light"], ["Beeswax Badge", "Cut"]]);
+});
+
+test("a new game starts with no abilities", () => {
+  game.newGame();
+  expect((["surf", "cut", "light"] as const).filter(game.can)).toEqual([]);
+  expect(game.abilities.size).toBe(0);
 });
 
 test("the player's name is said as it is, wherever a line has {name}", () => {

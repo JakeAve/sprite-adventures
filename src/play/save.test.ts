@@ -49,6 +49,7 @@ test("saves without a party get the stand-in, and only the new game has nobody",
   const { state, repairs } = read(SAVES.get("new-game-no-creature"));
   expect([state.party, state.kept, repairs]).toEqual([[], [], []]);
   expect([[...state.seen], [...state.world.flags]]).toEqual([[], ["new-game"]]);
+  expect([...state.abilities]).toEqual(ABILITIES);
 });
 
 test("a game carries on from its save, boulders and all", () => {

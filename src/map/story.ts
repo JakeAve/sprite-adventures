@@ -1,6 +1,6 @@
 import type { ItemId } from "../items/items";
 import type { When } from "./draw";
-import type { Dir } from "./rules";
+import type { Ability, Dir } from "./rules";
 import type { Spot } from "./zones";
 
 /**
@@ -20,6 +20,11 @@ export const FLAGS = [
   "rival-1-professor",
   "visitor-broom-disc",
   "visitor-geode-disc",
+  "badge-1",
+  "badge-2",
+  "packet-got",
+  "packet-given",
+  "rod",
 ] as const;
 export type Flag = (typeof FLAGS)[number];
 
@@ -59,7 +64,27 @@ export type Step =
   /** Does nothing if they are beaten, or if nobody in the party has health. */
   | { do: "battle"; who: string }
   /** Shows the three starters, to take one. Does nothing if one was chosen already. */
-  | { do: "choose" };
+  | { do: "choose" }
+  /** Gives the badge and what it allows, and says so. Does nothing if they have it. */
+  | { do: "badge"; flag: Badge };
+
+export type Badge = "badge-1" | "badge-2";
+/** The last page of `says` is also shown on the Player screen. */
+export const BADGES: Record<Badge, { name: string; ability: Ability; says: string[][] }> = {
+  "badge-1": {
+    name: "Kitetail Badge",
+    ability: "light",
+    says: [
+      ["You got the Kitetail Badge!"],
+      ["You can use Light now. It", "shows the way in dark caves."],
+    ],
+  },
+  "badge-2": {
+    name: "Beeswax Badge",
+    ability: "cut",
+    says: [["You got the Beeswax Badge!"], ["You can use Cut now. It", "clears small bushes."]],
+  },
+};
 
 /** `sets` is set as the talk starts. */
 export type Talk = { if?: Cond; sets?: Flag } & ({ says: string[][] } | { do: Step[] });

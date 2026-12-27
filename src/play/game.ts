@@ -30,7 +30,7 @@ import {
   type Dir,
 } from "../map/rules";
 import { SPOTS } from "../map/staging";
-import type { Facts, Scene, Step } from "../map/story";
+import { BADGES, type Badge, type Facts, type Scene, type Step } from "../map/story";
 import { prizeOf, titleOf, TRAINER_KINDS } from "../map/trainers";
 import {
   around,
@@ -47,7 +47,7 @@ import {
 import { openBag } from "./bag";
 import { backdropAt, battle, FRAME, type Driver, type Room, type Sample } from "./battle";
 import { BOX, boxName } from "./boxes";
-import { openIndex } from "./creature-index";
+import { capital, openIndex } from "./creature-index";
 import { Cutscene, facing, sceneAt, talkTo } from "./cutscene";
 import { evolution, ready } from "./evolution";
 import { fight, type Opponent } from "./fight";
@@ -62,7 +62,7 @@ import { menu, options, say, title, type Screen } from "./screens";
 import { newSettings } from "./settings";
 import type { Sound } from "./sounds";
 import { openBoxes } from "./storage";
-import { NOBODY, openTeam } from "./team";
+import { NOBODY, openFacts, openTeam, WIDE } from "./team";
 import type { Jingle } from "./tunes";
 
 export const ABILITIES: Ability[] = ["surf", "cut", "smash", "push", "climb", "whirl", "light"];
@@ -218,9 +218,12 @@ export class Game {
   private get facts(): Facts {
     return { flags: this.world.flags, when: this.when };
   }
-  /** How many are beaten. There are none yet: the badges will answer this. */
+  private get badges() {
+    return (Object.keys(BADGES) as Badge[]).filter((id) => this.world.flags.has(id));
+  }
+  /** How many are beaten. */
   get gyms(): number {
-    return 0;
+    return this.badges.length;
   }
   /** How a battle here looks. */
   private get look(): Sample["look"] {
@@ -440,7 +443,7 @@ export class Game {
         { label: "Bag", help: "What you carry.", go: () => openBag(this) },
         { label: "Index", help: "Creatures you have seen.", go: () => openIndex(this) },
         later("Map", "Where you are."),
-        later("Player", "Badges, money and time."),
+        { label: "Player", help: "Name, money and badges.", go: () => this.openPlayer() },
         { label: "Save", help: "Save or open a file.", go: this.openSaves },
         { label: "Options", help: "Screen, buttons and sound.", go: () => this.openOptions() },
         { label: "Testing", help: "Tools for this map.", go: this.openTests },
@@ -454,6 +457,19 @@ export class Game {
     this.motion = null;
     this.open(screen);
     this.sound("menu");
+  }
+
+  private openPlayer() {
+    const badges = this.badges.map((id) => {
+      const { name, ability, says } = BADGES[id];
+      return { label: name, value: () => capital(ability), help: says.at(-1)!.join(" ") };
+    });
+    const none = { label: "No badges yet", help: "Win at a gym to get one." };
+    openFacts(this, WIDE, [
+      { label: "Name", value: () => this.name, help: "What people call you." },
+      { label: "Money", value: () => amount(this.money), help: "What you have to spend." },
+      ...(badges.length ? badges : [none]),
+    ]);
   }
 
   private openOptions() {
@@ -966,7 +982,7 @@ export class Game {
   newGame() {
     this.restart();
     this.at = this.safe = HOME;
-    this.abilities = new Set(ABILITIES);
+    this.abilities = new Set();
     this.party = [];
     this.world.flags.add("new-game");
     gather(this.world, this.when, this.at);
