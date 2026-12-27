@@ -7,7 +7,7 @@ import type { ZoneFile } from "../zones";
  * top, columns 44 to 47, comes from Lake Watermark. To open one, edit both files. The west sign says
  * the path is closed, so change that too.
  *
- * The fences in columns 17, 34 and 50 become ledges, `>`, once those have a finished tile.
+ * The ledges in columns 17, 34 and 50 hop east, towards home. Each has a way round for walking back.
  */
 export default {
   name: "Fold 1",
@@ -15,20 +15,20 @@ export default {
   grid: `
 TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT~~~~TTTTTTTTTTTTTTTT
 TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT~~~~TTTTTTTTTTTTTTTT
-TT............TT.B....wwwwwwT...............~~~~..B...........TT
-TT...wwwwwww..TT.B....wwwwww...........T...~~~~~~.Bwwwwww.....TT
-TT...wwwwwww..TT.B....wwwwww..wwwwwwww.....~~~~~~.Bwwwwww..T..TT
-TT...wwwwwww..TT.B............wwwwwwww.....~~~~~~.Bwwwwww.....TT
-TT...wwwwwww..TT.B............wwwwwwww............B.......f...TT
-TT..S............B.pppppppppppwwwwwwww...T.................S..TT
+TT............TT.>....wwwwwwT...............~~~~..>...........TT
+TT...wwwwwww..TT.>....wwwwww...........T...~~~~~~.>wwwwww.....TT
+TT...wwwwwww..TT.>....wwwwww..wwwwwwww.....~~~~~~.>wwwwww..T..TT
+TT...wwwwwww..TT.>............wwwwwwww.....~~~~~~.>wwwwww.....TT
+TT...wwwwwww..TT.>............wwwwwwww............>.......f...TT
+TT..S............>.pppppppppppwwwwwwww...T.................S..TT
 TTppppppppppf......ppppppppppp......................pppppppppppp
 TTppppppppppp......pp.......pppppppppp....f..ppppppppppppppppppp
 TT.........pppppppppp..f....pppppppppp.......ppppppppp..........
 TT....f....pppppppppp...............ppppppppppp.......f.......TT
-TT..T........wwwwwwww...TTT.......B.ppppppppppp..f..........T.TT
-TT......T....wwwwwwww...TTT....f..B.....wwwwwwww........T.....TT
-TT...........wwwwwwww.............B.....wwwwwwww..............TT
-TT................................B...........................TT
+TT..T........wwwwwwww...TTT.......>.ppppppppppp..f..........T.TT
+TT......T....wwwwwwww...TTT....f..>.....wwwwwwww........T.....TT
+TT...........wwwwwwww.............>.....wwwwwwww..............TT
+TT................................>...........................TT
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
