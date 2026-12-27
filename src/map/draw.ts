@@ -14,11 +14,11 @@ type Pair = [shade: string, base: string];
 
 export const INK = "#22304c";
 const LIT = "#ffdc78";
-const WHITE = "#ffffff";
+export const WHITE = "#ffffff";
 const GRASS = ["#3c8c50", "#6cba5c", "#a4dc7c", "#c8ec9c"];
 const TREE = ["#1c5c48", "#2c7c54", "#48a460", "#7cc870"];
 const PATH = ["#d89c70", "#ecc090", "#fae2b8", "#fff2d8"];
-const WATER = ["#2858a8", "#3470c4", "#4c90dc", "#a8d4f4"];
+export const WATER = ["#2858a8", "#3470c4", "#4c90dc", "#a8d4f4"];
 const ROOF = ["#a83030", "#cc4030", "#ee6444", "#ff9068"];
 const WALL = ["#d8b890", "#ecd4ac", "#fff0d4", "#fffaf0"];
 const WOOD = ["#5c3c3c", "#7c5044", "#a87050", "#d09c70"];
@@ -43,7 +43,7 @@ const mix = (a: string, b: string, t: number) => {
   return hex(rgb(a).map((v, i) => v + (to[i] - v) * t));
 };
 /** Morning and night are colour shifts of the day art. Lit windows keep their brightness. */
-function grade(c: string, when: When) {
+export function grade(c: string, when: When) {
   if (when === "day" || c === LIT) return c;
   const [scale, lift] =
     when === "night"
@@ -566,6 +566,15 @@ function toImage(b: Sprite): ImageData {
 /** One tree on its own, to draw over someone standing behind it. Goes at the tile's -2, -11. */
 export function drawTree(when: When): ImageData {
   const s = treeSprite();
+  s.p = s.p.map((c) => c && grade(c, when));
+  return toImage(s);
+}
+
+/** A boulder on its own, for while it is moving. */
+export function drawBoulder(zone: ZoneId, time: When): ImageData {
+  const when = zone === "valley" ? time : "day";
+  const s = sprite(TILE, TILE);
+  rock(s, 0, 0, [WOOD[1], WOOD[2]], LOOK[zone].ground);
   s.p = s.p.map((c) => c && grade(c, when));
   return toImage(s);
 }

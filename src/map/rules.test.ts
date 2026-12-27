@@ -55,7 +55,7 @@ function explore(can: Can) {
       const offer = act(world, state.at, dir, can);
       const to =
         step.how === "push"
-          ? state.at
+          ? step.from
           : step.how !== "bump"
             ? step.to
             : offer && "to" in offer
