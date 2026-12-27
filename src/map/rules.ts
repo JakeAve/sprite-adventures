@@ -335,10 +335,11 @@ export function act(world: World, from: Place, dir: Dir, can: Can): Act | null {
   if (tile === "C" && can("cut")) return { does: "cut", at };
   if (tile === "R" && can("smash")) return { does: "smash", at };
   if (tile === "@" && isWater(here) && can("whirl")) return { does: "whirl", at };
-  if (tile === "~" && !isWater(here) && here !== "=") {
+  if (tile === "~" && !isWater(here)) {
     if (tooDark(from, at, can)) return null;
     const fish = world.flags.has("rod") && ZONES[at.zone].wild.rod !== undefined;
-    if (can("surf")) return { does: "surf", to: at, ...(fish && { fish }) };
+    // Nobody surfs off a bridge, but it is a fine place to fish.
+    if (can("surf") && here !== "=") return { does: "surf", to: at, ...(fish && { fish }) };
     return fish ? { does: "fish", at } : null;
   }
   if (tile === "Y" && dir === "up" && isWater(here) && can("climb")) {

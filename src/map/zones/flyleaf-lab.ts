@@ -134,7 +134,11 @@ export default {
         },
         {
           if: { not: ["packet-given"] },
-          says: [["The papermaker’s hut is on", "Fold 2, north of Jotterby."]],
+          // Some saves were never asked, so this has to do for them too.
+          says: [
+            ["No packet yet? My papermaker", "is keeping it for you."],
+            ["Her hut is on Fold 2, north", "of Jotterby. Go west first."],
+          ],
         },
       ],
     },

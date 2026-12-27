@@ -325,7 +325,7 @@ function reopen() {
   expect(toSave(state)).toEqual(saved);
 }
 
-const AGAIN = "The papermaker’s hut is on Fold 2, north of Jotterby.";
+const AGAIN = "No packet yet? My papermaker is keeping it for you.";
 const ASK = "Now, a small favor. My papermaker is past Jotterby.";
 const LOST = "Everyone loses some. You two will grow together.";
 const NEXT = "Gusset has a gym, up past Fold 2. Mind the kites.";
@@ -428,7 +428,10 @@ test("a game from before the opening finds only the professor, with no scene", (
     ASK,
     "She lives on Fold 2, and has a packet for me. Please get it.",
   ]);
-  expect(talk(lab(6, 3), "up")).toEqual([AGAIN]);
+  expect(talk(lab(6, 3), "up")).toEqual([
+    AGAIN,
+    "Her hut is on Fold 2, north of Jotterby. Go west first.",
+  ]);
   // The papermaker's part, by hand.
   game.world.flags.add("packet-got");
   game.pressA();
