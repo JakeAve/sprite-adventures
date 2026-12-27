@@ -155,7 +155,7 @@ export function makeView(
         drawText(ctx, [screen.rows[0].value!()], SLIDER[0], SLIDER[1] - screen.frame.rowH);
         slider(ctx, game.settings.buttons);
         help(ctx, screen);
-      } else if (screen.kind !== "title") {
+      } else if (screen.kind !== "title" && screen.kind !== "battle") {
         drawList(ctx, screen.frame, screen.rows, screen.at());
         help(ctx, screen);
       }
@@ -301,7 +301,7 @@ function treesInFront(
 }
 
 /** What the picked row does, in the middle of its own panel. */
-function help(ctx: CanvasRenderingContext2D, screen: Exclude<Screen, { kind: "say" }>) {
+function help(ctx: CanvasRenderingContext2D, screen: Exclude<Screen, { kind: "say" | "battle" }>) {
   const box = screen.frame.help;
   if (!box) return;
   const [x, y, w, h] = box;

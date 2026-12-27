@@ -2,16 +2,19 @@ import { expect, test } from "vite-plus/test";
 import { create } from "../creatures/creature";
 import { MOVES } from "../creatures/moves";
 import { expAt } from "../creatures/rules";
-import { SPECIES } from "../creatures/species";
+import { SPECIES, type SpeciesId } from "../creatures/species";
 import { TYPES } from "../creatures/types";
 import {
   arrange,
   backdropAt,
   barWidth,
+  battle,
   choiceBox,
   CHOICES,
   FRAME,
+  sample,
   show,
+  type BattleState,
   type Room,
 } from "./battle";
 import { measure } from "./lettering";
@@ -163,4 +166,114 @@ test("a bar shows any health at all, and looks full only when it is", () => {
   expect(barWidth(357, 714, 48)).toBe(24);
   expect(barWidth(713, 714, 48)).toBe(47);
   expect(barWidth(714, 714, 48)).toBe(48);
+});
+
+const NOW = { hero: "girl", place: "field", when: "day" } as const;
+
+function open(room = FRAME) {
+  const state = sample("oakub", NOW)!;
+  const heard: (number | "back")[] = [];
+  const screen = battle(
+    { state, pick: (at) => heard.push(at), back: () => heard.push("back") },
+    () => room,
+  );
+  const askMoves = (count: number) => {
+    const move = { id: create("oakub", 5, () => 0.5).moves[0].id, uses: 3 };
+    state.ask = { kind: "moves", moves: Array.from({ length: count }, () => move), at: 0 };
+  };
+  return { state, heard, screen, askMoves };
+}
+
+test("the arrows go round the choices and the moves", () => {
+  const { state, screen, askMoves } = open();
+  const go = (...dirs: Parameters<NonNullable<typeof screen.move>>[0][]) =>
+    dirs.map((dir) => {
+      screen.move!(dir);
+      return state.ask!.at;
+    });
+  expect(go("right", "down", "left", "up")).toEqual([1, 3, 2, 0]);
+  expect(go("left", "up")).toEqual([1, 3]);
+  askMoves(3);
+  expect(go("down", "right", "left", "down", "down", "up")).toEqual([1, 1, 1, 2, 0, 2]);
+  askMoves(1);
+  expect(go("down", "up")).toEqual([0, 0]);
+});
+
+test.each(ROOMS)("a tap in each box picks that one in %o", (room) => {
+  const { state, heard, screen, askMoves } = open(room);
+  const tapAll = (boxes: Box[]) => {
+    heard.length = 0;
+    for (const [x, y, w, h] of boxes)
+      for (const [px, py] of [
+        [x, y],
+        [x + w - 1, y + h - 1],
+      ])
+        screen
+          .taps()
+          .find(([[l, t, r, b]]) => px >= l && px < l + r && py >= t && py < t + b)![1]();
+    expect(heard).toEqual(boxes.flatMap((_, i) => [i, i]));
+    expect(state.ask!.at).toBe(boxes.length - 1);
+  };
+  const layout = arrange(room);
+  tapAll(CHOICES.map((_, i) => choiceBox(layout, i)));
+  askMoves(4);
+  tapAll([0, 1, 2, 3].map((i) => rowBox(layout.moves, 4, 0, i)!));
+});
+
+test("back works from the moves only, and nothing does while a turn plays", () => {
+  const { state, heard, screen, askMoves } = open();
+  screen.back();
+  expect([screen.a, screen.b, heard]).toEqual(["Pick", "", []]);
+  askMoves(1);
+  screen.back();
+  expect([screen.a, screen.b, heard]).toEqual(["Pick", "Back", ["back"]]);
+  state.ask = null;
+  screen.ok();
+  screen.back();
+  expect([screen.a, screen.b, screen.move, screen.taps(), heard.length]).toEqual([
+    "",
+    "",
+    undefined,
+    [],
+    1,
+  ]);
+  expect(screen.kind === "battle" && screen.spoken()).toMatch(/health\.$/);
+});
+
+test("a battle is read out", () => {
+  const { state, screen, askMoves } = open();
+  const spoken = () => screen.kind === "battle" && screen.spoken();
+  state.mate = { ...state.mate!, hp: 6.2, max: 20 };
+  state.foe = { ...state.foe!, hp: 9, max: 19 };
+  const both = "Your Oakub, level 5, 7 of 20 health. Opposing Wickling, level 5, 9 of 19 health.";
+  expect(spoken()).toBe(`${both} Fight.`);
+  askMoves(2);
+  const { name, type, uses } = MOVES[create("oakub", 5, () => 0.5).moves[0].id];
+  expect(spoken()).toBe(`${both} ${name}, ${type}, 3 of ${uses} uses.`);
+});
+
+test("a battle from a link", () => {
+  const seen = (state: BattleState | null) =>
+    state && [state.hero, state.mate?.species, state.foe?.species, state.place, state.when];
+  const pairs: [SpeciesId, SpeciesId][] = [
+    ["oakub", "wickling"],
+    ["wickling", "stillet"],
+    ["stillet", "oakub"],
+  ];
+  for (const [yours, foe] of pairs)
+    expect(seen(sample(yours, NOW))).toEqual(["girl", yours, foe, "field", "day"]);
+  expect(seen(sample("bruinut.stillet.cave.night", NOW))).toEqual([
+    "girl",
+    "bruinut",
+    "stillet",
+    "cave",
+    "night",
+  ]);
+  expect(seen(sample("boy", NOW))).toEqual(["boy", undefined, "oakub", "field", "day"]);
+  const { mate, foe } = sample("oakub", NOW)!;
+  expect(mate!.hp / mate!.max).toBeCloseTo(0.8, 1);
+  expect(foe!.hp / foe!.max).toBeCloseTo(0.45, 1);
+  for (const bad of ["nobody", "constructor", "oakub.nobody", "oakub.boy", "oakub.oakub.moon"])
+    expect(sample(bad, NOW), bad).toBeNull();
+  expect(sample("oakub.oakub.field.noon", NOW)).toBeNull();
 });

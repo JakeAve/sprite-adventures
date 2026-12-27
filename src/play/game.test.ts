@@ -1,6 +1,7 @@
 import { beforeEach, expect, test } from "vite-plus/test";
 import { ahead, DIRS, keyOf, move, tileAt, type Dir } from "../map/rules";
 import { SPOTS, WAYS, type ZoneId } from "../map/staging";
+import { sample } from "./battle";
 import { BAD_LINKS, Game, LINES } from "./game";
 import source from "./game.ts?raw";
 import { canWrite, LINE_HEIGHT, measure, wrap } from "./lettering";
@@ -181,7 +182,7 @@ test("every choice, value and help line can be written and fits", () => {
   const seen: string[] = [];
   const check = () => {
     const { top } = game;
-    if (!top || top.kind === "say") throw new Error("no rows");
+    if (!top || top.kind === "say" || top.kind === "battle") throw new Error("no rows");
     seen.push(top.kind);
     const [, , w] = top.frame.area;
     const right = top.kind === "options" ? SLIDER[0] - top.frame.area[0] : w;
@@ -332,4 +333,39 @@ test("a double tap on the title only opens the choices", () => {
   game.tap(80, 70);
   wait(600);
   expect(game.top).toBeUndefined();
+});
+
+test("a battle opens over the map, takes input, and changes nothing", () => {
+  const before = toSave(game);
+  game.pressMenu();
+  game.openSample(sample("oakub", { hero: "boy", place: "field", when: "day" })!);
+  const ask = () => (game.screens[0]?.kind === "battle" ? game.screens[0].state().ask : null);
+  game.pressA();
+  expect([ask()?.kind, game.b]).toEqual(["moves", "Back"]);
+  game.pressA();
+  expect(game.top?.kind).toBe("say");
+  wait(1000);
+  game.pressA();
+  expect([game.top?.kind, ask()?.kind]).toEqual(["battle", "moves"]);
+  game.pressB();
+  expect(ask()).toEqual({ kind: "choices", at: 0 });
+  game.hold("down");
+  game.hold("right");
+  game.hold(null);
+  expect(ask()?.at).toBe(3);
+  game.pressA();
+  expect(game.free).toBe(true);
+  expect(toSave(game)).toEqual(before);
+});
+
+test("before a creature is out, only Run does anything", () => {
+  game.openSample(sample("girl", { hero: "boy", place: "field", when: "day" })!);
+  game.pressA();
+  expect(game.top?.kind).toBe("say");
+  wait(1000);
+  game.pressA();
+  game.hold("up");
+  game.hold("left");
+  game.pressA();
+  expect(game.free).toBe(true);
 });

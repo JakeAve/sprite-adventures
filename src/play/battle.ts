@@ -1,11 +1,15 @@
-import { statsOf, type Creature } from "../creatures/creature";
+import { create, statsOf, type Creature } from "../creatures/creature";
+import { MOVES } from "../creatures/moves";
 import { expAt, MAX_LEVEL } from "../creatures/rules";
 import { SPECIES, type SpeciesId } from "../creatures/species";
 import type { Gender } from "../creatures/types";
 import type { When } from "../map/draw";
+import type { Dir } from "../map/rules";
 import type { ZoneId } from "../map/staging";
+import { NAMES } from "../sheets";
 import type { Hero } from "./game";
 import type { Box, ListFrame } from "./panel";
+import { rowTaps, step, type Screen } from "./screens";
 
 /**
  * The canvas in game pixels, and where the 160x144 frame starts in it.
@@ -121,3 +125,102 @@ export function barWidth(part: number, whole: number, width: number): number {
   if (part >= whole) return width;
   return max(1, floor((part * width) / whole));
 }
+
+/** Runs a battle. The screen moves the cursor in `state.ask`; the rest is the driver's to change. */
+export type Driver = {
+  readonly state: BattleState;
+  pick: (at: number) => void;
+  /** Out of the moves. */
+  back: () => void;
+};
+
+export function battle(driver: Driver, room: () => Room): Screen {
+  const ask = () => driver.state.ask;
+  const pickAt = (at: number) => {
+    ask()!.at = at;
+    driver.pick(at);
+  };
+  const move = (dir: Dir) => {
+    const now = ask();
+    if (now?.kind === "moves") now.at = step(now.at, dir, now.moves.length);
+    else if (now) now.at ^= dir === "up" || dir === "down" ? 2 : 1;
+  };
+  return {
+    kind: "battle",
+    state: () => driver.state,
+    get a() {
+      return ask() ? "Pick" : "";
+    },
+    get b() {
+      return ask()?.kind === "moves" ? "Back" : "";
+    },
+    ok: () => {
+      const now = ask();
+      if (now) driver.pick(now.at);
+    },
+    back: () => {
+      if (ask()?.kind === "moves") driver.back();
+    },
+    get move() {
+      return ask() ? move : undefined;
+    },
+    taps: () => {
+      const now = ask();
+      if (!now) return [];
+      const layout = arrange(room());
+      if (now.kind === "moves") return rowTaps(layout.moves, now.moves.length, now.at, pickAt);
+      return CHOICES.map((_, i) => [choiceBox(layout, i), () => pickAt(i)]);
+    },
+    spoken: () => {
+      const { mate, foe } = driver.state;
+      const now = ask();
+      const said: string[] = [];
+      if (mate) said.push(`Your ${health(mate)}`);
+      if (foe) said.push(`Opposing ${health(foe)}`);
+      if (now?.kind === "choices") said.push(`${CHOICES[now.at]}.`);
+      else if (now) {
+        const { id, uses } = now.moves[now.at];
+        const { name, type, uses: most } = MOVES[id];
+        said.push(`${name}, ${type}, ${uses} of ${most} uses.`);
+      }
+      return said.join(" ");
+    },
+  };
+}
+
+const health = ({ species, level, hp, max }: Shown) =>
+  `${SPECIES[species].name}, level ${level}, ${Math.ceil(hp)} of ${max} health.`;
+
+export const STARTERS: SpeciesId[] = ["oakub", "wickling", "stillet"];
+const TIMES: When[] = ["morning", "day", "night"];
+
+const isOne = <T extends string>(all: readonly T[], name: string): name is T =>
+  (all as readonly string[]).includes(name);
+const hasSheet = (name: string): name is SpeciesId => NAMES.creatures.includes(name);
+
+/** A battle to look at, from `<yours>.<foe>.<place>.<time>`. Only the first part is needed. */
+export function sample(
+  name: string,
+  now: { hero: Hero; place: Backdrop; when: When },
+): BattleState | null {
+  const [yours, foe = nextStarter(yours), place = now.place, when = now.when] = name.split(".");
+  const isHero = yours === "boy" || yours === "girl";
+  if (!(isHero || hasSheet(yours)) || !hasSheet(foe)) return null;
+  if (!isOne(BACKDROPS, place) || !isOne(TIMES, when)) return null;
+  const at = (species: SpeciesId, part: number) => {
+    const shown = show(create(species, 5, () => 0.5));
+    return { ...shown, hp: Math.round(shown.max * part) };
+  };
+  return {
+    place,
+    when,
+    hero: isHero ? yours : now.hero,
+    mate: isHero ? null : at(yours, 0.8),
+    foe: at(foe, 0.45),
+    ask: { kind: "choices", at: 0 },
+  };
+}
+
+/** Oakub for anything that isn't a starter. */
+const nextStarter = (name: string): string =>
+  STARTERS[((STARTERS as string[]).indexOf(name) + 1) % STARTERS.length];
