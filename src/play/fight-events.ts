@@ -2,7 +2,7 @@ import { LAST_RESORT, LAST_STRAW } from "../battle/move";
 import type { Event, SideId } from "../battle/state";
 import { MOVES } from "../creatures/moves";
 import { SPECIES } from "../creatures/species";
-import type { StageStat } from "../creatures/types";
+import type { StageStat, Status } from "../creatures/types";
 import type { Fight } from "./fight";
 import { wrap } from "./lettering";
 
@@ -22,6 +22,33 @@ const STAT_NAMES: Record<StageStat, string> = {
   speed: "speed",
   accuracy: "accuracy",
   evasion: "evasion",
+};
+
+const STARTS: Record<Status, string> = {
+  burn: "was burned!",
+  poison: "was poisoned!",
+  paralysis: "went numb!",
+  sleep: "fell asleep!",
+  freeze: "froze solid!",
+};
+const ENDS: Record<Status, string> = {
+  burn: "is no longer burned.",
+  poison: "got over the poison.",
+  paralysis: "is no longer numb.",
+  sleep: "woke up!",
+  freeze: "thawed out!",
+};
+const HELD: Record<(Event & { kind: "held" })["by"], string> = {
+  sleep: "is fast asleep.",
+  freeze: "is stuck in the ice.",
+  paralysis: "is too numb to move!",
+  flinch: "flinched!",
+  recharge: "must rest this turn.",
+};
+const HURT: Record<(Event & { kind: "hurt" })["by"], string> = {
+  burn: "is hurt by its burn!",
+  poison: "is hurt by the poison!",
+  recoil: "was hurt by its own attack!",
 };
 
 /** Text that needs two lines breaks between its parts, if it has two. */
@@ -62,6 +89,37 @@ export const PLAY: { [K in Event["kind"]]: Play<Event & { kind: K }> } = {
     const way = by > 0 ? "up" : "down";
     const far = Math.abs(by) > 1 ? "a lot" : "a little";
     tell(fight, `${Who(fight, side)}’s ${STAT_NAMES[stat]} went ${way} ${far}.`);
+  },
+  status: (fight, { side, status }) => {
+    shownOn(fight, side).status = status;
+    tell(fight, Who(fight, side), STARTS[status]);
+  },
+  cured: (fight, { side, status }) => {
+    shownOn(fight, side).status = undefined;
+    tell(fight, Who(fight, side), ENDS[status]);
+  },
+  held: (fight, { side, by }) => tell(fight, Who(fight, side), HELD[by]),
+  confusion: (fight, { side, now }) => {
+    shownOn(fight, side).confused = now !== "ends";
+    if (now === "hitsSelf") tell(fight, "It hit itself by mistake!");
+    else {
+      const how = {
+        starts: "is confused!",
+        goesOn: "is still confused.",
+        ends: "can think again.",
+      };
+      tell(fight, Who(fight, side), how[now]);
+    }
+  },
+  hurt: (fight, { side, by }) => tell(fight, Who(fight, side), HURT[by]),
+  healed: (fight, { side, by }) =>
+    tell(fight, Who(fight, side), by === "drain" ? "soaked up some health!" : "feels better!"),
+  hits: (fight, { count }) => tell(fight, `It hit ${count} times!`),
+  protected: (fight, { side }) => tell(fight, Who(fight, side), "is safe for this turn!"),
+  blocked: (fight, { side }) => tell(fight, Who(fight, side), "blocked it!"),
+  copied: (fight, { side, species }) => {
+    shownOn(fight, side).looks = species;
+    tell(fight, Who(fight, side), `now looks like ${SPECIES[species].name}!`);
   },
   cost: (fight, { side }) => tell(fight, `It hurts ${who(fight, side)} too.`),
   nothing: (fight) => tell(fight, "But nothing happened."),

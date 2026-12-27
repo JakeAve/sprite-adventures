@@ -222,6 +222,18 @@ test("a damaged creature and a safe place in a wall are put right", () => {
   expect(repairs).toEqual(["healed the party", `safe place moved to ${keyOf(START)}`]);
 });
 
+test("a status is saved, and a save from before it needs no repair", () => {
+  const game = new Game();
+  game.party = [{ ...starter(), status: { kind: "sleep", turns: 2 } }];
+  const { state, repairs } = read(file(game));
+  expect([state.party, repairs]).toEqual([game.party, []]);
+
+  const old: unknown = JSON.parse(
+    JSON.stringify({ ...fresh(), party: [{ ...starter(), status: undefined }] }),
+  );
+  expect(read(old)).toMatchObject({ state: { party: [starter()] }, repairs: [] });
+});
+
 test("every zone that has shipped is still there", () => {
   // Saves name these. Add each new zone, and never remove one.
   expect(Object.keys(ZONES).sort()).toEqual([

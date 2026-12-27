@@ -32,6 +32,7 @@ test("a new creature, the same every time from the same numbers", () => {
       { id: "soft-blanket", uses: 30 },
     ],
     hp: 31,
+    status: null,
   };
   for (let i = 0; i < 2; i++) {
     const { random, left } = from(0.5, ...DRAWS);

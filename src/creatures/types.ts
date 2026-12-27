@@ -76,7 +76,8 @@ export type Stats = Record<Stat, number>;
 export type StageStat = Exclude<Stat, "hp"> | "accuracy" | "evasion";
 export type Random = () => number;
 
-export type Status = "burn" | "poison" | "paralysis" | "sleep" | "freeze";
+export const STATUSES = ["burn", "poison", "paralysis", "sleep", "freeze"] as const;
+export type Status = (typeof STATUSES)[number];
 
 /** `chance` is a percentage. */
 export type Effect =

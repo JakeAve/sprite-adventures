@@ -8,6 +8,8 @@ import {
   barWidth,
   choiceBox,
   CHOICES,
+  TAG_ROW,
+  tagOf,
   type BattleState,
   type Layout,
   type Mate,
@@ -26,10 +28,12 @@ export type Stamp = (species: SpeciesId, view: "front" | "back", x: number, y: n
 const EMPTY = "#afa38f";
 const SIGNS = { female: "♀", male: "♂", none: "" };
 
-/** Name, level, health and gender. Yours adds the numbers and the way to the next level. */
-function drawStatus(pen: Pen, box: Box, { species, level, gender, hp, max }: Shown, exp?: number) {
+/** Name, level, health, gender and ailments. Yours adds the numbers and the way to the next level. */
+function drawStatus(pen: Pen, box: Box, shown: Shown, exp?: number) {
+  const { species, level, gender, hp, max } = shown;
   const [x, y, w, h] = box;
-  drawPanel(pen, box);
+  const tag = tagOf(shown);
+  drawPanel(pen, exp === undefined && tag ? [x, y, w, h + TAG_ROW] : box);
   const left = x + 6;
   const right = x + w - 4;
   const lv = `L${level}`;
@@ -45,6 +49,7 @@ function drawStatus(pen: Pen, box: Box, { species, level, gender, hp, max }: Sho
   pen.fillStyle = part > 0.5 ? "#40b868" : part > 0.2 ? "#f0a830" : "#cc4030";
   pen.fillRect(left + 1, y + 16, barWidth(hp, max, wide - 2), 3);
   drawText(pen, [SIGNS[gender]], right - 5, y + 14);
+  drawText(pen, [tag], left, y + 22);
 
   if (exp === undefined) return;
   const count = `${Math.ceil(hp)}/${max}`;
@@ -87,9 +92,9 @@ export function drawBattle(
   if (backdrop) backdrop();
   else drawBackdrop(pen, place, when, room, layout);
 
-  if (foe) stamp(foe.species, "front", layout.foe[0], layout.foe[1]);
+  if (foe) stamp(foe.looks ?? foe.species, "front", layout.foe[0], layout.foe[1]);
   const [x, y] = layout.mate;
-  if (mate) stamp(mate.species, "back", x, y);
+  if (mate) stamp(mate.looks ?? mate.species, "back", x, y);
   else drawBack(pen, hero, x, y, (c) => partGrade(c, timeIn(place, when)), shadowOn(place, when));
 
   // Move effects go here (story 10): over the creatures, under the panels.

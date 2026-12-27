@@ -2,7 +2,7 @@ import { create, statsOf, type Creature } from "../creatures/creature";
 import { MOVES } from "../creatures/moves";
 import { expAt, MAX_LEVEL } from "../creatures/rules";
 import { SPECIES, type SpeciesId } from "../creatures/species";
-import type { Gender } from "../creatures/types";
+import type { Gender, Status } from "../creatures/types";
 import type { When } from "../map/draw";
 import type { Dir } from "../map/rules";
 import { ZONES, type ZoneId } from "../map/zones";
@@ -88,10 +88,14 @@ export function backdropAt(zone: ZoneId, surfing: boolean): Backdrop {
  */
 export type Shown = {
   species: SpeciesId;
+  /** What it has turned into. */
+  looks?: SpeciesId;
   level: number;
   gender: Gender;
   hp: number;
   max: number;
+  status?: Status;
+  confused?: boolean;
 };
 /** `exp` is the part of the way to the next level already done, from 0 to 1. */
 export type Mate = Shown & { exp: number };
@@ -118,8 +122,24 @@ export function show(creature: Creature): Mate {
   const { curve } = SPECIES[species];
   const from = expAt(curve, level);
   const exp = level === MAX_LEVEL ? 1 : (creature.exp - from) / (expAt(curve, level + 1) - from);
-  return { species, level, gender, hp, max: statsOf(creature).hp, exp };
+  const status = creature.status?.kind;
+  return { species, level, gender, hp, max: statsOf(creature).hp, exp, status };
 }
+
+export const TAGS: Record<Status, string> = {
+  burn: "Burn",
+  poison: "Sick",
+  paralysis: "Numb",
+  sleep: "Zzz",
+  freeze: "Ice",
+};
+
+/** The short words a panel shows. "" for none. */
+export const tagOf = ({ status, confused }: Pick<Shown, "status" | "confused">) =>
+  [status && TAGS[status], confused && "?"].filter(Boolean).join(" ");
+
+/** How much taller the foe's panel is while it has a tag. */
+export const TAG_ROW = 9;
 
 /** The filled part of a bar. Anything above 0 shows, and only a full bar looks full. */
 export function barWidth(part: number, whole: number, width: number): number {
@@ -211,8 +231,19 @@ export function battle(driver: Driver, room: () => Room, clock: () => number): S
   };
 }
 
-const health = ({ species, level, hp, max }: Shown) =>
-  `${SPECIES[species].name}, level ${level}, ${Math.ceil(hp)} of ${max} health.`;
+const SAID: Record<Status, string> = {
+  burn: "burned",
+  poison: "poisoned",
+  paralysis: "numb",
+  sleep: "asleep",
+  freeze: "frozen",
+};
+
+const health = ({ species, level, hp, max, status, confused }: Shown) => {
+  const ails = [status && SAID[status], confused && "confused"].filter(Boolean);
+  const said = [`level ${level}`, `${Math.ceil(hp)} of ${max} health`, ...ails];
+  return `${SPECIES[species].name}, ${said.join(", ")}.`;
+};
 
 export const STARTERS: SpeciesId[] = ["oakub", "wickling", "stillet"];
 const TIMES: When[] = ["morning", "day", "night"];
