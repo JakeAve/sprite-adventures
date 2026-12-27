@@ -9,7 +9,9 @@ npm run dev
 
 ## Saves
 
-A save is a JSON file. Save and open your own from the game's menu.
+A save is a JSON file. Save and open your own from the game's menu, or open one from the title
+screen. Continue on the title screen starts from a copy of the last save you made or opened, kept in
+the browser.
 
 The files in `saves/` are places to start testing from. Open one from the Testing panel, or with a
 link such as <http://localhost:5173/sprite-adventures/#save=night-lake>; reloading the page starts

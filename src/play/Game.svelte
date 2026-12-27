@@ -4,6 +4,7 @@
   import { loadSettings, saveSettings } from "./settings";
   import type { Row } from "./screens";
   import { link } from "../link";
+  import { recent } from "./recent";
   import { find, read } from "./save";
   import Saves from "./Saves.svelte";
   import { dirOf, Slide } from "./slide";
@@ -48,7 +49,7 @@
   const LANDSCAPE_ROOM = 20;
 
   /** The panel open over the game, which waits for it. */
-  let panel = $state<"tests" | "saves" | null>(null);
+  let panel = $state<"tests" | "saves" | "loading" | null>(null);
   let touch = $state(matchMedia("(pointer: coarse)").matches);
   const saved = loadSettings();
   let options = $state.raw(saved);
@@ -82,7 +83,7 @@
     { ...saved },
     () => show("saves"),
   );
-  function show(name: "tests" | "saves") {
+  function show(name: "tests" | "saves" | "loading") {
     letGo();
     panel = name;
   }
@@ -111,7 +112,7 @@
     else location.hash = hash;
   }
   // A link to a save goes straight into it.
-  if (!link(location.hash).name) game.openTitle();
+  if (!link(location.hash).name) game.openTitle(recent(), () => show("loading"));
   void follow();
 
   const PRESS: Record<Press, () => void> = {
@@ -187,7 +188,10 @@
         across,
         down,
         x: Math.floor((across - VIEW_W) / 2),
-        y: Math.max(0, Math.min(down, floor) - VIEW_H),
+        // The title's choices sit in the middle; in play, menus stay above the buttons.
+        y: words.titled
+          ? Math.floor((down - VIEW_H) / 2)
+          : Math.max(0, Math.min(down, floor) - VIEW_H),
       };
       return;
     }
@@ -265,7 +269,7 @@
           ? top.full()
             ? top.lines().join(" ")
             : spoken
-          : top?.kind === "title"
+          : top?.kind === "title" && !top.open()
             ? `Sprite Adventures. ${touch ? "Tap" : "Press Enter"} to start.`
             : top
               ? describe(top.rows[top.at()])
@@ -318,7 +322,7 @@
     if (slide.dir) aim(null);
     else if (e.type === "pointerup" && e.timeStamp - at < TAP) {
       // A tap on nothing in particular is A, but it must not pick from an open menu.
-      const picking = game.top?.kind === "menu" || game.top?.kind === "options";
+      const picking = game.top && game.top.kind !== "say";
       if (!game.tap(...point(e)) && !picking) game.pressA();
     }
   }
@@ -489,8 +493,8 @@
 
 {#if panel === "tests"}
   <Tests {game} {openSave} close={() => (panel = null)} />
-{:else if panel === "saves"}
-  <Saves {game} close={() => (panel = null)} />
+{:else if panel}
+  <Saves {game} loading={panel === "loading"} close={() => (panel = null)} />
 {/if}
 
 <style>

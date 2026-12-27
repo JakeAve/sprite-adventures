@@ -4,7 +4,16 @@ import { ZONES } from "../map/staging";
 import type { Game } from "./game";
 import { HERO_H, heroPicture } from "./hero";
 import { measure, write } from "./lettering";
-import { MENU, menuRow, OPTIONS, optionRow, SLIDER, type Box } from "./screens";
+import {
+  MENU,
+  menuRow,
+  OPTIONS,
+  optionRow,
+  SLIDER,
+  titleMenu,
+  titleRow,
+  type Box,
+} from "./screens";
 import { FAINTEST } from "./settings";
 import { drawSmash } from "./smash";
 import { drawTitle } from "./title";
@@ -66,11 +75,26 @@ export function makeView(
     const { width, height } = ctx.canvas;
     const { top } = game;
     if (top?.kind === "title") {
+      // On a wide screen the choices reach down to the heroes' hats.
+      const [, y, , tall] = titleMenu(top.rows.length);
+      const hats = height - 50;
       drawTitle(ctx, width, height, {
+        duck: top.open() ? Math.max(0, corner()[1] + y + tall - hats) : 0,
         age: top.age(),
-        prompt: touch() ? "Tap to start" : "Press Enter",
+        prompt: top.open() ? undefined : touch() ? "Tap to start" : "Press Enter",
         still: game.calm,
       });
+      if (top.open()) {
+        ctx.save();
+        ctx.translate(...corner());
+        panel(ctx, titleMenu(top.rows.length));
+        top.rows.forEach(({ label }, i) => {
+          const [left, row] = titleRow(i);
+          if (i === top.at()) cursor(ctx, left, row + 3);
+          write(ctx, label, left + 9, row + 3, INK);
+        });
+        ctx.restore();
+      }
       dim(ctx, game.darkness);
       return;
     }

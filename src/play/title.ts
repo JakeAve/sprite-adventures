@@ -247,9 +247,11 @@ export type Title = {
   prompt?: string;
   /** Hold still: no blinking, no drifting. */
   still?: boolean;
+  /** How far the heroes duck, to leave room for the choices. */
+  duck?: number;
 };
 
-export function drawTitle(pen: Pen, w: number, h: number, { age, prompt, still }: Title) {
+export function drawTitle(pen: Pen, w: number, h: number, { age, prompt, still, duck = 0 }: Title) {
   const cx = Math.round(w / 2);
   const idle = still ? 0 : Math.max(0, age - INTRO);
   const dusk = ease(part(age, 0, 1900));
@@ -357,7 +359,7 @@ export function drawTitle(pen: Pen, w: number, h: number, { age, prompt, still }
     }
 
   // The heroes walk up into view, then breathe.
-  const climb = Math.round((1 - overshoot(part(age, 700, 700))) * 60);
+  const climb = Math.round((1 - overshoot(part(age, 700, 700))) * 60) + duck;
   const breath = (offset: number) => (idle && (idle + offset) % 2200 < 1100 ? 1 : 0);
   if (age > 700) {
     hero(pen, "boy", cx - 60, h - 49 + climb + breath(0), dusk * 0.18);
