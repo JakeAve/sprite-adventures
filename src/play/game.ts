@@ -36,6 +36,7 @@ import {
   around,
   isDark,
   personAt,
+  signAt,
   START,
   wordsAt,
   ZONES,
@@ -44,9 +45,12 @@ import {
 } from "../map/zones";
 import { openBag } from "./bag";
 import { backdropAt, battle, FRAME, type Driver, type Room, type Sample } from "./battle";
+import { BOX, boxName } from "./boxes";
+import { openIndex } from "./creature-index";
 import { Cutscene, facing, sceneAt, talkTo } from "./cutscene";
 import { evolution, ready } from "./evolution";
 import { fight, type Opponent } from "./fight";
+import { mark } from "./found";
 import type { Scene as MusicScene } from "./music";
 import { wrap } from "./lettering";
 import { naming } from "./naming";
@@ -55,6 +59,7 @@ import { MONEY, type State } from "./save";
 import { menu, options, say, title, type Screen } from "./screens";
 import { newSettings } from "./settings";
 import type { Sound } from "./sounds";
+import { openBoxes } from "./storage";
 import { openTeam } from "./team";
 import type { Jingle } from "./tunes";
 
@@ -141,6 +146,11 @@ export class Game {
   bag: Bag = new Map(BAG.start);
   /** Where losing takes you. */
   safe = START;
+  /** Names of the boxes, "" for none. */
+  boxes: string[] = [];
+  /** Species ids. `foundBy` adds what is in `party` and `kept`. */
+  seen = new Set<string>();
+  caught = new Set<string>();
   motion: Motion | null = null;
   /** A dip to black. The map changes, or `done` runs, while it is darkest. */
   fade: { spent: number; to: Place | null; done?: () => void } | null = null;
@@ -282,11 +292,13 @@ export class Game {
   private steer(dir: Dir) {
     const { top } = this;
     if (!top?.move) return;
-    const spot = () => (top.kind === "battle" ? top.state().ask?.at : null);
+    const spot = () =>
+      top.kind === "battle" ? top.state().ask?.at : top.kind === "list" ? top.at() : null;
     const was = spot();
     top.move(dir);
     if (
-      top.kind === "battle" ? spot() !== was : top.kind === "name" || dir === "up" || dir === "down"
+      spot() !== was ||
+      (top.kind !== "battle" && (top.kind === "name" || dir === "up" || dir === "down"))
     )
       this.sound("cursor");
   }
@@ -409,7 +421,7 @@ export class Game {
       [
         { label: "Team", help: "Your creatures.", go: () => openTeam(this, this.party) },
         { label: "Bag", help: "What you carry.", go: () => openBag(this) },
-        later("Index", "Creatures you have seen."),
+        { label: "Index", help: "Creatures you have seen.", go: () => openIndex(this) },
         later("Map", "Where you are."),
         later("Player", "Badges, money and time."),
         { label: "Save", help: "Save or open a file.", go: this.openSaves },
@@ -478,6 +490,9 @@ export class Game {
             const places = ready(this.party, team);
             this.party = team;
             this.bag = without(this.bag, end.spent);
+            // Only those that were sent in, which happens in order.
+            for (const { species } of end.sides.foe.team.slice(0, end.sides.foe.active + 1))
+              mark(this, species, "seen");
             if (end.over === "lost") this.retreat();
             else then(places, end);
           }),
@@ -519,6 +534,7 @@ export class Game {
     if (!to) return this.evolve(rest);
     const close: () => void = this.openBattle(
       evolution(this, creature, to, this.look, (changed) => {
+        if (changed) mark(this, creature.species, "caught");
         if (changed) this.party = this.party.with(at, changed);
         this.dip(() => {
           close();
@@ -536,12 +552,13 @@ export class Game {
       (name) => {
         if (name) creature.name = name;
         this.toMap(screen);
-        if (to === "kept")
+        if (to === "kept") {
+          const box = boxName(this.boxes, Math.floor((this.kept.length - 1) / BOX));
           this.say(
-            [["Your team is full."], wrap(`${nameOf(creature)} will wait somewhere safe.`, 139)],
+            [["Your team is full."], wrap(`${nameOf(creature)} went to ${box}.`, 139)],
             then,
           );
-        else then();
+        } else then();
       },
       () => this.clock,
     );
@@ -585,7 +602,8 @@ export class Game {
       this.play(talkTo(who, this.facts, id), id, offer.at.zone);
     } else if (offer.does === "read") {
       this.sound("select");
-      this.say(wordsAt(offer.at));
+      const opens = signAt(offer.at)?.opens;
+      this.say(wordsAt(offer.at), opens && (() => openBoxes(this)));
     } else if (offer.does === "surf" && !this.calm) {
       this.biking = false;
       this.travel("board", offer.to, BOARD);
@@ -929,6 +947,9 @@ export class Game {
     this.at = this.safe = START;
     this.party = [starter()];
     this.kept = [];
+    this.boxes = [];
+    this.seen = new Set();
+    this.caught = new Set();
     this.money = MONEY.start;
     this.bag = new Map(BAG.start);
     this.dir = "down";

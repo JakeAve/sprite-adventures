@@ -1,12 +1,15 @@
+import type { SpeciesId } from "../creatures/species";
 import type { Dir } from "../map/rules";
 import type { BattleState } from "./battle";
-import { rowBox, type Box, type ListFrame } from "./panel";
+import { inView, rowBox, type Box, type ListFrame } from "./panel";
 import { FAINTEST, stepped, type Settings } from "./settings";
 import { INTRO } from "./title";
 import type { TuneName } from "./tunes";
 
 export type Row = { label: string; help: string; go: () => void; value?: () => string };
 type Listed = { frame: ListFrame; rows: Row[]; at: () => number };
+/** A creature's page, above the rows of its list: its picture, a few facts, then a line or two. */
+export type Page = { species: SpeciesId; facts: string[]; about: string };
 type Slider = { row: number; least: number; value: () => number };
 /** Something on top of the map that takes the input. The game keeps a stack of them. */
 export type Screen = {
@@ -20,6 +23,8 @@ export type Screen = {
   taps: () => [Box, () => void][];
   /** A finger down at a point, then moving. True if it has hold of something. */
   drag?: (x: number, y: number, start: boolean) => boolean;
+  /** False while the last touch began on this screen and hasn't scrolled it, so it may be a tap. */
+  scrolled?: () => boolean;
   /** Plays while this is open, in place of what is under it. `null` is silence. */
   readonly music?: TuneName | null;
 } & (
@@ -42,7 +47,7 @@ export type Screen = {
       spoken: () => string;
     }
   | ({ kind: "title"; age: () => number; open: () => boolean } & Listed)
-  | ({ kind: "list" | "menu" } & Listed)
+  | ({ kind: "list" | "menu"; page?: Page } & Listed)
   | ({ kind: "options"; sliders: Slider[] } & Listed)
 );
 
@@ -204,21 +209,54 @@ function listOf(
   rows: Row[],
   close: (at: number) => void,
   start: number,
+  page?: Page,
 ): Screen {
   let at = start;
-  const pick = () => rows[at]?.go();
+  /** Where a finger took hold, and the first row in view then and now. */
+  let held: { x: number; y: number; from: number; first: number; moved: boolean } | undefined;
+  const view = () => inView(frame, rows.length, at);
+  // Another screen may open or close under the finger, so both let go.
+  const pick = () => {
+    held = undefined;
+    rows[at]?.go();
+  };
   return {
     kind,
     a: rows.length ? "Pick" : "",
     b: kind === "menu" ? "Close" : "Back",
     frame,
     rows,
+    page,
     at: () => at,
     ok: pick,
-    back: () => close(at),
-    move: (dir) => {
-      at = step(at, dir, rows.length);
+    back: () => {
+      held = undefined;
+      close(at);
     },
+    move: (dir) => {
+      const { fits } = view();
+      if (dir === "up" || dir === "down") at = step(at, dir, rows.length);
+      else if (rows.length > fits)
+        at = Math.max(0, Math.min(rows.length - 1, at + (dir === "left" ? -fits : fits)));
+    },
+    drag: (x, y, start) => {
+      const { first, fits } = view();
+      if (start) {
+        const [left, top, w, h] = frame.panel;
+        const inside = x >= left && x < left + w && y >= top && y < top + h;
+        held =
+          inside && rows.length > fits ? { x, y, from: first, first, moved: false } : undefined;
+      }
+      if (!held) return false;
+      const by = Math.round((held.y - y) / frame.rowH);
+      // Pulling past an end is no tap either, nor is a swipe sideways.
+      if (by || Math.abs(x - held.x) > frame.rowH / 2) held.moved = true;
+      const to = Math.max(0, Math.min(rows.length - fits, held.from + by));
+      if (to !== held.first) at = to + Math.floor(fits / 2);
+      held.first = to;
+      return true;
+    },
+    scrolled: () => !held || held.moved,
     taps: () =>
       rowTaps(frame, rows.length, at, (i) => {
         at = i;
@@ -233,7 +271,8 @@ export const list = (
   rows: Row[],
   close: (at: number) => void,
   start = 0,
-): Screen => listOf("list", frame, rows, close, start);
+  page?: Page,
+): Screen => listOf("list", frame, rows, close, start, page);
 
 /** The start menu. */
 export const menu = (rows: Row[], start: number, close: (at: number) => void): Screen =>

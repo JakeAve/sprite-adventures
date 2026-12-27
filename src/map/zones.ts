@@ -15,7 +15,7 @@ import type { Land } from "./wild";
  *          E steps  s slope  _ ice
  * Water    ~ water  @ whirlpool  Y waterfall
  * Solid    T tree  # cliff or wall  B fence  r rock  H house  c counter  L lamp
- *          1 2 3 roof  o window, in finished tiles only
+ *          1 2 3 roof  o window
  *          P picture  a emblem  e bed  l plant  z stove  y pennant, in a `room` only
  * Ledges   v < > hop over in that direction
  * Cleared  C bush  R cracked rock  O boulder  g hole a boulder fills
@@ -62,15 +62,18 @@ export type Person = {
  */
 export type Stander = { id: string; at: Spot; from?: Spot; dir: Dir; moved?: true };
 /** What an `S`, `b`, `V` or `t` says. */
-export type Sign = { at: Spot; says: string[][] };
+export type Sign = {
+  at: Spot;
+  says: string[][];
+  /** What a screen opens once it is read. */
+  opens?: "boxes";
+};
 export type BattlePlace = "field" | "forest" | "water" | "cave" | "indoors";
 
 export type ZoneFile = {
   name: string;
   kind: "outside" | "inside" | "cave";
-  /** Draw with `draw.ts` until the finished tiles are ready. */
-  standIn?: true;
-  /** Every finished zone that is inside needs this. It picks the floor, the walls and the rug. */
+  /** Every zone that is inside needs this. It picks the floor, the walls and the rug. */
   room?: RoomKind;
   /** The floor under everything. By default a cave has its own, and the rest is grass. */
   land?: Land;
@@ -92,8 +95,8 @@ export type ZoneFile = {
   /** The creatures that live here, by the ground they are met on. */
   wild?: Partial<Record<Ground, Wild[]>>;
 };
-export type Zone = Omit<Required<ZoneFile>, "grid" | "standIn" | "room"> &
-  Pick<ZoneFile, "standIn" | "room"> & { id: ZoneId; rows: string[] };
+export type Zone = Omit<Required<ZoneFile>, "grid" | "room"> &
+  Pick<ZoneFile, "room"> & { id: ZoneId; rows: string[] };
 
 const BATTLE = { outside: "field", inside: "indoors", cave: "cave" } as const;
 
@@ -227,9 +230,11 @@ export function personAt(
   return undefined;
 }
 
+export const signAt = (at: Place): Sign | undefined =>
+  ZONES[at.zone].signs.find((sign) => isAt(sign.at, at));
+
 /** What a sign, shelf, screen or table says. */
-export const wordsAt = (at: Place): string[][] =>
-  ZONES[at.zone].signs.find((sign) => isAt(sign.at, at))?.says ?? [["A plain table."]];
+export const wordsAt = (at: Place): string[][] => signAt(at)?.says ?? [["A plain table."]];
 
 export const isDark = ({ zone, x, y }: Place): boolean =>
   ZONES[zone].dark.some(([l, t, w, h]) => x >= l && x < l + w && y >= t && y < t + h);

@@ -197,6 +197,34 @@ test("sound zones with people, talks and scenes have no problems", () => {
   ).toEqual([]);
 });
 
+/** A house with an emblem over its door, which is at 2,3. */
+const emblem = (kind: "healing" | "shop", grid: string) => ({
+  a: outside(grid, { ways: { door: { at: [2, 3], to: "b/door", emblem: kind } } }),
+});
+const inside = (grid: string, more: Partial<ZoneFile> = {}): ZoneFile => ({
+  name: "",
+  kind: "inside",
+  room: "house",
+  grid,
+  ...more,
+});
+
+test("a sound room, and an emblem on a roof or a high wall, have no problems", () => {
+  const signs = [
+    { at: [1, 2], says: [["Books."]] },
+    { at: [2, 2], says: [["A screen."]] },
+  ] satisfies ZoneFile["signs"];
+  const room = inside("#oP#\n####\n#bV#\n#..#\n####", { signs });
+  expect(check({ a: room })).toEqual([]);
+  const healing = inside("#oa#\n####\n#..#\n####", { room: "healing" });
+  expect(check({ a: healing })).toEqual([]);
+  const found = [
+    check(emblem("healing", "T222T\nT222T\nTHHHT\nTHDHT\nT...T\nTTTTT")),
+    check(emblem("shop", "T111T\nTHHHT\nTHHHT\nTHDHT\nT...T\nTTTTT")),
+  ].flat();
+  expect(found.filter((one) => one.includes("emblem"))).toEqual([]);
+});
+
 /** Someone at 1,2 in `field`, who looks along the row below the landing. */
 const trainer = (more: Partial<Trainer> = {}, about: Partial<Person> = {}): Person =>
   person(1, 2, {
@@ -231,34 +259,6 @@ test("sound trainers have no problems, and are known by title, prize and id", ()
   expect([isTrainerId("valley-juno"), isTrainerId("field-al")]).toEqual([true, false]);
   expect(withZones(withTrainer(), () => isTrainerId("field-al"))).toBe(true);
   expect(Object.keys(TRAINER_KINDS).filter((who) => !NAMES.people.includes(who))).toEqual([]);
-});
-
-/** A house with an emblem over its door, which is at 2,3. */
-const emblem = (kind: "healing" | "shop", grid: string) => ({
-  a: outside(grid, { ways: { door: { at: [2, 3], to: "b/door", emblem: kind } } }),
-});
-const inside = (grid: string, more: Partial<ZoneFile> = {}): ZoneFile => ({
-  name: "",
-  kind: "inside",
-  room: "house",
-  grid,
-  ...more,
-});
-
-test("a sound room, and an emblem on a roof or a high wall, have no problems", () => {
-  const signs = [
-    { at: [1, 2], says: [["Books."]] },
-    { at: [2, 2], says: [["A screen."]] },
-  ] satisfies ZoneFile["signs"];
-  const room = inside("#oP#\n####\n#bV#\n#..#\n####", { signs });
-  expect(check({ a: room })).toEqual([]);
-  const healing = inside("#oa#\n####\n#..#\n####", { room: "healing" });
-  expect(check({ a: healing })).toEqual([]);
-  const found = [
-    check(emblem("healing", "T222T\nT222T\nTHHHT\nTHDHT\nT...T\nTTTTT")),
-    check(emblem("shop", "T111T\nTHHHT\nTHHHT\nTHDHT\nT...T\nTTTTT")),
-  ].flat();
-  expect(found.filter((one) => one.includes("emblem"))).toEqual([]);
 });
 
 const door = (to: string): Partial<ZoneFile> => ({
@@ -458,6 +458,10 @@ const BROKEN: Record<string, [files: Record<string, ZoneFile>, problem: string]>
   "a person below a door": [
     field({ people: { al: person(2, 1) } }),
     "al stands on a,2,1, where a way, a ledge or a waterfall puts you.",
+  ],
+  "boxes that open from a table": [
+    { a: outside("###\n#t#\n###", { signs: [{ at: [1, 1], says: [["Hi."]], opens: "boxes" }] }) },
+    "The boxes at a,1,1 open from “t”, not a screen.",
   ],
   "a person where the game starts": [
     {

@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { create, healed } from "../creatures/creature";
+import { create, healed, type Creature } from "../creatures/creature";
 import { link } from "../link";
 import type { When } from "../map/draw";
 import { wayOut } from "../map/roam";
@@ -249,6 +249,56 @@ test("kept creatures and names are saved, and a save from before them needs no r
   expect(before.repairs).toEqual([]);
   expect(before.state.party).toStrictEqual([starter()]);
   expect(before.state.kept).toEqual([]);
+});
+
+test("a save from before boxes and the index fills them in without a repair", () => {
+  const raw = SAVES.get("seven-creatures") as { party: Creature[]; kept: Creature[] };
+  const { state, repairs } = read(raw);
+  expect(repairs).toEqual([]);
+  expect([state.party, state.kept]).toEqual([raw.party, raw.kept]);
+  const species = [...raw.party, ...raw.kept].map((creature) => creature.species);
+  expect(species).toHaveLength(7);
+  expect([...state.seen].sort()).toEqual([...new Set(species)].sort());
+  expect(state.caught).toEqual(state.seen);
+  expect(state.boxes).toEqual([]);
+
+  // Not the starter of the fresh game that fills in what is missing.
+  const other = read({ version: 1, party: [create("minnet", 5, () => 0.5)] });
+  expect(other.repairs).toEqual([]);
+  expect([[...other.state.seen], [...other.state.caught]]).toEqual([["minnet"], ["minnet"]]);
+});
+
+test("box names and what was found are saved, and starting again clears them", () => {
+  const game = new Game();
+  game.boxes = ["", "Pals"];
+  game.seen.add("minnet");
+  game.caught.add("cobblet");
+  const saved = file(game);
+  const { state, repairs } = read(saved);
+  expect(repairs).toEqual([]);
+  const next = new Game();
+  next.load(state);
+  expect(toSave(next)).toEqual(saved);
+  expect(next.boxes).toEqual(["", "Pals"]);
+  expect([...next.seen].sort()).toEqual(["cobblet", "minnet", "oakub"]);
+  expect([...next.caught].sort()).toEqual(["cobblet", "oakub"]);
+  next.restart();
+  expect([next.boxes, next.seen, next.caught]).toEqual([[], new Set(), new Set()]);
+});
+
+test.each(
+  (["boxes", "seen", "caught"] as const).flatMap((field) =>
+    [null, 5, "x", {}, [1, null]].map((value) => [field, value] as const),
+  ),
+)("damaged %s, %j, are put right once, and every creature stays", (field, value) => {
+  const kept = [create("minnet", 5, () => 0.5)];
+  const { state, repairs } = read({ ...fresh(), kept, [field]: value });
+  expect(repairs.length).toBeGreaterThan(0);
+  expect([state.party, state.kept]).toEqual([[starter()], kept]);
+  const saved: unknown = JSON.parse(JSON.stringify(toSave(state)));
+  const again = read(saved);
+  expect(again.repairs).toEqual([]);
+  expect(toSave(again.state)).toEqual(saved);
 });
 
 test("money is saved, and a save from before it has the starting amount and no repair", () => {

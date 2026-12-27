@@ -1183,7 +1183,8 @@ test.each([
     if (after[1]) {
       listen("Your team is full.");
       game.pressA();
-      listen(`${end === "name" ? "M" : "Nibbin"} will wait somewhere safe.`);
+      listen(`${end === "name" ? "M" : "Nibbin"} went to Box 1.`);
+      expect(game.top?.kind === "say" && game.top.lines().join(" ")).toContain("went to Box 1.");
       game.pressA();
     }
     expect(game.free).toBe(true);
@@ -1337,6 +1338,7 @@ test.each([false, true])(
     wait(600);
     expect(game.free).toBe(true);
     expect(loaded().party[0]).toMatchObject({ species: "bruinut", level: 17, name: "Moss" });
+    expect([...loaded().caught]).toEqual(expect.arrayContaining(["oakub", "bruinut"]));
   },
 );
 
@@ -1359,6 +1361,32 @@ test("at level 100 a stopped one is asked after every win, but not after running
   game.pressA();
   wait(600);
   expect(game.free).toBe(true);
+});
+
+test("running from a wild creature marks it as seen, not caught", () => {
+  put("valley", 1, 12, "right");
+  stepInto("right");
+  choose("run");
+  listen("You got away.");
+  expect([...loaded().seen]).toEqual(["oakub"]);
+  game.pressA();
+  wait(600);
+  expect(game.free).toBe(true);
+  expect([...loaded().seen].sort()).toEqual(["nibbin", "oakub"]);
+  expect([...loaded().caught]).toEqual(["oakub"]);
+});
+
+test("a catch past a full box says the name of the next one", () => {
+  game.party = Array.from({ length: 6 }, strong);
+  game.kept = Array.from({ length: 20 }, strong);
+  game.boxes = ["", "Pals"];
+  catchOne();
+  wait(600);
+  const { top } = game;
+  if (top?.kind !== "name") throw new Error("not asked for a name");
+  top.type("Escape");
+  listen("Nibbin went to Pals.");
+  expect(game.top?.kind === "say" && game.top.lines()).toEqual(["Nibbin went to Pals."]);
 });
 
 test("nobody evolves after a loss", () => {
@@ -1441,7 +1469,8 @@ test.each([1, 6])("after a catch with %i in the team, naming comes before evolut
     expect(kinds()).toEqual(["say"]);
     listen("Your team is full.");
     game.pressA();
-    listen("M will wait somewhere safe.");
+    listen("M went to Box 1.");
+    expect(game.top?.kind === "say" && game.top.lines()).toEqual(["M went to Box 1."]);
     expect(kinds()).toEqual(["say"]);
     game.pressA();
   }
@@ -1647,11 +1676,23 @@ test.each([false, true])(
       const [before, won, ash, cy] = held;
       expect(held).toHaveLength(4);
       expect(before).toMatchObject({ money: 3000, flags: [] });
-      expect(won).toEqual({ ...before, money: 3060, flags: ["east-guard"], party: won.party });
+      const seen = ["oakub", "nibbin"];
+      expect(won).toEqual({
+        ...before,
+        money: 3060,
+        flags: ["east-guard"],
+        party: won.party,
+        seen,
+      });
       expect(won.party.map(({ species, level }) => [species, level])).toEqual(
         Array.from({ length: 3 }, () => ["oakub", 16]),
       );
-      expect(ash).toEqual({ ...won, party: won.party.with(0, ash.party[0]) });
+      expect(ash).toEqual({
+        ...won,
+        party: won.party.with(0, ash.party[0]),
+        seen: ["oakub", "bruinut", "nibbin"],
+        caught: ["oakub", "bruinut"],
+      });
       expect(cy).toEqual({ ...ash, party: ash.party.with(2, cy.party[2]) });
       expect(cy.party.map(({ species }) => species)).toEqual(["bruinut", "oakub", "bruinut"]);
 
@@ -1672,6 +1713,27 @@ test.each([false, true])(
   },
 );
 
+test("losing to a trainer marks as seen only those that were sent in", () => {
+  withPair(() => {
+    ZONES.east.people.guard.trainer = {
+      ...trainer,
+      team: [
+        { who: "nibbin", level: 1 },
+        { who: "cobblet", level: 100 },
+        { who: "minnet", level: 5 },
+      ],
+    };
+    game.party = [strong()];
+    put("east", 0, 5, "right");
+    const { said } = rows();
+    expect(said).toContain("You lost the battle.");
+    expect([[...loaded().seen].sort(), [...loaded().caught]]).toEqual([
+      ["cobblet", "nibbin", "oakub"],
+      ["oakub"],
+    ]);
+  });
+});
+
 test.each([false, true])("losing to a trainer ends it all at once, calm: %s", (calm) => {
   withPair(() => {
     const heard: string[] = [];
@@ -1691,6 +1753,7 @@ test.each([false, true])("losing to a trainer ends it all at once, calm: %s", (c
       dir: "down",
       biking: false,
       money: 2700,
+      seen: ["oakub", "nibbin"],
       party: JSON.parse(JSON.stringify([healed(doomed()), strong()])),
     });
     expect(said.slice(-3)).toEqual([

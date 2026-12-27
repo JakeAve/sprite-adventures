@@ -8,7 +8,7 @@ import { BadSave } from "./save";
 
 type Raw = Record<string, unknown>;
 
-const PARTY_MAX = 6;
+export const PARTY_MAX = 6;
 
 /** A place in the party, or a safe one once it is full. */
 export function addCaught(

@@ -115,8 +115,7 @@ function shape(zone: Zone): string[] {
 }
 
 function drawn(zone: Zone): string[] {
-  const { id, kind, rows, standIn, room, land } = zone;
-  if (standIn) return [];
+  const { id, kind, rows, room, land } = zone;
   if (kind === "inside" && !room) return [`${id} is inside and finished, so it needs a \`room\`.`];
   try {
     if (room) placeRoom(rows, room);
@@ -273,6 +272,12 @@ function things(zone: Zone, world: World): string[] {
         ? []
         : [`The ${READ[tile]} at ${keyOf(at)} has no words.`],
     ),
+    ...zone.signs.flatMap(({ at: [x, y], opens }) => {
+      const tile = zone.rows[y]?.[x];
+      return !opens || tile === "V"
+        ? []
+        : [`The ${opens} at ${zone.id},${x},${y} open from “${tile}”, not a screen.`];
+    }),
     ...Object.entries(zone.items).flatMap(([item, [x, y]]) => {
       const at = placeIn(zone, [x, y]);
       const says = `The item ${item} at ${keyOf(at)}`;
