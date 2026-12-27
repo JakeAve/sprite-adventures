@@ -19,6 +19,18 @@ A sheet is a grid of equal cells with no gaps. Its folder says which kind it is.
 - Something bigger than one tile gets its own sheet in `tiles/`, padded to whole cells.
 - A creature's back is 50 tall and sits on the bottom edge of its cell. `sheet()` puts it there.
 
+## Outdoor tiles
+
+`tiles/outdoor.ts` draws the outdoor sheets and exports their colors, dark to light, for other tile
+files to use. `src/map/outdoors.ts` picks the cells.
+
+- **Path, water and fence** have a cell for every mix of open sides. A side is open when the tile
+  next to it is something else. Columns: none, left, right, both. Rows: none, top, bottom, both.
+- **Roof** columns are left, middle, right. Its rows are ridge, body and eave, for red, then blue,
+  then brown.
+- **Wall** columns are left, middle, right, window, lit window, door. Its rows are upper wall and
+  bottom wall. The lit window has its own cell because the color shift can't brighten a dark one.
+
 ## Colors
 
 - Write every color as lowercase `#rrggbb`. A pixel is either solid or clear.

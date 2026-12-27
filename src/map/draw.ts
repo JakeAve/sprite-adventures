@@ -95,7 +95,7 @@ function ball(b: Sprite, cx: number, cy: number, rx: number, ry: number, [shade,
 }
 const flat = (c: string): Pair => [c, c];
 /** A steady 0 to 1 for each tile, so the ground varies but never flickers. */
-const noise = (x: number, y: number) => {
+export const noise = (x: number, y: number) => {
   const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5;
   return n - Math.floor(n);
 };

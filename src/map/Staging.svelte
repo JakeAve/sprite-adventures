@@ -2,7 +2,10 @@
   import { drawKinds, drawZone, KINDS, TILE, type When } from "./draw";
   import { drawPeople, loadPeople, type Cast } from "./people";
   import { newWorld } from "./rules";
+  import { drawOutdoors, loadTiles, type Tiles } from "./scene";
   import { SPOTS, ZONES, type ZoneId } from "./staging";
+  import { TOWN } from "./town";
+  import Wild from "./Wild.svelte";
 
   const SCALE = 2;
   const NAMES: [ZoneId, string][] = [
@@ -29,6 +32,16 @@
   let cast = $state.raw<Cast>(new Map());
   void loadPeople().then((people) => (cast = people));
 
+  const town = { width: TOWN[0].length, height: TOWN.length };
+  const tiles = loadTiles();
+  const drawTown = (sheets: Tiles) => (canvas: HTMLCanvasElement) => {
+    const x = canvas.getContext("2d")!;
+    x.reset();
+    x.imageSmoothingEnabled = false;
+    x.scale(SCALE, SCALE);
+    drawOutdoors(x, sheets, TOWN, when);
+  };
+
   const draw = (zone: ZoneId) => (canvas: HTMLCanvasElement) => {
     const x = canvas.getContext("2d")!;
     if (kinds) {
@@ -49,7 +62,8 @@
 <div class="page">
   <h1>Staging map</h1>
   <p>
-    Every obstacle in one small place, for building the controls. The terrain is a stand-in.
+    A sample home town, forest, shore and cave in the finished tiles, then every obstacle in one
+    small place, for building the controls. The obstacles there are stand-ins.
     <a href="#play">Play it</a>
   </p>
 
@@ -72,6 +86,25 @@
         <li><span style:background={colour}></span>{name}</li>
       {/each}
     </ul>
+  {/if}
+
+  {#if !kinds}
+    <section>
+      <h2>Home town</h2>
+      {#await tiles then sheets}
+        <div class="map" style:width="{(town.width * TILE * SCALE) / 16}rem">
+          <canvas
+            width={town.width * TILE * SCALE}
+            height={town.height * TILE * SCALE}
+            aria-label="Home town, {town.width} by {town.height} tiles"
+            {@attach drawTown(sheets)}
+          ></canvas>
+        </div>
+      {:catch}
+        <p>The home town didn't load. Reload the page to try again.</p>
+      {/await}
+    </section>
+    <Wild {when} />
   {/if}
 
   {#each PLACES as { zone, name, width, height } (zone)}
