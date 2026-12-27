@@ -67,8 +67,10 @@ export function arrange({ w, x, y, right }: Room): Layout {
 
 /** Where choice `i` is drawn and tapped: two by two, at the right of the bottom panel. */
 export function choiceBox({ bottom: [x, y, , h] }: Layout, i: number): Box {
-  const rowH = floor((h - 6) / 2);
-  return [x + 82 + (i % 2) * 36, y + 2 + floor(i / 2) * rowH, 36, rowH];
+  // On a tall panel the rows stay together in the middle.
+  const rowH = min(24, floor((h - 6) / 2));
+  const first = y + floor((h - 2 - 2 * rowH) / 2);
+  return [x + 82 + (i % 2) * 36, first + floor(i / 2) * rowH, 36, rowH];
 }
 
 export const BACKDROPS = ["field", "forest", "water", "cave", "indoors"] as const;
