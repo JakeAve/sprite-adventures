@@ -23,9 +23,15 @@ import { drawList, drawPanel, drawText, PICK, type Box } from "./panel";
 
 /**
  * Draws a creature with its top left corner at `x`, `y`, over its shadow at 3, 2.
- * A back is 50px tall and starts 6px down in its cell, so its cell goes at `y - 6`.
+ * A back is 50px tall and starts 6px down in its cell, so its cell goes at `y - 6`. `dark` is all ink.
  */
-export type Stamp = (species: SpeciesId, view: "front" | "back", x: number, y: number) => void;
+export type Stamp = (
+  species: SpeciesId,
+  view: "front" | "back",
+  x: number,
+  y: number,
+  dark?: boolean,
+) => void;
 
 const EMPTY = "#afa38f";
 const SIGNS = { female: "♀", male: "♂", none: "" };
@@ -91,7 +97,7 @@ export function drawBattle(
   backdrop?: () => void,
   drawCapsule?: (spot: Spot) => void,
 ): void {
-  const { place, when, hero, mate, foe, ask, look } = state;
+  const { place, when, hero, mate, foe, ask, look, changing } = state;
   const layout = arrange(room);
   if (backdrop) backdrop();
   else drawBackdrop(pen, place, when, room, layout);
@@ -99,6 +105,11 @@ export function drawBattle(
   const thrown = state.capsule && capsuleAt(state.capsule, layout);
   if (foe && !thrown?.inside)
     stamp(foe.looks ?? foe.species, "front", layout.foe[0], layout.foe[1]);
+  if (changing) {
+    stamp(changing.species, "front", layout.foe[0], layout.foe[1], changing.dark);
+    // Out of sight, so its sheet is here before its turn.
+    stamp(changing.next, "front", -1000, -1000);
+  }
   const [x, y] = layout.mate;
   if (mate) stamp(mate.looks ?? mate.species, "back", x, y);
   else drawBack(pen, hero, x, y, (c) => partGrade(c, timeIn(place, when)), shadowOn(place, when));

@@ -1,5 +1,6 @@
 import { newBattle } from "../battle/state";
 import { create, healed, nameOf, type Creature } from "../creatures/creature";
+import { evolutionOf } from "../creatures/growth";
 import { SPECIES } from "../creatures/species";
 import type { Random } from "../creatures/types";
 import { Crowd } from "../map/crowd";
@@ -40,6 +41,7 @@ import {
 } from "../map/zones";
 import { backdropAt, battle, FRAME, type Driver, type Room, type Sample } from "./battle";
 import { Cutscene, facing, sceneAt, talkTo } from "./cutscene";
+import { evolution, ready } from "./evolution";
 import { fight } from "./fight";
 import type { Scene as MusicScene } from "./music";
 import { wrap } from "./lettering";
@@ -190,6 +192,15 @@ export class Game {
   }
   private get facts(): Facts {
     return { flags: this.world.flags, when: this.when };
+  }
+  /** How many are beaten. There are none yet: the badges will answer this. */
+  get gyms(): number {
+    return 0;
+  }
+  /** How a battle here looks. */
+  private get look(): Sample["look"] {
+    const { at, surfing, when, hero } = this;
+    return { place: backdropAt(at.zone, surfing), when, hero };
   }
   /** True from the moment a scene is due. */
   private get staged() {
@@ -423,22 +434,40 @@ export class Game {
     const found = meet(this.world, this.at, this.when, this.random);
     if (!found) return;
     const foe = create(found.who, found.level, this.random);
-    const { when, hero } = this;
-    const look = { place: backdropAt(this.at.zone, this.surfing), when, hero };
     const close: () => void = this.openBattle(
-      fight(this, newBattle(this.party, [foe]), look, this.random, ({ sides, over }) =>
+      fight(this, newBattle(this.party, [foe]), this.look, this.random, ({ sides, over }) =>
         // The party changes only here, all at once, so half a battle can't be saved.
         this.dip(() => {
           close();
+          const places = ready(this.party, sides.you.team);
           this.party = sides.you.team;
           if (over === "lost") this.retreat();
-          if (over === "caught") this.keep(sides.foe.team[sides.foe.active]);
+          if (over === "won") this.evolve(places);
+          if (over === "caught")
+            this.keep(sides.foe.team[sides.foe.active], () => this.evolve(places));
         }),
       ),
     );
   }
-  /** It is yours before it is named, so nothing that happens then can lose it. */
-  private keep(creature: Creature) {
+  /** Asks those in these places, in turn, whether to evolve. For after a battle that wasn't lost. */
+  evolve([at, ...rest]: number[]): void {
+    if (at === undefined) return;
+    const creature = this.party[at];
+    const to = evolutionOf(creature, this.gyms);
+    if (!to) return this.evolve(rest);
+    const close: () => void = this.openBattle(
+      evolution(this, creature, to, this.look, (changed) => {
+        if (changed) this.party = this.party.with(at, changed);
+        this.dip(() => {
+          close();
+          // The new form may be ready too.
+          this.evolve(changed ? [at, ...rest] : rest);
+        });
+      }),
+    );
+  }
+  /** It is yours before it is named, so nothing that happens then can lose it. `then` runs last. */
+  private keep(creature: Creature, then: () => void) {
     const to = addCaught(this, creature);
     const screen = naming(
       `Name your ${SPECIES[creature.species].name}?`,
@@ -446,10 +475,11 @@ export class Game {
         if (name) creature.name = name;
         this.toMap(screen);
         if (to === "kept")
-          this.say([
-            ["Your team is full."],
-            wrap(`${nameOf(creature)} will wait somewhere safe.`, 139),
-          ]);
+          this.say(
+            [["Your team is full."], wrap(`${nameOf(creature)} will wait somewhere safe.`, 139)],
+            then,
+          );
+        else then();
       },
       () => this.clock,
     );

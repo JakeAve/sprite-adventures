@@ -3,11 +3,30 @@ import { MOVES, type MoveId } from "../creatures/moves";
 import type { Game } from "./game";
 import { wrap } from "./lettering";
 import type { ListFrame } from "./panel";
-import { HELP, list, type Row } from "./screens";
+import { HELP, list, type Row, type Screen } from "./screens";
 
 const FIVE: ListFrame = { panel: [2, 1, 156, 73], area: [8, 5, 144, 65], rowH: 13, help: HELP };
-/** Below the moves, so a second tap on one of them can't land on an answer. */
-const SURE: ListFrame = { panel: [2, 74, 156, 43], area: [8, 78, 144, 36], rowH: 18, help: HELP };
+/** Two answers. Below the moves, so a second tap on one of them can't land on an answer. */
+export const SURE: ListFrame = {
+  panel: [2, 74, 156, 43],
+  area: [8, 78, 144, 36],
+  rowH: 18,
+  help: HELP,
+};
+
+/** Opens a list whose rows ignore quick presses at first, before it can be read. */
+export function openSlow(game: Game, frame: ListFrame, rows: Row[], back: () => void) {
+  const opened = game.clock;
+  const slow = rows.map((row) => ({
+    ...row,
+    go: () => {
+      if (game.clock - opened >= 300) row.go();
+    },
+  }));
+  const screen = list(frame, slow, back) as Screen & { kind: "list" };
+  game.open(screen);
+  return screen;
+}
 
 /**
  * Teaches a move, and asks what to give up if four are known. Changes nothing itself: `done` gets
@@ -36,20 +55,6 @@ export function learn(
   if (moves.some(({ id }) => id === move)) return done(moves);
   if (moves.length < 4) return end([...moves, learned], says.learned);
 
-  /** Opens a list that ignores quick presses at first, before it can be read. */
-  const open = (frame: ListFrame, rows: Row[], back: () => void) => {
-    const opened = game.clock;
-    const slow = rows.map((row) => ({
-      ...row,
-      go: () => {
-        if (game.clock - opened >= 300) row.go();
-      },
-    }));
-    const screen = list(frame, slow, back);
-    game.open(screen);
-    return screen;
-  };
-
   const ask = () => {
     /** `at` is the move to give up. The last is the new one. */
     const confirm = (at: number) => {
@@ -61,7 +66,8 @@ export function learn(
         else end(moves, says.not);
       };
       const back = () => game.close(sure);
-      const sure = open(
+      const sure = openSlow(
+        game,
         SURE,
         [
           { label: "Go back", help: "Look at the moves again.", go: back },
@@ -78,7 +84,7 @@ export function learn(
       value: at === moves.length ? () => "New" : undefined,
       go: () => confirm(at),
     }));
-    const five = open(FIVE, rows, () => confirm(moves.length));
+    const five = openSlow(game, FIVE, rows, () => confirm(moves.length));
   };
   game.say([wrap(says.can, 139), ["It can only know four moves.", "Pick one to give up."]], ask);
 }

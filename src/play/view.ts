@@ -235,14 +235,14 @@ function drawScreens(
 /** Draws battles. It keeps the background, which takes thousands of rectangles at night. */
 function makeBattleView(ctx: CanvasRenderingContext2D) {
   const creatures = makeSheets("creatures");
-  const stamp: Stamp = (species, view, x, y) => {
+  const stamp: Stamp = (species, view, x, y, dark) => {
     const sheet = creatures(species);
     if (!sheet) return;
     const [col, top] = view === "front" ? [0, y] : [1, y - 6];
     ctx.globalAlpha = 0.3;
     drawFrame(ctx, sheet, col, 0, x + 3, top + 2, "day", true);
     ctx.globalAlpha = 1;
-    drawFrame(ctx, sheet, col, 0, x, top, "day");
+    drawFrame(ctx, sheet, col, 0, x, top, "day", dark);
   };
   const tiles = makeSheets("tiles");
   // Always by day, like the creatures. Each mark above it is a shake, for less motion.
