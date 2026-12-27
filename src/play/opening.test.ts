@@ -101,15 +101,15 @@ test.each(WAYS)("by $way, calm: $calm: who you are, then home", ({ calm, pick, d
     expect(labels()).toEqual(["Boy", "Girl"]);
     pick(at);
     wait(300);
-    type("Ash-Lee");
+    type("Robin-Jo");
     done();
     wait(300);
     expect(labels()).toEqual(["That’s me", "Change"]);
-    expect(rows().rows[0].help).toBe("You’re Ash-Lee.");
+    expect(rows().rows[0].help).toBe("You’re Robin-Jo.");
     expect([game.hero, game.name]).toEqual(["boy", NAME]);
     pick(0);
-    expect([game.hero, game.name]).toEqual([hero, "Ash-Lee"]);
-    expect(listen(next)).toEqual(momSays("Ash-Lee"));
+    expect([game.hero, game.name]).toEqual([hero, "Robin-Jo"]);
+    expect(listen(next)).toEqual(momSays("Robin-Jo"));
     expect([game.free, keyOf(game.at), game.safe, game.party]).toEqual([
       true,
       keyOf(HOME),
@@ -272,7 +272,7 @@ function toProfessor(random: Random, { at, dir }: { at: Place; dir: Dir }, calm 
   start();
   byKeys(0);
   wait(300);
-  type("Ash");
+  type("Posy");
   game.pressA();
   wait(300);
   byKeys(0);
@@ -386,8 +386,8 @@ test.each(FIRSTS)("$yours, won: $win", ({ yours, i, from, win }) => {
   expect([mom(), mom()]).toEqual([
     win
       ? "You and Tam battled already? That was quick."
-      : "Tam won this one? You were brave to try, Ash.",
-    "Take care, Ash.",
+      : "Tam won this one? You were brave to try, Posy.",
+    "Take care, Posy.",
   ]);
   Object.assign(game, { at: { zone: "flyleaf", x: 1, y: 15 }, dir: "left" });
   game.hold("left");
@@ -417,7 +417,7 @@ test("before the choice, Tam waits and doesn't battle", () => {
   toProfessor(seeded(7), TALKS[0]);
   game.screens = [];
   game.cutscene = null;
-  expect(talk(lab(8, 3), "right")).toEqual(["After you, Ash. I can wait. Just this once."]);
+  expect(talk(lab(8, 3), "right")).toEqual(["After you, Posy. I can wait. Just this once."]);
 });
 
 test("a game from before the opening finds only the professor, with no scene", () => {
