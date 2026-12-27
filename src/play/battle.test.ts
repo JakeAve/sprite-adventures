@@ -2,7 +2,7 @@ import { expect, test } from "vite-plus/test";
 import { create } from "../creatures/creature";
 import { MOVES } from "../creatures/moves";
 import { expAt } from "../creatures/rules";
-import { SPECIES, type SpeciesId } from "../creatures/species";
+import { SPECIES } from "../creatures/species";
 import { STATUSES, TYPES } from "../creatures/types";
 import {
   arrange,
@@ -197,7 +197,12 @@ test("a bar shows any health at all, and looks full only when it is", () => {
 const NOW = { hero: "girl", place: "field", when: "day" } as const;
 
 function open(room = FRAME) {
-  const state = sample("oakub", NOW)!;
+  const state: BattleState = {
+    ...NOW,
+    mate: show(create("oakub", 5, () => 0.5)),
+    foe: show(create("wickling", 5, () => 0.5)),
+    ask: { kind: "choices", at: 0 },
+  };
   const heard: (number | "back")[] = [];
   const screen = battle(
     { state, pick: (at) => heard.push(at), back: () => heard.push("back") },
@@ -318,27 +323,30 @@ test("ailments are read out", () => {
 });
 
 test("a battle from a link", () => {
-  const seen = (state: BattleState | null) =>
-    state && [state.hero, state.mate?.species, state.foe?.species, state.place, state.when];
-  const pairs: [SpeciesId, SpeciesId][] = [
-    ["oakub", "wickling"],
-    ["wickling", "stillet"],
-    ["stillet", "oakub"],
-  ];
-  for (const [yours, foe] of pairs)
-    expect(seen(sample(yours, NOW))).toEqual(["girl", yours, foe, "field", "day"]);
-  expect(seen(sample("bruinut.stillet.cave.night", NOW))).toEqual([
-    "girl",
+  const seen = (name: string) => {
+    const found = sample(name, NOW);
+    return found && [found.you.species, found.foe.species, ...Object.values(found.look)];
+  };
+  expect(seen("oakub")).toEqual(["oakub", "wickling", "field", "day", "girl"]);
+  expect(seen("wickling")).toEqual(["wickling", "stillet", "field", "day", "girl"]);
+  expect(seen("stillet")).toEqual(["stillet", "oakub", "field", "day", "girl"]);
+  expect(seen("bruinut.stillet.cave.night")).toEqual([
     "bruinut",
     "stillet",
     "cave",
     "night",
+    "girl",
   ]);
-  expect(seen(sample("boy", NOW))).toEqual(["boy", undefined, "oakub", "field", "day"]);
-  const { mate, foe } = sample("oakub", NOW)!;
-  expect(mate!.hp / mate!.max).toBeCloseTo(0.8, 1);
-  expect(foe!.hp / foe!.max).toBeCloseTo(0.45, 1);
+  expect(seen("boy")).toEqual(["oakub", "wickling", "field", "day", "boy"]);
   for (const bad of ["nobody", "constructor", "oakub.nobody", "oakub.boy", "oakub.oakub.moon"])
-    expect(sample(bad, NOW), bad).toBeNull();
-  expect(sample("oakub.oakub.field.noon", NOW)).toBeNull();
+    expect(seen(bad), bad).toBeNull();
+  expect(seen("oakub.oakub.field.noon")).toBeNull();
+});
+
+test("every creature can be on either side of a linked battle, at full health", () => {
+  for (const id of Object.keys(SPECIES)) {
+    const { you, foe } = sample(`${id}.${id}`, NOW)!;
+    for (const { species, level, hp } of [you, foe].map(show))
+      expect([species, level, hp]).toEqual([id, 5, show(you).max]);
+  }
 });

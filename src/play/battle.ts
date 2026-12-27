@@ -5,7 +5,7 @@ import { SPECIES, type SpeciesId } from "../creatures/species";
 import type { Gender, Status } from "../creatures/types";
 import type { When } from "../map/draw";
 import type { Dir } from "../map/rules";
-import type { ZoneId } from "../map/zones";
+import { ZONES, type ZoneId } from "../map/zones";
 import { NAMES } from "../sheets";
 import type { Hero } from "./game";
 import type { Box, ListFrame } from "./panel";
@@ -77,9 +77,8 @@ export const BACKDROPS = ["field", "forest", "water", "cave", "indoors"] as cons
 export type Backdrop = (typeof BACKDROPS)[number];
 
 export function backdropAt(zone: ZoneId, surfing: boolean): Backdrop {
-  if (zone === "cave") return "cave";
-  if (zone === "room") return "indoors";
-  return surfing ? "water" : "field";
+  const { kind, battle } = ZONES[zone];
+  return surfing && kind === "outside" ? "water" : battle;
 }
 
 /**
@@ -245,26 +244,25 @@ const isOne = <T extends string>(all: readonly T[], name: string): name is T =>
   (all as readonly string[]).includes(name);
 const hasSheet = (name: string): name is SpeciesId => NAMES.creatures.includes(name);
 
-/** A battle to look at, from `<yours>.<foe>.<place>.<time>`. Only the first part is needed. */
-export function sample(
-  name: string,
-  now: { hero: Hero; place: Backdrop; when: When },
-): BattleState | null {
-  const [yours, foe = nextStarter(yours), place = now.place, when = now.when] = name.split(".");
-  const isHero = yours === "boy" || yours === "girl";
-  if (!(isHero || hasSheet(yours)) || !hasSheet(foe)) return null;
+export type Sample = {
+  you: Creature;
+  foe: Creature;
+  look: Pick<BattleState, "place" | "when" | "hero">;
+};
+
+/** A battle to try, from `<yours>.<foe>.<place>.<time>`. Only the first part is needed. */
+export function sample(name: string, now: Sample["look"]): Sample | null {
+  const [first, ...rest] = name.split(".");
+  const isHero = first === "boy" || first === "girl";
+  const yours = isHero ? "oakub" : first;
+  const [foe = nextStarter(yours), place = now.place, when = now.when] = rest;
+  if (!hasSheet(yours) || !hasSheet(foe)) return null;
   if (!isOne(BACKDROPS, place) || !isOne(TIMES, when)) return null;
-  const at = (species: SpeciesId, part: number) => {
-    const shown = show(create(species, 5, () => 0.5));
-    return { ...shown, hp: Math.round(shown.max * part) };
-  };
+  const at5 = (species: SpeciesId) => create(species, 5, () => 0.5);
   return {
-    place,
-    when,
-    hero: isHero ? yours : now.hero,
-    mate: isHero ? null : at(yours, 0.8),
-    foe: at(foe, 0.45),
-    ask: { kind: "choices", at: 0 },
+    you: at5(yours),
+    foe: at5(foe),
+    look: { place, when, hero: isHero ? first : now.hero },
   };
 }
 

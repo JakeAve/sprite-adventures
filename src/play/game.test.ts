@@ -1,8 +1,9 @@
 import { beforeEach, expect, test } from "vite-plus/test";
+import { create } from "../creatures/creature";
 import { ahead, DIRS, keyOf, move, tileAt, type Dir } from "../map/rules";
 import { SPOTS } from "../map/staging";
 import { around, build, wayFrom, wordsAt, ZONES, type ZoneId } from "../map/zones";
-import { sample } from "./battle";
+import { arrange, FRAME, sample } from "./battle";
 import { BAD_LINKS, Game } from "./game";
 import source from "./game.ts?raw";
 import { canWrite, LINE_HEIGHT, measure, wrap } from "./lettering";
@@ -509,58 +510,98 @@ test("in the dark without a light, you can still walk to the mat and leave", () 
   expect(where()).toBe("valley,3,6");
 });
 
-test("a battle opens over the map, takes input, and changes nothing", () => {
+const SAMPLE = sample("oakub", { hero: "boy", place: "field", when: "day" })!;
+const ask = () => (game.screens[0]?.kind === "battle" ? game.screens[0].state().ask : null);
+/** Closes messages until you can choose, or until `last` is on screen in full. */
+const listen = (last?: string) => {
+  for (let i = 0; i < 50 && game.top && !ask(); i++) {
+    wait(3000);
+    if (game.top?.kind !== "say") continue;
+    if (game.top.lines().join(" ") === last) return;
+    game.pressA();
+  }
+};
+/** Both use their first move, so one side has to be much weaker. */
+const against = (you: number, foe: number) => ({
+  ...SAMPLE,
+  you: create("oakub", you, () => 0.5),
+  foe: create("wickling", foe, () => 0.5),
+});
+
+test.each([
+  ["You won!", against(50, 2), 0],
+  ["You lost the battle.", against(2, 50), 0],
+  ["You got away.", against(50, 2), 3],
+])("a linked battle ends with “%s” and changes nothing", (last, battle, choice) => {
   const before = toSave(game);
   game.pressMenu();
-  game.openSample(sample("oakub", { hero: "boy", place: "field", when: "day" })!);
-  const ask = () => (game.screens[0]?.kind === "battle" ? game.screens[0].state().ask : null);
+  game.openSample(battle, () => 0.5);
+  listen();
+  expect([game.screens.length, ask()]).toEqual([1, { kind: "choices", at: 0 }]);
+  if (choice) {
+    game.hold("down");
+    game.hold("right");
+    game.hold(null);
+  }
   game.pressA();
-  expect([ask()?.kind, game.b]).toEqual(["moves", "Back"]);
-  game.pressA();
+  if (!choice) game.pressA();
+  listen(last);
   expect(game.top?.kind).toBe("say");
-  wait(1000);
   game.pressA();
-  expect([game.top?.kind, ask()?.kind]).toEqual(["battle", "moves"]);
-  game.pressB();
-  expect(ask()).toEqual({ kind: "choices", at: 0 });
-  game.hold("down");
-  game.hold("right");
-  game.hold(null);
-  expect(ask()?.at).toBe(3);
-  game.pressA();
-  expect(game.free).toBe(true);
+  game.tick(10);
+  expect(game.screens).toEqual([]);
   expect(toSave(game)).toEqual(before);
 });
 
-test("before a creature is out, only Run does anything", () => {
-  game.openSample(sample("girl", { hero: "boy", place: "field", when: "day" })!);
-  game.pressA();
-  expect(game.top?.kind).toBe("say");
-  wait(1000);
-  game.pressA();
+test("what was held or pressed twice at the end of a battle does nothing on the map", () => {
+  // Facing a sign, so A would read it.
+  put("valley", 10, 9, "up");
+  game.openSample(against(50, 2), () => 0.5);
+  listen();
   game.hold("down");
   game.hold("right");
   game.pressA();
-  expect(game.free).toBe(true);
+  listen("You got away.");
+  game.hold("left");
+  game.tap(80, 120);
+  game.tick(10);
+  expect(game.screens).toEqual([]);
+  // A full screen sends a tap on nothing to A.
+  expect(game.tap(80, 120)).toBe(false);
+  game.pressA();
+  game.pressB();
+  game.pressMenu();
+  // The pad says the same direction again as a thumb moves.
+  game.hold("left");
+  wait(1000);
+  expect([where(), game.dir, game.running, game.screens]).toEqual(["valley,10,9", "up", false, []]);
+  expect(game.a).toBe("Read");
+
+  game.hold(null);
+  walk("left", 300);
+  expect(where()).not.toBe("valley,10,9");
 });
 
 test("a double tap on a message over a battle only closes it", () => {
-  game.openSample(sample("oakub", { hero: "boy", place: "field", when: "day" })!);
+  game.openSample(SAMPLE, () => 0.5);
+  listen();
   game.pressA();
-  game.pressA();
+  const { bottom } = arrange(FRAME);
+  const row = () => game.tap(bottom[0] + 18, bottom[1] + 6);
+  game.say([["Wait."]]);
   wait(1000);
-  const row = () => game.tap(20, 100);
   row();
   row();
-  expect(game.top?.kind).toBe("battle");
+  expect([game.top?.kind, ask()?.kind]).toEqual(["battle", "moves"]);
   wait(300);
   row();
-  expect(game.top?.kind).toBe("say");
+  game.tick(10);
+  expect([game.top?.kind, ask()]).toEqual(["say", null]);
 });
 
 test("a battle gets time only while nothing is over it", () => {
   let spent = 0;
-  const state = sample("oakub", { hero: "boy", place: "field", when: "day" })!;
+  const state = { ...SAMPLE.look, mate: null, foe: null, ask: null };
   game.openBattle({ state, pick: () => {}, back: () => {}, tick: (ms) => (spent += ms) });
   game.tick(10);
   expect(spent).toBe(10);
