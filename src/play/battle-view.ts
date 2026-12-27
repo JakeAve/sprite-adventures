@@ -55,17 +55,14 @@ function drawStatus(pen: Pen, box: Box, { species, level, gender, hp, max }: Sho
   pen.fillRect(left, y + h - 5, barWidth(exp, 1, right - left), 2);
 }
 
-function drawChoices(pen: Pen, layout: Layout, mate: Mate, at: number) {
-  const [x, y, , h] = layout.bottom;
+function drawChoices(pen: Pen, layout: Layout, mate: Mate | null, at: number) {
+  const [x] = layout.bottom;
   drawPanel(pen, layout.bottom);
-  // Level with the choices, unless those are far apart.
   const [, first, , rowH] = choiceBox(layout, 0);
-  const apart = rowH > 24;
-  const step = apart ? 14 : rowH;
-  const top = apart ? y + Math.floor((h - 23) / 2) : first + Math.floor((rowH - 7) / 2);
-  drawText(pen, ["What will", `${SPECIES[mate.species].name} do?`], x + 10, top, step);
+  const who = mate ? SPECIES[mate.species].name : "you";
+  drawText(pen, ["What will", `${who} do?`], x + 10, first + Math.floor((rowH - 7) / 2), rowH);
   CHOICES.forEach((label, i) => {
-    const [cx, cy, , rowH] = choiceBox(layout, i);
+    const [cx, cy] = choiceBox(layout, i);
     const row = cy + Math.floor((rowH - 7) / 2);
     write(pen, label, cx + 9, row, INK);
     if (i !== at) return;
@@ -74,11 +71,21 @@ function drawChoices(pen: Pen, layout: Layout, mate: Mate, at: number) {
   });
 }
 
-/** Draws a battle from the frame's corner, as `arrange` measures it. It fills the canvas. */
-export function drawBattle(pen: Pen, state: BattleState, room: Room, stamp: Stamp): void {
+/**
+ * Draws a battle from the frame's corner, as `arrange` measures it. It fills the canvas.
+ * `backdrop` can put down a kept picture of the background instead of drawing it again.
+ */
+export function drawBattle(
+  pen: Pen,
+  state: BattleState,
+  room: Room,
+  stamp: Stamp,
+  backdrop?: () => void,
+): void {
   const { place, when, hero, mate, foe, ask } = state;
   const layout = arrange(room);
-  drawBackdrop(pen, place, when, room, layout);
+  if (backdrop) backdrop();
+  else drawBackdrop(pen, place, when, room, layout);
 
   if (foe) stamp(foe.species, "front", layout.foe[0], layout.foe[1]);
   const [x, y] = layout.mate;
@@ -102,6 +109,6 @@ export function drawBattle(pen: Pen, state: BattleState, room: Room, stamp: Stam
     drawPanel(pen, layout.info);
     const name = type[0].toUpperCase() + type.slice(1);
     drawText(pen, [name, `${moves[at].uses}/${uses}`], ix + 6, iy + Math.floor((ih - 23) / 2), 14);
-  } else if (ask && mate) drawChoices(pen, layout, mate, ask.at);
+  } else if (ask) drawChoices(pen, layout, mate, ask.at);
   else drawPanel(pen, layout.bottom);
 }
