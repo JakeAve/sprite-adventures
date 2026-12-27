@@ -1,7 +1,8 @@
 import { newBattle } from "../battle/state";
-import type { Creature } from "../creatures/creature";
+import { create, healed, type Creature } from "../creatures/creature";
 import type { Random } from "../creatures/types";
 import type { When } from "../map/draw";
+import { meet } from "../map/encounters";
 import {
   act,
   ahead,
@@ -23,13 +24,15 @@ import {
 } from "../map/rules";
 import { SPOTS } from "../map/staging";
 import { around, isDark, START, wordsAt, ZONES, type Place } from "../map/zones";
-import { battle, FRAME, type Driver, type Room, type Sample } from "./battle";
+import { backdropAt, battle, FRAME, type Driver, type Room, type Sample } from "./battle";
 import { fight } from "./fight";
+import type { Scene } from "./music";
 import { starter } from "./party";
 import type { State } from "./save";
 import { menu, options, say, title, type Screen } from "./screens";
 import { newSettings } from "./settings";
 import type { Sound } from "./sounds";
+import type { Jingle } from "./tunes";
 
 export const ABILITIES: Ability[] = ["surf", "cut", "smash", "push", "climb", "whirl", "light"];
 /** Also the names of their sheets. */
@@ -118,6 +121,8 @@ export class Game {
   foot = 0;
   /** Goes up when the map looks different, so the drawing knows to repaint. */
   changes = 0;
+  /** Goes up when the hero gets somewhere other than by crossing a join, so nothing on screen carries over. */
+  entries = 0;
 
   private held: Dir | null = null;
   /** `held` is left over from a battle, and does nothing until it changes. */
@@ -138,6 +143,10 @@ export class Game {
     readonly sound: (name: Sound) => void = () => {},
     readonly settings = newSettings(),
     readonly openSaves = () => {},
+    /** Plays a short tune over the music, which then carries on. */
+    readonly jingle: (name: Jingle) => void = () => {},
+    /** Decides what is met in the wild, and every roll of those battles. */
+    readonly random: Random = Math.random,
   ) {}
 
   can = (ability: Ability) => this.abilities.has(ability);
@@ -149,6 +158,12 @@ export class Game {
   }
   get surfing() {
     return isSurfing(this.world, this.at);
+  }
+  /** What the music is chosen from. */
+  get scene(): Scene {
+    const { kind, surfing, when } = this;
+    const { music } = this.screens.findLast((screen) => screen.music !== undefined) ?? {};
+    return { zone: this.at.zone, kind, surfing, when, music };
   }
   /** Turning and walking on the spot can be interrupted; a real step cannot. */
   private get busy() {
@@ -249,16 +264,20 @@ export class Game {
     return this.top?.drag?.(x, y, start) ?? false;
   }
 
+  /** Do something behind a dip to black, or at once when calm. */
+  private dip(done: () => void) {
+    if (this.calm) done();
+    else this.fade = { spent: 0, to: null, done };
+  }
+
   openTitle(last: State | null = null, loadFile = () => {}) {
     /** Dip to black, leave the title, then do what was picked. */
     const leave = (then?: () => void) => {
       if (this.fade) return;
-      const done = () => {
+      this.dip(() => {
         this.close(screen);
         then?.();
-      };
-      if (this.calm) done();
-      else this.fade = { spent: 0, to: null, done };
+      });
     };
     const rows = [
       { label: "New game", help: "Start from the beginning.", go: () => leave() },
@@ -305,7 +324,7 @@ export class Game {
         later("Map", "Where you are."),
         later("Player", "Badges, money and time."),
         { label: "Save", help: "Save or open a file.", go: this.openSaves },
-        { label: "Options", help: "Screen and buttons.", go: () => this.openOptions() },
+        { label: "Options", help: "Screen, buttons and sound.", go: () => this.openOptions() },
         { label: "Testing", help: "Tools for this map.", go: this.openTests },
       ],
       this.menuAt,
@@ -352,6 +371,33 @@ export class Game {
     );
   }
 
+  /** What this tile has in the wild, if anything, against the first of the party who can fight. */
+  private wildBattle() {
+    const at = this.party.findIndex(({ hp }) => hp > 0);
+    const found = at < 0 ? null : meet(this.world, this.at, this.when, this.random);
+    if (!found) return;
+    const foe = create(found.who, found.level, this.random);
+    const { when, hero } = this;
+    const look = { place: backdropAt(this.at.zone, this.surfing), when, hero };
+    const close: () => void = this.openBattle(
+      fight(this, newBattle([this.party[at]], [foe]), look, this.random, ({ sides, over }) =>
+        // The party changes only here, all at once, so half a battle can't be saved.
+        this.dip(() => {
+          close();
+          this.party = this.party.with(at, sides.you.team[0]);
+          if (over === "lost") this.retreat();
+        }),
+      ),
+    );
+  }
+  private retreat() {
+    this.party = this.party.map(healed);
+    this.arrive(this.safe, "edge");
+    this.biking = this.lamp = false;
+    this.dir = "down";
+    this.say([["You hurry back to safety."]]);
+  }
+
   private perform(offer: Act) {
     this.motion = null;
     if (offer.does === "talk" || offer.does === "read") {
@@ -370,8 +416,10 @@ export class Game {
       const breaks = offer.does === "cut" || offer.does === "smash";
       if ((breaks && !this.calm) || offer.does === "whirl")
         this.effects.push({ kind: offer.does, at: offer.at, spent: 0 });
-      this.sound(offer.does === "take" ? "item" : offer.does);
-      if (offer.does === "take") this.say([["You found a parcel."]]);
+      if (offer.does === "take") {
+        this.jingle("found");
+        this.say([["You found a parcel."]]);
+      } else this.sound(offer.does);
     }
   }
 
@@ -446,7 +494,7 @@ export class Game {
     else {
       const { to, how } = step;
       this.travel("walk", ahead(this.at, dir), this.pace(dir), () =>
-        how === "edge" ? this.arrive(to, true) : this.leave(to),
+        how === "edge" ? this.arrive(to, "edge") : this.leave(to),
       );
     }
     return true;
@@ -459,8 +507,9 @@ export class Game {
     if (this.calm) this.arrive(to);
     else this.fade = { spent: 0, to };
   }
-  private arrive(to: Place, edge = false) {
-    if (edge || to.zone !== this.at.zone) {
+  private arrive(to: Place, how: "way" | "edge" | "join" = "way") {
+    if (how !== "join") this.entries++;
+    if (how === "edge" || to.zone !== this.at.zone) {
       reset(this.world, this.at.zone);
       this.changes++;
       this.effects = [];
@@ -475,7 +524,7 @@ export class Game {
     const wasWatched = this.isWatched(before);
     this.motion = null;
     // First, because it clears the effects of the zone left behind.
-    if (motion.to.zone !== before.zone) this.arrive(motion.to);
+    if (motion.to.zone !== before.zone) this.arrive(motion.to, "join");
     else this.at = motion.to;
     const moved = keyOf(before) !== keyOf(this.at);
     if (motion.how === "hop") this.sound("land");
@@ -487,10 +536,11 @@ export class Game {
     if (motion.boulder?.fills) this.sound("fill");
     if (moved && isTallGrass(this.world, this.at)) this.sound("grass");
     if (motion.after) motion.after();
-    else if (moved && this.isWatched(this.at) && !wasWatched) {
-      this.sound("alert");
+    else if (moved && this.isWatched(this.at)) {
+      if (wasWatched) return;
+      this.jingle("spotted");
       this.say([["Hey! I saw you there."], ["We would battle now, but", "that part isn’t built."]]);
-    }
+    } else if (moved) this.wildBattle();
   }
   private isWatched(at: Place) {
     return around(at.zone).some(({ zone }) =>
@@ -647,6 +697,7 @@ export class Game {
     this.motion = this.fade = null;
     // A push cut short leaves the picture without its boulder.
     this.changes++;
+    this.entries++;
     this.screens = [];
     this.effects = [];
     this.held = null;

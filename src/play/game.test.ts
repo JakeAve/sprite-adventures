@@ -1,18 +1,28 @@
 import { beforeEach, expect, test } from "vite-plus/test";
-import { create } from "../creatures/creature";
+import { create, healed } from "../creatures/creature";
 import { ahead, DIRS, keyOf, move, tileAt, type Dir } from "../map/rules";
 import { SPOTS } from "../map/staging";
 import { around, build, wayFrom, wordsAt, ZONES, type ZoneId } from "../map/zones";
-import { arrange, FRAME, sample } from "./battle";
+import { arrange, FRAME, sample, type Driver } from "./battle";
 import { BAD_LINKS, Game } from "./game";
 import source from "./game.ts?raw";
 import { canWrite, LINE_HEIGHT, measure, wrap } from "./lettering";
+import { cueFor } from "./music";
 import { read, toSave } from "./save";
-import { SAVE_TEXT, SLIDER } from "./screens";
+import { SAVE_TEXT, sliderBox } from "./screens";
 import { camera } from "./view";
 
 let game: Game;
-beforeEach(() => (game = new Game()));
+/** What every random draw gives. At first nothing wild is met; 0 meets something at each step. */
+let roll: number;
+const newGame = (calm = false, sound?: Game["sound"], jingle?: Game["jingle"]) =>
+  new Game(calm, undefined, sound, undefined, undefined, jingle, () => roll);
+beforeEach(() => {
+  roll = 0.99;
+  game = newGame();
+  // Most tests are about the staging map.
+  put("valley", 8, 9, "down");
+});
 
 const put = (zone: ZoneId, x: number, y: number, dir: Dir) => {
   game.at = { zone, x, y };
@@ -48,7 +58,7 @@ test("a flick shorter than a frame still turns", () => {
 
 test("speed does not depend on the frame rate", () => {
   const far = [7, 16, 33].map((frame) => {
-    const g = new Game();
+    const g = newGame();
     g.dir = "right";
     g.running = true;
     g.hold("right");
@@ -133,7 +143,7 @@ test("a pushed boulder slides with the hero behind it", () => {
 
 test("getting on to surf is a hop to a waiting raft, splashing on landing", () => {
   const heard: string[] = [];
-  game = new Game(false, undefined, (name) => heard.push(name));
+  game = newGame(false, (name) => heard.push(name));
   put("valley", 18, 11, "right");
   game.pressA();
   game.tick(200);
@@ -183,6 +193,7 @@ test("every line can be written and fits its panel", () => {
     expect(canWrite(line), line).toBe(true);
     expect(measure(line), line).toBeLessThan(140);
   }
+  for (const page of words.flat()) expect(page.length, page[0]).toBeLessThanOrEqual(2);
 });
 
 test("every choice, value and help line can be written and fits", () => {
@@ -192,11 +203,11 @@ test("every choice, value and help line can be written and fits", () => {
     if (!top || top.kind === "say" || top.kind === "battle") throw new Error("no rows");
     seen.push(top.kind);
     const [, , w] = top.frame.area;
-    const right = top.kind === "options" ? SLIDER[0] - top.frame.area[0] : w;
+    const right = top.kind === "options" ? sliderBox(0)[0] - top.frame.area[0] : w;
     for (const { label, help, value } of top.rows) {
       expect(canWrite(label + help + (value?.() ?? "")), label).toBe(true);
       expect(9 + measure(label), label).toBeLessThanOrEqual(right);
-      if (value) expect(measure(value()), label).toBeLessThanOrEqual(SLIDER[2]);
+      if (value) expect(measure(value()), label).toBeLessThanOrEqual(sliderBox(0)[2]);
       const box = top.frame.help;
       if (!box) continue;
       const lines = wrap(help, box[2] - 20).length;
@@ -227,6 +238,9 @@ test("the camera stops at the edges and centres a small map", () => {
   expect(camera(64, 128, 144)).toBe(-8);
   // An odd screen size must not leave the map half a pixel off.
   expect(camera(200, 448, 167)).toBe(125);
+  // A map that carries on into the next never stops the camera.
+  expect(camera(0, 448, 160, true)).toBe(-72);
+  expect(camera(440, 448, 160, true)).toBe(368);
 });
 
 test("every door, stair, hole, panel and edge leads where it should", () => {
@@ -276,7 +290,7 @@ test("a direction held while the menu opens does not move the cursor", () => {
 
 test("moving around makes its sounds", () => {
   const heard: string[] = [];
-  game = new Game(false, undefined, (name) => heard.push(name));
+  game = newGame(false, (name) => heard.push(name));
   put("valley", 12, 9, "up");
   walk("up", 200);
   expect(heard).toEqual(["door"]);
@@ -298,11 +312,26 @@ test("moving around makes its sounds", () => {
   expect(heard).toContain("bump");
 });
 
+test("finding an item and being seen play a jingle, not a sound", () => {
+  const heard: string[] = [];
+  const hear = (name: string) => heard.push(name);
+  game = newGame(false, hear, hear);
+  game.jump(16); // Item on the ground
+  game.pressA();
+  expect(heard).toEqual(["found"]);
+
+  heard.length = 0;
+  game.screens = [];
+  put("valley", 11, 12, "down");
+  walk("down", 200);
+  expect(heard).toEqual(["spotted"]);
+});
+
 test("cutting plays out on the tile, unless calm", () => {
   put("valley", 3, 16, "up");
   game.pressA();
   expect(game.effects).toMatchObject([{ kind: "cut", at: { x: 3, y: 15 } }]);
-  game = new Game(true);
+  game = newGame(true);
   put("valley", 3, 16, "up");
   game.pressA();
   expect([game.effects, tileAt(game.world, { zone: "valley", x: 3, y: 15 })]).toEqual([[], "."]);
@@ -379,7 +408,7 @@ __..#
       },
     }),
   );
-  game = new Game();
+  game = newGame();
   try {
     run();
   } finally {
@@ -389,14 +418,14 @@ __..#
 }
 /** Tick until the hero stops, checking that the picture never jumps and never fades. */
 function glide(dir: Dir | null, stop: string) {
-  const frame = around("west");
+  const frame = around(game.at.zone);
   const seen = () => {
     const corner = frame.find(({ zone }) => zone === game.at.zone)!;
     return [game.spot.x + corner.x, game.spot.y + corner.y];
   };
   let last = seen();
   game.hold(dir);
-  for (let t = 0; t < 3000; t += 10) {
+  for (let t = 0; t < 10_000; t += 10) {
     game.tick(10);
     const now = seen();
     // The fastest here is a slide, at 67 ms a tile.
@@ -427,6 +456,27 @@ test("walking, surfing, hopping and sliding carry on over a joined edge", () => 
     glide("right", "east,2,3");
     glide("left", "west,2,4");
   });
+});
+
+test("a new game walks from your house to Fold 1 and back, and in and out of every door", () => {
+  game = newGame();
+  expect([where(), game.dir]).toEqual(["flyleaf,6,7", "down"]);
+  glide("down", "flyleaf,6,8");
+  glide("right", "flyleaf,8,8");
+  glide("down", "flyleaf,8,14");
+  glide("left", "fold1,60,8");
+  glide("right", "flyleaf,8,14");
+  glide("up", "flyleaf,8,8");
+  glide("left", "flyleaf,6,8");
+  glide("up", "flyleaf,6,7");
+
+  for (const [name, { at }] of Object.entries(ZONES.flyleaf.ways)) {
+    put("flyleaf", at[0], at[1] + 1, "up");
+    walk("up", 200);
+    expect(game.at.zone).toBe(`flyleaf-${name}`);
+    walk("down", 200);
+    expect(where()).toBe(`flyleaf,${at[0]},${at[1] + 1}`);
+  }
 });
 
 test("jumping onto water over the edge keeps its raft and its splash", () => {
@@ -618,4 +668,207 @@ test("a battle gets time only while nothing is over it", () => {
   expect(spent).toBe(20);
   game.tick(10);
   expect(spent).toBe(30);
+});
+
+test("the music follows the place, the title and battles", () => {
+  const tune = () => cueFor(game.scene)?.tune;
+  const outside = { zone: "valley", kind: "outside", surfing: false, when: "day" };
+  game.openTitle();
+  expect(game.scene).toEqual({ ...outside, music: "Shimmer" });
+  for (let i = 0; i < 3; i++) game.pressA();
+  wait(600);
+  expect([game.scene, tune()]).toEqual([outside, "First Steps"]);
+
+  put("valley", 12, 9, "up");
+  walk("up", 200);
+  expect([game.scene, tune()]).toEqual([{ ...outside, zone: "room", kind: "inside" }, "Warm Cup"]);
+  walk("down", 200);
+
+  put("valley", 18, 11, "right");
+  game.pressA();
+  wait(400);
+  expect([game.scene, tune()]).toEqual([{ ...outside, surfing: true }, "Little Boat"]);
+
+  const state = { ...SAMPLE.look, mate: null, foe: null, ask: null };
+  const driver: Driver = { state, pick: () => {}, back: () => {} };
+  game.openBattle(driver);
+  expect(tune()).toBe("Scuffle");
+  game.say([["Hello."]]);
+  expect(tune()).toBe("Scuffle");
+  driver.music = "Face Off";
+  expect(tune()).toBe("Face Off");
+  driver.music = null;
+  expect([game.scene.music, tune()]).toEqual([null, undefined]);
+  game.screens = [];
+  expect(tune()).toBe("Little Boat");
+});
+
+/** One step, with something wild there. */
+const stepInto = (dir: Dir) => {
+  roll = 0;
+  game.hold(dir);
+  game.tick(300);
+  game.hold(null);
+  roll = 0.5;
+};
+const fighting = () => game.screens[0]?.kind === "battle";
+/** Turns to Run from a new battle, or uses the first move. */
+const choose = (what: "move" | "run") => {
+  listen();
+  if (what === "run") {
+    game.hold("down");
+    game.hold("right");
+    game.hold(null);
+  }
+  game.pressA();
+  if (ask()?.kind === "moves") game.pressA();
+};
+const strong = () => create("oakub", 50, () => 0.5);
+/** Faints from its own last resort, whoever it meets. */
+const doomed = () => {
+  const you = create("oakub", 5, () => 0.5);
+  return { ...you, hp: 1, moves: you.moves.map(({ id }) => ({ id, uses: 0 })) };
+};
+
+test("a step in tall grass can start a battle; a turn, a bump, a door and a fall can’t", () => {
+  put("valley", 1, 12, "up");
+  roll = 0;
+  game.hold("left");
+  wait(60);
+  game.hold(null);
+  wait(500);
+  expect([game.dir, fighting()]).toEqual(["left", false]);
+  walk("left", 1000);
+  expect([where(), fighting()]).toEqual(["valley,1,12", false]);
+
+  // Both land on cave floor.
+  const stairs = ZONES.room.ways.stairs.at;
+  put("room", stairs[0], stairs[1] + 1, "up");
+  walk("up", 100);
+  expect([game.at.zone, fighting()]).toEqual(["cave", false]);
+  put("cave", 13, 4, "down");
+  walk("down", 100);
+  expect([where(), fighting()]).toEqual(["cave,13,8", false]);
+
+  put("valley", 1, 12, "right");
+  game.party = [{ ...strong(), hp: 0 }];
+  stepInto("right");
+  expect([where(), fighting()]).toEqual(["valley,2,12", false]);
+  game.party.push(strong());
+  stepInto("right");
+  expect([where(), fighting()]).toEqual(["valley,3,12", true]);
+  expect(game.screens[0]).toMatchObject({ kind: "battle", music: "Scuffle" });
+});
+
+test("a step over a joined edge can start a battle, but not one into a trainer’s view", () => {
+  withPair(() => {
+    const cave = [{ who: "cobblet" as const, levels: [2, 2] as [number, number], chance: 100 }];
+    for (const zone of ["west", "east"])
+      Object.assign(ZONES[zone], { kind: "cave", wild: { cave } });
+    put("west", 4, 1, "right");
+    stepInto("right");
+    expect([where(), fighting()]).toEqual(["east,0,0", true]);
+
+    game.restart();
+    put("west", 3, 6, "right");
+    stepInto("right");
+    expect([where(), game.screens.map(({ kind }) => kind)]).toEqual(["west,4,6", ["say"]]);
+    game.pressA();
+    game.screens = [];
+    stepInto("right");
+    expect([where(), game.screens]).toEqual(["east,0,5", []]);
+  });
+});
+
+test.each([
+  ["move", "You won!", ["wonWild"]],
+  ["run", "You got away.", []],
+] as const)("a wild battle: %s, and only who fought changes", (what, last, jingles) => {
+  const heard: string[] = [];
+  game = newGame(false, undefined, (name) => heard.push(name));
+  const party = [{ ...strong(), hp: 0 }, { ...strong(), hp: 40 }, doomed()];
+  game.party = [...party];
+  put("valley", 1, 12, "right");
+  stepInto("right");
+  const before = toSave(game);
+  choose(what);
+  listen(last);
+  expect([heard, game.scene.music]).toEqual([jingles, what === "move" ? null : "Scuffle"]);
+  expect(toSave(game)).toEqual(before);
+  game.pressA();
+  game.tick(10);
+  // On the way to black, which is at 160.
+  for (let t = 0; t < 150; t += 10) {
+    game.tick(10);
+    game.pressMenu();
+    expect([game.darkness > 0, fighting(), game.screens.length]).toEqual([true, true, 1]);
+    expect(toSave(game)).toEqual(before);
+  }
+  wait(400);
+  expect([game.free, game.scene.music, where()]).toEqual([true, undefined, "valley,2,12"]);
+  const [first, fought, third] = game.party;
+  expect([first, third]).toEqual([party[0], party[2]]);
+  const used = what === "move" ? 1 : 0;
+  expect(fought.moves[0].uses).toBe(party[1].moves[0].uses - used);
+  expect(fought).toEqual({ ...party[1], hp: fought.hp, moves: fought.moves });
+  expect(fought.hp).toBeLessThanOrEqual(40);
+});
+
+test.each([
+  ["from water", false, ["valley", 20, 11, "right"]],
+  ["from water, calm", true, ["valley", 20, 11, "right"]],
+  ["from the dark", false, ["cave", 3, 11, "up"]],
+  ["from the dark, calm", true, ["cave", 3, 11, "up"]],
+] as const)("losing %s takes you to the safe place", (_, calm, [zone, x, y, dir]) => {
+  game = newGame(calm);
+  game.party = [{ ...strong(), hp: 0 }, doomed()];
+  game.safe = { zone: "valley", x: 17, y: 17 };
+  put(zone, x, y, dir);
+  game.lamp = zone === "cave";
+  game.biking = zone === "cave";
+  const moved = { zone, x: 1, y: 1 };
+  game.world.cleared.add(keyOf(moved));
+  stepInto(dir);
+  expect(fighting()).toBe(true);
+  choose("move");
+  listen("You lost the battle.");
+  game.pressA();
+  listen("You hurry back to safety.");
+  expect(game.screens.map(({ kind }) => kind)).toEqual(["say"]);
+  expect([
+    where(),
+    game.dir,
+    game.biking,
+    game.lamp,
+    game.surfing,
+    game.world.cleared.size,
+  ]).toEqual(["valley,17,17", "down", false, false, false, 0]);
+  expect(game.party).toEqual([strong(), healed(doomed())]);
+  expect(read(toSave(game)).repairs).toEqual([]);
+  game.pressA();
+  walk("up", 700);
+  expect(where()).not.toBe("valley,17,17");
+});
+
+test.each(["load", "restart"] as const)("%s drops a battle, even as it fades out", (how) => {
+  const state = read({ version: 1, party: [create("minnet", 9, () => 0.5)] }).state;
+  for (const fading of [false, true]) {
+    game.restart();
+    game.party = [doomed()];
+    put("valley", 1, 12, "right");
+    stepInto("right");
+    choose("move");
+    if (fading) {
+      listen("You lost the battle.");
+      game.pressA();
+      wait(50);
+      expect([fighting(), game.darkness > 0]).toEqual([true, true]);
+    }
+    if (how === "load") game.load(state);
+    else game.restart();
+    const after = toSave(game);
+    wait(1000);
+    expect([game.free, toSave(game)]).toEqual([true, after]);
+    expect(after.party[0].species).toBe(how === "load" ? "minnet" : "oakub");
+  }
 });

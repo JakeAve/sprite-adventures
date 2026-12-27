@@ -1,7 +1,6 @@
 import { expect, test } from "vite-plus/test";
 import type { When } from "./draw";
 import { place } from "./outdoors";
-import { TOWN } from "./town";
 
 /** The cells of one sheet, as "tile x,tile y: column,row". */
 function cells(rows: string[], sheet: string, when: When = "day") {
@@ -61,12 +60,4 @@ test("a tree is centred on its tile and stands on its bottom edge", () => {
 
 test("an unknown letter is named with its place", () => {
   expect(() => place(["..", ".?"], "day")).toThrow('No tile for "?" at column 1, row 1');
-});
-
-test("the home town can be drawn and its exits are on the edge", () => {
-  expect(() => place(TOWN, "day")).not.toThrow();
-  expect(new Set(TOWN.map((row) => row.length)).size).toBe(1);
-  const inside = TOWN.slice(1, -1).map((row) => row.slice(1, -1));
-  expect(inside.join("")).not.toContain("X");
-  expect(TOWN.join("")).toContain("X");
 });

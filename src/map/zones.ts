@@ -93,7 +93,7 @@ export const ZONES = build(
   ),
 );
 
-export const START: Place = { zone: "valley", x: 8, y: 9 };
+export const START: Place = { zone: "flyleaf", x: 6, y: 7 };
 
 export const keyOf = ({ zone, x, y }: Place) => `${zone},${x},${y}`;
 

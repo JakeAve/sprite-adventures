@@ -1,4 +1,5 @@
 import { noise, TILE, type When } from "./draw";
+import type { Spot } from "./zones";
 
 /*
  * Picks the finished outdoor tiles for a map made of letters.
@@ -20,8 +21,15 @@ export const SHADE = 0.3;
 const WALLS = "HoD";
 const ROOFS = "123";
 
-/** The ground, and everything on it that casts a shadow, each in the order to draw it. */
-export function place(rows: string[], when: When): { ground: Stamp[]; standing: Stamp[] } {
+/**
+ * The ground, and everything on it that casts a shadow, each in the order to draw it. `from` is where
+ * these rows start in a bigger map, so that the grass differs from one part to the next.
+ */
+export function place(
+  rows: string[],
+  when: When,
+  from: Spot = [0, 0],
+): { ground: Stamp[]; standing: Stamp[] } {
   const ground: Stamp[] = [];
   const standing: Stamp[] = [];
 
@@ -42,7 +50,8 @@ export function place(rows: string[], when: When): { ground: Stamp[]; standing: 
     });
     const side = (letters: string) => (!near(-1, 0, letters) ? 0 : near(1, 0, letters) ? 1 : 2);
 
-    const tufts = (noise(tx + 2, ty) > 0.6 ? 1 : 0) + (noise(tx + 10, ty) > 0.6 ? 2 : 0);
+    const [nx, ny] = [tx + from[0], ty + from[1]];
+    const tufts = (noise(nx + 2, ny) > 0.6 ? 1 : 0) + (noise(nx + 10, ny) > 0.6 ? 2 : 0);
     const cover = letter === "f" ? 4 : letter === "w" ? 5 : tufts;
     ground.push({ sheet: "grass", col: cover, row: 0, x, y });
 

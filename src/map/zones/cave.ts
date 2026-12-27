@@ -1,7 +1,7 @@
 import type { ZoneFile } from "../zones";
 
 export default {
-  name: "Cave",
+  name: "Staging cave",
   kind: "cave",
   standIn: true,
   grid: `

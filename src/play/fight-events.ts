@@ -136,8 +136,12 @@ export const PLAY: { [K in Event["kind"]]: Play<Event & { kind: K }> } = {
           ? "You couldn’t get away."
           : "You can’t run from this battle.",
     ),
-  over: (fight, { how }) =>
-    tell(fight, { won: "You won!", lost: "You lost the battle.", ran: "You got away." }[how]),
+  over: (fight, { how }) => {
+    tell(fight, { won: "You won!", lost: "You lost the battle.", ran: "You got away." }[how]);
+    if (how !== "won") return;
+    fight.music = null;
+    fight.game.jingle("wonWild");
+  },
 };
 
 function drain(fight: Fight, { side, hp }: Event & { kind: "health" }): Step | void {
