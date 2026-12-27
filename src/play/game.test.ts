@@ -3,12 +3,13 @@ import { create } from "../creatures/creature";
 import { ahead, DIRS, keyOf, move, tileAt, type Dir } from "../map/rules";
 import { SPOTS } from "../map/staging";
 import { around, build, wayFrom, wordsAt, ZONES, type ZoneId } from "../map/zones";
-import { arrange, FRAME, sample } from "./battle";
+import { arrange, FRAME, sample, type Driver } from "./battle";
 import { BAD_LINKS, Game } from "./game";
 import source from "./game.ts?raw";
 import { canWrite, LINE_HEIGHT, measure, wrap } from "./lettering";
+import { cueFor } from "./music";
 import { read, toSave } from "./save";
-import { SAVE_TEXT, SLIDER } from "./screens";
+import { SAVE_TEXT, sliderBox } from "./screens";
 import { camera } from "./view";
 
 let game: Game;
@@ -192,11 +193,11 @@ test("every choice, value and help line can be written and fits", () => {
     if (!top || top.kind === "say" || top.kind === "battle") throw new Error("no rows");
     seen.push(top.kind);
     const [, , w] = top.frame.area;
-    const right = top.kind === "options" ? SLIDER[0] - top.frame.area[0] : w;
+    const right = top.kind === "options" ? sliderBox(0)[0] - top.frame.area[0] : w;
     for (const { label, help, value } of top.rows) {
       expect(canWrite(label + help + (value?.() ?? "")), label).toBe(true);
       expect(9 + measure(label), label).toBeLessThanOrEqual(right);
-      if (value) expect(measure(value()), label).toBeLessThanOrEqual(SLIDER[2]);
+      if (value) expect(measure(value()), label).toBeLessThanOrEqual(sliderBox(0)[2]);
       const box = top.frame.help;
       if (!box) continue;
       const lines = wrap(help, box[2] - 20).length;
@@ -296,6 +297,21 @@ test("moving around makes its sounds", () => {
   walk("left", 1000);
   expect(heard.filter((name) => name === "bump").length).toBeLessThanOrEqual(3);
   expect(heard).toContain("bump");
+});
+
+test("finding an item and being seen play a jingle, not a sound", () => {
+  const heard: string[] = [];
+  const hear = (name: string) => heard.push(name);
+  game = new Game(false, undefined, hear, undefined, undefined, hear);
+  game.jump(16); // Item on the ground
+  game.pressA();
+  expect(heard).toEqual(["found"]);
+
+  heard.length = 0;
+  game.screens = [];
+  put("valley", 11, 12, "down");
+  walk("down", 200);
+  expect(heard).toEqual(["spotted"]);
 });
 
 test("cutting plays out on the tile, unless calm", () => {
@@ -618,4 +634,37 @@ test("a battle gets time only while nothing is over it", () => {
   expect(spent).toBe(20);
   game.tick(10);
   expect(spent).toBe(30);
+});
+
+test("the music follows the place, the title and battles", () => {
+  const tune = () => cueFor(game.scene)?.tune;
+  const outside = { zone: "valley", kind: "outside", surfing: false, when: "day" };
+  game.openTitle();
+  expect(game.scene).toEqual({ ...outside, music: "Shimmer" });
+  for (let i = 0; i < 3; i++) game.pressA();
+  wait(600);
+  expect([game.scene, tune()]).toEqual([outside, "First Steps"]);
+
+  put("valley", 12, 9, "up");
+  walk("up", 200);
+  expect([game.scene, tune()]).toEqual([{ ...outside, zone: "room", kind: "inside" }, "Warm Cup"]);
+  walk("down", 200);
+
+  put("valley", 18, 11, "right");
+  game.pressA();
+  wait(400);
+  expect([game.scene, tune()]).toEqual([{ ...outside, surfing: true }, "Little Boat"]);
+
+  const state = { ...SAMPLE.look, mate: null, foe: null, ask: null };
+  const driver: Driver = { state, pick: () => {}, back: () => {} };
+  game.openBattle(driver);
+  expect(tune()).toBe("Scuffle");
+  game.say([["Hello."]]);
+  expect(tune()).toBe("Scuffle");
+  driver.music = "Face Off";
+  expect(tune()).toBe("Face Off");
+  driver.music = null;
+  expect([game.scene.music, tune()]).toEqual([null, undefined]);
+  game.screens = [];
+  expect(tune()).toBe("Little Boat");
 });

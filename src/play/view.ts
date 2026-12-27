@@ -11,8 +11,7 @@ import { drawBattle, type Stamp } from "./battle-view";
 import { HEROES, type Game, type Hero } from "./game";
 import { measure, wrap, write } from "./lettering";
 import { drawList, drawMore, drawPanel, drawText, PICK, type Box } from "./panel";
-import { SLIDER, type Screen } from "./screens";
-import { FAINTEST } from "./settings";
+import { sliderBox, type Screen } from "./screens";
 import { drawSmash } from "./smash";
 import { drawTitle } from "./title";
 import { drawCalming, drawWater } from "./water";
@@ -184,8 +183,10 @@ function drawScreens(
       // Its values line up with the slider, not the right edge.
       const labels = screen.rows.map(({ label }) => ({ label }));
       drawList(ctx, screen.frame, labels, screen.at());
-      drawText(ctx, [screen.rows[0].value!()], SLIDER[0], SLIDER[1] - screen.frame.rowH);
-      slider(ctx, game.settings.buttons);
+      const [x, y] = sliderBox(0);
+      drawText(ctx, [screen.rows[0].value!()], x, y);
+      for (const { row, least, value } of screen.sliders)
+        slider(ctx, sliderBox(row), value(), least);
       help(ctx, screen);
     } else if (screen.kind !== "title" && screen.kind !== "battle") {
       drawList(ctx, screen.frame, screen.rows, screen.at());
@@ -382,9 +383,8 @@ function help(ctx: CanvasRenderingContext2D, screen: Exclude<Screen, { kind: "sa
   const lines = wrap(screen.rows[screen.at()]?.help ?? "", w - 20);
   drawText(ctx, lines, x + 10, y + Math.floor((h + 2 - lines.length * 11) / 2));
 }
-function slider(ctx: CanvasRenderingContext2D, percent: number) {
-  const [x, y, w, h] = SLIDER;
-  const at = Math.round(((percent - FAINTEST) / (100 - FAINTEST)) * w);
+function slider(ctx: CanvasRenderingContext2D, [x, y, w, h]: Box, percent: number, least: number) {
+  const at = Math.round(((percent - least) / (100 - least)) * w);
   ctx.fillStyle = INK;
   ctx.fillRect(x, y + 2, w, 3);
   ctx.fillStyle = PICK;

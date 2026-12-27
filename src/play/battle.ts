@@ -8,8 +8,10 @@ import type { Dir } from "../map/rules";
 import { ZONES, type ZoneId } from "../map/zones";
 import { NAMES } from "../sheets";
 import type { Hero } from "./game";
+import { BATTLE_TUNES } from "./music";
 import type { Box, ListFrame } from "./panel";
 import { rowTaps, step, type Screen } from "./screens";
+import type { TuneName } from "./tunes";
 
 /**
  * The canvas in game pixels, and where the 160x144 frame starts in it.
@@ -135,6 +137,8 @@ export type Driver = {
   back: () => void;
   /** Time in milliseconds, but none while a message or a fade is over the battle. */
   tick?: (ms: number) => void;
+  /** One of `BATTLE_TUNES`, by default `wild`. Can change mid-battle; `null` is silence after a win. */
+  music?: TuneName | null;
 };
 
 export function battle(driver: Driver, room: () => Room, clock: () => number): Screen {
@@ -164,6 +168,9 @@ export function battle(driver: Driver, room: () => Room, clock: () => number): S
     kind: "battle",
     state: () => driver.state,
     tick: (ms) => driver.tick?.(ms),
+    get music() {
+      return driver.music === undefined ? BATTLE_TUNES.wild : driver.music;
+    },
     get a() {
       return ask() ? "Pick" : "";
     },
