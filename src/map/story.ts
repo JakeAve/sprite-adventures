@@ -25,6 +25,8 @@ export const FLAGS = [
   "packet-got",
   "packet-given",
   "rod",
+  "tower-disc",
+  "gym-1-disc",
 ] as const;
 export type Flag = (typeof FLAGS)[number];
 
