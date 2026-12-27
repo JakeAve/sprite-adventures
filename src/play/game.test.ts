@@ -94,6 +94,25 @@ test("the door leads in, and the mat leads out", () => {
   expect(where()).toBe("valley,12,9");
 });
 
+test("steps count at the day care, through a door too, but not turns and bumps", () => {
+  const steps = () => game.dayCare.left[0].steps;
+  game.dayCare.left = [{ creature: create("minnet", 5, () => 0.5), steps: 0 }];
+  game.party.push({ ...create("minnet", 1, () => 0.5), hp: 0, egg: 9 });
+  game.hold("right");
+  wait(50);
+  game.hold(null);
+  wait(500);
+  expect([where(), game.dir, steps()]).toEqual(["valley,8,9", "right", 0]);
+  walk("right", 300);
+  expect([where(), steps()]).toEqual(["valley,10,9", 2]);
+  // A sign is in the way.
+  walk("up", 500);
+  expect([where(), steps()]).toEqual(["valley,10,9", 2]);
+  put("valley", 12, 9, "up");
+  walk("up", 200);
+  expect([where(), steps(), game.party[1].egg]).toEqual(["room,4,7", 3, 6]);
+});
+
 test("bikes stay out of the house and off the water", () => {
   put("valley", 12, 9, "up");
   game.pressQuick(0);

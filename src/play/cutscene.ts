@@ -11,6 +11,7 @@ import {
   type Stander,
   type ZoneId,
 } from "../map/zones";
+import { openDayCare } from "./day-care";
 import type { Game } from "./game";
 import { openStarters } from "./starters";
 import { wrap } from "./lettering";
@@ -120,6 +121,7 @@ export class Cutscene {
     else if (step.do === "choose") openStarters(game);
     else if (step.do === "heal") game.rest(this.placeOf(step.at));
     else if (step.do === "shop") openShop(game, step.sells);
+    else if (step.do === "dayCare") openDayCare(game);
     else if (!flags.has(step.flag)) {
       flags.add(step.flag);
       game.bag = withMore(game.bag, step.item, 1);

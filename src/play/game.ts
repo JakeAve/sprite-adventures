@@ -49,7 +49,7 @@ import { backdropAt, battle, FRAME, type Driver, type Room, type Sample } from "
 import { BOX, boxName } from "./boxes";
 import { openIndex } from "./creature-index";
 import { Cutscene, facing, sceneAt, talkTo } from "./cutscene";
-import { noDayCare } from "./day-care";
+import { countStep, noDayCare } from "./day-care";
 import { evolution, ready } from "./evolution";
 import { fight, type Opponent } from "./fight";
 import { mark } from "./found";
@@ -814,6 +814,7 @@ export class Game {
     if (motion.how === "push") this.changes++;
     if (motion.boulder?.fills) this.sound("fill");
     if (moved && isTallGrass(this.world, this.at)) this.sound("grass");
+    if (moved) countStep(this, this.random);
     if (motion.after) motion.after();
     else if (moved && !this.staged) this.wildBattle();
   }
