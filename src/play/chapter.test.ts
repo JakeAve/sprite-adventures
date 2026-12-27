@@ -996,6 +996,10 @@ test("the lever says one thing before it is pulled, and another after", () => {
   const at = ahead(LEVER, "up");
   expect(wordsAt(at, facts(["mill-felt"]))).toBe(signAt(at)!.says);
   expect(wordsAt(at, facts(["mill-felt", "mill-clear"]))).toBe(signAt(at)!.later!.says);
+  const one = game(["mill-felt", "mill-clear"], { at: LEVER, dir: "up" });
+  one.pressA();
+  one.tick(3000);
+  expect(one.top?.kind === "say" && one.top.lines()[0]).toBe("The lever is down. It looks");
 });
 
 // 8. The hive hall.
