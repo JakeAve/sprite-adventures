@@ -1,4 +1,4 @@
-import { create } from "../creatures/creature";
+import { create, type Creature } from "../creatures/creature";
 import type { When } from "../map/draw";
 import {
   act,
@@ -22,6 +22,7 @@ import {
 import { SPOTS } from "../map/staging";
 import { around, isDark, START, wordsAt, ZONES, type Place } from "../map/zones";
 import { battle, CHOICES, FRAME, type BattleState, type Driver, type Room } from "./battle";
+import { starter } from "./party";
 import type { State } from "./save";
 import { menu, options, say, title, type Screen } from "./screens";
 import { newSettings } from "./settings";
@@ -98,6 +99,9 @@ export class Game {
   running = false;
   biking = false;
   lamp = false;
+  party: Creature[] = [starter()];
+  /** Where losing takes you. */
+  safe = START;
   motion: Motion | null = null;
   /** A dip to black. The map changes, or `done` runs, while it is darkest. */
   fade: { spent: number; to: Place | null; done?: () => void } | null = null;
@@ -619,7 +623,8 @@ export class Game {
   restart() {
     this.stop();
     this.world = newWorld();
-    this.at = START;
+    this.at = this.safe = START;
+    this.party = [starter()];
     this.dir = "down";
     this.biking = this.lamp = this.running = false;
     this.changes++;
