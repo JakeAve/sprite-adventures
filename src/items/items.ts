@@ -59,7 +59,7 @@ export const GOODS: Record<ItemId, Item> = {
     heals: 60,
   },
   "tea-bag": {
-    name: "Tea Bag",
+    name: "Herbal Tea Bag",
     text: "Cures any status.",
     kind: "healing",
     price: 150,
