@@ -163,7 +163,7 @@ export const GIVEN: Flag[] = [...WON, "packet-given"];
 export const OPEN: Flag[] = ["mill-felt", "mill-clear", "rival-2-fought"];
 
 /** Talks and scenes that change something. Each ends with one of `done`. */
-export type Talk = { name: string; flags: Flag[]; from: Spot; done: Flag[] };
+export type SceneRow = { name: string; flags: Flag[]; from: Spot; done: Flag[] };
 
 /** What comes with a flag, once. */
 const GIFTS: [Flag, string][] = [
@@ -417,7 +417,7 @@ export function losing(chapter: keyof typeof TRAINERS) {
 }
 
 /** Saving at any moment of these scenes. */
-export function saving(scenes: Talk[]) {
+export function saving(scenes: SceneRow[]) {
   test("each scene starts facing who you came for", () => {
     for (const { name, flags, from } of scenes) {
       const world = newWorld({ flags: new Set(flags), when: "day" });
