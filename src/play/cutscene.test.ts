@@ -315,7 +315,9 @@ test("being walked about by a scene counts no steps at the day care", () => {
 test.each(Object.keys(GOODS) as ItemId[])("%s fits when it is found or given", (item) => {
   const game = start({ grid: "..", items: { shell: [1, 0, item] } }, [0, 0]);
   game.dir = "right";
-  const name = item === "egg-carrier" ? "an Egg Carrier" : `a ${GOODS[item].name}`;
+  const name = ["egg-carrier", "tea-bag"].includes(item)
+    ? `an ${GOODS[item].name}`
+    : `a ${GOODS[item].name}`;
   const give: Step = { do: "give", item, flag: "gentleman-parcel" };
   for (const [act, words] of [
     [() => game.pressA(), `You found ${name}.`],
@@ -849,6 +851,27 @@ test("steps after a win wait for a win, and don't run again", () => {
   expect(talk().slice(-2)).toEqual(["You got ¤60 for winning.", "You win."]);
   wait(game, 400);
   expect(talk()).toEqual(["Hello."]);
+});
+
+test.each([true, false])("after a loss, with steps for one: %s", (has) => {
+  const game = withWins([say("You win.")]);
+  const { al } = ZONES.street.people;
+  if (has) al.trainer!.loses = [say("You lose."), { do: "heal", at: [2, 1] }];
+  game.safe = { zone: "street", x: 4, y: 1 };
+  game.party = [{ ...create("minnet", 1, () => 0.5), hp: 1 }];
+  game.party[0].moves = [{ id: "raise-bunting", uses: 5 }];
+  const { money } = game;
+  game.play([{ do: "battle", who: "al" }, say("After.")]);
+  const said = finish(game);
+  expect(said).not.toContain("You win.");
+  expect(said.includes("After.")).toBe(has);
+  if (has) expect(said.slice(-2)).toEqual(["You lose.", "After."]);
+  expect(game.money).toBe(has ? money : money - Math.floor(money / 10));
+  expect([keyOf(game.at), keyOf(game.safe)]).toEqual(
+    has ? ["street,0,1", "street,2,1"] : ["street,4,1", "street,4,1"],
+  );
+  expect([...game.world.flags]).toEqual([]);
+  expect(game.party).toEqual(game.party.map(healed));
 });
 
 test("steps after a win don't run when the battle is skipped", () => {

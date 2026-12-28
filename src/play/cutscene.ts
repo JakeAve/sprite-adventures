@@ -53,7 +53,7 @@ export const sceneAt = (
 /** What is said on getting an item, as in "You got a Bandage." */
 export function gained(how: "got" | "found", item: ItemId): string[][] {
   const name = itemName(item);
-  return [wrap(`You ${how} ${/^[AEIOU]/.test(name) ? "an" : "a"} ${name}.`, 139)];
+  return [wrap(`You ${how} ${/^([AEIOU]|Herb)/.test(name) ? "an" : "a"} ${name}.`, 139)];
 }
 
 /** Which way to look from one tile to another, or undefined if they are the same. */
@@ -160,15 +160,16 @@ export class Cutscene {
     yield;
   }
 
-  /** A loss ends the scene, so only a win gets past the wait. */
+  /** A loss ends the scene at the wait, unless the trainer has steps for it. */
   private *battle(who: string): Generator<void, void> {
     const { flags } = this.game.world;
     const trainer = ZONES[this.zone].people[who]?.trainer;
     if (!trainer || flags.has(trainer.id)) return;
-    this.game.fightTrainer(this.zone, who);
-    yield;
     // It is skipped if nobody can fight.
-    if (flags.has(trainer.id)) for (const step of trainer.wins ?? []) yield* this.run(step);
+    if (!this.game.fightTrainer(this.zone, who)) return;
+    yield;
+    const steps = flags.has(trainer.id) ? trainer.wins : trainer.loses;
+    for (const step of steps ?? []) yield* this.run(step);
   }
 
   private placeOf([x, y]: Spot): Place {

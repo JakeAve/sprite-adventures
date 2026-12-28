@@ -537,11 +537,15 @@ export class Game {
     );
   }
 
-  /** `then` runs if it isn't lost, with the places in the party that `evolve` should ask. */
+  /**
+   * `then` runs if it isn't lost, with the places in the party that `evolve` should ask. `lost` runs
+   * if it is.
+   */
   private startBattle(
     foes: Creature[],
     then: (places: number[], end: BattleEnd) => void,
     trainer?: Opponent,
+    lost = () => this.retreat(),
   ) {
     this.wildSteps = 0;
     const close: () => void = this.openBattle(
@@ -561,7 +565,7 @@ export class Game {
             // Only those that were sent in, which happens in order.
             for (const { species } of end.sides.foe.team.slice(0, end.sides.foe.active + 1))
               mark(this, species, "seen");
-            if (end.over === "lost") this.retreat();
+            if (end.over === "lost") lost();
             else then(places, end);
           }),
         trainer,
@@ -604,11 +608,14 @@ export class Game {
     ];
     const screen = openSlow(this, optionsFrame(rows.length), rows, back);
   }
-  /** For a scene. Does nothing if they are beaten, or if nobody in the party has health. */
-  fightTrainer(zone: ZoneId, id: string) {
+  /**
+   * For a scene. Does nothing if they are beaten, or if nobody in the party has health. True if a
+   * battle started.
+   */
+  fightTrainer(zone: ZoneId, id: string): boolean {
     const person = ZONES[zone].people[id];
     const trainer = person?.trainer;
-    if (!trainer || this.world.flags.has(trainer.id) || !this.canFight) return;
+    if (!trainer || this.world.flags.has(trainer.id) || !this.canFight) return false;
     const foes = trainer.team.map(({ who, level }) => create(who, level, this.random));
     const won = (places: number[]) => {
       const prize = prizeOf(person);
@@ -617,7 +624,10 @@ export class Game {
       this.say([[`You got ${amount(prize)} for winning.`]], () => this.evolve(places));
     };
     const { tune } = TRAINER_KINDS[person.who];
-    this.startBattle(foes, won, { name: titleOf(person), skill: trainer.skill, tune });
+    const opponent = { name: titleOf(person), skill: trainer.skill, tune };
+    // With steps for a loss, the scene goes on instead.
+    this.startBattle(foes, won, opponent, trainer.loses && (() => {}));
+    return true;
   }
   /**
    * Asks those in these places, in turn, whether to evolve. For after a battle that wasn't lost, or

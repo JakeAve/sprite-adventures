@@ -7,13 +7,15 @@ import { EFFECTS, type Apply } from "./effects";
 import { activeOf, bodyOf, newBattle, record, usable } from "./state";
 import type { Choice, Side, State } from "./state";
 
-export type SkillId = "new" | "able" | "sharp";
+export type SkillId = "new" | "able" | "sharp" | "guessing" | "eager";
 
 /** `slip` is how often, in percent, any usable move is picked instead of the best. */
 export const SKILLS: Record<SkillId, { slip: number; types: boolean; support: boolean }> = {
   new: { slip: 50, types: false, support: false },
   able: { slip: 20, types: true, support: false },
   sharp: { slip: 0, types: true, support: true },
+  guessing: { slip: 100, types: false, support: false },
+  eager: { slip: 50, types: false, support: true },
 };
 
 /** All a trainer knows of your creature: what the screen shows. */

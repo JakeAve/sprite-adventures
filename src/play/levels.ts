@@ -27,13 +27,21 @@ type Stop = {
   once?: true;
   /** What a win gives. */
   gives?: { move?: MoveId; badges?: number };
+  /** How often the best attacks should win, in percent, in place of at least 50. */
+  band?: [least: number, most: number];
   /** The planned level on arrival. */
   level: Record<Starter, number>;
 };
 
 /** Every forced battle. A new one is a new row. */
 export const ROUTE: Stop[] = [
-  { id: "rival-1", rest: true, once: true, level: { oakub: 5, wickling: 5, stillet: 5 } },
+  {
+    id: "rival-1",
+    rest: true,
+    once: true,
+    band: [55, 70],
+    level: { oakub: 5, wickling: 5, stillet: 5 },
+  },
   { id: "fold2-poppy", rest: true, level: { oakub: 5, wickling: 5, stillet: 5 } },
   { id: "fold2-otis", rest: true, level: { oakub: 6, wickling: 5.9, stillet: 6 } },
   { id: "fold2-mabel", level: { oakub: 7, wickling: 6.9, stillet: 7 } },
@@ -65,6 +73,8 @@ export const ROUTE: Stop[] = [
 
 const SEEDS = 100;
 const TRIES = 15;
+/** For a band. `SEEDS` is too few to judge one. */
+const BAND_SEEDS = 1000;
 
 type Policy = "best" | "random";
 /** Over every seed: the sum of levels on arrival, wins on the first try, and players left stuck. */
@@ -180,20 +190,33 @@ function play(starter: Starter, policy: Policy): Tally[] {
   return tallies;
 }
 
-/** What is too hard for a player who never grinds, in a sentence each. */
+/** How often a new starter wins with the best attacks, in percent. */
+function newWins(starter: Starter, id: string): number {
+  let wins = 0;
+  for (let seed = 1; seed <= BAND_SEEDS; seed++) {
+    const random = seeded(seed * 7919);
+    if (fight(create(starter, 5, random), trainerOf(id, starter), "best", random).won) wins++;
+  }
+  return (100 * wins) / BAND_SEEDS;
+}
+
+/** What is too hard for a player who never grinds, or outside its band, in a sentence each. */
 export function levelProblems(starter: Starter): string[] {
   const best = play(starter, "best");
   const random = play(starter, "random");
   const percent = (count: number) => (100 * count) / SEEDS;
-  return ROUTE.flatMap(({ id, level }, i) => {
+  return ROUTE.flatMap(({ id, level, band }, i) => {
     const name = `${id} with ${starter}`;
     const first = percent(best[i].first);
     const through = percent(SEEDS - random[i].stuck);
     const arrival = best[i].levels / SEEDS;
+    const [least, most] = band ?? [50, 100];
+    const wins = band ? newWins(starter, id) : first;
+    const wanted = band ? `${least} to ${most}%` : `at least ${least}%`;
     return [
-      ...(first >= 50
+      ...(least <= wins && wins <= most
         ? []
-        : [`${name}: the best attacks win ${first}% of first tries, not at least 50%.`]),
+        : [`${name}: the best attacks win ${wins}% of first tries, not ${wanted}.`]),
       ...(through >= 80
         ? []
         : [`${name}: random moves get ${through}% past in ${TRIES} tries, not at least 80%.`]),

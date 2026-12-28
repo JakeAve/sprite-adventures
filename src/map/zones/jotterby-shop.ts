@@ -30,9 +30,9 @@ export default {
   signs: [
     { at: [1, 2], says: [["Capsules, stacked by size.", "They’re all one size."]] },
     { at: [2, 2], says: [["Bandages, rolled up tight."]] },
-    { at: [3, 2], says: [["Tea bags. They smell a", "little of fish."]] },
+    { at: [3, 2], says: [["Herbal tea bags. They smell", "a little of fish."]] },
     { at: [7, 2], says: [["Empty boxes, neatly dusted."]] },
     // The shopkeeper stands in front of this one.
-    { at: [8, 2], says: [["More tea."]] },
+    { at: [8, 2], says: [["More herbal tea."]] },
   ],
 } satisfies ZoneFile;

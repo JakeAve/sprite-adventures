@@ -25,7 +25,7 @@ export default {
             {
               do: "say",
               says: [
-                ["For the professor! Sealed, so", "nobody peeks. I peeked."],
+                ["For Professor Linen! Sealed,", "so nobody peeks. I peeked."],
                 ["It’s blank paper. The good", "kind. Don’t bend it."],
                 ["Sit down first. Your team", "looks creased."],
               ],
@@ -39,7 +39,7 @@ export default {
           do: [
             {
               do: "say",
-              says: [["Tea for you, a warm shelf for", "your team. All smooth again."]],
+              says: [["Hot cocoa for you, a shelf for", "your team. All smooth again."]],
             },
             { do: "heal", at: [5, 5] },
           ],

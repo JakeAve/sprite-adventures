@@ -39,10 +39,10 @@ test.each(SETS.map((set) => ({ set, name: set.join(", ") || "nothing" })))(
       expect(stuck).toEqual([]);
       for (const place of places) reached.add(place.split(",")[0]);
     }
-    // Past the dark in the Blind Fold and in Pinhole Cave.
+    // Past the dark in Pinhole Cave.
     const behind = set.includes("light")
       ? /^kitestring[23]/
-      : /^(kitestring[23]|lake|waxham|pulpwood|fold4)/;
+      : /^(kitestring[23]|waxham|pulpwood|fold4)/;
     const open = Object.keys(ZONES).filter((id) => !behind.test(id));
     expect([...reached].sort()).toEqual(open.sort());
   },
@@ -595,6 +595,14 @@ const BROKEN: Record<string, [files: Record<string, ZoneFile>, problem: string]>
   "a win that ends in a wall": [
     withTrainer({ wins: [{ do: "walk", who: "al", to: [0, 0] }] }),
     "A win over a/al puts al on a,0,0, which nobody can stop on.",
+  ],
+  "a loss with someone from elsewhere": [
+    withTrainer({ loses: [{ do: "leave", who: "bo" }] }),
+    "A loss to a/al names bo, who is not in a.",
+  ],
+  "a loss that ends in a wall": [
+    withTrainer({ loses: [{ do: "walk", who: "al", to: [0, 0] }] }),
+    "A loss to a/al puts al on a,0,0, which nobody can stop on.",
   ],
   "a trainer id used in another zone": [
     withTrainer({ id: "valley-juno" }),
