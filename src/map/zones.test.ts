@@ -596,6 +596,14 @@ const BROKEN: Record<string, [files: Record<string, ZoneFile>, problem: string]>
     withTrainer({ wins: [{ do: "walk", who: "al", to: [0, 0] }] }),
     "A win over a/al puts al on a,0,0, which nobody can stop on.",
   ],
+  "a loss with someone from elsewhere": [
+    withTrainer({ loses: [{ do: "leave", who: "bo" }] }),
+    "A loss to a/al names bo, who is not in a.",
+  ],
+  "a loss that ends in a wall": [
+    withTrainer({ loses: [{ do: "walk", who: "al", to: [0, 0] }] }),
+    "A loss to a/al puts al on a,0,0, which nobody can stop on.",
+  ],
   "a trainer id used in another zone": [
     withTrainer({ id: "valley-juno" }),
     `${AL} has the id valley-juno, which another trainer has.`,

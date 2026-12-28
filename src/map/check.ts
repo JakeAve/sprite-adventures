@@ -477,6 +477,7 @@ function scenes(zone: Zone, walked: World, cleared: World): string[] {
         "do" in talk ? inSteps(`A talk with ${zone.id}/${name}`, talk.do) : [],
       ),
       ...inSteps(`A win over ${zone.id}/${name}`, trainer?.wins ?? []),
+      ...inSteps(`A loss to ${zone.id}/${name}`, trainer?.loses ?? []),
     ]),
     ...Object.entries(zone.scenes).flatMap(([name, scene]) => {
       const says = `The scene ${zone.id}/${name}`;
