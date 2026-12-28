@@ -1,30 +1,35 @@
 import { INK } from "../map/draw";
 import { DIRS } from "../map/rules";
 import { canWrite, isName, measure, wrap, write, type Pen } from "./lettering";
-import { drawCursor, drawPanel, drawText, PICK, type Box } from "./panel";
+import { drawCursor, drawPanel, drawText, PAPER, PICK, type Box } from "./panel";
 import type { Screen } from "./screens";
 
 const PANEL: Box = [2, 1, 156, 141];
 /** 44 CSS pixels on a phone 390 wide, so a finger can hit one. */
 const CELL = 19;
 const ACROSS = 8;
+/** Rows of letters and keys. OK has a row of its own under them. */
 const DOWN = 4;
+const TOP = 43;
 const WIDEST = 52;
 
 const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ-’".split("");
 const [SPACE, CASE, DELETE, DONE] = [28, 29, 30, 31];
-/** "Done" is wider than a cell. */
-const SHORT: Record<number, string> = { [CASE]: "Aa", [DONE]: "OK" };
+const SHORT: Record<number, string> = { [CASE]: "Aa" };
 
 const letterAt = (cell: number, caps: boolean) =>
   cell === SPACE ? " " : caps ? LETTERS[cell] : LETTERS[cell]?.toLowerCase();
 
-export const cellBox = (cell: number): Box => [
-  5 + (cell % ACROSS) * CELL,
-  62 + Math.floor(cell / ACROSS) * CELL,
-  CELL,
-  CELL,
-];
+/** Where a tap counts. Delete takes the place OK left, and OK reaches the bottom of the screen. */
+export const cellBox = (cell: number): Box =>
+  cell === DONE
+    ? [5, TOP + DOWN * CELL, ACROSS * CELL, 144 - TOP - DOWN * CELL]
+    : [
+        5 + (cell % ACROSS) * CELL,
+        TOP + Math.floor(cell / ACROSS) * CELL,
+        cell === DELETE ? 2 * CELL : CELL,
+        CELL,
+      ];
 
 /**
  * Asks for a name, by touch, cursor or typing. `done` gets null for no name, and closes the screen.
@@ -93,12 +98,18 @@ export function naming(
     },
     move: (dir) => {
       const [dx, dy] = DIRS[dir];
-      const col = ((at % ACROSS) + dx + ACROSS) % ACROSS;
-      const row = (Math.floor(at / ACROSS) + dy + DOWN) % DOWN;
-      at = row * ACROSS + col;
+      const row = at === DONE ? DOWN : Math.floor(at / ACROSS);
+      if (dy) {
+        const next = (row + dy + DOWN + 1) % (DOWN + 1);
+        // Delete is two wide, so it is also what's under the last column.
+        at = next === DOWN ? DONE : Math.min(next * ACROSS + (at % ACROSS), DELETE);
+      } else if (at !== DONE) {
+        const width = row === DOWN - 1 ? ACROSS - 1 : ACROSS;
+        at = row * ACROSS + (((at % ACROSS) + dx + width) % width);
+      }
     },
     taps: () =>
-      Array.from({ length: ACROSS * DOWN }, (_, i) => [
+      Array.from({ length: DONE + 1 }, (_, i) => [
         cellBox(i),
         () => {
           if (early()) return;
@@ -126,17 +137,16 @@ export function drawNaming(pen: Pen, screen: Screen & { kind: "name" }) {
   const name = screen.name();
   drawPanel(pen, PANEL);
   drawText(pen, wrap(screen.ask, 140), 12, 8);
-  write(pen, name, 12, 40, INK);
+  write(pen, name, 12, 29, INK);
   pen.fillStyle = INK;
-  pen.fillRect(12, 50, WIDEST, 1);
+  pen.fillRect(12, 39, WIDEST, 1);
   pen.fillStyle = PICK;
-  pen.fillRect(12 + (name ? measure(`${name}i`) - 1 : 0), 40, 1, 7);
-  for (let i = 0; i < ACROSS * DOWN; i++) {
-    const [left, top] = cellBox(i);
-    // OK is the widest, and would touch the edge of the panel.
-    const x = left + (i === DONE ? 5 : 6);
+  pen.fillRect(12 + (name ? measure(`${name}i`) - 1 : 0), 29, 1, 7);
+  for (let i = 0; i < DONE; i++) {
+    const [left, top, width] = cellBox(i);
+    const x = left + Math.floor((width - CELL) / 2) + 6;
     const y = top + 6;
-    if (i === screen.at()) drawCursor(pen, x - 5, y);
+    if (i === screen.at()) drawCursor(pen, left + 1, y);
     pen.fillStyle = INK;
     if (i === SPACE) {
       pen.fillRect(x, y + 6, 8, 1);
@@ -148,4 +158,9 @@ export function drawNaming(pen: Pen, screen: Screen & { kind: "name" }) {
       pen.fillRect(x + 4, y + 2, 5, 3);
     } else write(pen, SHORT[i] ?? letterAt(i, screen.caps()), x, y, INK);
   }
+  const y = cellBox(DONE)[1] + 2;
+  if (screen.at() === DONE) drawCursor(pen, 8, y + 5);
+  pen.fillStyle = INK;
+  pen.fillRect(15, y, 130, 17);
+  write(pen, "OK", 80 - Math.floor(measure("OK") / 2), y + 5, PAPER);
 }

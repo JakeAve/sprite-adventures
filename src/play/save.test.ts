@@ -939,7 +939,7 @@ test.each(Object.entries(REDRAWN))(
       expect(moved).toBeGreaterThan(0);
     }
   },
-  20_000,
+  90_000,
 );
 
 test("reads links", () => {

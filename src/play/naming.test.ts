@@ -37,7 +37,8 @@ const steer = (cell: string) => {
   const go = (dir: Dir, there: () => boolean) => {
     for (let i = 0; i < 8 && !there(); i++) screen.move!(dir);
   };
-  go("down", () => screen.at() >> 3 === to >> 3);
+  if (to === 31) go("down", () => screen.at() === to);
+  else go("down", () => screen.at() >> 3 === to >> 3);
   go("right", () => screen.at() === to);
   screen.ok();
 };
@@ -158,6 +159,20 @@ test("the cursor goes round the edges", () => {
   expect(CELLS[screen.at()]).toBe("Done");
 });
 
+test("OK is under the keys, and Delete is two wide", () => {
+  const at = (dir: Dir) => {
+    screen.move!(dir);
+    return CELLS[screen.at()];
+  };
+  expect(at("up")).toBe("Done");
+  expect([at("left"), at("right")]).toEqual(["Done", "Done"]);
+  expect(at("up")).toBe("Delete");
+  expect(at("right")).toBe("Y");
+  expect(at("left")).toBe("Delete");
+  expect(at("down")).toBe("Done");
+  expect(cellBox(30)[2]).toBe(cellBox(0)[2] * 2);
+});
+
 test("it says the question, the name and the cell", () => {
   expect(screen.spoken()).toBe("Name it? No name yet. A.");
   type("T", "o");
@@ -170,6 +185,7 @@ test("everything is drawn inside the panel", () => {
   for (let at = 0; at < 32; at++) {
     screen.move!(at % 8 ? "right" : "down");
     const fillRect = (x: number, y: number, w: number, h: number) => {
+      expect([x, y, w, h].every(Number.isInteger)).toBe(true);
       expect(x).toBeGreaterThanOrEqual(2);
       expect(y).toBeGreaterThanOrEqual(1);
       expect(x + w).toBeLessThanOrEqual(158);

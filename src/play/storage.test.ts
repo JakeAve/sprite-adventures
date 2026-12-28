@@ -231,7 +231,7 @@ describe.each([
         game.tap(x + 9, y + 9);
         return;
       }
-      for (; top.at() >> 3 !== cell >> 3;) top.move!("down");
+      for (; cell === 31 ? top.at() !== cell : top.at() >> 3 !== cell >> 3;) top.move!("down");
       for (; top.at() !== cell;) top.move!("right");
       game.pressA();
     };
