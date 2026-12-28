@@ -7,18 +7,19 @@ import { existsSync } from "node:fs";
 const MAPS = /^src\/map\/(zones\/|(zones|story|trainers|rules|roam|check|staging)\.ts)/;
 const STORY = /^src\/play\/(intro|opening|cutscene)\.ts/;
 /**
- * The chapters each place is in. One that isn't here is in all of them. A later chapter also walks
- * through earlier places: `chapters.test.ts` checks the way, and CI the rest.
+ * The chapters whose tests are about each place. One that isn't here is in all of them. A later
+ * chapter also walks through earlier places: `chapters.test.ts` checks the way, and CI the rest.
  */
 const CHAPTERS = [
   [/^(valley|room|cave)$/, []], // for trying things, and not joined to the story
   [/^flyleaf-lab$/, [1, 2, 3]],
-  [/^flyleaf-home$/, [1, 3]],
+  [/^flyleaf(-home)?$/, [1, 3]],
   [/^flyleaf/, [1]],
-  [/^jotterby/, [2]],
+  [/^jotterby-healing$/, [2, 3, 4]], // where most of their walks start
+  [/^jotterby/, [2, 3]],
   [/^fold[12]/, [2, 3]],
   [/^(gusset|kitestring|lake|fold4)/, [3]],
-  [/^pulpwood$/, [3, 4]],
+  [/^(pulpwood|waxham)$/, [3, 4]],
   [/^(fold3|pinhole|waxham)/, [4]],
 ];
 const WALKS = /^src\/play\/walkthrough\.ts/;
