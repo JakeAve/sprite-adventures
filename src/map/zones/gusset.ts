@@ -16,10 +16,10 @@ TTTTTTTTTTTTTTTTTppTTTTTTTTTTTTTTTTTTT
 TTT..T..TT.T..T.Spp......TTTTTTTTTTTTT
 TTTT.......T..f..pp.2222222..#######TT
 TT11111...T...T..pp.2222222.T#######TT
-TT11111.....T....pp.2222222...33333.TT
-TT11111.T.T......pp.HoHHHoH...33333.TT
-TTHoHoH......GG..pp.HoHDHoH.T.HoHoH.TT
-TTHoDoH....T.GG..pppppppp.S...HoDoH.TT
+TT11111.....T....pp.2222222...33333TTT
+TT11111.T.T......pp.HoHHHoH...33333TTT
+TTHoHoH......GG..pp.HoHDHoH.T.HoHoHTTT
+TTHoDoH....T.GG..pppppppp.S...HoDoHTTT
 TT..p...AT..f..fAppppppppp....App..ATT
 TT.Appppppppppppppp..f..Appppppppp..TT
 TT...pppppppppppppp.T....fA..T..f..TTT
