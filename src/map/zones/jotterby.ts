@@ -7,6 +7,7 @@ import type { ZoneFile } from "../zones";
 export default {
   name: "Jotterby",
   kind: "outside",
+  sea: ["down"],
   grid: `
 TTTTTTTTppTTTTTTTTTTTTTTTTTT
 TTTTTTTTppTTTTTTTTTTTTTTTTTT

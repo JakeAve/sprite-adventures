@@ -7,7 +7,7 @@
   import { BAD_LINKS, Game, QUICK } from "./game";
   import { cueFor, jingle, want } from "./music";
   import { loadSettings, saveSettings, type Settings } from "./settings";
-  import { spokenMap } from "./region";
+  import { spokenMap, wholeMap } from "./region";
   import RegionMap from "./RegionMap.svelte";
   import type { Row } from "./screens";
   import { link, opens } from "../link";
@@ -81,6 +81,7 @@
   let spoken = $state("");
   /** The zone the open region map shows, if it is open. */
   let mapped = $state<string | null>(null);
+  let eye = $state.raw(wholeMap());
   let frame: HTMLElement;
   let round: HTMLElement;
   let view = $state.raw<HTMLCanvasElement>();
@@ -335,6 +336,7 @@
       if (words.naming !== (top?.kind === "name")) words.naming = top?.kind === "name";
       const zone = top?.kind === "map" ? top.zone : null;
       if (mapped !== zone) mapped = zone;
+      if (top?.kind === "map" && eye !== top.eye) eye = top.eye;
       const line =
         top?.kind === "say"
           ? top.full()
@@ -523,7 +525,15 @@
     {@attach play}
   ></canvas>
   {#if mapped !== null}
-    <RegionMap zone={mapped} full={mode === "full"} tap={() => game.tap(0, 0)} />
+    <RegionMap
+      zone={mapped}
+      full={mode === "full"}
+      {eye}
+      look={(next) => {
+        // Here too, so a second finger in the same frame starts from where the first left it.
+        if (game.top?.kind === "map") game.top.eye = eye = next;
+      }}
+    />
   {/if}
   <div class="slots">
     {#each QUICK as item, i (item)}
