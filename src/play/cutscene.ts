@@ -11,10 +11,12 @@ import {
   type Stander,
   type ZoneId,
 } from "../map/zones";
-import { openDayCare } from "./day-care";
+import { newEgg } from "../creatures/breeding";
+import { eggWent, openDayCare } from "./day-care";
 import type { Game } from "./game";
 import { openStarters } from "./starters";
 import { wrap } from "./lettering";
+import { addCaught } from "./party";
 import { openShop } from "./shop";
 
 /** What someone says or does when you talk to them. `id` is their key in the zone's `people`. */
@@ -48,8 +50,11 @@ export const sceneAt = (
       (!scene.at || scene.at.some((spot) => spot[0] === x && spot[1] === y)),
   );
 
-/** What a gift says. */
-export const gift = (item: ItemId): string[][] => [wrap(`You got a ${itemName(item)}.`, 139)];
+/** What is said on getting an item, as in "You got a Bandage." */
+export function gained(how: "got" | "found", item: ItemId): string[][] {
+  const name = itemName(item);
+  return [wrap(`You ${how} ${/^[AEIOU]/.test(name) ? "an" : "a"} ${name}.`, 139)];
+}
 
 /** Which way to look from one tile to another, or undefined if they are the same. */
 export function facing(from: Place, to: Place): Dir | undefined {
@@ -138,12 +143,19 @@ export class Cutscene {
         game.jingle("badge");
         game.say(says);
       }
+    } else if (step.do === "egg") {
+      if (!flags.has(step.flag)) {
+        flags.add(step.flag);
+        const to = addCaught(game, newEgg(step.species, game.random));
+        game.jingle("found");
+        game.say(eggWent(game, to).map((text) => wrap(text, 139)));
+      }
     } else if (step.do === "dayCare") openDayCare(game);
     else if (!flags.has(step.flag)) {
       flags.add(step.flag);
       game.bag = withMore(game.bag, step.item, 1);
       game.jingle("found");
-      game.say(gift(step.item));
+      game.say(gained("got", step.item));
     }
     yield;
   }

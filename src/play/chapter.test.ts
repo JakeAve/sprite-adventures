@@ -16,9 +16,10 @@ import {
   type Ability,
   type Dir,
 } from "../map/rules";
-import type { Flag, Step } from "../map/story";
+import { BADGES, type Badge, type Flag, type Step } from "../map/story";
 import {
   HOME,
+  personAt,
   signAt,
   START,
   wayFrom,
@@ -55,6 +56,8 @@ const CAVE_END = place("pinhole", 33, 30);
 const GYM_DOOR = place("gusset-gym", 7, 19);
 const STAIRS = place("gusset-gym", 7, 3);
 const GLIM: Spot = { at: place("gusset-loft", 7, 3), dir: "up" };
+const NEST: Spot = { at: place("kitestring", 7, 13), dir: "down" };
+const CARRIER: Spot = { at: place("lake", 16, 12), dir: "down" };
 const JOTTERBY = place("jotterby-healing", 4, 5);
 const MILL_DOOR = place("waxham-mill", 3, 14);
 const LEVER = place("waxham-mill", 8, 3);
@@ -92,6 +95,12 @@ const STAGES: { name: string; flags: Flag[]; goal: Place }[] = [
     goal: HALL,
   },
 ];
+
+/** What the badges among these flags allow. */
+const allowed = (flags: Iterable<string>): Ability[] =>
+  [...flags].flatMap((flag) => BADGES[flag as Badge]?.ability ?? []);
+/** Places that need Light to get to. */
+const isPastDark = ({ zone }: Place) => zone.startsWith("waxham") || zone === "lake";
 
 /** Every trainer on the way. `to` is the next place past them. */
 const TRAINERS: { id: string; forced: boolean; to: Place }[] = [
@@ -155,6 +164,19 @@ const SCENES: { name: string; flags: Flag[]; from: Spot; done: Flag[] }[] = [
     from: PROFESSOR,
     done: ["packet-given"],
   },
+  {
+    name: "the sweeperâ€™s disc",
+    flags: WON,
+    from: { at: place("kitestring", 5, 19), dir: "up" },
+    done: ["tower-disc"],
+  },
+  { name: "the egg in the nest", flags: [...WON, "badge-1"], from: NEST, done: ["dust-egg"] },
+  {
+    name: "the Egg Carrier",
+    flags: [...WON, "badge-1"],
+    from: CARRIER,
+    done: ["egg-carrier"],
+  },
   { name: "beating Glim", flags: WON, from: GLIM, done: ["gym-1-disc"] },
   ...[[], ["badge-1" as Flag]].map((had) => ({
     name: `a beaten Glim${had.length ? " who still has the disc" : ", with no badge"}`,
@@ -163,17 +185,17 @@ const SCENES: { name: string; flags: Flag[]; from: Spot; done: Flag[] }[] = [
     from: GLIM,
     done: ["gym-1-disc" as Flag],
   })),
-  { name: "beating Felt", flags: WON, from: FELT, done: ["mill-felt"] },
+  { name: "beating Felt", flags: [...WON, "badge-1"], from: FELT, done: ["mill-felt"] },
   {
     name: "a beaten Felt who is still there",
-    flags: [...WON, "mill-felt-battle" as string as Flag],
+    flags: [...WON, "badge-1", "mill-felt-battle" as string as Flag],
     from: FELT,
     done: ["mill-felt"],
   },
-  { name: "beating Skep", flags: WON, from: SKEP, done: ["badge-2"] },
+  { name: "beating Skep", flags: [...WON, "badge-1"], from: SKEP, done: ["badge-2"] },
   {
     name: "a beaten Skep, with no badge",
-    flags: [...WON, "waxham-skep" as string as Flag],
+    flags: [...WON, "badge-1", "waxham-skep" as string as Flag],
     from: SKEP,
     done: ["badge-2"],
   },
@@ -183,6 +205,8 @@ const GIFTS: [Flag, string][] = [
   ["rod", "fishing-rod"],
   ["packet-given", "crumb-tin"],
   ["gym-1-disc", "rolling-pin-disc"],
+  ["tower-disc", "broom-swat-disc"],
+  ["egg-carrier", "egg-carrier"],
 ];
 
 /** Saves from before the story, and the abilities each keeps. */
@@ -277,8 +301,10 @@ test.each(GAMES.flatMap((game) => STAGES.map((stage) => ({ game, stage, name: ga
   ({ game, stage }) => {
     for (const when of TIMES)
       for (const rod of [[], ["rod"]]) {
-        const all = reach([...game.flags, ...stage.flags, ...rod], when, game.can);
-        expect(noWayOn(all, [...HEALS, ...game.from], [stage.goal, ANGLER.at]), when).toEqual([]);
+        const can = [...game.can, ...allowed(stage.flags)];
+        const all = reach([...game.flags, ...stage.flags, ...rod], when, can);
+        const heals = HEALS.filter((at) => can.includes("light") || !isPastDark(at));
+        expect(noWayOn(all, [...heals, ...game.from], [stage.goal, ANGLER.at]), when).toEqual([]);
       }
   },
   SLOW,
@@ -311,7 +337,7 @@ const random = () => {
 };
 const game = (flags: Iterable<string>, { at, dir }: Spot, calm = true) => {
   const one = new Game(calm, undefined, undefined, undefined, undefined, undefined, random);
-  one.abilities = new Set();
+  one.abilities = new Set(allowed(flags));
   for (const flag of flags) one.world.flags.add(flag);
   one.world = newWorld({ flags: one.world.flags, when: one.when });
   one.party = [FIGHTER];
@@ -624,11 +650,11 @@ test.each(TRAINERS)(
   "$id: forced is $forced",
   ({ id, forced, to }) => {
     const { moves, seen } = trainerOf(id);
-    for (const can of [[], ABILITIES])
+    for (const can of [["light"], ABILITIES] satisfies Ability[][])
       for (const when of TIMES) {
         const all = reach(WON, when, can);
         expect(gets(all, to, [])).toBe(true);
-        expect(gets(all, to, seen), `${when}, with ${can.join(" ") || "nothing"}`).toBe(!forced);
+        expect(gets(all, to, seen), `${when}, with ${can.join(" ")}`).toBe(!forced);
       }
     if (!forced) return;
     // Looking away would let you past, and so would a tile where they can't walk up to you.
@@ -816,16 +842,104 @@ test(
 );
 
 test(
-  "the way through Pinhole Cave needs no ability",
+  "the way through Pinhole Cave needs Light, and nothing else",
   () => {
-    for (const when of TIMES) {
-      const all = reach(WON, when, []);
-      expect(gets(all, CAVE_END, []), when).toBe(true);
-      expect([...all.stuck], when).toEqual([]);
-    }
+    for (const when of TIMES)
+      for (const can of [[], ["light"]] satisfies Ability[][]) {
+        const all = reach(WON, when, can);
+        expect(gets(all, CAVE_END, []), when).toBe(can.length > 0);
+        expect([...all.stuck], when).toEqual([]);
+      }
   },
   SLOW,
 );
+
+test("a save with the badge but no Light is given Light", () => {
+  const at = place("waxham", 4, 7);
+  const { state, repairs } = read({ version: 1, at, flags: [...WON, "badge-1"], abilities: [] });
+  expect([[...state.abilities], repairs]).toEqual([["light"], ["light given, for badge-1"]]);
+});
+
+/** Where you can walk in the Blind Fold from here, with these abilities, by `keyOf`. */
+const walks = (from: Place, can: Ability[]) =>
+  new Set(
+    explore([from], (ability) => can.includes(ability), "kitestring").map(({ at }) => keyOf(at)),
+  );
+
+test("the front of the Blind Fold needs no Light, and the egg and the lake do", () => {
+  const { ways, rows } = ZONES.kitestring;
+  const mouth = place("kitestring", ...ways.out.at);
+  const [without, lit] = [walks(mouth, []), walks(mouth, ["light"])];
+  const under = keyOf(place("kitestring", 7, 15));
+  const end = keyOf(place("kitestring", 25, 4));
+  expect([under, end].map((at) => [without.has(at), lit.has(at)])).toEqual([
+    [false, true],
+    [false, true],
+  ]);
+  // All of the front, and none of the dark.
+  rows.forEach((row, y) =>
+    row.split("").forEach((tile, x) => {
+      const at = place("kitestring", x, y);
+      if (tile === "." && !personAt(newWorld(), at))
+        expect(without.has(keyOf(at)), keyOf(at)).toBe(y > 16);
+    }),
+  );
+  // Whoever is in the dark without a light can feel their way out.
+  for (const key of lit) {
+    const [, x, y] = key.split(",").map(Number);
+    expect(walks(place("kitestring", x, y), []), key).toContain(keyOf(mouth));
+  }
+});
+
+test("without Light you are turned back where you can see the egg", () => {
+  const one = game(WON, { at: place("kitestring", 10, 17), dir: "up" });
+  expect(one.unlit).toBe(true);
+  one.hold("up");
+  for (let t = 0; t < 2000 && !one.top; t += 20) one.tick(20);
+  one.hold(null);
+  expect([keyOf(one.at), one.top?.kind]).toEqual(["kitestring,10,17", "say"]);
+  const { glow, people } = ZONES.kitestring;
+  expect(glow).toContainEqual(people.nest.at);
+  // On the smallest screen, too.
+  const [x, y] = people.nest.at;
+  expect(Math.abs(x - one.at.x)).toBeLessThanOrEqual(4);
+  expect(Math.abs(y - one.at.y)).toBeLessThanOrEqual(3);
+});
+
+test.each([1, 6])("with %d in the team, the nest gives one egg, once", (count) => {
+  const one = game([...WON, "badge-1"], NEST);
+  one.party = Array.from({ length: count }, () => FIGHTER);
+  one.tick(10);
+  expect(one.a).toBe("Take");
+  one.pressA();
+  play(one, true);
+  const eggs = () => [...one.party, ...one.kept].filter(({ egg }) => egg !== undefined);
+  expect(eggs()).toMatchObject([{ species: "dustkit", level: 1, egg: EGG_STEPS, hp: 0 }]);
+  expect([one.party.length, one.kept.length]).toEqual(count < 6 ? [count + 1, 0] : [6, 1]);
+  expect(read(toSave(one)).repairs).toEqual([]);
+  expect(one.world.people.kitestring.map(({ id }) => id)).toEqual(["sweeper"]);
+  one.tick(400);
+  expect(one.a).toBe("");
+  // Gone for good.
+  walk(one, place("gusset", 5, 10));
+  walk(one, NEST.at);
+  expect([one.a, eggs().length]).toEqual(["", 1]);
+});
+
+test("with a light you can walk from Gusset to the lake, take the Egg Carrier, and walk back", () => {
+  const one = game([...WON, "badge-1"], { at: place("gusset", 5, 10), dir: "up" });
+  walk(one, CARRIER.at);
+  one.dir = CARRIER.dir;
+  one.tick(400);
+  one.pressA();
+  play(one, true);
+  expect(one.bag.get("egg-carrier")).toBe(1);
+  expect(one.world.people.lake).toEqual([]);
+  expect(read(toSave(one)).repairs).toEqual([]);
+  one.party = [FIGHTER, { ...EGG, egg: 101 }];
+  walk(one, place("lake", 16, 9));
+  expect(one.party[1].egg).toBe(95);
+});
 
 test(
   "the side cave turns you back without Light, and lets you out from anywhere in it",
@@ -1204,7 +1318,7 @@ test("a beaten Skep with no badge still gives it, once, even to someone who canâ
   expect(one.cutscene).toBeNull();
   one.pressA();
   play(one, true);
-  expect([one.gyms, [...one.abilities]]).toEqual([2, ["cut"]]);
+  expect([one.gyms, [...one.abilities]]).toEqual([2, ["light", "cut"]]);
   one.tick(400);
   const after = [...one.world.flags];
   one.pressA();

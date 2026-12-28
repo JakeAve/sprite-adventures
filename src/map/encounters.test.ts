@@ -119,9 +119,13 @@ test("filamites are out on Fold 2 at night only", () => {
   expect(homesOf("filamite")).toEqual([{ zone: "fold2", ground: "grass", when: ["night"] }]);
 });
 
+test.each(["dustkit", "lopdust", "drifthare"] as const)("%s lives nowhere in the wild", (id) => {
+  expect(homesOf(id)).toEqual([]);
+});
+
 test("a species lives where the tables have it, with its times joined", () => {
   expect(homesOf("cobblet")).toEqual(
-    ["cave", "pinhole", "pinholedark"].map((zone) => ({
+    ["cave", "kitestring", "pinhole", "pinholedark"].map((zone) => ({
       zone,
       ground: "cave",
       when: ["morning", "day", "night"],

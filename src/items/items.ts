@@ -15,7 +15,8 @@ export type ItemId =
   | "moss-lump"
   | "storm-glass"
   | "fishing-rod"
-  | "rolling-pin-disc";
+  | "rolling-pin-disc"
+  | "egg-carrier";
 export type Kind = "capsule" | "healing" | "held" | "disc" | "change" | "key";
 
 export type Item = {
@@ -113,6 +114,13 @@ export const GOODS: Record<ItemId, Item> = {
     price: 0,
   },
   "rolling-pin-disc": disc("rolling-pin"),
+  // What it does is in play/day-care.ts.
+  "egg-carrier": {
+    name: "Egg Carrier",
+    text: "Eggs in your team hatch in half the steps.",
+    kind: "key",
+    price: 0,
+  },
 };
 
 /** What a shop can sell. */

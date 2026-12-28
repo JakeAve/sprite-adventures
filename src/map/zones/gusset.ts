@@ -6,7 +6,7 @@ import type { ZoneFile } from "../zones";
  *
  * The ledge in row 12 hops south. The steps are the way round for walking back.
  *
- * The cave at the top left is shut by rocks inside.
+ * The cave at the top left is the Blind Fold.
  */
 export default {
   name: "Gusset",
@@ -82,9 +82,22 @@ TTTTTTTTTTTTTTppTTTTTTTTTTTTTT`,
       at: [8, 10],
       who: "veteran-woman",
       dir: "left",
-      says: [
-        ["That cave is full of rocks.", "Something behind them sneezes."],
-        ["I say “bless you” every", "time. It’s only polite."],
+      says: [["No more sneezing from the", "cave. I do miss it a bit."]],
+      talks: [
+        {
+          if: { has: ["badge-1"], not: ["dust-egg"] },
+          says: [
+            ["Glim’s badge! Then you can", "light up that cave."],
+            ["Do find out what sneezes in", "there. It keeps me up."],
+          ],
+        },
+        {
+          if: { not: ["dust-egg"] },
+          says: [
+            ["That’s the Blind Fold. You can", "feel your way in the front."],
+            ["Further in, something keeps", "sneezing. I say “bless you”."],
+          ],
+        },
       ],
     },
     watcher: {
@@ -102,7 +115,7 @@ TTTTTTTTTTTTTTppTTTTTTTTTTTTTT`,
     { at: [12, 23], says: [["Gusset", "South: Fold 2"]] },
     { at: [9, 19], says: [["Healing house", "Tired teams, come in."]] },
     { at: [20, 19], says: [["Shop", "Yes, we’re open. Feel around."]] },
-    { at: [7, 9], says: [["Cave", "Closed until the rocks move."]] },
+    { at: [7, 9], says: [["The Blind Fold", "Dark inside. Dusty, too."]] },
     { at: [26, 8], says: [["Jar house", "Gym leader: Glim. Lights out."]] },
   ],
   bugs: [

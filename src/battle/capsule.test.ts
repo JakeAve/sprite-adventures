@@ -58,7 +58,7 @@ test("rates come from the stat total, but for two", () => {
     between(50, 99),
     between(4, 49),
     between(3, 3),
-  ]).toEqual([24, 21, 41, 8, 7]);
+  ]).toEqual([25, 22, 42, 8, 7]);
 });
 
 test.each<[Status, number]>([

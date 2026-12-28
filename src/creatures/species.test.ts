@@ -111,6 +111,9 @@ const ROSTER: [no: number, name: string, ...types: Type[]][] = [
   [99, "Orrery", "psychic", "steel"],
   [100, "Boltoro", "electric", "ground"],
   [101, "Filamite", "bug", "electric"],
+  [102, "Dustkit", "normal"],
+  [103, "Lopdust", "normal"],
+  [104, "Drifthare", "normal", "fighting"],
 ];
 
 /** One row for each line, in the order it evolves. The best stat is given once if it never changes. */
@@ -187,6 +190,7 @@ const LINES: [
   [[99], [500], "slow", null, ["stone"], [], ["spAttack"]],
   [[100], [540], "slow", 0, ["beast"], [], ["attack"]],
   [[101], [390], "medium", 4, ["bug"], [], ["spAttack"]],
+  [[102, 103, 104], [255, 365, 490], "medium", 4, ["beast"], [18, 34], ["attack"]],
 ];
 
 const species = Object.entries(SPECIES);

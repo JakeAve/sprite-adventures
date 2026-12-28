@@ -92,6 +92,13 @@ export function takeBack(game: Game, at: number): Refusal | null {
   return null;
 }
 
+/** What to say of an egg that went to the team or a box. */
+export function eggWent(game: Game, to: "party" | "kept"): string[] {
+  if (to === "party") return ["You took the egg. Keep it close!"];
+  const box = boxName(game.boxes, Math.floor((game.kept.length - 1) / BOX));
+  return ["Your team is full.", `The egg went to ${box}.`];
+}
+
 /** Where the waiting egg went, or "nobody" if there is none. */
 export function takeEgg(game: Game): "party" | "kept" | "nobody" {
   const { egg } = game.dayCare;
@@ -109,7 +116,7 @@ export function turnDown(game: Game): "nobody" | null {
 
 /** One step of the hero's. Draws nothing unless a pair that can breed is due a check. */
 export function countStep(
-  { party, dayCare }: Pick<Game, "party" | "dayCare">,
+  { party, dayCare, bag }: Pick<Game, "party" | "dayCare" | "bag">,
   random: Random,
 ): void {
   const { left } = dayCare;
@@ -119,8 +126,9 @@ export function countStep(
     const chance = eggChance(a, b);
     if (chance && random() * 100 < chance) dayCare.egg = layEgg(a, b, random);
   }
+  const by = bag.has("egg-carrier") ? 2 : 1;
   party.forEach((creature, at) => {
-    if (creature.egg) party[at] = { ...creature, egg: creature.egg - 1 };
+    if (creature.egg) party[at] = { ...creature, egg: Math.max(0, creature.egg - by) };
   });
 }
 
@@ -148,10 +156,7 @@ export function openDayCare(game: Game): void {
     };
     const take = () => {
       const to = takeEgg(game);
-      if (to === "nobody") return end(REFUSED[to]);
-      if (to === "party") return end("You took the egg. Keep it close!");
-      const box = boxName(game.boxes, Math.floor((game.kept.length - 1) / BOX));
-      end("Your team is full.", `The egg went to ${box}.`);
+      end(...(to === "nobody" ? [REFUSED[to]] : eggWent(game, to)));
     };
     const confirm = () => {
       const back = () => game.close(sure);

@@ -39,8 +39,9 @@ test.each(SETS.map((set) => ({ set, name: set.join(", ") || "nothing" })))(
       expect(stuck).toEqual([]);
       for (const place of places) reached.add(place.split(",")[0]);
     }
-    // Once a zone needs an ability to reach, expect this only of the last set.
-    const open = Object.keys(ZONES).filter((id) => !/^kitestring[23]/.test(id));
+    // Past the dark in the Blind Fold and in Pinhole Cave.
+    const behind = set.includes("light") ? /^kitestring[23]/ : /^(kitestring[23]|lake|waxham)/;
+    const open = Object.keys(ZONES).filter((id) => !behind.test(id));
     expect([...reached].sort()).toEqual(open.sort());
   },
   300_000,
