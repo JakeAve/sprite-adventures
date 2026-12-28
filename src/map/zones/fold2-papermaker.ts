@@ -62,6 +62,8 @@ export default {
     { at: [3, 2], says: [["A book made of old socks.", "The label says “Don’t sniff”."]] },
     { at: [4, 2], says: [["Petals, pressed flat. One", "is still sulking."]] },
     { at: [5, 2], says: [["Books about making books.", "They’re very pleased."]] },
+    { at: [6, 2], says: [["Cocoa recipes, well thumbed.", "A few pages are stuck."]] },
+    { at: [7, 2], says: [["One blank book. Mull is", "still thinking about it."]] },
     { at: [1, 7], says: [["Fresh paper from Waxham,", "still in its roll."]] },
     { at: [2, 7], says: [["More Waxham paper. Don’t", "bend it."]] },
   ],
