@@ -3,9 +3,8 @@ import type { ZoneFile } from "../zones";
 /**
  * A cave from Gusset through the hill to Lake Watermark. It keeps the id of the tower it replaced.
  *
- * By the mouth it is light. The front is only gloomy, so anyone can feel their way about in it. From
- * the gap in row 16 on it is dark, which turns you back without Light, right where you can see the egg
- * over the rocks. The way round to it goes up through the hall.
+ * It is unlit all the way: all `gloom` and no `dark`, so anyone can feel their way about without
+ * Light. The way to the egg goes up through the gap in row 16, through the hall and round to the left.
  */
 export default {
   name: "The Blind Fold",
@@ -47,12 +46,7 @@ export default {
     out: { at: [11, 31], to: "gusset/tower" },
     lake: { at: [25, 3], to: "lake/cave" },
   },
-  dark: [[0, 0, 32, 17]],
-  gloom: [[0, 17, 32, 10]],
-  glow: [
-    [7, 14],
-    [25, 4],
-  ],
+  gloom: [[0, 0, 32, 32]],
   people: {
     sweeper: {
       at: [5, 18],
@@ -73,7 +67,7 @@ export default {
             { do: "give", item: "broom-swat-disc", flag: "tower-disc" },
             {
               do: "say",
-              says: [["See that egg past the rocks?", "It’s too dark to get to."]],
+              says: [["Hear that? An egg sneezed.", "It’s up past the gap."]],
             },
           ],
         },
@@ -81,7 +75,7 @@ export default {
           if: { not: ["dust-egg"] },
           says: [
             ["That egg sneezes. I’ve said", "“bless you” forty times."],
-            ["The way round is through the", "gap. You’d need a light."],
+            ["Go up through the gap, then", "round to the left. Feel along."],
           ],
         },
       ],
@@ -104,7 +98,7 @@ export default {
       ],
     },
   },
-  signs: [{ at: [10, 28], says: [["The Blind Fold", "It gets dark. Then darker."]] }],
+  signs: [{ at: [10, 28], says: [["The Blind Fold", "Dark all the way. Mind out."]] }],
   wild: {
     cave: [
       { who: "cobblet", levels: [4, 6], chance: 35 },

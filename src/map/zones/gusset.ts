@@ -94,8 +94,8 @@ TTTTTTTTTTTTTTppTTTTTTTTTTTTTT`,
         {
           if: { not: ["dust-egg"] },
           says: [
-            ["That’s the Blind Fold. You can", "feel your way in the front."],
-            ["Further in, something keeps", "sneezing. I say “bless you”."],
+            ["That’s the Blind Fold. It’s", "dark, but you can feel along."],
+            ["Deep in there, something keeps", "sneezing. I say “bless you”."],
           ],
         },
       ],
