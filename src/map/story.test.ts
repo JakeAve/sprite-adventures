@@ -1,5 +1,6 @@
 import { expect, test } from "vite-plus/test";
 import { Game } from "../play/game";
+import { read, toSave } from "../play/save";
 import type { When } from "./draw";
 import { openWorld, steps, wayOut } from "./roam";
 import { canStand, gather, isLoose, keyOf, landings, newWorld, tileAt, type Dir } from "./rules";
@@ -189,3 +190,97 @@ test.each<Flag[]>([[], ["new-game", "chose-oakub"]])("with flags %j you cross", 
     expect([game.at.zone, game.cutscene], `${how} at row ${y}`).toEqual(["fold1", null]);
   }
 });
+
+/** Fold 3's guard, who stops everyone without the first badge. */
+const GATE = 62;
+const SLOW = 60_000;
+const FOLD3 = ZONES.fold3;
+
+test(
+  "the guard’s scene covers every way in from Gusset, whatever you can do",
+  () => {
+    const all = () => true;
+    const world = openWorld(all);
+    const stops = new Set(FOLD3.scenes.guard.at!.map(([x, y]) => keyOf({ zone: "fold3", x, y })));
+    const south = [11, 12].map((x) => ({ zone: "fold3", x, y: FOLD3.rows.length - 1 }));
+    const reached = new Map(south.map((at) => [keyOf(at), at]));
+    for (const at of reached.values())
+      // Stopping on one of his tiles is as far as anyone gets.
+      if (!stops.has(keyOf(at)))
+        for (const { at: next } of steps(world, at, all))
+          if (next.zone === "fold3") reached.set(keyOf(next), next);
+    const found = [...reached.values()];
+    expect(Math.min(...found.map(({ y }) => y))).toBe(GATE);
+    // Only on foot or by bike: there is no water on this side.
+    expect(found.filter((at) => tileAt(world, at) === "~")).toEqual([]);
+    // The rest of the gap is his own tile.
+    const free = [...stops].filter((stop) => reached.has(stop));
+    expect([...stops].filter((stop) => !free.includes(stop))).toEqual([
+      keyOf({ zone: "fold3", x: FOLD3.people.guard.at[0], y: FOLD3.people.guard.at[1] }),
+    ]);
+  },
+  SLOW,
+);
+
+/** On the way in, two tiles from the guard's gap, with every ability but only these flags. */
+function atGate(x: number, how: string, flags: Flag[]) {
+  const game = new Game(false, undefined, undefined, undefined, undefined, undefined, () => 0.99);
+  for (const flag of flags) game.world.flags.add(flag);
+  game.at = { zone: "fold3", x, y: GATE + 2 };
+  game.dir = "up";
+  game.biking = how === "biking";
+  return game;
+}
+const GATES = [11, 12].flatMap((x) => ["walking", "biking"].map((how) => ({ x, how })));
+
+test.each(GATES)(
+  "$how north in column $x without a badge brings you back",
+  ({ x, how }) => {
+    const game = atGate(x, how, []);
+    go(game, "up", () => game.cutscene !== null);
+    expect(keyOf(game.at)).toBe(`fold3,${x},${GATE}`);
+    go(game, null, () => {
+      // Closing the game at any moment leaves you by the gap, never past it.
+      expect(read(toSave(game)).repairs).toEqual([]);
+      expect(game.at.y).toBeGreaterThanOrEqual(GATE);
+      return game.cutscene === null;
+    });
+    expect([keyOf(game.at), game.free]).toEqual([`fold3,11,${GATE + 2}`, true]);
+    go(game, "down", () => game.at.zone === "gusset");
+    expect(game.at.zone).toBe("gusset");
+
+    // Held all along: stopped every time, and never past.
+    const held = atGate(x, how, []);
+    let stops = 0;
+    let playing = false;
+    go(held, "up", () => {
+      expect(held.at.y).toBeGreaterThanOrEqual(GATE);
+      if (held.cutscene && !playing) stops++;
+      playing = held.cutscene !== null;
+      return false;
+    });
+    expect(stops).toBeGreaterThan(1);
+  },
+  SLOW,
+);
+
+test(
+  "with the first badge you pass the guard, and he says so",
+  () => {
+    for (const { x, how } of GATES) {
+      const game = atGate(x, how, ["badge-1"]);
+      go(game, "up", () => game.at.y < GATE - 2);
+      expect([game.at.y, game.cutscene], `${how} in column ${x}`).toEqual([GATE - 3, null]);
+    }
+    const said = (flags: Flag[]) => {
+      const game = atGate(10, "walking", flags);
+      game.at = { zone: "fold3", x: 10, y: GATE + 1 };
+      game.pressA();
+      for (let t = 0; t < 3000; t += 10) game.tick(10);
+      return game.top?.kind === "say" && game.top.lines()[0];
+    };
+    expect(said([])).toBe("Halt! No badge, no Fold 3.");
+    expect(said(["badge-1"])).toBe("A badge! Go on through. I’ll");
+  },
+  SLOW,
+);

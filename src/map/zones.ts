@@ -2,7 +2,7 @@ import type { ItemId } from "../items/items";
 import type { Ground, Wild } from "./encounters";
 import type { Emblem, RoomKind } from "./rooms";
 import type { Dir } from "./rules";
-import type { Cond, Moves, Scene, Talk } from "./story";
+import { holds, type Cond, type Facts, type Moves, type Scene, type Talk } from "./story";
 import type { Trainer } from "./trainers";
 import type { Land } from "./wild";
 
@@ -16,12 +16,13 @@ import type { Land } from "./wild";
  * Water    ~ water  @ whirlpool  Y waterfall
  * Solid    T tree  # cliff or wall  B fence  r rock  H house  c counter  L lamp
  *          1 2 3 roof  o window
+ *          h beehive  n paper roll  k hushboard stack
  *          P picture  a emblem  e bed  l plant  z stove  y pennant, in a `room` only
  * Ledges   v < > hop over in that direction
  * Cleared  C bush  R cracked rock  O boulder  g hole a boulder fills
  * Ways     D door  M cave mouth  X map edge  m exit mat  u stairs  d stairs down  q ladder  % hole
  *          0 warp panel
- * Answers  S sign  b shelf  V screen  t table
+ * Answers  S sign  b shelf  V screen  t table  j lever, in a `room` only
  */
 export type ZoneId = string;
 export type Place = { zone: ZoneId; x: number; y: number };
@@ -61,12 +62,14 @@ export type Person = {
  * `moved` is set once they have left their first tile.
  */
 export type Stander = { id: string; at: Spot; from?: Spot; dir: Dir; moved?: true };
-/** What an `S`, `b`, `V` or `t` says. */
+/** What an `S`, `b`, `V`, `t` or `j` says. */
 export type Sign = {
   at: Spot;
   says: string[][];
   /** What a screen opens once it is read. */
   opens?: "boxes";
+  /** What it says instead, once this holds. A lever is then drawn pulled. */
+  later?: { if: Cond; says: string[][] };
 };
 export type BattlePlace = "field" | "forest" | "water" | "cave" | "indoors";
 
@@ -88,6 +91,8 @@ export type ZoneFile = {
    */
   items?: Record<string, [x: number, y: number, item: ItemId]>;
   signs?: Sign[];
+  /** The top left tile of each kite in the sky, two tiles each way. Only over grass, paths and blue roofs. */
+  kites?: Spot[];
   /** The parts you cannot see until you light them. */
   dark?: [x: number, y: number, w: number, h: number][];
   /** What a battle here looks like. By default it follows `kind`. */
@@ -111,6 +116,7 @@ export const build = (files: Record<ZoneId, ZoneFile>): Record<ZoneId, Zone> =>
         scenes: {},
         items: {},
         signs: [],
+        kites: [],
         dark: [],
         battle: BATTLE[file.kind],
         land: file.kind === "cave" ? "cave" : "grass",
@@ -236,7 +242,11 @@ export const signAt = (at: Place): Sign | undefined =>
   ZONES[at.zone].signs.find((sign) => isAt(sign.at, at));
 
 /** What a sign, shelf, screen or table says. */
-export const wordsAt = (at: Place): string[][] => signAt(at)?.says ?? [["A plain table."]];
+export function wordsAt(at: Place, facts?: Facts): string[][] {
+  const sign = signAt(at);
+  const later = facts && sign?.later;
+  return (later && holds(later.if, facts) ? later : sign)?.says ?? [["A plain table."]];
+}
 
 export const isDark = ({ zone, x, y }: Place): boolean =>
   ZONES[zone].dark.some(([l, t, w, h]) => x >= l && x < l + w && y >= t && y < t + h);

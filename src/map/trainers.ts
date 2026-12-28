@@ -3,7 +3,7 @@ import type { SpeciesId } from "../creatures/species";
 import type { BATTLE_TUNES } from "../play/music";
 import { NAMES } from "../sheets";
 import { DIRS, isLoose, keyOf, landings, newWorld, watched, type Dir } from "./rules";
-import { FLAGS } from "./story";
+import { FLAGS, type Step } from "./story";
 import { START, ZONES, type Person, type Zone } from "./zones";
 
 export type Trainer = {
@@ -15,6 +15,8 @@ export type Trainer = {
   says: string[][];
   /** Sent in from the first to the last. */
   team: { who: SpeciesId; level: number }[];
+  /** What happens right after they are beaten, once. */
+  wins?: Step[];
 };
 
 export type BattleTune = keyof typeof BATTLE_TUNES;
@@ -48,6 +50,11 @@ export const TRAINER_KINDS: Record<string, { title: string; pay: number; tune?: 
   "veteran-woman": { title: "Veteran", pay: 60 },
   gentleman: { title: "Gentleman", pay: 80 },
   socialite: { title: "Socialite", pay: 80 },
+  "kite-maker": { title: "Kite Maker", pay: 100, tune: "leader" },
+  beekeeper: { title: "Beekeeper", pay: 100, tune: "leader" },
+  "grunt-cap": { title: "Shusher", pay: 24, tune: "villain" },
+  "grunt-bunches": { title: "Shusher", pay: 24, tune: "villain" },
+  "officer-visor": { title: "Officer", pay: 60, tune: "villain" },
 };
 
 /** Both are only for someone with a `trainer`. */

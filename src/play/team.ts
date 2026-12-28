@@ -84,7 +84,7 @@ export function pickOne(
 }
 
 /** A list to read, where a press on a row does nothing. */
-function openFacts(game: Game, frame: ListFrame, rows: Omit<Row, "go">[]) {
+export function openFacts(game: Game, frame: ListFrame, rows: Omit<Row, "go">[]) {
   const screen = list(
     frame,
     rows.map((row) => ({ ...row, go: () => {} })),

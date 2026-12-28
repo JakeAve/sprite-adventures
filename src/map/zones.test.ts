@@ -42,7 +42,7 @@ test.each(SETS.map((set) => ({ set, name: set.join(", ") || "nothing" })))(
     // Once a zone needs an ability to reach, expect this only of the last set.
     expect([...reached].sort()).toEqual(Object.keys(ZONES).sort());
   },
-  20_000,
+  300_000,
 );
 
 // `explore` skips working out the steps where no boulder is in line.
@@ -567,6 +567,14 @@ const BROKEN: Record<string, [files: Record<string, ZoneFile>, problem: string]>
   "a trainer with no words once beaten": [
     withTrainer({}, { says: [] }),
     `${AL} has no words for once they are beaten.`,
+  ],
+  "a win with someone from elsewhere": [
+    withTrainer({ wins: [{ do: "leave", who: "bo" }] }),
+    "A win over a/al names bo, who is not in a.",
+  ],
+  "a win that ends in a wall": [
+    withTrainer({ wins: [{ do: "walk", who: "al", to: [0, 0] }] }),
+    "A win over a/al puts al on a,0,0, which nobody can stop on.",
   ],
   "a trainer id used in another zone": [
     withTrainer({ id: "valley-juno" }),

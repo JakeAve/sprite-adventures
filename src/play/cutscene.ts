@@ -1,7 +1,7 @@
 import { withMore } from "../items/bag";
 import { itemName, type ItemId } from "../items/items";
 import { DIRS, nearest, same, tileAt, WALK, type Dir } from "../map/rules";
-import { holds, type Facts, type Scene, type Step } from "../map/story";
+import { BADGES, holds, type Facts, type Scene, type Step } from "../map/story";
 import {
   around,
   ZONES,
@@ -30,11 +30,20 @@ export function talkTo({ talks = [], says, trainer }: Person, facts: Facts, id: 
   return [...sets, { do: "say", says: talk?.says ?? says }];
 }
 
-/** The scene to start with the hero here, if there is one. `ran` are those they have seen here. */
-export const sceneAt = ({ zone, x, y }: Place, facts: Facts, ran: ReadonlySet<Scene>) =>
+/**
+ * The scene to start with the hero here, if there is one. `ran` are those they have seen here. One with
+ * a battle waits until somebody in the party `canFight`.
+ */
+export const sceneAt = (
+  { zone, x, y }: Place,
+  facts: Facts,
+  ran: ReadonlySet<Scene>,
+  canFight: boolean,
+) =>
   Object.values(ZONES[zone].scenes).find(
     (scene) =>
       !ran.has(scene) &&
+      (canFight || !scene.do.some((step) => step.do === "battle")) &&
       holds(scene.if, facts) &&
       (!scene.at || scene.at.some((spot) => spot[0] === x && spot[1] === y)),
   );
@@ -117,11 +126,19 @@ export class Cutscene {
       game.world.people[this.zone] = this.people.filter(({ id }) => id !== step.who);
     else if (step.do === "set") flags.add(step.flag);
     else if (step.do === "wait") this.wait = step.ms;
-    else if (step.do === "battle") game.fightTrainer(this.zone, step.who);
+    else if (step.do === "battle") yield* this.battle(step.who);
     else if (step.do === "choose") openStarters(game);
     else if (step.do === "heal") game.rest(this.placeOf(step.at));
     else if (step.do === "shop") openShop(game, step.sells);
-    else if (step.do === "dayCare") openDayCare(game);
+    else if (step.do === "badge") {
+      const { ability, says } = BADGES[step.flag];
+      if (!flags.has(step.flag)) {
+        flags.add(step.flag);
+        game.abilities.add(ability);
+        game.jingle("badge");
+        game.say(says);
+      }
+    } else if (step.do === "dayCare") openDayCare(game);
     else if (!flags.has(step.flag)) {
       flags.add(step.flag);
       game.bag = withMore(game.bag, step.item, 1);
@@ -129,6 +146,17 @@ export class Cutscene {
       game.say(gift(step.item));
     }
     yield;
+  }
+
+  /** A loss ends the scene, so only a win gets past the wait. */
+  private *battle(who: string): Generator<void, void> {
+    const { flags } = this.game.world;
+    const trainer = ZONES[this.zone].people[who]?.trainer;
+    if (!trainer || flags.has(trainer.id)) return;
+    this.game.fightTrainer(this.zone, who);
+    yield;
+    // It is skipped if nobody can fight.
+    if (flags.has(trainer.id)) for (const step of trainer.wins ?? []) yield* this.run(step);
   }
 
   private placeOf([x, y]: Spot): Place {

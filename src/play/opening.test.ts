@@ -8,8 +8,10 @@ import { SPECIES } from "../creatures/species";
 import { effectiveness, type Random } from "../creatures/types";
 import { wayOut } from "../map/roam";
 import { act, canStand, DIRS, keyOf, newWorld, type Dir } from "../map/rules";
+import type { Flag } from "../map/story";
 import { HOME, START, ZONES, type Place } from "../map/zones";
 import { STARTERS } from "./battle";
+import { talkTo } from "./cutscene";
 import { Game, NAME } from "./game";
 import { BATTLE_TUNES } from "./music";
 import { canWrite, LINE_HEIGHT, measure, wrap } from "./lettering";
@@ -114,15 +116,15 @@ test.each(WAYS)("by $way, calm: $calm: who you are, then home", ({ calm, pick, d
     expect(labels()).toEqual(["Boy", "Girl"]);
     pick(at);
     wait(300);
-    type("Ash-Lee");
+    type("Robin-Jo");
     done();
     wait(300);
     expect(labels()).toEqual(["That’s me", "Change"]);
-    expect(rows().rows[0].help).toBe("You’re Ash-Lee.");
+    expect(rows().rows[0].help).toBe("You’re Robin-Jo.");
     expect([game.hero, game.name]).toEqual(["boy", NAME]);
     pick(0);
-    expect([game.hero, game.name]).toEqual([hero, "Ash-Lee"]);
-    expect(listen(next)).toEqual(wakes("Ash-Lee"));
+    expect([game.hero, game.name]).toEqual([hero, "Robin-Jo"]);
+    expect(listen(next)).toEqual(wakes("Robin-Jo"));
     expect([game.free, keyOf(game.at), game.safe, game.party]).toEqual([
       true,
       keyOf(HOME),
@@ -138,7 +140,7 @@ test.each(WAYS)("by $way, calm: $calm: who you are, then home", ({ calm, pick, d
     game.hold("left");
     wait(6000);
     game.hold(null);
-    expect(listen(next)).toEqual(momSays("Ash-Lee"));
+    expect(listen(next)).toEqual(momSays("Robin-Jo"));
     expect([game.free, game.at.zone]).toEqual([true, "flyleaf-home"]);
   }
 });
@@ -322,7 +324,7 @@ function toProfessor(random: Random, { at, dir }: { at: Place; dir: Dir }, calm 
   skip();
   byKeys(0);
   wait(300);
-  type("Ash");
+  type("Posy");
   game.pressA();
   wait(300);
   byKeys(0);
@@ -375,6 +377,11 @@ function reopen() {
   expect(toSave(state)).toEqual(saved);
 }
 
+const AGAIN = "No packet yet? My papermaker is keeping it for you.";
+const ASK = "Now, a small favor. My papermaker is past Jotterby.";
+const LOST = "Everyone loses some. You two will grow together.";
+const NEXT = "Gusset has a gym, up past Fold 2. Mind the kites.";
+
 test("the professor can only be talked to from in front", () => {
   expect(TALKS.map(({ at }) => keyOf(at))).toEqual(["flyleaf-lab,6,3"]);
 });
@@ -410,7 +417,7 @@ test.each(FIRSTS)("$yours, won: $win", ({ yours, i, from, win }) => {
   expect(game.party.map(({ species }) => species)).toEqual([yours]);
   expect(game.party[0].hp).toBeGreaterThan(0);
   expect(game.money).toBe(win ? 3000 + (yours === "stillet" ? 48 : 32) : 2700);
-  if (win) expect(said.at(-1)).toBe("Rest at the healing house, then try Fold 1, to the west.");
+  if (win) expect(said.at(-1)).toBe("She lives on Fold 2, and has a packet for me. Please get it.");
   else {
     expect(said).not.toContain("You won? Well, it was only our first battle.");
     expect(said.at(-1)).toBe("You lost ¤300.");
@@ -425,18 +432,14 @@ test.each(FIRSTS)("$yours, won: $win", ({ yours, i, from, win }) => {
   Object.assign(game, { at: lab(8, 3), dir: "right" });
   wait(1000);
   expect([game.free, game.a]).toEqual([true, ""]);
-  const later = "Rest at the healing house when your team is tired.";
   const professor = () => talk(from.at, from.dir)[0];
-  expect([professor(), professor()]).toEqual([
-    win ? later : "Everyone loses some. You two will grow together.",
-    later,
-  ]);
+  expect([professor(), professor()]).toEqual([win ? AGAIN : LOST, AGAIN]);
   const mom = () => talk({ zone: "flyleaf-home", x: 2, y: 3 }, "left")[0];
   expect([mom(), mom()]).toEqual([
     win
       ? "You and Tam battled already? That was quick."
-      : "Tam won this one? You were brave to try, Ash.",
-    "Take care, Ash.",
+      : "Tam won this one? You were brave to try, Posy.",
+    "Take care, Posy.",
   ]);
   Object.assign(game, { at: { zone: "flyleaf", x: 1, y: 15 }, dir: "left" });
   game.hold("left");
@@ -466,14 +469,68 @@ test("before the choice, Tam waits and doesn't battle", () => {
   toProfessor(seeded(7), TALKS[0]);
   game.screens = [];
   game.cutscene = null;
-  expect(talk(lab(8, 3), "right")).toEqual(["After you, Ash. I can wait. Just this once."]);
+  expect(talk(lab(8, 3), "right")).toEqual(["After you, Posy. I can wait. Just this once."]);
 });
 
 test("a game from before the opening finds only the professor, with no scene", () => {
   Object.assign(game, { at: lab(6, 3), dir: "up" });
   wait(1000);
   expect(game.world.people[LAB].map((who) => who.id)).toEqual(["professor"]);
-  expect(talk(lab(6, 3), "up")[0]).toBe("Rest at the healing house when your team is tired.");
+  expect(talk(lab(6, 3), "up")).toEqual([
+    ASK,
+    "She lives on Fold 2, and has a packet for me. Please get it.",
+  ]);
+  expect(talk(lab(6, 3), "up")).toEqual([
+    AGAIN,
+    "Her hut is on Fold 2, north of Jotterby. Go west first.",
+  ]);
+  // The papermaker's part, by hand.
+  game.world.flags.add("packet-got");
+  game.pressA();
+  // The gift opens once her words have closed.
+  const given = [...listen(() => game.pressA()), ...listen(() => game.pressA())];
+  expect(given).toEqual([
+    `My paper, ${NAME}! And it’s not even bent.`,
+    "Take this Crumb Tin. One of your team can hold it.",
+    "You got a Crumb Tin.",
+  ]);
+  expect([talk(lab(6, 3), "up"), talk(lab(6, 3), "up")]).toEqual([[NEXT], [NEXT]]);
+  expect([game.bag.get("crumb-tin"), game.world.flags.has("packet-given")]).toEqual([1, true]);
+  reopen();
+});
+
+const CHOSE: Flag[] = ["new-game", "chose-oakub", "rival-1-fought"];
+const STAGES: [string, Flag[], string][] = [
+  ["before the choice", ["new-game"], "Come in, {name}! Good, you’re just in time."],
+  ["won", [...CHOSE, "rival-1-won"], AGAIN],
+  ["lost, not talked to", CHOSE, LOST],
+  ["lost, talked to", [...CHOSE, "rival-1-professor"], AGAIN],
+  ["an old save", [], ASK],
+  ["an old save, asked", ["rival-1-professor"], AGAIN],
+  ["no new-game or choice, won", ["rival-1-fought", "rival-1-won"], AGAIN],
+  ["no new-game or choice, lost", ["rival-1-fought"], LOST],
+];
+test.each(STAGES)("the professor’s errand: %s", (_, flags, first) => {
+  const opens = (more: Flag[]) => {
+    const facts = { flags: new Set([...flags, ...more]), when: "day" as const };
+    const [step] = talkTo(ZONES[LAB].people.professor, facts, "professor").filter(
+      ({ do: does }) => does === "say",
+    );
+    return step.do === "say" && step.says[0].join(" ");
+  };
+  const waiting = first.startsWith("Come in");
+  expect(opens([])).toBe(first);
+  expect(opens(["packet-got"])).toBe(waiting ? first : "My paper, {name}! And it’s not even bent.");
+  expect(opens(["packet-got", "packet-given"])).toBe(waiting ? first : NEXT);
+  // A badge changes nothing until the errand is done. Then nobody is sent to a gym they have beaten.
+  const badges: Flag[][] = [["badge-1"], ["badge-1", "badge-2"]];
+  for (const had of badges) {
+    for (const errand of [[], ["packet-got"]] as Flag[][])
+      expect(opens([...errand, ...had])).toBe(opens(errand));
+    expect(opens(["packet-got", "packet-given", ...had])).toBe(
+      waiting ? first : "A badge looks good on you. I tell everyone we’ve met.",
+    );
+  }
 });
 
 const EDITED: [string, Place][] = [

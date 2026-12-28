@@ -787,6 +787,20 @@ test("a trainer has the tune of their kind, or else the usual one", () => {
   expect(music()).toBe(BATTLE_TUNES.trainer);
 });
 
+test.each([
+  ["leader", "wonLeader"],
+  ["villain", "wonTrainer"],
+] as const)("beating a %s plays %s", (tune, jingle) => {
+  const heard: string[] = [];
+  game = new Game(false, undefined, undefined, undefined, undefined, (name) => heard.push(name));
+  open(knows("button-bop", 100), weak(3), false, { ...JUNO, tune });
+  rest();
+  keys();
+  keys();
+  expect(rest()).toContain("You beat Netter Juno!");
+  expect(heard).toEqual([jingle]);
+});
+
 test("a trainer picks by skill", () => {
   // Poison can't touch steel, and a wild creature would use it on this draw.
   const foe = {

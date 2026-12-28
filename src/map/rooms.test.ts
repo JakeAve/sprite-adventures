@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { place } from "./outdoors";
+import { place, STACKS } from "./outdoors";
 import { KEEPER, ROOMS, STREET } from "./room-plans";
 import { emblemStamp, placeRoom, type Emblem, type RoomKind } from "./rooms";
 
@@ -167,4 +167,9 @@ test("the street can be drawn, with a plain eave over each door", () => {
     // The middle column, and the last of the three rows of a roof color.
     expect([roof.sheet, roof.col, roof.row % 3]).toEqual(["roof", 1, 2]);
   }
+});
+
+test("a stack in a room is two tiles tall, and needs no wall behind it", () => {
+  for (const [letter, sheet] of Object.entries(STACKS))
+    expect(cells([".", letter], sheet, "lab")).toEqual(["0,0: 0,0", "0,1: 0,1"]);
 });
