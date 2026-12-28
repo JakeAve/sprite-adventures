@@ -18,9 +18,9 @@ TTTT.......T..f..pp.2222222..#######TT
 TT11111...T...T..pp.2222222.T#######TT
 TT11111.....T....pp.2222222..#######TT
 TT11111.T.T......pp.HoHHHoH..#######TT
-TTHoHoH......GG..pp.HoHDHoH.T#######TT
-TTHoDoH....T.GG..pppppppp.S..#######TT
-TT..p...AT..f..fAppppppppp....A....ATT
+TTHoHoH......GG..pp.HoHDHoH.T.HoHoH.TT
+TTHoDoH....T.GG..pppppppp.S...HoDoH.TT
+TT..p...AT..f..fAppppppppp....App..ATT
 TT.Appppppppppppppp..f..Appppppppp..TT
 TT...pppppppppppppp.T....fA..T..f..TTT
 TT##########EE####vvvv##############TT
@@ -47,6 +47,7 @@ TTTTTTTTTTTTTTppTTTTTTTTTTTTTTTTTTTTTT`,
     // For old saves: see `kitestring2`.
     "outside-cave": { at: [32, 9] },
     minder: { at: [4, 8], to: "gusset-minder/out" },
+    sleeper: { at: [32, 8], to: "gusset-sleeper/out" },
     "lantern-maker": { at: [32, 19], to: "gusset-lantern-maker/out" },
     healing: { at: [6, 19], to: "gusset-healing/out", emblem: "healing" },
     shop: { at: [23, 19], to: "gusset-shop/out", emblem: "shop" },

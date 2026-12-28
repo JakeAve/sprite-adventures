@@ -167,6 +167,7 @@ test("a save from inside the old tower gets out", () => {
 test.each([
   { door: "minder", house: "gusset-minder" },
   { door: "lantern-maker", house: "gusset-lantern-maker" },
+  { door: "sleeper", house: "gusset-sleeper" },
 ])("from the south road you can visit $house, and come out below its door", ({ door, house }) => {
   const [x, y] = ZONES.gusset.ways[door].at;
   const inside = wayFrom(place("gusset", x, y))!;
