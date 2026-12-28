@@ -311,6 +311,23 @@ describe("Autosave", () => {
     expect([game.cutscene, saved().party]).toEqual([null, [strong()]]);
   });
 
+  test("a lost battle whose scene goes on is kept only once the team is healed", () => {
+    game.party = [doomed()];
+    game.world.flags.add("chose-oakub");
+    put("flyleaf-lab", 5, 6, "up");
+    writes = 0;
+    wait(10, true);
+    let fainted = false;
+    for (let i = 0; (game.cutscene || game.screens.length) && i < 1000; i++) {
+      if (game.top) game.pressA();
+      wait(100, true);
+      fainted ||= !game.party.some(({ hp }) => hp > 0);
+      if (game.cutscene) expect(writes).toBe(0);
+    }
+    wait(10);
+    expect([fainted, game.cutscene, saved().party]).toEqual([true, null, [healed(doomed())]]);
+  });
+
   test("a door is kept after its fade, and a joined edge at once", () => {
     put("valley", 12, 9, "up");
     wait(10);
