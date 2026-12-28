@@ -18,7 +18,7 @@ import {
 import { gaveUp, newSearch, wayOut } from "../map/roam";
 import { BADGES, FLAGS, holds, WAITING, type Flag } from "../map/story";
 import { isTrainerId } from "../map/trainers";
-import { isLampPlace, ITEMS, START, ZONES, type Place, type Spot } from "../map/zones";
+import { isDark, isLampPlace, ITEMS, START, ZONES, type Place, type Spot } from "../map/zones";
 import { readBoxes } from "./boxes";
 import { readDayCare, type DayCare } from "./day-care";
 import { foundBy, readFound } from "./found";
@@ -311,15 +311,25 @@ export function read(raw: unknown, now?: When): { state: State; repairs: string[
       abilities.add(ability);
       repairs.push(`${ability} given, for ${badge}`);
     }
+  // Out of the far side of the dark there may be no way back.
+  const isBlind = (spot: Place) => !abilities.has("light") && isDark(spot);
   const search = newSearch();
   let at: Place | undefined = { zone, x: save.at.x, y: save.at.y };
   // Whoever lives on the hero's tile steps aside, so the hero can stay.
   gather(world, when, at);
-  if (!wayOut(world, at, (ability) => abilities.has(ability), search) || gaveUp(search)) {
+  if (
+    isBlind(at) ||
+    !wayOut(world, at, (ability) => abilities.has(ability), search) ||
+    gaveUp(search)
+  ) {
     // With no pushing the search is small, and sure.
     const calm = newSearch();
     const can = (ability: Ability) => ability !== "push" && abilities.has(ability);
-    at = nearest(world, at, (spot) => wayOut(world, spot, can, calm) && !gaveUp(calm));
+    at = nearest(
+      world,
+      at,
+      (spot) => !isBlind(spot) && wayOut(world, spot, can, calm) && !gaveUp(calm),
+    );
   }
   if (!at) {
     at = { ...START };
@@ -359,7 +369,11 @@ export function read(raw: unknown, now?: When): { state: State; repairs: string[
   // As it is on arriving there: everyone home, except whoever lives on that tile.
   const later = newWorld({ flags: world.flags, when });
   gather(later, when, safe);
-  if (!wayOut(later, safe, (ability) => abilities.has(ability), start) || gaveUp(start)) {
+  if (
+    isBlind(safe) ||
+    !wayOut(later, safe, (ability) => abilities.has(ability), start) ||
+    gaveUp(start)
+  ) {
     safe = { ...START };
     repairs.push(`safe place moved to ${keyOf(safe)}`);
   }

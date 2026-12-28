@@ -891,6 +891,19 @@ test("the front of the Blind Fold needs no Light, and the egg and the lake do", 
   }
 });
 
+test.each([
+  [5, 9],
+  [1, 8],
+])("a save from the old tower at %d,%d, with no Light, opens out of the dark", (x, y) => {
+  const spot = place("kitestring", x, y);
+  const { state } = read({ version: 1, at: spot, safe: spot, flags: WON, abilities: [] });
+  expect([state.at.zone, state.at.y > 16]).toEqual(["kitestring", true]);
+  for (const from of [state.at, state.safe]) {
+    const zones = new Set(explore([from], () => false).map(({ at }) => at.zone));
+    expect([zones.has("gusset"), zones.has("lake")]).toEqual([true, false]);
+  }
+});
+
 test("without Light you are turned back where you can see the egg", () => {
   const one = game(WON, { at: place("kitestring", 10, 17), dir: "up" });
   expect(one.unlit).toBe(true);
