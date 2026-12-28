@@ -33,13 +33,13 @@ TT......HoDoHS.pp.SHoDoH....S.TT
 TT.pppppppppppppppppppppppppppTT
 TT.pppppppppppppppppppppppppppTT
 TT..........f..pp.f...........TT
-TT...11111.....pp...33333333..TT
-TT.L.11111.ccc.ppLh.33333333..TT
-TT...11111.....pp...33333333n.TT
-TT.h.HoHoH.fffLpph..HoHHHHoH..TT
-TT...HoDoHS....ppS.SHoHDHHoHk.TT
-TT.f.pppppppppppppppppppp.....TT
-TT...pppppppppppppppppppp.....TT
+TT...11111.....pp...33333333~~TT
+TT.L.11111.ccc.ppLh.33333333~~TT
+TT...11111.....pp...33333333QQTT
+TT.h.HoHoH.fffLpph.nHoHHHHoHQQTT
+TT...HoDoHS....ppSkSHoHDHHoHQQTT
+TT.f.pppppppppppppppppppp...~~TT
+TT...pppppppppppppppppppp...~~TT
 TTTTTTTTTTTTTTTppTTTTTTTTTTTTTTT
 TTTTTTTTTTTTTTTXXTTTTTTTTTTTTTTT`,
   ways: {
@@ -52,19 +52,26 @@ TTTTTTTTTTTTTTTXXTTTTTTTTTTTTTTT`,
     pulpwood: { at: [15, 27], to: "pulpwood/waxham", front: [15, 26] },
     pulpwood2: { at: [16, 27], to: "pulpwood/waxham2", front: [16, 26] },
   },
-  // Whoever is here always is, so nobody can shut you in. Only their words change.
+  // Whoever is here always is, so nobody can shut you in. Only what they say and do changes.
   people: {
     honey: {
       at: [11, 5],
       who: "baker",
       dir: "down",
-      says: [["Fresh honey! The bees are", "back, and very cross."]],
+      says: [],
       talks: [
         {
           if: { not: ["mill-clear"] },
           says: [
-            ["This is my last jar of honey.", "It’s not for sale."],
-            ["The bees have gone quiet, so", "I just hold it."],
+            ["The bees went quiet when", "those ruffians showed up."],
+            ["Dressed for Halloween, all of", "them. This is my last jar."],
+          ],
+        },
+        {
+          do: [
+            { do: "say", says: [["Fresh honey! The bees are", "back, and very cross."]] },
+            { do: "shop", sells: ["honey"] },
+            { do: "say", says: [["Mind, it’s sticky."]] },
           ],
         },
       ],
@@ -102,6 +109,28 @@ TTTTTTTTTTTTTTTXXTTTTTTTTTTTTTTT`,
           says: [
             ["The beekeeper runs our gym,", "in the hive hall."],
             ["But today is for shouting at", "the mill, down the road."],
+          ],
+        },
+      ],
+    },
+    worker: {
+      at: [24, 24],
+      who: "smith",
+      dir: "left",
+      says: [["The mill’s stopped. I’m on", "the longest lunch of my life."]],
+      talks: [
+        {
+          if: { not: ["mill-clear"] },
+          do: [
+            {
+              do: "say",
+              says: [
+                ["Going in? Take your strongest", "team."],
+                ["Even Skep is having a hard", "time with them."],
+                ["Have some honey toast. Your", "team, too. Then go and win."],
+              ],
+            },
+            { do: "heal", at: [23, 24] },
           ],
         },
       ],

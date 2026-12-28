@@ -115,7 +115,7 @@ export function placeWild(
     among("_")(x, y) || (cave && at(x, y) === "r" && beside(x, y, (i, j) => at(i, j) === "_"));
 
   /** Water, a bridge over it, or past the edge of the map. */
-  const wet = (x: number, y: number) => among("=")(x, y) || isWater(at(x, y));
+  const wet = (x: number, y: number) => among("=Q")(x, y) || isWater(at(x, y));
 
   const floor: WildStamp[] = [];
   const sand: WildStamp[] = [];
@@ -186,13 +186,19 @@ export function placeWild(
   return { ground: [...floor, ...sand, ...laid, ...flat], pools: placed.pools, standing };
 }
 
-/** Waterfalls, their flecks and whirlpools at this many milliseconds. 0 is the still picture. */
+/** Waterfalls, their flecks, whirlpools and waterwheels at this many milliseconds. 0 is the still picture. */
 export function flowing(rows: string[], clock: number): WildStamp[] {
   const fall = Math.floor(clock / 60) % 8;
   const turn = Math.floor(clock / 100) % 8;
+  const wheel = Math.floor(clock / 90) % 8;
   return rows.flatMap((line, ty) =>
     line.split("").flatMap((letter, tx): WildStamp[] => {
       const spot = { x: tx * TILE, y: ty * TILE };
+      if (letter === "Q") {
+        const row = rows[ty - 1]?.[tx] !== "Q" ? 0 : rows[ty - 2]?.[tx] !== "Q" ? 1 : 2;
+        const col = wheel * 2 + (rows[ty]?.[tx - 1] === "Q" ? 1 : 0);
+        return [{ sheet: "waterwheel", col, row, ...spot }];
+      }
       if (letter === "@") return [{ sheet: "whirlpool", col: turn, row: 0, ...spot }];
       if (letter !== "Y") return [];
       const below = rows[ty + 1]?.[tx];

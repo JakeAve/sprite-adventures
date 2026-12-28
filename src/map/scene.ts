@@ -21,6 +21,7 @@ const NAMES: TileSheet[] = [
   "lamp",
   "lantern",
   "bug-jar",
+  "waterwheel",
 ];
 
 export async function loadTiles(): Promise<Tiles> {
