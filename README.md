@@ -5,7 +5,8 @@ npm install
 npm run dev
 ```
 
-`npm run check`, `npm test` and `npm run build` are what CI runs.
+`npm run check`, `npm test` and `npm run build` are what CI runs, once for each pull request. A push
+runs only the tests of what changed: see `scripts/push-tests.mjs`.
 
 To add or change art, read [`sprites/README.md`](sprites/README.md).
 

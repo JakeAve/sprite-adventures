@@ -1,0 +1,64 @@
+// Runs the tests that a push needs: those that import what changed since origin/main. CI runs them
+// all. The slow ones run here only when their own area changed.
+//   node scripts/push-tests.mjs [--list] [changed files]
+import { execFileSync, spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
+
+const MAPS = /^src\/map\/(zones\/|(zones|story|trainers|rules|roam|check|staging)\.ts)/;
+const STORY = /^src\/play\/(intro|opening|cutscene)\.ts/;
+/** Trainers' teams are in the zones. */
+const FIGHTS =
+  /^src\/(creatures|battle)\/|^src\/map\/(zones\/|trainers\.ts)|^src\/play\/levels\.ts/;
+/** Slow tests, and what each is for. */
+const SLOW = {
+  "src/map/zones.test.ts": [MAPS],
+  "src/map/story.test.ts": [MAPS, STORY],
+  "src/play/chapter.test.ts": [MAPS, STORY],
+  "src/play/save.test.ts": [MAPS, /^saves\/|^src\/play\/save\.ts/],
+  "src/play/stands-out.test.ts": [
+    /^sprites\/|^src\/creatures\/species|^src\/play\/(backdrops?|battle|battle-view|stands-out)\.ts/,
+  ],
+  "src/play/levels-oakub.test.ts": [FIGHTS],
+  "src/play/levels-stillet.test.ts": [FIGHTS],
+  "src/play/levels-wickling.test.ts": [FIGHTS],
+};
+/** No test reads these. */
+const UNTESTED = /\.md$|^(\.github|\.vite-hooks|\.vscode|public|scripts)\/|^\.gitignore$/;
+/** What vitest can follow from a file to its tests. */
+const FOLLOWED = /^(src|sprites|saves)\//;
+
+const args = process.argv.slice(2);
+const list = args.includes("--list");
+const given = args.filter((arg) => arg !== "--list");
+const git = (...rest) => execFileSync("git", rest, { encoding: "utf8" }).split("\n");
+const changed = (
+  given.length ? given : git("diff", "--name-only", "--no-renames", "origin/main...HEAD")
+).filter((file) => file && !UNTESTED.test(file));
+
+if (!changed.length) {
+  console.log("push-tests: nothing that tests cover has changed");
+  process.exit(0);
+}
+
+// It reads the art from disk, which vitest can't follow.
+if (changed.some((file) => file.startsWith("sprites/"))) changed.push("sprites/sheets.test.ts");
+
+const skipped = Object.keys(SLOW).filter(
+  (test) => !changed.some((file) => file === test || SLOW[test].some((area) => area.test(file))),
+);
+// A file that is gone, or one vitest can't follow, could affect anything.
+const all = changed.some((file) => !FOLLOWED.test(file) || !existsSync(file));
+console.log(`push-tests: ${all ? "all but the slow tests" : `tests of ${changed.join(", ")}`}`);
+if (skipped.length) console.log(`push-tests: left to CI: ${skipped.join(", ")}`);
+
+const { status } = spawnSync(
+  "vp",
+  [
+    "test",
+    ...(all ? ["run"] : ["related", ...changed, "--run"]),
+    ...skipped.flatMap((test) => ["--exclude", test]),
+    ...(list ? ["-t", "no test has this name"] : []),
+  ],
+  { stdio: "inherit" },
+);
+process.exit(status ?? 1);

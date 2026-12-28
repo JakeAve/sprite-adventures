@@ -1,13 +1,13 @@
 name: CI
 
 on:
+  # Not on main: a branch has to be up to date to merge, so this has already run on the same code.
   pull_request:
-  push:
-    branches: [main]
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: true
 
 permissions:
   contents: read

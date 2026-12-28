@@ -1114,10 +1114,10 @@ test("all of the Blind Fold is dark, and can be walked without Light", () => {
     }),
   );
   // Whoever is in there can feel their way out.
-  for (const key of reached) {
-    const [, x, y] = key.split(",").map(Number);
-    expect(walks(place("kitestring", x, y)), key).toContain(keyOf(CAVE_MOUTH));
-  }
+  const found = explore([CAVE_MOUTH], () => false, "kitestring");
+  const home = new Set([found[0]]);
+  for (const state of home) for (const before of state.from) home.add(before);
+  expect(found.filter((state) => !home.has(state))).toEqual([]);
 });
 
 test.each([
