@@ -1,9 +1,9 @@
 import type { ZoneFile } from "../zones";
 
 /**
- * The north shore of Lake Watermark, at the far end of the Blind Fold. From its tip you see two things
- * you can't get to yet: the waterfall that runs down towards Fold 1, and a Minnarch behind a
- * whirlpool. The whirlpool will also lead down to Watermark Deep.
+ * The north shore of Lake Watermark, between the Blind Fold and the road up to Fold 4. From its tip you
+ * see two things you can't get to yet: the waterfall that runs down towards Fold 1, and a Minnarch
+ * behind a whirlpool. The whirlpool will also lead down to Watermark Deep.
  *
  * The rocks at the foot of the fall keep a raft from going over. Take them out once the stream below
  * leads on to Fold 1; until then nobody could get back.
@@ -12,15 +12,15 @@ export default {
   name: "Lake Watermark",
   kind: "outside",
   grid: `
-TTTT################################TTTT
-TTTT################################TTTT
-TTTT################################TTTT
-TTTT##############M#################TTTT
-TTTT..f......S......f...T....f..T...TTTT
-TTT..T......,,,,.....f.....T......f.TTTT
-TTTT....f..,,,,,,,......f.....T....TTTTT
-TTT..T...,,,,,,,,,,,.........f...T..TTTT
-TTTT...,,,,,,,,,,,,,,,,,......,,,..f.TTT
+TTTT##########################TTXXTTTTTT
+TTTT##########################T.pp.TTTTT
+TTTT##########################T.pp.TTTTT
+TTTT##############M###########T.pp.TTTTT
+TTTT..f......S......f...T....f..pp..TTTT
+TTT..T......,,,,.....f.....T...Sppf.TTTT
+TTTT....f..,,,,,,,......f.....T.pp.TTTTT
+TTT..T...,,,,,,,,,,,.........f..pp..TTTT
+TTTT...,,,,,,,,,,,,,,,,,......,,pp.f.TTT
 TTT.,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,.TTT
 TTT~~~~~,,,,,,,,,,,,,,,,,,,,,~~~~~~~~TTT
 TT~~~~~~~~~~,,,,,,,,,,~~~~~~~~~~~~~~~~TT
@@ -46,7 +46,11 @@ TTTT.T.T..~~.f.#~~~~~~~~~~~~~~~~~~~~~~~~
 TTTTT....T~~...#~~~~~~~~~~~~~~~~~~~~~~~~
 TTTT..f...~~.T.#~~~~~~~~~~~~~~~~~~~~~~~~
 TTTTTTTTTT~~TTT#~~~~~~~~~~~~~~~~~~~~~~~~`,
-  ways: { cave: { at: [18, 3], to: "kitestring/lake" } },
+  ways: {
+    cave: { at: [18, 3], to: "kitestring/lake" },
+    fold4: { at: [32, 0], to: "fold4/lake", front: [32, 1] },
+    fold42: { at: [33, 0], to: "fold4/lake2", front: [33, 1] },
+  },
   people: {
     minnarch: {
       at: [19, 15],
@@ -78,6 +82,9 @@ TTTTTTTTTT~~TTT#~~~~~~~~~~~~~~~~~~~~~~~~`,
       ],
     },
   },
-  signs: [{ at: [13, 4], says: [["Lake Watermark", "You’ll need a raft from here."]] }],
+  signs: [
+    { at: [13, 4], says: [["Lake Watermark", "You’ll need a raft from here."]] },
+    { at: [31, 5], says: [["North: Fold 4", "and the day care"]] },
+  ],
   wild: { rod: [{ who: "minnet", levels: [7, 10], chance: 100 }] },
 } satisfies ZoneFile;

@@ -4,6 +4,9 @@ import type { ZoneFile } from "../zones";
  * A forest maze south of Waxham. The trail is the short way through; everything off it is a detour or
  * a dead end. Nobody here can be in your way for good: you can walk around every trainer.
  *
+ * The bushes in row 3 need Cut, which is Waxham's badge. The lake road gets you here with no badge, and
+ * they keep you from the second gym before the first.
+ *
  * Waxham is on grass and this is on forest floor, so the two meet at a map edge, not a join.
  */
 export default {
@@ -15,7 +18,7 @@ export default {
 TTTTTTTTTTTTTTTTXXTTTTTTTTTTTTTTTTTTTTTT
 TTTTTTTTTTTTTTT.pp.TTTTTTTTTTTTTTTTTTTTT
 TTTTTTTTTTTTTTT.pp.TTTTTTTTTTTTTTTTTTTTT
-TTTTTTTTTTTTTTT.pp.TTTTTTTTTTT......TTTT
+TTTTTTTTTTTTTTTCCCCTTTTTTTTTTT......TTTT
 TTTTTTTTTTTTTTT.pp.TTTTTTTTTTT......TTTT
 TTTTTTTTTTTTTTT.pp.TTTTTTTTTTTTTT.f.TTTT
 TTTTTTTTT.......pp.S.........TTTT...TTTT

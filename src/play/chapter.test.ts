@@ -112,10 +112,13 @@ const STAGES: { name: string; flags: Flag[]; goal: Place }[] = [
 const allowed = (flags: Iterable<string>): Ability[] =>
   [...flags].flatMap((flag) => BADGES[flag as Badge]?.ability ?? []);
 /** Places that need Light to get to. */
-const isPastDark = ({ zone }: Place) => /^(waxham|pulpwood|fold4)/.test(zone);
+const isPastDark = ({ zone }: Place) => zone.startsWith("waxham");
 
-/** Every trainer on the way. `to` is the next place past them. */
-const TRAINERS: { id: string; forced: boolean; to: Place }[] = [
+/**
+ * Every trainer on the way. `to` is the next place past them. `cutRound` is for those the lake road
+ * leads around once you have Cut, which is won after them.
+ */
+const TRAINERS: { id: string; forced: boolean; to: Place; cutRound?: true }[] = [
   { id: "fold1-pip", forced: false, to: JOTTERBY },
   { id: "fold1-wren", forced: false, to: JOTTERBY },
   { id: "fold2-poppy", forced: true, to: HUT.at },
@@ -127,12 +130,12 @@ const TRAINERS: { id: string; forced: boolean; to: Place }[] = [
   { id: "gusset-gym-jude", forced: true, to: STAIRS },
   // Nothing is past Glim, so this is only the way back.
   { id: "gusset-twill", forced: false, to: STAIRS },
-  { id: "fold3-ned", forced: true, to: ROAD_END },
+  { id: "fold3-ned", forced: true, cutRound: true, to: ROAD_END },
   { id: "fold3-kit", forced: false, to: ROAD_END },
-  { id: "fold3-iris", forced: true, to: ROAD_END },
+  { id: "fold3-iris", forced: true, cutRound: true, to: ROAD_END },
   { id: "fold3-vera", forced: false, to: ROAD_END },
   { id: "pinhole-moss", forced: false, to: CAVE_END },
-  { id: "pinhole-gus", forced: true, to: CAVE_END },
+  { id: "pinhole-gus", forced: true, cutRound: true, to: CAVE_END },
   { id: "mill-one", forced: true, to: LEVER },
   { id: "mill-two", forced: true, to: LEVER },
   { id: "mill-three", forced: true, to: LEVER },
@@ -165,7 +168,12 @@ const EDGES: { zone: ZoneId; side: Dir; to: ZoneId[]; hows: string[] }[] = [
     ],
     hows: ["biking", "walking"],
   })),
-  { zone: "fold4", side: "up", to: ["fold4-daycare", "pulpwood"], hows: ["biking", "walking"] },
+  {
+    zone: "fold4",
+    side: "up",
+    to: ["fold4-daycare", "lake", "pulpwood"],
+    hows: ["biking", "walking"],
+  },
 ];
 
 const WON: Flag[] = ["new-game", "chose-oakub", "rival-1-fought", "rival-1-won"];
@@ -687,13 +695,14 @@ function gets({ found }: Known, to: Place, without: Place[]): boolean {
 
 test.each(TRAINERS)(
   "$id: forced is $forced",
-  ({ id, forced, to }) => {
+  ({ id, forced, to, cutRound }) => {
     const { moves, seen } = trainerOf(id);
     for (const can of [["light"], ABILITIES] satisfies Ability[][])
       for (const when of TIMES) {
         const all = reach(GIVEN, when, can);
         expect(gets(all, to, [])).toBe(true);
-        expect(gets(all, to, seen), `${when}, with ${can.join(" ")}`).toBe(!forced);
+        const round = cutRound && can.includes("cut");
+        expect(gets(all, to, seen), `${when}, with ${can.join(" ")}`).toBe(round || !forced);
       }
     if (!forced) return;
     // Looking away would let you past, and so would a tile where they can't walk up to you.
@@ -1186,6 +1195,21 @@ test.each([
     expect(one.party[1].egg).toBe(95);
   },
 );
+
+test("the lake road opens the forest with no badge, and only Cut joins the forest to Waxham", () => {
+  const zones = (from: Place, can: Ability[]) =>
+    new Set(explore([from], (ability) => can.includes(ability)).map(({ at }) => at.zone));
+  const shore = place("lake", 18, 4);
+  const none = zones(shore, []);
+  for (const zone of ["fold4-daycare", "pulpwood", "gusset"]) expect(none, zone).toContain(zone);
+  expect(none).not.toContain("waxham");
+  // Someone who was in the forest before the bushes were there.
+  for (const at of [place("pulpwood", 16, 4), KEEPER.at]) {
+    expect(zones(at, ["light"])).toContain("gusset");
+    expect(zones(at, [])).toContain("gusset");
+  }
+  expect(zones(place("pulpwood", 16, 4), ["cut"])).toContain("waxham");
+});
 
 test("the lake shore shows a waterfall and a Minnarch that nobody can get to yet", () => {
   const { rows, people } = ZONES.lake;

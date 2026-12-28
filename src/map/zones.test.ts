@@ -40,9 +40,7 @@ test.each(SETS.map((set) => ({ set, name: set.join(", ") || "nothing" })))(
       for (const place of places) reached.add(place.split(",")[0]);
     }
     // Past the dark in Pinhole Cave.
-    const behind = set.includes("light")
-      ? /^kitestring[23]/
-      : /^(kitestring[23]|waxham|pulpwood|fold4)/;
+    const behind = set.includes("light") ? /^kitestring[23]/ : /^(kitestring[23]|waxham)/;
     const open = Object.keys(ZONES).filter((id) => !behind.test(id));
     expect([...reached].sort()).toEqual(open.sort());
   },

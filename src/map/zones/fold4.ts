@@ -2,7 +2,8 @@ import type { ZoneFile } from "../zones";
 
 /**
  * More of the forest, from Pulpwood round to the gate of Cardstoke, with the day care halfway. South of
- * the road are a clearing where the tall grass grows in letters, which is Prismite's, and a pond.
+ * the road are a clearing where the tall grass grows in letters, which is Prismite's, and a pond. The road
+ * past the pond goes down to Lake Watermark, so you can get here through the Blind Fold with no badge.
  *
  * The bushes in row 12 need Cut. They fill the only gap. Past them is a pocket with something to find,
  * and the back of Cardstoke's gatehouse. It has no door, and trees close the rest, so no ability leads
@@ -39,23 +40,27 @@ TTTTT.ww.pp..wwww.T..L..ppp.S....BBBB...BBBB...T.....fpp......TTTTTT
 TTTTT.ww.pp.............ppp.....L....ppp..............pp......TTTTTT
 TTTTT.ww.ppppppppppppppppppppppppppppppppppppppppppppppp......TTTTTT
 TTTTT.ww.ppppppppppppppppppppppppppppppppppppppppppppppp......TTTTTT
-TTTTT.ww..........................................www.........TTTTTT
-TTTTT.......wwwww...f.........f...................www.........TTTTTT
-TTTTT............TTT..........................TTT............TTTTTTT
-TTTTT...TTTTTTTTTTTTTTT....TTTTTTTTTTTTTT....TTTTTTTTTTTTTwwwTTTTTTT
+TTTTT.ww..................................pp......www.........TTTTTT
+TTTTT.......wwwww...f.........f...........ppS.....www.........TTTTTT
+TTTTT............TTT......................pp..TTT............TTTTTTT
+TTTTT...TTTTTTTTTTTTTTT....TTTTTTTTTTTTTT.pp.TTTTTTTTTTTTTwwwTTTTTTT
 TTTTT...TTTTTTTTT................TTTTT..............TTTTTTwwwTTTTTTT
 TTTTT...TTTTTTTT..wwwwS....wwww...TTT..............f.TTTTT...TTTTTTT
 TTTTT...TTTTTTTT..w..w.www.w......TTT.....~~~~~~.....TT......TTTTTTT
 TTTTT...TTTTTTTT..w..w.w.w.wwww...TTT....~~~~~~~~....TT......TTTTTTT
 TTTTT.......TTTT..w..w.www.w....f.TTT....~~~~~~~~....TTTTTTTTTTTTTTT
 TTTTT.......TTTT.fwwww.w.w.wwww...TTT..f..~~~~~~.....TTTTTTTTTTTTTTT
-TTTTTTTTTTTTTTTT.......w.w........TTT................TTTTTTTTTTTTTTT
-TTTTTTTTTTTTTTTT.............f.f..TTTT..............TTTTTTTTTTTTTTTT
-TTTTTTTTTTTTTTTTT.......f........TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
-TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
-TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT`,
+TTTTTTTTTTTTTTTT.......w.w........TTT.......pp.......TTTTTTTTTTTTTTT
+TTTTTTTTTTTTTTTT.............f.f..TTTT......pp......TTTTTTTTTTTTTTTT
+TTTTTTTTTTTTTTTTT.......f........TTTTTTTTTT.pp.TTTTTTTTTTTTTTTTTTTTT
+TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT.pp.TTTTTTTTTTTTTTTTTTTTT
+TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTXXTTTTTTTTTTTTTTTTTTTTTT`,
   joins: [{ side: "up", to: "pulpwood", by: -12 }],
-  ways: { daycare: { at: [25, 20], to: "fold4-daycare/out" } },
+  ways: {
+    daycare: { at: [25, 20], to: "fold4-daycare/out" },
+    lake: { at: [44, 39], to: "lake/fold4", front: [44, 38] },
+    lake2: { at: [45, 39], to: "lake/fold42", front: [45, 38] },
+  },
   people: {
     maud: {
       at: [16, 22],
@@ -140,6 +145,7 @@ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT`,
   },
   signs: [
     { at: [28, 21], says: [["Day care", "Mind the small ones."]] },
+    { at: [44, 26], says: [["South: Lake Watermark"]] },
     { at: [22, 30], says: [["Please don’t mow the words."]] },
     { at: [57, 14], says: [["North: Cardstoke", "Bushes! You’ll need Cut."]] },
     { at: [57, 6], says: [["Cardstoke gatehouse", "Closed for now."]] },

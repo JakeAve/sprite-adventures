@@ -178,6 +178,12 @@
       [10, 39],
       [12.3, 40.5],
     ]);
+    road([
+      [12.3, 40.5],
+      [12.8, 37.5],
+      [15, 35],
+      [17, 31.5],
+    ]);
     // Scenery.
     const tree = (x: number, y: number, s: number, c: string) =>
       `<g transform="translate(${x} ${y}) scale(${s})"><ellipse cx="3" cy="8" rx="9" ry="3" fill="#3a2a1c" opacity=".18"/><path d="M0,3v6" stroke="#5a3d25" stroke-width="2.4"/><path d="M0,-14C9,-12 11,2 4,4C1,6 -5,6 -7,3C-11,-3 -7,-13 0,-14Z" fill="${c}" stroke="#35482a" stroke-width="1.6"/><path d="M-4,-7q2,-4 5,-4" stroke="#dbe3a8" fill="none" stroke-width="1.6"/></g>`;
