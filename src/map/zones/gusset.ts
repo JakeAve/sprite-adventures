@@ -65,7 +65,7 @@ TTTTTTTTTTTTTTppTTTTTTTTTTTTTTTTTTTTTT`,
       ],
     },
     neighbor: {
-      at: [18, 19],
+      at: [26, 19],
       who: "gentleman",
       dir: "down",
       says: [
