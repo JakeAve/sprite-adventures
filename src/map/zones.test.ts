@@ -482,6 +482,10 @@ const BROKEN: Record<string, [files: Record<string, ZoneFile>, problem: string]>
     pit({ guard: person(3, 1, { if: { has: ["neighbour-met"] } }) }),
     "pit,1,1 has no way out past the people there in the morning after neighbour-met.",
   ],
+  "a person who shuts a corridor after any of some flags": [
+    pit({ guard: person(3, 1, { if: { any: ["neighbour-met"] } }) }),
+    "pit,1,1 has no way out past the people there in the morning after neighbour-met.",
+  ],
   "a person over the edge who shuts a corridor at night": [
     (() => {
       const { west, east } = pair(WEST);

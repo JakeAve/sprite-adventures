@@ -4,11 +4,11 @@ import { MOVES } from "../creatures/moves";
 import { SPECIES } from "../creatures/species";
 import { effectiveness, type Random } from "../creatures/types";
 import { wayOut } from "../map/roam";
-import { act, canStand, DIRS, keyOf, newWorld, type Dir } from "../map/rules";
+import { act, canStand, DIRS, gather, keyOf, newWorld, type Dir } from "../map/rules";
 import type { Flag } from "../map/story";
 import { HOME, START, ZONES, type Place } from "../map/zones";
 import { STARTERS } from "./battle";
-import { talkTo } from "./cutscene";
+import { facing, talkTo } from "./cutscene";
 import { Game, NAME } from "./game";
 import { BATTLE_TUNES } from "./music";
 import { canWrite, LINE_HEIGHT, measure, wrap } from "./lettering";
@@ -497,20 +497,63 @@ test("a game from before the opening finds only the professor, with no scene", (
     AGAIN,
     "Her hut is on Fold 2, north of Jotterby. Go west first.",
   ]);
-  // The papermaker's part, by hand.
+  // The papermaker's part, by hand, and then the way back in.
   game.world.flags.add("packet-got");
-  game.pressA();
-  // The gift opens once her words have closed.
-  const given = [...listen(() => game.pressA()), ...listen(() => game.pressA())];
-  expect(given).toEqual([
-    `My paper, ${NAME}! And it’s not even bent.`,
-    "Take this Crumb Tin. One of your team can hold it.",
-    "You got a Crumb Tin.",
-  ]);
+  gather(game.world, game.when, game.at);
+  expect(inLab()).toEqual(["professor", "glim"]);
+  expect(deliver()).toEqual(delivery(NAME, "Oakub"));
   expect([talk(lab(6, 3), "up"), talk(lab(6, 3), "up")]).toEqual([[NEXT], [NEXT]]);
   expect([game.bag.get("crumb-tin"), game.world.flags.has("packet-given")]).toEqual([1, true]);
   reopen();
 });
+
+const inLab = () => game.world.people[LAB].map(({ id }) => id);
+/** Everything said on giving the packet. */
+const delivery = (name: string, creature: string, badge = false) => [
+  `My paper, ${name}! And it’s not even bent.`,
+  "Take this Crumb Tin. One of your team can hold it.",
+  "You got a Crumb Tin.",
+  `Wow, it looks like your ${creature} has already`,
+  "gained some experience.",
+  ...(badge
+    ? []
+    : [
+        "You should try the gym in Gusset. You’re ready for it.",
+        "That’s my gym! I was only here to see my old friend.",
+        `I’ll go and unlock it. Come and find me, ${name}!`,
+      ]),
+  "Say goodbye to your mom before you go.",
+];
+/** Gives the packet, to the end of the talk. Nobody shares a tile, and they face each other. */
+function deliver() {
+  // A press right after a battle is not heard.
+  wait(300);
+  Object.assign(game, TALKS[0]);
+  game.pressA();
+  const { said } = playOn(0, true, () => {
+    const { top, at } = game;
+    const people = game.world.people[LAB];
+    const all = [at, ...people.map((who) => lab(...who.at))].map(keyOf);
+    expect(new Set(all).size).toBe(all.length);
+    if (top?.kind !== "say" || !top.lines().join(" ").startsWith("That’s my gym!")) return;
+    const glim = people.find(({ id }) => id === "glim")!;
+    const [x, y] = glim.at;
+    expect([game.dir, glim.dir]).toEqual([facing(at, lab(x, y)), facing(lab(x, y), at)]);
+  });
+  expect([game.free, game.dir, keyOf(game.at)]).toEqual([true, "up", keyOf(lab(6, 3))]);
+  expect([game.bag.get("crumb-tin"), game.world.flags.has("packet-given")]).toEqual([1, true]);
+  expect(inLab()).toEqual(["professor"]);
+  reopen();
+  return said;
+}
+/** Opens a save with these flags. */
+function open(flags: Flag[], at: Place, party = [create("oakub", 5, () => 0.5)]) {
+  game = new Game(true, undefined, undefined, undefined, undefined, undefined, seeded(LUCKY));
+  for (const flag of flags) game.world.flags.add(flag);
+  const { state, repairs } = read({ ...toSave(game), at, party, safe: lab(6, 3), dir: "up" });
+  expect(repairs).toEqual([]);
+  game.load(state);
+}
 
 const CHOSE: Flag[] = ["new-game", "chose-oakub", "rival-1-fought"];
 const STAGES: [string, Flag[], string][] = [
@@ -575,4 +618,97 @@ test.each(EDITED)("chosen but not fought, with no health, %s: healed, then the b
 test.each(STARTERS)("%s: the rival has the better type", (yours) => {
   const [{ who }] = rivalOf(yours).team;
   expect(effectiveness(SPECIES[who].types[0], SPECIES[yours].types)).toBe(2);
+});
+
+const FOUGHT: Flag[] = [...CHOSE, "rival-1-won"];
+const ASKED: Flag[] = [...FOUGHT, "rival-1-professor"];
+/** Each row of who is where, and whether Glim is in the lab. */
+const VISITS: [string, Flag[], boolean][] = [
+  ["not asked yet", FOUGHT, false],
+  ["asked", ASKED, true],
+  ["with the packet", [...ASKED, "packet-got"], true],
+  ["with only the packet", ["packet-got"], true],
+  ["packet given", [...ASKED, "packet-got", "packet-given"], false],
+  ["badge 1", [...ASKED, "badge-1"], false],
+  ["badge 1, with the packet", [...ASKED, "packet-got", "badge-1"], false],
+  ["badge 1, packet given", [...ASKED, "packet-got", "packet-given", "badge-1"], false],
+];
+/** From outside the lab's door. */
+function walkIn() {
+  Object.assign(game, { at: { zone: "flyleaf", x: 15, y: 7 }, dir: "up" });
+  game.hold("up");
+  wait(400);
+  game.hold(null);
+  wait(400);
+  expect([game.at.zone, game.free]).toEqual([LAB, true]);
+}
+
+test.each(VISITS)("Glim in the lab, %s", (_, flags, there) => {
+  open(flags, { zone: "flyleaf", x: 15, y: 7 });
+  walkIn();
+  expect(inLab()).toEqual(there ? ["professor", "glim"] : ["professor"]);
+  if (!there) return;
+  expect(game.world.people[LAB][1]).toMatchObject({ at: [4, 3], dir: "right" });
+  expect(talk(lab(5, 3), "left")).toEqual([
+    "I’m Glim. Professor Linen and I go back a long way.",
+    "My gym in Gusset is locked until I’m done visiting.",
+  ]);
+});
+
+test.each([
+  ...STARTERS.map((yours) => ({ yours, name: undefined })),
+  { yours: STARTERS[0], name: "Bo" },
+])("giving the packet with $yours, called $name", ({ yours, name }) => {
+  const party = [{ ...create(yours, 6, () => 0.5), ...(name && { name }) }];
+  const flags = ASKED.map((flag) => (flag === "chose-oakub" ? (`chose-${yours}` as Flag) : flag));
+  open([...flags, "packet-got"], lab(6, 3), party);
+  expect(deliver()).toEqual(delivery(NAME, name ?? SPECIES[yours].name));
+  expect(talk(lab(6, 3), "up")).toEqual([NEXT]);
+  // Out by the mat, and back.
+  Object.assign(game, { at: lab(4, 8), dir: "down" });
+  game.hold("down");
+  wait(400);
+  game.hold(null);
+  wait(400);
+  expect(game.at.zone).toBe("flyleaf");
+  walkIn();
+  expect(inLab()).toEqual(["professor"]);
+});
+
+test("giving the packet with badge 1 already, nobody speaks of the gym", () => {
+  open([...ASKED, "badge-1", "packet-got"], lab(6, 3));
+  expect(deliver()).toEqual(delivery(NAME, "Oakub", true));
+});
+
+test("an old save with only the packet hears it all", () => {
+  open(["packet-got"], lab(6, 3));
+  expect(deliver()).toEqual(delivery(NAME, "Oakub"));
+});
+
+test("a save where Glim stands opens, with a way out", () => {
+  for (const flags of [ASKED, [...ASKED, "packet-got"]] as Flag[][]) {
+    open(flags, lab(4, 3));
+    expect(inLab()).toEqual(["professor", "glim"]);
+    expect(game.world.people[LAB][1].at).not.toEqual([4, 3]);
+    expect([game.free, wayOut(game.world, game.at, () => false)]).toEqual([true, true]);
+    if (flags.includes("packet-got")) expect(deliver()).toEqual(delivery(NAME, "Oakub"));
+  }
+});
+
+test.each(VISITS)("losing anywhere in the lab, %s, wakes you where you can go on", (_, flags) => {
+  const empty = { ...newWorld(), people: {} };
+  const tiles = ZONES[LAB].rows.flatMap((row, y) => row.split("").map((_, x) => lab(x, y)));
+  const spots = tiles.filter((at) => canStand(empty, at) && keyOf(at) !== keyOf(lab(6, 2)));
+  expect(spots.length).toBeGreaterThan(20);
+  for (const at of spots) {
+    open(flags, at, [{ ...create("oakub", 5, () => 0.5), hp: 1 }]);
+    game["startBattle"]([create("oakub", 50, () => 0.5)], () => {});
+    const { said } = playOn(0, false, () => {});
+    expect(said).toContain("You hurry back to safety.");
+    expect([game.free, keyOf(game.at)]).toEqual([true, keyOf(lab(6, 3))]);
+    expect(wayOut(game.world, game.at, () => false)).toBe(true);
+    if (flags.includes("packet-got") && !flags.includes("packet-given"))
+      expect(deliver()).toEqual(delivery(NAME, "Oakub", flags.includes("badge-1")));
+    else reopen();
+  }
 });

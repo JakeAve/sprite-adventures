@@ -1,10 +1,11 @@
-import { EGG_STEPS } from "../creatures/breeding";
-import { create, healed, movesAt, statsOf, type Creature } from "../creatures/creature";
+import { EGG_STEPS, firstStage } from "../creatures/breeding";
+import { create, healed, movesAt, nameOf, statsOf, type Creature } from "../creatures/creature";
 import { MOVES, type MoveId } from "../creatures/moves";
 import { expAt, HIDDEN_MAX, MAX_LEVEL, train, TRAINING_MAX } from "../creatures/rules";
 import { SPECIES, type SpeciesId } from "../creatures/species";
 import { STATS, STATUSES, type Stats, type Status } from "../creatures/types";
 import { isItem } from "../items/items";
+import type { Game } from "./game";
 import { isName } from "./lettering";
 import { BadSave } from "./save";
 
@@ -24,6 +25,24 @@ export function addCaught(
 
 /** The same every time, because `read` compares a save with a fresh game. */
 export const starter = (): Creature => create("oakub", 5, () => 0.5);
+
+/**
+ * What `{starter}` is said as. With no choice in the save, or the starter released, the first in
+ * the team that isn't an egg.
+ */
+export function starterName({
+  world,
+  party,
+  kept,
+  dayCare,
+}: Pick<Game, "world" | "party" | "kept" | "dayCare">): string {
+  const all = [...party, ...kept, ...dayCare.left.map(({ creature }) => creature)];
+  const chosen =
+    all.find(
+      ({ species, egg }) => egg === undefined && world.flags.has(`chose-${firstStage(species)}`),
+    ) ?? party.find(({ egg }) => egg === undefined);
+  return chosen ? nameOf(chosen) : "team";
+}
 
 export const isObject = (v: unknown): v is Raw =>
   typeof v === "object" && v !== null && !Array.isArray(v);

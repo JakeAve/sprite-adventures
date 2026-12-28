@@ -41,6 +41,8 @@ export default {
       at: [7, 2],
       who: "jar-keeper",
       dir: "down",
+      // In the lab in Flyleaf until then.
+      if: { any: ["packet-given", "badge-1"] },
       // Only for someone with nobody who can battle.
       says: [["Your team can’t battle now.", "Rest first, then come back."]],
       talks: [
