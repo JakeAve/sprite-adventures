@@ -12,11 +12,14 @@
     game,
     close,
     openSave,
+    changed,
     byHand = $bindable(),
   }: {
     game: Game;
     close: () => void;
     openSave: (hash: string) => void;
+    /** Called just before anything here changes the game. */
+    changed: () => void;
     /** True once a time of day is picked, until the game follows the clock again. */
     byHand: boolean;
   } = $props();
@@ -36,7 +39,12 @@
 
 <!-- Made fresh each time it opens, so it starts from the game's current settings. -->
 <dialog {@attach show} onclose={close} aria-label="Testing">
-  <form method="dialog">
+  <!-- While capturing, so it comes before the change itself. -->
+  <form method="dialog" onchangecapture={changed}>
+    <p>
+      Once you change anything here, Continue stays as it was until you save to a file or open one
+      from the Save panel.
+    </p>
     <fieldset>
       <legend>Abilities</legend>
       {#each ABILITIES as ability (ability)}
@@ -157,6 +165,7 @@
       <button
         type="button"
         onclick={() => {
+          changed();
           game.restart();
           close();
         }}

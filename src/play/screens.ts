@@ -78,8 +78,17 @@ export const saveFrame = (count: number): ListFrame => ({
   rowH: 22,
 });
 export const SAVE_TEXT = {
-  replace: "Opening a save replaces the game you’re playing now.",
-  pick: "Pick a save file you made earlier.",
+  replace:
+    "The game keeps Continue up to date. A file is a copy that stays as it is. Opening one replaces this game and Continue.",
+  testing:
+    "You’re testing, so Continue stays as it was. Save to a file or open one, and it follows that game.",
+  stopped:
+    "Continue was changed elsewhere, so it has stopped updating here. Save to a file or open one to follow this game.",
+  pick: "Pick a save file you made earlier. It replaces Continue. The file stays as it is.",
+  shared: "Your save file went where you picked.",
+  started: "Check your downloads for the file.",
+  canceled: "No file was saved.",
+  failed: "That didn’t work, so no file was saved. Try again.",
   newer: "This save is from a newer version of the game. Reload the page, then try again.",
   broken: "This file can’t be opened. It isn’t a save, or it’s damaged. Your game hasn’t changed.",
 };
