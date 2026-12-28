@@ -50,10 +50,15 @@ import {
 losing(4);
 forcing(4);
 saving([
-  { name: "beating Felt", flags: [...WON, "badge-1"], from: FELT, done: ["mill-felt"] },
+  {
+    name: "beating Felt",
+    flags: [...WON, "badge-1", "mill-argument"],
+    from: FELT,
+    done: ["mill-felt"],
+  },
   {
     name: "a beaten Felt who is still there",
-    flags: [...WON, "badge-1", "mill-felt-battle" as string as Flag],
+    flags: [...WON, "badge-1", "mill-argument", "mill-felt-battle" as string as Flag],
     from: FELT,
     done: ["mill-felt"],
   },
@@ -78,7 +83,8 @@ edging(
       "waxham-mill",
       "waxham-shop",
     ],
-    hows: ["biking", "walking"],
+    // The millrace is on the right.
+    hows: side === "right" ? ["biking", "surfing", "walking"] : ["biking", "walking"],
   })),
 );
 
@@ -182,6 +188,8 @@ test("from inside Waxham, no ability opens the edges", () => {
   ]);
 });
 
+/** Past Skep’s argument, which plays as you first come in. */
+const SEEN: Flag[] = [...WON, "mill-argument"];
 const MILL = ["mill-one", "mill-two", "mill-three", "mill-felt-battle"];
 const inMill = (one: Game) => one.world.people["waxham-mill"].map(({ id }) => id);
 /** Goes on from anywhere in the mill to the end, talking to a beaten Felt if he is still there. */
@@ -203,7 +211,7 @@ function settle(one: Game) {
 test(
   "the mill from the door: nobody you beat heals you, a loss sends you out, and the lever ends it",
   () => {
-    const one = game(WON, { at: MILL_DOOR, dir: "up" });
+    const one = game(SEEN, { at: MILL_DOOR, dir: "up" });
     for (const id of MILL)
       for (const win of [false, true]) {
         one.tick(400);
@@ -239,9 +247,43 @@ test(
 );
 
 test(
+  "Skep argues the first time you come in, once, and ends up back by the door",
+  () => {
+    const one = game(WON, { at: MILL_DOOR, dir: "up" });
+    one.tick(20);
+    expect(one.cutscene).not.toBeNull();
+    play(one, true);
+    const skep = one.world.people["waxham-mill"][0];
+    expect([one.world.flags.has("mill-argument"), skep.at, skep.dir]).toEqual([
+      true,
+      [2, 12],
+      "right",
+    ]);
+    one.tick(400);
+    walk(one, place("waxham", 23, 24));
+    walk(one, MILL_DOOR);
+    one.tick(20);
+    expect([keyOf(one.at), one.cutscene]).toEqual([keyOf(MILL_DOOR), null]);
+    // A save from further in, made before the argument, is left alone.
+    const deep = game(WON, { at: place("waxham-mill", 1, 14), dir: "up" });
+    deep.tick(20);
+    expect(deep.cutscene).toBeNull();
+    // Walking in from the town starts it.
+    const fresh = game(WON, { at: place("waxham", 23, 24), dir: "up" });
+    stepOn(fresh, "up");
+    for (let t = 0; t < 3000 && !fresh.cutscene; t += 20) fresh.tick(20);
+    expect([fresh.at.zone, fresh.cutscene !== null]).toEqual(["waxham-mill", true]);
+  },
+  SLOW,
+);
+
+test(
   "after Felt you can leave, or save and reload, and the lever still waits",
   () => {
-    const one = game([...WON, ...MILL, "mill-felt"], { at: place("waxham-mill", 8, 5), dir: "up" });
+    const one = game([...SEEN, ...MILL, "mill-felt"], {
+      at: place("waxham-mill", 8, 5),
+      dir: "up",
+    });
     walk(one, place("waxham", 23, 24));
     walk(one, place("waxham-mill", 7, 3));
     expect([one.cutscene, inMill(one)]).toEqual([null, ["beekeeper", "one", "two", "three"]]);
@@ -261,7 +303,7 @@ test(
 test(
   "a save from any moment from Felt’s battle to the end of the lever leads on",
   () => {
-    const one = game([...WON, ...MILL.slice(0, 3)], { at: place("waxham-mill", 8, 6), dir: "up" });
+    const one = game([...SEEN, ...MILL.slice(0, 3)], { at: place("waxham-mill", 8, 6), dir: "up" });
     const saves = new Set<string>();
     const keep = () => saves.add(JSON.stringify(toSave(one)));
     for (const to of [place("waxham-mill", 8, 5), LEVER]) {
@@ -306,7 +348,7 @@ test(
   "with nobody who can battle, the mill lets you in and out, and nothing is settled",
   () => {
     for (const party of [[EGG, { ...FIGHTER, hp: 0 }], [{ ...FIGHTER, hp: 0 }]]) {
-      const one = game(WON, { at: MILL_DOOR, dir: "up" });
+      const one = game(SEEN, { at: MILL_DOOR, dir: "up" });
       one.party = party;
       walk(one, LEVER);
       expect([keyOf(one.at), one.cutscene]).toEqual([keyOf(LEVER), null]);
@@ -320,14 +362,14 @@ test(
         one.pressA();
         play(one, true);
       }
-      expect([...one.world.flags]).toEqual(WON);
-      // The beekeeper puts that right.
-      Object.assign(one, { at: place("waxham-mill", 3, 13) });
-      walk(one, place("waxham-mill", 3, 12));
-      one.dir = "left";
+      expect([...one.world.flags]).toEqual(SEEN);
+      // The worker outside puts that right.
+      Object.assign(one, { at: place("waxham", 23, 24), dir: "right" });
       one.pressA();
       play(one, true);
+      expect(keyOf(one.safe)).toBe(keyOf(place("waxham", 23, 24)));
       expect(steady(one.party)).toEqual(party.map((each) => (each.egg ? EGG : healed(each))));
+      Object.assign(one, { at: MILL_DOOR });
       one.tick(400);
       settle(one);
       expect([...one.world.flags]).toEqual(expect.arrayContaining(MILL));

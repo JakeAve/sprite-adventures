@@ -78,7 +78,7 @@ function share(tiles: string, reach: number) {
  * water and hills are, not where each tree stands.
  */
 export function landscape(): Terrain[] {
-  const water = share("~@Y_", 3);
+  const water = share("~@YQ_", 3);
   const hill = share("#", 4);
   const forest = share("T", 4);
   const past = SHORE + SEA;

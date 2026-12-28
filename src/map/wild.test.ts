@@ -287,3 +287,10 @@ test("a stall is a counter, and a stack is two tiles tall, sorted by its foot", 
     expect(standing.map((stamp) => stamp.sheet)).toEqual(["fence", sheet, sheet]);
   }
 });
+
+test("a waterwheel turns, two tiles wide and three tall", () => {
+  const rows = ["QQ", "QQ", "QQ"];
+  const still = flowing(rows, 0).map(({ col, row }) => `${col},${row}`);
+  expect(still).toEqual(["0,0", "1,0", "0,1", "1,1", "0,2", "1,2"]);
+  expect(flowing(rows, 90)[0].col).toBe(2);
+});

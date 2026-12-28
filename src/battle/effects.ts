@@ -41,7 +41,7 @@ export const EFFECTS: { [Does in Effect["does"]]: Apply<Effect & { does: Does }>
   copy,
 };
 
-function stage(battle: Battle, side: SideId, effect: Effect & { does: "stage" }): void {
+export function stage(battle: Battle, side: SideId, effect: Effect & { does: "stage" }): void {
   const { who, stat, by } = effect;
   const target = who === "self" ? side : other(side);
   const { stages } = battle.state.sides[target];

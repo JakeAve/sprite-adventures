@@ -32,6 +32,7 @@ export const FLAGS = [
   "dust-egg",
   "egg-carrier",
   "gym-1-disc",
+  "mill-argument",
   "mill-felt",
   "mill-clear",
   "rival-2-fought",

@@ -1,5 +1,25 @@
 import { KEEPER, ROOMS } from "../room-plans";
+import type { Step } from "../story";
+import type { ItemId } from "../../items/items";
 import type { ZoneFile } from "../zones";
+
+const visit = (more: ItemId[]): Step[] => [
+  { do: "say", says: [["Welcome! If it sticks to", "you, you’ve bought it."]] },
+  {
+    do: "shop",
+    sells: [
+      "capsule",
+      "fine-capsule",
+      "bandage",
+      "big-bandage",
+      "tea-bag",
+      "dried-plum",
+      "wake-up-bell",
+      ...more,
+    ],
+  },
+  { do: "say", says: [["Come again!"]] },
+];
 
 export default {
   name: "Shop",
@@ -16,26 +36,8 @@ export default {
       who: "shopkeeper",
       dir: "down",
       says: [],
-      talks: [
-        {
-          do: [
-            { do: "say", says: [["Welcome! If it sticks to", "you, you’ve bought it."]] },
-            {
-              do: "shop",
-              sells: [
-                "capsule",
-                "fine-capsule",
-                "bandage",
-                "big-bandage",
-                "tea-bag",
-                "dried-plum",
-                "wake-up-bell",
-              ],
-            },
-            { do: "say", says: [["Come again!"]] },
-          ],
-        },
-      ],
+      // No honey until the bees are back.
+      talks: [{ if: { has: ["mill-clear"] }, do: visit(["honey"]) }, { do: visit([]) }],
     },
   },
   signs: [

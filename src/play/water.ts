@@ -7,7 +7,7 @@ import type { Area } from "./backdrop";
 import { EFFECT, type Effect, type Game } from "./game";
 
 /**
- * Waterfalls and whirlpools over the still map, inside this area. Drawn in map pixels. The still map
+ * Waterfalls, whirlpools and waterwheels over the still map, inside this area. Drawn in map pixels. The still map
  * has plain water there, so this draws them even when nothing moves.
  */
 export function drawWater(
@@ -20,13 +20,18 @@ export function drawWater(
   for (const { zone, x, y } of around(game.at.zone)) {
     const { rows, land } = ZONES[zone];
     const within = (n: number) => Math.max(0, n);
-    const [l, r] = [Math.floor(left / TILE) - x, Math.ceil((left + w) / TILE) - x].map(within);
-    // One row more each way, to tell the lip of a waterfall from its foot.
-    const [t, b] = [Math.floor(top / TILE) - y - 1, Math.ceil((top + h) / TILE) - y + 1].map(
+    // One row more each way, to tell the lip of a waterfall from its foot. A wheel needs more, to
+    // tell which part of it a tile is.
+    const more = rows.some((row) => row.includes("Q")) ? 1 : 0;
+    const [l, r] = [Math.floor(left / TILE) - x - more, Math.ceil((left + w) / TILE) - x].map(
       within,
     );
+    const [t, b] = [
+      Math.floor(top / TILE) - y - 1 - more,
+      Math.ceil((top + h) / TILE) - y + 1 + more,
+    ].map(within);
     const seen = rows.slice(t, b).map((row) => row.slice(l, r));
-    if (!/[@Y]/.test(seen.join())) continue;
+    if (!/[@YQ]/.test(seen.join())) continue;
     const now = seen.map((row, j) =>
       row
         .split("")
