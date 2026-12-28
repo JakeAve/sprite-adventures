@@ -112,6 +112,18 @@ TTTTTTTTTTTTTTppTTTTTTTTTTTTTT`,
       ],
     },
   },
+  scenes: {
+    // Glim is away until the packet is given. This is the only tile the gym's door opens from.
+    "gym-shut": {
+      if: { not: ["packet-given", "badge-1"] },
+      at: [[23, 8]],
+      do: [
+        { do: "turn", who: "hero", to: "up" },
+        { do: "say", says: [["It’s locked. A sign says", "“Visiting professor.”"]] },
+        { do: "walk", who: "hero", to: [23, 9] },
+      ],
+    },
+  },
   signs: [
     { at: [16, 2], says: [["Gusset", "North: Fold 3"]] },
     { at: [12, 23], says: [["Gusset", "South: Fold 2"]] },
