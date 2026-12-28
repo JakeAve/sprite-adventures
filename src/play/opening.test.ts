@@ -495,7 +495,7 @@ test("a game from before the opening finds only the professor, with no scene", (
   ]);
   expect(talk(lab(6, 3), "up")).toEqual([
     AGAIN,
-    "Her hut is on Fold 2, north of Jotterby. Go west first.",
+    "Her library is on Fold 2, north of Jotterby. Go west.",
   ]);
   // Mull's part, by hand, and then the way back in.
   game.world.flags.add("packet-got");
