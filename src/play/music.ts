@@ -161,6 +161,15 @@ export class Player {
     this.tick(now);
   }
 
+  /** The audio clock is gone, and its nodes with it. `now` is its last time. */
+  lost(now: number) {
+    if (this.playing && this.silent === Infinity && typeof this.playing.what !== "string")
+      this.paused = { cue: this.playing.what, bar: this.playing.track.barAt(now) };
+    this.playing = undefined;
+    this.waiting = undefined;
+    this.silent = Infinity;
+  }
+
   tick(now: number) {
     if (this.playing) {
       const { what, track } = this.playing;
@@ -216,8 +225,11 @@ const player = new Player((what, at, bar) =>
 function update() {
   const live = running();
   if (live) {
-    context = live;
-    outputs ??= { music: makeOutput(live), sound: makeOutput(live) };
+    if (!outputs || context !== live) {
+      if (outputs) player.lost(context.currentTime);
+      context = live;
+      outputs = { music: makeOutput(live), sound: makeOutput(live) };
+    }
     const { music, sound } = volumes();
     outputs.music.volume.value = loudness(music);
     // Jingles are feedback, like the effects.

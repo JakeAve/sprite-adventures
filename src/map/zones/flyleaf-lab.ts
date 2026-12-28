@@ -1,6 +1,7 @@
+import type { SkillId } from "../../battle/trainer";
 import type { SpeciesId } from "../../creatures/species";
 import { ROOMS } from "../room-plans";
-import { WAITING, type Cond, type Scene } from "../story";
+import { WAITING, type Cond, type Scene, type Step } from "../story";
 import type { Person, ZoneFile } from "../zones";
 
 type Starter = "oakub" | "wickling" | "stillet";
@@ -9,27 +10,46 @@ type Starter = "oakub" | "wickling" | "stillet";
 const due = (yours: Starter): Cond => ({ has: [`chose-${yours}`], not: ["rival-1-fought"] });
 
 const TAM = { at: [9, 3], who: "rival", dir: "left" } satisfies Partial<Person>;
-/** Tam with the one that beats yours. Its level is low because yours has only a weak hit on it. */
-const rival = (yours: Starter, who: SpeciesId, level: number) =>
+const BEATEN = [["You won? Well, it was only", "our first battle."]];
+/** Said right after the battle, by Tam and then the professor. */
+const after = (tam: string[][], professor: string[][]): Step[] => [
+  { do: "say", says: tam },
+  { do: "turn", who: "professor", to: "hero" },
+  { do: "turn", who: "hero", to: "professor" },
+  { do: "say", says: professor },
+];
+/**
+ * Tam with the one that beats yours. Its level is low because yours has only a weak hit on it. The
+ * level and skill are set so that Tam wins about 4 in 10: see `band` in `levels.ts`.
+ */
+const rival = (yours: Starter, who: SpeciesId, level: number, skill: SkillId) =>
   ({
     ...TAM,
     if: due(yours),
-    says: [["You won? Well, it was only", "our first battle."]],
+    says: BEATEN,
     trainer: {
       id: `rival-1-${yours}`,
       name: "Tam",
-      skill: "new",
+      skill,
       says: [
         ["That one? Then I know just", "which one I’m taking."],
         ["Right, {name}. Let’s see", "who chose better."],
       ],
       team: [{ who, level }],
+      wins: [
+        { do: "set", flag: "rival-1-won" },
+        ...after(BEATEN, [["Well battled, {name}! Tam,", "you made it close."]]),
+      ],
+      loses: after(
+        [["I won! See? I knew I chose", "right. You were close, too."]],
+        [["Everyone loses some. You two", "will grow together."]],
+      ),
     },
   }) satisfies Person;
 const RIVALS = {
-  oakub: rival("oakub", "wickling", 2),
-  wickling: rival("wickling", "stillet", 2),
-  stillet: rival("stillet", "oakub", 3),
+  oakub: rival("oakub", "wickling", 3, "new"),
+  wickling: rival("wickling", "stillet", 3, "guessing"),
+  stillet: rival("stillet", "oakub", 4, "eager"),
 };
 
 const ERRAND = [
@@ -37,10 +57,10 @@ const ERRAND = [
   ["She lives on Fold 2, and has a", "packet for me. Please get it."],
 ];
 
-/** Losing ends this at the battle, so anything that has to last is set before it. */
+/** Goes on the same way after a win and a loss. What differs is in `wins` and `loses`. */
 function firstBattle(yours: Starter): Scene {
   const who = `rival-${yours}`;
-  const { trainer, says } = RIVALS[yours];
+  const { trainer } = RIVALS[yours];
   return {
     if: due(yours),
     do: [
@@ -54,26 +74,21 @@ function firstBattle(yours: Starter): Scene {
       { do: "say", says: trainer.says },
       { do: "set", flag: "rival-1-fought" },
       { do: "battle", who },
-      { do: "set", flag: "rival-1-won" },
-      { do: "say", says: [...says, ["I’m going west. Try to keep", "up!"]] },
+      { do: "say", says: [["Hold still, you two. I’ll", "patch up both your teams."]] },
+      { do: "heal", at: [6, 3] },
+      { do: "turn", who: "hero", to: who },
+      { do: "say", says: [["Good as new! I’m going west.", "Try to keep up!"]] },
       { do: "walk", who, to: [4, 7] },
       { do: "leave", who },
-      { do: "turn", who: "professor", to: "hero" },
       { do: "turn", who: "hero", to: "professor" },
-      {
-        do: "say",
-        says: [
-          ["Well battled, both of you."],
-          ["Rest at the healing house,", "then try Fold 1, to the west."],
-          ...ERRAND,
-        ],
-      },
+      { do: "set", flag: "rival-1-professor" },
+      { do: "say", says: [["Fold 1 is west of town, when", "you’re ready to go."], ...ERRAND] },
     ],
   };
 }
 
 export default {
-  name: "Professor’s lab",
+  name: "Professor Linen’s lab",
   kind: "inside",
   room: "lab",
   grid: ROOMS.lab.join("\n"),

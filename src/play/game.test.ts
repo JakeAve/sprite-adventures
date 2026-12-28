@@ -229,7 +229,7 @@ test("every line can be written and fits its panel", () => {
       ...[...Object.values(people), ...signs].map(({ says }) => says),
       ...signs.flatMap(({ later }) => (later ? [later.says] : [])),
       ...Object.values(people).flatMap(({ trainer: one }) =>
-        one ? [one.says, ...inSteps(one.wins ?? [])] : [],
+        one ? [one.says, ...inSteps(one.wins ?? []), ...inSteps(one.loses ?? [])] : [],
       ),
       ...Object.values(people).flatMap(({ talks = [] }) =>
         talks.flatMap((talk) => ("do" in talk ? inSteps(talk.do) : [talk.says])),
@@ -241,17 +241,18 @@ test("every line can be written and fits its panel", () => {
   const one = { at: [0, 0], who: "elder", dir: "down", says: [["a"]] } satisfies Person;
   const talks: Person["talks"] = [{ says: [["b"]] }, { do: [{ do: "say", says: [["c"]] }] }];
   const wins: Step[] = [{ do: "say", says: [["d"]] }];
+  const loses: Step[] = [{ do: "say", says: [["e"]] }];
   const scenes = { all: { if: {}, do: [give] } };
   const made = build({
     made: {
       name: "",
       kind: "inside",
       grid: ".",
-      people: { one: { ...one, talks, trainer: { ...trainer, wins } } },
+      people: { one: { ...one, talks, trainer: { ...trainer, wins, loses } } },
       scenes,
     },
   });
-  expect(inZones(made).flat(2)).toEqual(["a", "Stop.", "d", "b", "c", "You got a Bandage."]);
+  expect(inZones(made).flat(2)).toEqual(["a", "Stop.", "d", "e", "b", "c", "You got a Bandage."]);
   const words = [...inZones(ZONES), ...Object.values(BADGES).map(({ says }) => says)];
   words.push(wordsAt({ zone: "room", x: 2, y: 3 }));
   const widest = "MMMMMMMMa";

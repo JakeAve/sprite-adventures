@@ -3,7 +3,7 @@ import type { ZoneFile } from "../zones";
 
 const ERRAND = [
   ["There you are, {name}!"],
-  ["The professor is asking for", "you. It’s about a creature."],
+  ["Professor Linen is asking for", "you. It’s about a creature."],
   ["Look for the blue roof, east", "of here."],
 ];
 

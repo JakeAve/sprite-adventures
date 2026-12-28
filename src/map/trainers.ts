@@ -17,6 +17,11 @@ export type Trainer = {
   team: { who: SpeciesId; level: number }[];
   /** What happens right after they are beaten, once. */
   wins?: Step[];
+  /**
+   * What happens right after they beat you, in place of hurrying back to safety. The team has no
+   * health until a `heal`, so there has to be one in the same scene.
+   */
+  loses?: Step[];
 };
 
 export type BattleTune = keyof typeof BATTLE_TUNES;

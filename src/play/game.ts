@@ -300,6 +300,19 @@ export class Game {
   get free() {
     return !this.top && !this.busy;
   }
+  /**
+   * True while the game is safe to keep: the hero is the player's to move, with nothing playing out. A
+   * step under way is fine, because `at` stays where it began. A new kind of screen isn't, until named here.
+   */
+  get settled() {
+    return (
+      this.screens.every(({ kind }) => kind === "menu" || kind === "options") &&
+      this.party.length > 0 &&
+      !this.stage &&
+      !this.fade &&
+      !this.staged
+    );
+  }
 
   hold(dir: Dir | null) {
     if (dir === this.held) return;
@@ -387,7 +400,8 @@ export class Game {
     else this.fade = { spent: 0, to: null, done };
   }
 
-  openTitle(last: State | null = null, loadFile = () => {}) {
+  /** `again` gets the recent game as Continue is chosen: another tab may have moved it on since `last`. */
+  openTitle(last: State | null = null, loadFile = () => {}, again = () => last) {
     /** Dip to black, leave the title, then do what was picked. */
     const leave = (then?: () => void) => {
       if (this.fade) return;
@@ -407,8 +421,8 @@ export class Game {
     if (last)
       rows.unshift({
         label: "Continue",
-        help: "Carry on from your last save.",
-        go: () => leave(() => this.load(last)),
+        help: "Carry on where you left off.",
+        go: () => leave(() => this.load(again() ?? last)),
       });
     const screen = title(() => this.clock, rows, this.calm);
     this.screens.push(screen);
@@ -534,11 +548,15 @@ export class Game {
     );
   }
 
-  /** `then` runs if it isn't lost, with the places in the party that `evolve` should ask. */
+  /**
+   * `then` runs if it isn't lost, with the places in the party that `evolve` should ask. `lost` runs
+   * if it is.
+   */
   private startBattle(
     foes: Creature[],
     then: (places: number[], end: BattleEnd) => void,
     trainer?: Opponent,
+    lost = () => this.retreat(),
   ) {
     this.wildSteps = 0;
     const close: () => void = this.openBattle(
@@ -558,7 +576,7 @@ export class Game {
             // Only those that were sent in, which happens in order.
             for (const { species } of end.sides.foe.team.slice(0, end.sides.foe.active + 1))
               mark(this, species, "seen");
-            if (end.over === "lost") this.retreat();
+            if (end.over === "lost") lost();
             else then(places, end);
           }),
         trainer,
@@ -601,11 +619,14 @@ export class Game {
     ];
     const screen = openSlow(this, optionsFrame(rows.length), rows, back);
   }
-  /** For a scene. Does nothing if they are beaten, or if nobody in the party has health. */
-  fightTrainer(zone: ZoneId, id: string) {
+  /**
+   * For a scene. Does nothing if they are beaten, or if nobody in the party has health. True if a
+   * battle started.
+   */
+  fightTrainer(zone: ZoneId, id: string): boolean {
     const person = ZONES[zone].people[id];
     const trainer = person?.trainer;
-    if (!trainer || this.world.flags.has(trainer.id) || !this.canFight) return;
+    if (!trainer || this.world.flags.has(trainer.id) || !this.canFight) return false;
     const foes = trainer.team.map(({ who, level }) => create(who, level, this.random));
     const won = (places: number[]) => {
       const prize = prizeOf(person);
@@ -614,7 +635,10 @@ export class Game {
       this.say([[`You got ${amount(prize)} for winning.`]], () => this.evolve(places));
     };
     const { tune } = TRAINER_KINDS[person.who];
-    this.startBattle(foes, won, { name: titleOf(person), skill: trainer.skill, tune });
+    const opponent = { name: titleOf(person), skill: trainer.skill, tune };
+    // With steps for a loss, the scene goes on instead.
+    this.startBattle(foes, won, opponent, trainer.loses && (() => {}));
+    return true;
   }
   /**
    * Asks those in these places, in turn, whether to evolve. For after a battle that wasn't lost, or

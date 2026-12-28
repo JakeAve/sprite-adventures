@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onDestroy } from "svelte";
   import { gather, type Dir } from "../map/rules";
   import { setVolumes, unlock } from "./audio";
   import { backdropAt, FRAME, sample } from "./battle";
@@ -9,8 +10,8 @@
   import { spokenMap } from "./region";
   import RegionMap from "./RegionMap.svelte";
   import type { Row } from "./screens";
-  import { link } from "../link";
-  import { recent } from "./recent";
+  import { link, opens } from "../link";
+  import { Autosave, recent } from "./recent";
   import { find, read } from "./save";
   import Saves from "./Saves.svelte";
   import { dirOf, Slide } from "./slide";
@@ -119,6 +120,8 @@
     const wanted = link(hash);
     // Plain links such as #play name nothing to open.
     if (!wanted.name) return;
+    // Even if it can't be opened, this is no longer a game the player started.
+    autosave.testing = true;
     if (wanted.kind === "battle") {
       const { hero, when, at, surfing } = game;
       const found = sample(wanted.name, { hero, when, place: backdropAt(at.zone, surfing) });
@@ -146,8 +149,17 @@
     else location.hash = hash;
   }
   // A link to a save or a battle goes straight into it.
-  const last = link(location.hash).name ? null : recent(game.when);
-  if (!link(location.hash).name) game.openTitle(last, () => show("loading"));
+  const testing = opens(location.hash);
+  const last = testing ? null : recent(game.when);
+  if (!testing)
+    game.openTitle(
+      last,
+      () => show("loading"),
+      () => recent(game.when),
+    );
+  const autosave = new Autosave(game, testing);
+  // Leaving for the map or the gallery doesn't hide the page.
+  onDestroy(() => autosave.hide());
   void follow();
 
   const PRESS: Record<Press, () => void> = {
@@ -309,6 +321,7 @@
     let request = requestAnimationFrame(function loop(now) {
       if (!byHand) followClock();
       if (!panel) game.tick(Math.min(50, now - last));
+      autosave.check();
       last = now;
       draw();
       keepSettings();
@@ -440,6 +453,7 @@
   onkeydown={keydown}
   onkeyup={keyup}
   onblur={letGo}
+  onpagehide={() => autosave.hide()}
   onhashchange={follow}
   onresize={() => (screen = { w: innerWidth, h: innerHeight })}
   onpointerupcapture={() => {
@@ -451,7 +465,12 @@
     if (e.pointerType === "touch") touch = true;
   }}
 />
-<svelte:document onvisibilitychange={letGo} />
+<svelte:document
+  onvisibilitychange={() => {
+    letGo();
+    if (document.hidden) autosave.hide();
+  }}
+/>
 
 {#snippet button(id: Press, key: string, text: string, name: string, off: boolean)}
   <button
@@ -577,10 +596,17 @@
 </div>
 
 {#if panel === "tests"}
-  <Tests {game} {openSave} bind:byHand close={() => (panel = null)} />
+  <Tests
+    {game}
+    {openSave}
+    bind:byHand
+    changed={() => (autosave.testing = true)}
+    close={() => (panel = null)}
+  />
 {:else if panel && view}
   <Saves
     {game}
+    {autosave}
     {view}
     {size}
     loading={panel === "loading"}

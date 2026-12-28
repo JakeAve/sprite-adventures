@@ -78,7 +78,7 @@ TT........~~~~~~~~........TT
           do: "say",
           says: [
             ["It isn’t safe out there", "without a creature."],
-            ["The professor can help. The", "lab has the blue roof."],
+            ["Professor Linen can help. The", "lab has the blue roof."],
           ],
         },
         { do: "walk", who: "hero", to: [2, 15] },

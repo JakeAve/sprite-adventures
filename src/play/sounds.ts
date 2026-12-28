@@ -109,7 +109,7 @@ export function play(name: Sound) {
   const context = running();
   const { sound } = volumes();
   if (!context || !sound) return;
-  output ??= makeOutput(context);
+  if (output?.context !== context) output = makeOutput(context);
   output.gain.value = VOLUME * loudness(sound);
   for (const [wave, from, to, at, length, volume] of SOUNDS[name] as Part[]) {
     const start = context.currentTime + at;

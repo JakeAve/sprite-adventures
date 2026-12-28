@@ -258,6 +258,7 @@ const HEALS: Place[] = [
     ...Object.values(people).flatMap(({ talks = [], trainer }) => [
       ...talks.flatMap((talk) => ("do" in talk ? inSteps(talk.do, id) : [])),
       ...inSteps(trainer?.wins ?? [], id),
+      ...inSteps(trainer?.loses ?? [], id),
     ]),
     ...Object.values(scenes).flatMap((scene) => inSteps(scene.do, id)),
   ]),
