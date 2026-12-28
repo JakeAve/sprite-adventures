@@ -27,6 +27,7 @@ export default {
               says: [
                 ["For Professor Linen! Sealed,", "so nobody peeks. I peeked."],
                 ["It’s blank paper. The good", "kind. Don’t bend it."],
+                ["Got it from Waxham, two towns", "away through Pinhole Cave."],
                 ["Sit down first. Your team", "looks creased."],
               ],
             },
