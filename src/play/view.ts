@@ -4,7 +4,7 @@ import { LAMPS, SHADE, STACKS } from "../map/outdoors";
 import { drawPerson } from "../map/people";
 import { floorAt, isGrassLetter } from "../map/rules";
 import { BADGES, type Badge } from "../map/story";
-import { around, look, onGrid, ZONES } from "../map/zones";
+import { around, look, onGrid, ZONES, type Zone } from "../map/zones";
 import { drawFrame, loadSheet, picture, type Sheet } from "../sheets";
 import { makeBackdrop, type Area } from "./backdrop";
 import { drawBackdrop } from "./backdrops";
@@ -166,8 +166,15 @@ export function makeView(
     for (const { draw } of inView.sort((a, b) => a.y - b.y)) draw();
     drawStrings(ctx, game, light);
     ctx.restore();
-    if (game.unlit) {
+    // By the tile, not by where the hero stands, or a step into the light would show the whole cave.
+    const boxes = game.lamp ? [] : unlitBoxes(ZONES[at.zone], cx, cy);
+    if (boxes.length) {
+      ctx.save();
+      ctx.beginPath();
+      for (const box of boxes) ctx.rect(...box);
+      ctx.clip();
       darken(ctx, [[hx + TILE / 2 - cx, hy + TILE / 2 - cy]]);
+      ctx.restore();
     }
     // Their light shows in the dark too.
     ctx.save();
@@ -400,6 +407,25 @@ function dim(ctx: CanvasRenderingContext2D, darkness: number) {
   ctx.fillStyle = VOID;
   ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
   ctx.globalAlpha = 1;
+}
+
+/**
+ * The `dark` and `gloom` of a zone, in pixels of the canvas. One that reaches an edge of the map
+ * goes on past it.
+ */
+export function unlitBoxes(
+  { dark, gloom, rows }: Pick<Zone, "dark" | "gloom" | "rows">,
+  cx: number,
+  cy: number,
+): [x: number, y: number, w: number, h: number][] {
+  const far = 1e5;
+  return [...dark, ...gloom].map(([x, y, w, h]) => {
+    const left = x ? x * TILE - cx : -far;
+    const top = y ? y * TILE - cy : -far;
+    const right = x + w < rows[0].length ? (x + w) * TILE - cx : far;
+    const bottom = y + h < rows.length ? (y + h) * TILE - cy : far;
+    return [left, top, right - left, bottom - top];
+  });
 }
 
 /** Cover everything but a circle around each of these, in pixels of the canvas. */
