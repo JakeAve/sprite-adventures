@@ -1,7 +1,7 @@
 import { expect, test } from "vite-plus/test";
-import { ZONES, type ZoneId } from "../map/zones";
+import { corner, ZONES } from "../map/zones";
 import { Game } from "./game";
-import { pageX, pageY, placeOn, spokenMap } from "./region";
+import { BOUNDS, CLOSEST, held, landscape, PLACED, placeOn, spokenMap, wholeMap } from "./region";
 
 const STAGING = ["valley", "room", "cave"];
 const OFF = { caption: "This place isn’t on the map." };
@@ -15,14 +15,67 @@ test("every zone but the staging ones is on the map, outdoors and caves by thems
   }
 });
 
-test("the pin is where you are, or where the building is", () => {
-  const pin = (zone: ZoneId) => {
-    const [x, y] = placeOn(zone).spot!;
-    return [pageX(x), pageY(y)].map(Math.round);
-  };
-  expect(pin("gusset")).toEqual([136, 608]);
-  expect(pin("gusset-healing")).toEqual([136, 608]);
-  expect(pin("pinhole")).toEqual([112, 241]);
+test("the pin is on a town or route, a building is in its town and a cave at its mouth", () => {
+  const [x, y] = PLACED.get("gusset")!;
+  expect(placeOn("gusset").spot).toEqual([x + 19, y + 14]);
+  expect(placeOn("gusset-healing").spot).toEqual(placeOn("gusset").spot);
+  expect(placeOn("pinhole").spot).not.toEqual(placeOn("fold3").spot);
+});
+
+test("every outdoor zone is on the drawing, and every join agrees with where they are put", () => {
+  for (const zone of Object.values(ZONES)) {
+    const { id, kind, joins } = zone;
+    if (kind !== "outside" || STAGING.includes(id)) continue;
+    expect(PLACED.has(id), `${id}: join it to the map`).toBe(true);
+    const [x, y] = PLACED.get(id)!;
+    for (const join of joins) {
+      const c = corner(zone, join);
+      if (c) expect(PLACED.get(join.to), `${id} to ${join.to}`).toEqual([x + c[0], y + c[1]]);
+    }
+  }
+});
+
+test("an edge that is mostly water, with nothing beyond, is marked as sea", () => {
+  // Water that ends at its own shore, so the land goes on past it.
+  const LAKES = ["lake"];
+  for (const { id, kind, rows, joins, sea } of Object.values(ZONES)) {
+    if (kind !== "outside" || STAGING.includes(id) || LAKES.includes(id)) continue;
+    const edges = {
+      up: rows[0],
+      down: rows.at(-1)!,
+      left: rows.map((row) => row[0]).join(""),
+      right: rows.map((row) => row.at(-1)).join(""),
+    };
+    for (const [side, edge] of Object.entries(edges)) {
+      const joined = joins.some((join) => join.side === side);
+      if (!joined && edge!.split("~").length - 1 > edge!.length / 2)
+        expect(sea, `${id} needs sea: ["${side}"]`).toContain(side);
+    }
+  }
+});
+
+test("the only water on the map is the zones' own and open sea", () => {
+  const { left, top, wide, tall } = BOUNDS;
+  const land = landscape();
+  const inZone = (x: number, y: number) =>
+    [...PLACED].some(([id, [l, t]]) => ZONES[id].rows[y - t]?.[x - l] !== undefined);
+  const seen = new Set<number>();
+  for (let n = 0; n < wide; n++) seen.add(n);
+  for (const n of seen)
+    for (const m of [n - 1, n + 1, n - wide, n + wide]) if (land[m] === "sea") seen.add(m);
+  land.forEach((terrain, n) => {
+    const [x, y] = [left + (n % wide), top + Math.floor(n / wide)];
+    if (terrain === "sea" && !inZone(x, y)) expect(seen.has(n), `${x},${y}`).toBe(true);
+  });
+  expect(land).toHaveLength(wide * tall);
+});
+
+test("the view can't be zoomed or dragged off the map", () => {
+  const middle = wholeMap();
+  expect(held({ zoom: 0.2, x: 999, y: -999 })).toEqual(middle);
+  const far = held({ zoom: 99, x: 999, y: middle.y });
+  expect(far.zoom).toBe(CLOSEST);
+  expect(far.x).toBeLessThan(BOUNDS.left + BOUNDS.wide);
 });
 
 test("the caption names the place, and the town around a building", () => {
@@ -52,28 +105,25 @@ test("without the map, the menu says so", () => {
   expect(game.top?.kind === "say" && game.top.lines()).toEqual(["You have no map yet."]);
 });
 
-test("the map opens from the menu, and only B or a tap closes it", () => {
+test("the map opens from the menu, A zooms, arrows move, and only B closes it", () => {
   const game = new Game(true);
   game.world.flags.add("home-map");
   openMap(game);
   const map = game.top;
-  expect(map).toMatchObject({ kind: "map", zone: game.at.zone });
+  if (map?.kind !== "map") throw new Error("no map");
   game.pressA();
+  expect(map.eye.zoom).toBe(2);
+  const { x } = map.eye;
+  game.hold("left");
+  game.hold(null);
+  expect(map.eye.x).toBeLessThan(x);
+  game.pressA();
+  game.pressA();
+  expect(map.eye).toEqual(wholeMap());
   game.pressMenu();
   game.pressQuick(0);
-  game.hold("down");
-  game.hold(null);
-  // The second of a double tap on the menu.
   game.tap(80, 72);
   expect(game.top).toBe(map);
   game.pressB();
   expect(game.top?.kind).toBe("menu");
-
-  if (game.top?.kind === "menu") game.top.rows.find(({ label }) => label === "Map")!.go();
-  game.tick(400);
-  game.tap(80, 72);
-  expect(game.top?.kind).toBe("menu");
-  // The second of a double tap on the map must not pick what was under it.
-  game.tap(120, 10);
-  expect(game.screens).toHaveLength(1);
 });
