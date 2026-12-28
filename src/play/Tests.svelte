@@ -172,7 +172,9 @@
       >
         Put everything back
       </button>
-      <a href="#map">See the whole map</a>
+      <a href="#map=world">World map</a>
+      <a href="#map=in-game">In-game map</a>
+      {#if import.meta.env.DEV}<a href="#map=planning">Planning map</a>{/if}
       <a href="#gallery">See the gallery</a>
       <button>Close</button>
     </div>
