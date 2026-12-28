@@ -36,6 +36,8 @@ export const FLAGS = [
   "mill-clear",
   "rival-2-fought",
   "rival-2-won",
+  "night-band",
+  "home-map",
 ] as const;
 export type Flag = (typeof FLAGS)[number];
 
@@ -49,6 +51,9 @@ export const WAITING: Cond = {
   has: ["new-game"],
   not: ["chose-oakub", "chose-wickling", "chose-stillet"],
 };
+
+/** The packet is delivered and the visit home is still to come. */
+export const VISIT: Cond = { has: ["packet-given"], not: ["home-map"] };
 
 /** The only place that answers a condition. With none, the answer is yes. */
 export const holds = ({ has, not, time }: Cond = {}, { flags, when }: Facts): boolean =>
