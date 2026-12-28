@@ -5,7 +5,7 @@ import { becomes, evolutionOf } from "../creatures/growth";
 import { SPECIES } from "../creatures/species";
 import type { Random } from "../creatures/types";
 import { BAG, withMore, without, type Bag } from "../items/bag";
-import { itemName, type ItemId } from "../items/items";
+import type { ItemId } from "../items/items";
 import { Crowd } from "../map/crowd";
 import type { When } from "../map/draw";
 import { groundAt, meet } from "../map/encounters";
@@ -50,7 +50,7 @@ import { openBag } from "./bag";
 import { backdropAt, battle, FRAME, type Driver, type Room, type Sample } from "./battle";
 import { BOX, boxName } from "./boxes";
 import { capital, openIndex } from "./creature-index";
-import { Cutscene, facing, sceneAt, talkTo } from "./cutscene";
+import { Cutscene, facing, gained, sceneAt, talkTo } from "./cutscene";
 import { countStep, noDayCare } from "./day-care";
 import { evolution, ready } from "./evolution";
 import { fight, type Opponent } from "./fight";
@@ -291,6 +291,7 @@ export class Game {
     const offer = this.offer;
     if (!offer) return "";
     if (offer.does === "surf" && offer.fish) return "Choose";
+    if (offer.does === "talk" && personAt(this.world, offer.at)?.person.thing) return "Take";
     return offer.does === "whirl" ? "Calm" : offer.does[0].toUpperCase() + offer.does.slice(1);
   }
   get b() {
@@ -728,7 +729,7 @@ export class Game {
       this.bag = withMore(this.bag, item, 1);
       this.changes++;
       this.jingle("found");
-      this.say([wrap(`You found a ${itemName(item)}.`, 139)]);
+      this.say(gained("found", item));
     } else {
       clear(this.world, offer);
       this.changes++;

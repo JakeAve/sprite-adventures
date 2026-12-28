@@ -54,6 +54,8 @@ export type Person = {
   /** Only here while this holds. */
   if?: Cond;
   moves?: Moves;
+  /** Not somebody, but something to take, such as an egg. */
+  thing?: true;
   /** Battles you on sight. `says` is then for once they are beaten. */
   trainer?: Trainer;
 };
@@ -97,6 +99,8 @@ export type ZoneFile = {
   dark?: [x: number, y: number, w: number, h: number][];
   /** As dark to look at, but nobody is turned back without Light. */
   gloom?: [x: number, y: number, w: number, h: number][];
+  /** Tiles that you see from afar in the dark, with what is around them. */
+  glow?: Spot[];
   /** What a battle here looks like. By default it follows `kind`. */
   battle?: BattlePlace;
   /** The creatures that live here, by the ground they are met on. */
@@ -121,6 +125,7 @@ export const build = (files: Record<ZoneId, ZoneFile>): Record<ZoneId, Zone> =>
         bugs: [],
         dark: [],
         gloom: [],
+        glow: [],
         battle: BATTLE[file.kind],
         land: file.kind === "cave" ? "cave" : "grass",
         wild: {},

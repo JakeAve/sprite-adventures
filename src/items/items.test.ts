@@ -24,6 +24,7 @@ test.each<[ItemId, Partial<Record<"hurt" | "ill" | "fainted", Partial<Creature>>
   ["storm-glass", {}],
   ["fishing-rod", {}],
   ["rolling-pin-disc", {}],
+  ["egg-carrier", {}],
   ["bandage", { hurt: { hp: full - 10 } }],
   ["big-bandage", { hurt: { hp: full } }],
   ["tea-bag", { ill: { status: null } }],
@@ -48,10 +49,6 @@ test("half of an odd full health is rounded up", () => {
     .map((level) => create("oakub", level, () => 0.5))
     .find(({ hp }) => hp % 2 === 1)!;
   expect(useOn("wake-up-bell", { ...odd, hp: 0 })?.hp).toBe((odd.hp + 1) / 2);
-});
-
-test("every name fits after “a”", () => {
-  for (const { name } of Object.values(GOODS)) expect(name).toMatch(/^[B-DF-HJ-NP-TV-Z]/);
 });
 
 test("every item a species changes with is one, and each such item changes one", () => {

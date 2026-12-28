@@ -23,6 +23,13 @@ export function eggChance(a: Creature, b: Creature): 0 | 20 | 50 {
   return a.species === b.species ? 50 : 20;
 }
 
+/** An egg that has only just been laid. */
+export const newEgg = (species: SpeciesId, random: Random): Creature => ({
+  ...create(species, 1, random),
+  hp: 0,
+  egg: EGG_STEPS,
+});
+
 /** Who decides the species, and whose own moves pass. A partner of "any" can be both. */
 function rolesOf(a: Creature, b: Creature): { mother: Creature; father: Creature } {
   const any = [a, b].find(breedsWithAny);
@@ -48,7 +55,7 @@ export function layEgg(a: Creature, b: Creature, random: Random): Creature {
   if (!eggChance(a, b)) throw new RangeError(`No egg from ${a.species} and ${b.species}`);
   const { mother, father } = rolesOf(a, b);
   const species = firstStage(mother.species);
-  const egg: Creature = { ...create(species, 1, random), hp: 0, egg: EGG_STEPS };
+  const egg = newEgg(species, random);
 
   const stats = [...STATS];
   for (let i = 0; i < 3; i++) {

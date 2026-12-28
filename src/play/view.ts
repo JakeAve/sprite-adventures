@@ -164,7 +164,13 @@ export function makeView(
     // From the top, so whoever is nearer goes in front.
     for (const { draw } of inView.sort((a, b) => a.y - b.y)) draw();
     ctx.restore();
-    if (game.unlit) darken(ctx, hx + TILE / 2 - cx, hy + TILE / 2 - cy);
+    if (game.unlit) {
+      const glow = ZONES[at.zone].glow.map(([x, y]) => [x * TILE, y * TILE]);
+      darken(
+        ctx,
+        [[hx, hy], ...glow].map(([x, y]) => [x + TILE / 2 - cx, y + TILE / 2 - cy]),
+      );
+    }
     // Their light shows in the dark too.
     ctx.save();
     ctx.translate(-cx, -cy);
@@ -398,15 +404,20 @@ function dim(ctx: CanvasRenderingContext2D, darkness: number) {
   ctx.globalAlpha = 1;
 }
 
-/** Cover everything but a circle around the hero. */
-function darken(ctx: CanvasRenderingContext2D, x: number, y: number) {
+/** Cover everything but a circle around each of these, in pixels of the canvas. */
+function darken(ctx: CanvasRenderingContext2D, middles: number[][]) {
   const { width, height } = ctx.canvas;
   ctx.fillStyle = "#101424";
   for (let row = 0; row < height; row++) {
-    const dy = row + 0.5 - y;
-    const half = Math.abs(dy) < 26 ? Math.round(Math.sqrt(26 * 26 - dy * dy)) : 0;
-    ctx.fillRect(0, row, x - half, 1);
-    ctx.fillRect(x + half, row, width - x - half, 1);
+    let from = 0;
+    for (const [x, y] of [...middles].sort((a, b) => a[0] - b[0])) {
+      const dy = row + 0.5 - y;
+      if (Math.abs(dy) >= 26) continue;
+      const half = Math.round(Math.sqrt(26 * 26 - dy * dy));
+      if (x - half > from) ctx.fillRect(from, row, x - half - from, 1);
+      from = Math.max(from, x + half);
+    }
+    if (from < width) ctx.fillRect(from, row, width - from, 1);
   }
 }
 

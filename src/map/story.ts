@@ -1,3 +1,4 @@
+import type { SpeciesId } from "../creatures/species";
 import type { ItemId } from "../items/items";
 import type { When } from "./draw";
 import type { Ability, Dir } from "./rules";
@@ -28,6 +29,8 @@ export const FLAGS = [
   "packet-given",
   "rod",
   "tower-disc",
+  "dust-egg",
+  "egg-carrier",
   "gym-1-disc",
   "mill-felt",
   "mill-clear",
@@ -64,6 +67,8 @@ export type Step =
   | { do: "set"; flag: Flag }
   /** Does nothing if the flag is already set, so nothing is given twice. */
   | { do: "give"; item: ItemId; flag: Flag }
+  /** An egg for the team, or for a box if the team is full. As with `give`, only once. */
+  | { do: "egg"; species: SpeciesId; flag: Flag }
   /** Makes the team whole. Losing puts you `at` from then on. */
   | { do: "heal"; at: Spot }
   /** Goes on once the player leaves the shop. */

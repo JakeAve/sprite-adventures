@@ -4,7 +4,8 @@ import type { ZoneFile } from "../zones";
  * The cave between Fold 3 and Waxham. The pale patches are daylight from the holes in the roof.
  *
  * Gus watches all of the gap in column 28, so nobody gets past him. Keep it that narrow, and keep the
- * pool on this side of it. The way through needs no ability; only the side cave does.
+ * pool on this side of it. Past him, the last stretch to Waxham is dark, and so is
+ * the side cave: both need Light. Both ends of that stretch are lit.
  */
 export default {
   name: "Pinhole Cave",
@@ -26,7 +27,7 @@ export default {
 ###..,,,,,......~~~~~~~~~.............##
 ####..,,,.......~~~~~~~~~...........r.##
 ####............~~~~~~~~~............###
-#####............~~~~~~~...###.......###
+#####............~~~~~~~...###S......###
 #####.......#......~~~....#####.....####
 #####....####r...........r#####....#####
 #####....######.........#######....#####
@@ -35,9 +36,9 @@ export default {
 #####...........###############....#####
 ####r............####...######.....#####
 ###....,,,...............###.........###
-###...,,,,,...............#....,,,....##
-###....,,,...............##...,,,,,...##
-####..........r..####...###.r..,,,....##
+###...,,,,,...............#...........##
+###....,,,...............##...........##
+####..........r..####...###.r.........##
 #####...........############.........###
 #######...S..#################.S...#####
 #######...######################...#####
@@ -47,6 +48,7 @@ export default {
     waxham: { at: [33, 31], to: "waxham/pinhole" },
     dark: { at: [20, 4], to: "pinholedark/out" },
   },
+  dark: [[26, 17, 14, 11]],
   people: {
     moss: {
       at: [13, 8],
@@ -84,10 +86,11 @@ export default {
       at: [10, 29],
       says: [
         ["Pinhole Cave", "South: Fold 3"],
-        ["For Waxham, go past the pool", "and keep to the light."],
+        ["For Waxham, go past the pool.", "Then you need a light."],
       ],
     },
     { at: [22, 6], says: [["No pinholes past here.", "Bring a light."]] },
+    { at: [30, 16], says: [["No pinholes from here to", "Waxham. Bring a light."]] },
     { at: [31, 29], says: [["This way to Waxham.", "Mind the bright bit."]] },
   ],
   wild: {

@@ -22,7 +22,7 @@ import {
   type ZoneId,
 } from "../map/zones";
 import { arrange, FRAME, sample, type Driver } from "./battle";
-import { facing, gift } from "./cutscene";
+import { facing, gained } from "./cutscene";
 import { BAD_LINKS, Game } from "./game";
 import source from "./game.ts?raw";
 import { canWrite, isName, LINE_HEIGHT, measure, wrap } from "./lettering";
@@ -222,7 +222,7 @@ test("every line can be written and fits its panel", () => {
     steps.flatMap((step) => {
       if (step.do === "say") return [step.says];
       if (step.do === "badge") return [BADGES[step.flag].says];
-      return step.do === "give" ? [gift(step.item)] : [];
+      return step.do === "give" ? [gained("got", step.item)] : [];
     });
   const inZones = (zones: typeof ZONES) =>
     Object.values(zones).flatMap(({ people, signs, scenes }) => [
@@ -2028,7 +2028,7 @@ const ON_THE_GROUND: [ZoneId, string, ItemId][] = [
   ["fold3", "fold3-under-cliff", "tea-bag"],
   ["pinhole", "pinhole-nook", "dried-plum"],
   ["pinhole", "pinhole-past-gus", "fine-capsule"],
-  ["pinholedark", "pinholedark-west", "geode-gleam-disc"],
+  ["pinholedark", "pinholedark-whetstone", "whetstone"],
   ["pinholedark", "pinholedark-east", "big-bandage"],
 ];
 

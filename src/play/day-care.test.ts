@@ -598,3 +598,13 @@ describe("the keeper", () => {
     },
   );
 });
+
+test("the Egg Carrier halves the steps, and never goes below none", () => {
+  const party = [egg(5), egg(2), egg(0)];
+  const bag = new Map([["egg-carrier", 1]]);
+  countStep({ party, dayCare: noDayCare(), bag }, () => 0);
+  expect(party.map((one) => one.egg)).toEqual([3, 0, 0]);
+  countStep({ party, dayCare: noDayCare(), bag }, () => 0);
+  countStep({ party, dayCare: noDayCare(), bag }, () => 0);
+  expect(party.map((one) => one.egg)).toEqual([0, 0, 0]);
+});

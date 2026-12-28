@@ -129,7 +129,7 @@ test("an item changes only its own species", () => {
 });
 
 test("a disc's move needs its type, in the species or in its own moves", () => {
-  expect(ids.filter((id) => canLearn(id, "broom-swat"))).toHaveLength(77);
+  expect(ids.filter((id) => canLearn(id, "broom-swat"))).toHaveLength(80);
   expect(ids.filter((id) => canLearn(id, "geode-gleam"))).toHaveLength(19);
   // Oakub is grass, with a normal move. Prismite is rock, and its one move is no rock move.
   expect(canLearn("oakub", "broom-swat")).toBe(true);

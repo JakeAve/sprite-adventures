@@ -1,7 +1,7 @@
 import type { ZoneFile } from "../zones";
 
 /**
- * A side cave with no holes in its roof, which nobody has to enter. The first use for Light.
+ * A side cave with no holes in its roof, which nobody has to enter. Light opens it.
  *
  * The mat and the tile above it are lit, so you can get in without Light, and then only back out.
  *
@@ -39,7 +39,7 @@ export default {
   ways: { out: { at: [13, 23], to: "pinhole/dark" } },
   dark: [[0, 0, 28, 22]],
   items: {
-    "pinholedark-west": [4, 8, "geode-gleam-disc"],
+    "pinholedark-whetstone": [4, 8, "whetstone"],
     "pinholedark-east": [23, 9, "big-bandage"],
   },
   signs: [
