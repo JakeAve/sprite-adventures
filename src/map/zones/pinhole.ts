@@ -1,11 +1,12 @@
 import type { ZoneFile } from "../zones";
 
 /**
- * The cave between Fold 3 and Waxham. The pale patches are daylight from the holes in the roof.
+ * The cave between Fold 3 and Waxham. It is unlit all the way: the `gloom` is only to look at, and
+ * the `dark` turns you back without Light.
  *
  * Gus watches all of the gap in column 28, so nobody gets past him. Keep it that narrow, and keep the
- * pool on this side of it. Past him, the last stretch to Waxham is dark, and so is
- * the side cave: both need Light. Both ends of that stretch are lit.
+ * pool on this side of it. Past him, the last stretch to Waxham and the side cave
+ * both need Light.
  */
 export default {
   name: "Pinhole Cave",
@@ -49,6 +50,7 @@ export default {
     dark: { at: [20, 4], to: "pinholedark/out" },
   },
   dark: [[26, 17, 14, 11]],
+  gloom: [[0, 0, 40, 32]],
   people: {
     moss: {
       at: [13, 8],

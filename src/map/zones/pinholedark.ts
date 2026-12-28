@@ -3,7 +3,8 @@ import type { ZoneFile } from "../zones";
 /**
  * A side cave with no holes in its roof, which nobody has to enter. Light opens it.
  *
- * The mat and the tile above it are lit, so you can get in without Light, and then only back out.
+ * The mat and the tile above it are only `gloom`, so you can get in without Light, and then only back
+ * out.
  *
  * The boulder hides nothing yet but a shape in the rock. The wall behind keeps anyone with Push from
  * moving it.
@@ -38,6 +39,7 @@ export default {
 #############m##############`,
   ways: { out: { at: [13, 23], to: "pinhole/dark" } },
   dark: [[0, 0, 28, 22]],
+  gloom: [[0, 0, 28, 24]],
   items: {
     "pinholedark-whetstone": [4, 8, "whetstone"],
     "pinholedark-east": [23, 9, "big-bandage"],
