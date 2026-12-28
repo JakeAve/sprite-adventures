@@ -174,7 +174,7 @@ export default {
         says: [["Bees don’t talk, they dance.", "I do both, badly. Battle!"]],
         team: [
           { who: "cocoil", level: 11 },
-          { who: "inchlet", level: 11 },
+          { who: "thimbuzz", level: 11 },
         ],
         wins: [{ do: "say", says: [["Stung! I’ll dance about", "this later. Slowly."]] }],
       },
@@ -216,8 +216,8 @@ export default {
           ["I’m Skep. Four thousand", "bees say hello. Ready?"],
         ],
         team: [
-          { who: "inchlet", level: 11 },
-          { who: "quiltwing", level: 12 },
+          { who: "thimbuzz", level: 11 },
+          { who: "queenpin", level: 12 },
         ],
         wins: BADGE,
       },

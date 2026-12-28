@@ -23,7 +23,7 @@ function top() {
   if (top?.kind !== "list" && top?.kind !== "menu") throw new Error(`${top?.kind} is open`);
   return top;
 }
-const rowOf = (id: SpeciesId) => top().rows[SPECIES[id].no - 1];
+const rowOf = (id: SpeciesId) => top().rows[IDS.indexOf(id)];
 const textOf = ({ label, value, help }: Row) => [label, value?.() ?? "", help].join(" ");
 
 /** Every row of the list on top fits, with room for the arrows if it scrolls. */
@@ -45,7 +45,7 @@ test("lists all of them in number order, and names only those seen", () => {
   openIndex(game);
   const { rows } = top();
   expect(rows.map(({ label }) => label.slice(0, 5))).toEqual(
-    Array.from({ length: IDS.length }, (_, i) => `${`${i + 1}`.padStart(3, "0")}  `),
+    IDS.map((id) => `${`${SPECIES[id].no}`.padStart(3, "0")}  `),
   );
   const known = ["oakub", "pomlet", "cobblet", "minnet"];
   const all = rows.map(textOf).join("\n");
