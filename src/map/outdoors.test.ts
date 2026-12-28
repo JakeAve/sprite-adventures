@@ -22,6 +22,8 @@ test("path, water and fence show an edge where they stop", () => {
   expect(cells(["p"], "path")).toEqual(["0,0: 0,0"]);
   expect(cells(["~"], "water")).toEqual(["0,0: 0,0"]);
   expect(cells(["BB"], "fence")).toEqual(["0,0: 1,3", "1,0: 2,3"]);
+  // So does tall grass on the road.
+  expect(cells([".W.", ".p.", ".W."], "path")).toEqual(["1,1: 3,0"]);
   // An exit and a door both join the path.
   expect(cells([".D.", ".p.", ".X."], "path")).toEqual(["1,1: 3,0", "1,2: 3,0"]);
 });

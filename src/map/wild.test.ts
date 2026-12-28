@@ -17,6 +17,8 @@ function cells(rows: string[], sheet: string, land: Land = "grass") {
 test("the land is the floor under everything", () => {
   expect(cells(["fw"], "grass")).toEqual(["0,0: 4,0", "1,0: 5,0"]);
   expect(cells(["fw"], "forest-floor", "forest")).toEqual(["0,0: 4,0", "1,0: 5,0"]);
+  expect(cells(["W"], "grass")).toEqual(["0,0: 6,0"]);
+  expect(cells(["W"], "forest-floor", "forest")).toEqual(["0,0: 6,0"]);
   expect(cells(["#_"], "cave-floor", "cave")).toHaveLength(2);
   expect(cells([".", "T"], "pale-tree", "forest")).toHaveLength(4);
   expect(cells([".", "T"], "tree", "forest")).toEqual([]);

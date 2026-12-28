@@ -11,7 +11,7 @@ import type { Land } from "./wild";
  * it. A grid holds the ground and obstacles. People, items and ways are in lists, and the grid shows
  * the ground under them.
  *
- * Ground   . plain  , sand  x rug  f flowers  p path  w tall grass  = bridge, open at its ends only
+ * Ground   . plain  , sand  x rug  f flowers  p path  w tall grass  W tall grass on a road  = bridge, open at its ends only
  *          E steps  s slope  _ ice
  * Water    ~ water  @ whirlpool  Y waterfall
  * Solid    T tree  # cliff or wall  B fence  r rock  H house  c counter  L lamp

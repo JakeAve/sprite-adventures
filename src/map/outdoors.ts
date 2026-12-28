@@ -4,7 +4,7 @@ import type { Spot } from "./zones";
 /*
  * Picks the finished outdoor tiles for a map made of letters.
  *
- * Ground   . grass  f flowers  w tall grass  p path  X path at the map's edge  ~ water
+ * Ground   . grass  f flowers  w tall grass  W the same on a road  p path  X path at the map's edge  ~ water
  * Standing T tree  B fence  S sign  L lamp and A lantern, two tiles tall, on grass
  *          G bug jar, two tiles wide and two tall, so put four together
  * Building 1 red roof  2 blue roof  3 brown roof  H wall  o window  D door
@@ -84,11 +84,11 @@ export function place(
 
     const [nx, ny] = [tx + from[0], ty + from[1]];
     const tufts = (noise(nx + 2, ny) > 0.6 ? 1 : 0) + (noise(nx + 10, ny) > 0.6 ? 2 : 0);
-    const cover = letter === "f" ? 4 : letter === "w" ? 5 : tufts;
+    const cover = letter === "f" ? 4 : letter === "w" ? 5 : letter === "W" ? 6 : tufts;
     ground.push({ sheet: "grass", col: cover, row: 0, x, y });
 
-    if (".fw".includes(letter)) return;
-    if ("pX".includes(letter)) ground.push({ sheet: "path", ...edges("pXD", true) });
+    if (".fwW".includes(letter)) return;
+    if ("pX".includes(letter)) ground.push({ sheet: "path", ...edges("pXDW", true) });
     else if (letter === "~") ground.push({ sheet: "water", ...edges("~", true) });
     else if (letter === "B") standing.push({ sheet: "fence", ...edges("B") });
     else if (letter === "S") standing.push({ sheet: "sign", col: 0, row: 0, x, y });

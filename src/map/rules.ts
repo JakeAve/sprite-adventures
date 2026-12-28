@@ -194,7 +194,7 @@ export function floorAt(world: World, place: Place): string {
 }
 
 /** What you can walk on. */
-export const WALK = ".,xfpwEs=_";
+export const WALK = ".,xfpwWEs=_";
 const WATER = "~@Y";
 const LEDGE: Record<string, Dir> = { v: "down", "<": "left", ">": "right" };
 const isWater = (tile: string) => WATER.includes(tile);
@@ -224,7 +224,8 @@ export function nearest(
   );
   return places.sort((a, b) => a.far - b.far).find(({ place }) => ok(place))?.place;
 }
-export const isTallGrass = (world: World, at: Place) => tileAt(world, at) === "w";
+export const isGrassLetter = (letter: string) => letter === "w" || letter === "W";
+export const isTallGrass = (world: World, at: Place) => isGrassLetter(tileAt(world, at));
 
 export type Move =
   | { how: "bump" }

@@ -2,7 +2,7 @@ import { CELLS, FACING, type Kind } from "../../sprites/contract";
 import { INK, TILE, type When } from "../map/draw";
 import { LAMPS, SHADE, STACKS } from "../map/outdoors";
 import { drawPerson } from "../map/people";
-import { floorAt } from "../map/rules";
+import { floorAt, isGrassLetter } from "../map/rules";
 import { BADGES, type Badge } from "../map/story";
 import { around, look, onGrid, ZONES } from "../map/zones";
 import { drawFrame, loadSheet, picture, type Sheet } from "../sheets";
@@ -504,7 +504,7 @@ function cover(ctx: CanvasRenderingContext2D, game: Game, front: Front, px: numb
       const to = Math.min(y + TILE, py + TILE);
       const left = Math.max(x, px);
       const right = Math.min(x + TILE, px + TILE);
-      if (to > from && right > left && letter(game, tx + dx, ty + dy) === "w")
+      if (to > from && right > left && isGrassLetter(letter(game, tx + dx, ty + dy)))
         front.backdrop.draw(ctx, game, front.light, [left, from, right - left, to - from]);
     }
   treesInFront(ctx, game, front, px, py);

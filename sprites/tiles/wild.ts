@@ -7,7 +7,7 @@ import { blade, edges, PATH, ROOF, round, tile, TREE, WATER, WOOD, type Open } f
  * "Edge order" is every mix of open sides, as in path and water. Column: none, left, right, both.
  * Row: none, top, bottom, both.
  *
- * forest-floor 6x1  plain, left leaves, right leaves, both, mushrooms, tall grass
+ * forest-floor 7x1  plain, left leaves, right leaves, both, mushrooms, tall grass, tall grass on a road
  * cave-floor   4x1  plain, left pebbles, right pebbles, both
  * sand         4x4  edge order, rounded over grass
  * surf         4x4  edge order, water open only toward a beach, rounded over sand
@@ -63,8 +63,8 @@ function mushrooms() {
   return b;
 }
 
-function tallGrass() {
-  const b = tile(FOREST[2]);
+function tallGrass(ground = FOREST[2]) {
+  const b = tile(ground);
   for (const y of [0, 8])
     for (const x of [0, 8]) {
       blade(b, x, y, 4, 8, FOREST[1]);
@@ -275,6 +275,7 @@ export const SHEETS = {
         forestFloor(true, true),
         mushrooms(),
         tallGrass(),
+        tallGrass(PATH[2]),
       ],
     ]),
   "cave-floor": () =>
