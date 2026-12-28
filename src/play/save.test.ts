@@ -979,7 +979,7 @@ test("save names work in a link", () => {
 test("everything the game holds is either saved or on this list", () => {
   // Gone once the moment passes, or kept elsewhere. Anything else belongs in `Save`.
   const passing =
-    "calm openTests sound settings openSaves jingle random can entries motion fade screens stage room clock tapsFrom effects foot changes crowd cutscene ran leaned held stale quietUntil repeatAt still menuAt bumpedAt warned";
+    "calm openTests sound settings openSaves jingle random can entries motion fade screens stage room clock tapsFrom effects foot changes crowd cutscene ran leaned held stale quietUntil repeatAt still menuAt bumpedAt warned wildSteps";
   const { state } = read(fresh());
   expect(Object.keys(new Game()).sort()).toEqual(
     [...passing.split(" "), ...Object.keys(state)].sort(),

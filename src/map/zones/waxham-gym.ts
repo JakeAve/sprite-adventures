@@ -2,15 +2,6 @@ import type { Trainer } from "../trainers";
 import type { Cond, Scene, Step } from "../story";
 import type { Person, Spot, ZoneFile } from "../zones";
 
-/** The only tile Skep sees, and the only one to talk from. */
-const FRONT: Spot = [8, 3];
-
-/** Losing from then on puts you `at`, so nobody watches it or stands there. */
-const beaten = (says: string[], at: Spot): Trainer["wins"] => [
-  { do: "say", says: [says, ["A fair fight needs a rested", "team. There. All better."]] },
-  { do: "heal", at },
-];
-
 const BADGE: Step[] = [
   {
     do: "say",
@@ -20,7 +11,6 @@ const BADGE: Step[] = [
     ],
   },
   { do: "badge", flag: "badge-2" },
-  { do: "heal", at: FRONT },
 ];
 
 /** Beside a hive, out of everyone's way. */
@@ -55,7 +45,6 @@ const rival = (yours: string, only: Cond, team: Trainer["team"]) =>
             ["You go first. I’ll stay here", "and make friends with a bee."],
           ],
         },
-        { do: "heal", at: [9, 33] },
         { do: "walk", who: `rival-${yours}`, to: BY_HIVE },
         { do: "turn", who: `rival-${yours}`, to: "up" },
       ],
@@ -102,7 +91,7 @@ function secondBattle(yours: keyof typeof RIVALS): Scene {
  *
  * Ivy and Cole each watch both tiles in front of a gap, so nobody gets past. `start` is before them
  * both, so no stair skips a trainer. Keep the tiles beside Skep, and the one below the tile in front,
- * solid: a leader sees four tiles ahead.
+ * solid: a leader sees four tiles ahead. Nobody in here heals you.
  */
 export default {
   name: "Hive hall",
@@ -187,7 +176,7 @@ export default {
           { who: "cocoil", level: 11 },
           { who: "inchlet", level: 11 },
         ],
-        wins: beaten(["Stung! I’ll dance about", "this later. Slowly."], [4, 25]),
+        wins: [{ do: "say", says: [["Stung! I’ll dance about", "this later. Slowly."]] }],
       },
     },
     cole: {
@@ -204,7 +193,7 @@ export default {
           { who: "dewmite", level: 11 },
           { who: "inchlet", level: 10 },
         ],
-        wins: beaten(["Go on, then. One spoonful.", "I’ve lost count of mine."], [6, 16]),
+        wins: [{ do: "say", says: [["Go on, then. One spoonful.", "I’ve lost count of mine."]] }],
       },
     },
     skep: {

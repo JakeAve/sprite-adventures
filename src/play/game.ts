@@ -8,7 +8,7 @@ import { BAG, withMore, without, type Bag } from "../items/bag";
 import { itemName, type ItemId } from "../items/items";
 import { Crowd } from "../map/crowd";
 import type { When } from "../map/draw";
-import { meet, type Ground } from "../map/encounters";
+import { groundAt, meet } from "../map/encounters";
 import {
   act,
   ahead,
@@ -177,6 +177,8 @@ export class Game {
   /** Taps on anything but a message count from here on. */
   private tapsFrom = 0;
   effects: Effect[] = [];
+  /** Taken on wild ground since the last battle, or since coming here. */
+  wildSteps = 0;
   /** What is playing out, during which nothing but turning a page can be pressed. */
   cutscene: Cutscene | null = null;
   foot = 0;
@@ -525,6 +527,7 @@ export class Game {
     then: (places: number[], end: BattleEnd) => void,
     trainer?: Opponent,
   ) {
+    this.wildSteps = 0;
     const close: () => void = this.openBattle(
       fight(
         this,
@@ -550,9 +553,10 @@ export class Game {
     );
   }
   /** What a tile has in the wild, if anything, against the party. True if there was something. */
-  private wildBattle(at = this.at, ground?: Ground): boolean {
+  private wildBattle(at = this.at, ground = groundAt(this.world, at)): boolean {
     if (!this.canFight) return false;
-    const found = meet(this.world, at, this.when, this.random, ground);
+    if (ground && ground !== "rod") this.wildSteps++;
+    const found = meet(this.world, at, this.when, this.random, this.wildSteps, ground);
     if (!found) return false;
     this.startBattle([create(found.who, found.level, this.random)], (places, { sides, over }) => {
       if (over === "won") this.evolve(places);
@@ -863,6 +867,7 @@ export class Game {
       this.effects = [];
     }
     this.at = to;
+    this.wildSteps = 0;
     this.ran.clear();
     // Over a join, whoever may be in sight stays where they are.
     const near = how === "join" ? around(to.zone) : [];
@@ -1101,5 +1106,6 @@ export class Game {
     this.stage = null;
     this.effects = [];
     this.held = null;
+    this.wildSteps = 0;
   }
 }

@@ -8,6 +8,8 @@ import type { ZoneFile } from "../zones";
  *
  * The gap in the lookout's fence lets a surfer onto the sea, which leads nowhere else.
  *
+ * The bush in row 34 needs Cut, long before you have it.
+ *
  * The ledges in rows 10, 20 and 44 hop south, towards home. Each has a way round for walking back.
  */
 export default {
@@ -47,9 +49,9 @@ TT....ppp.........www.TT
 ~~~~########.pppp.####TT
 ~~~~####....pppp....##TT
 ~~~~##.f.....pppp....#TT
-~~~~##.22222.pppp....#TT
-~~~~#..22222..pppp.f.#TT
-~~~~#..22222...pppp..#TT
+~~~~##.22222.pppp...##TT
+~~~~#..22222..pppp.C.#TT
+~~~~#..22222...pppp.##TT
 ~~~~B..HoHoH...pppp..#TT
 ~~~~S..HoDoHS..pppp..#TT
 ~~~~B....ppppppppp...#TT
@@ -74,8 +76,8 @@ TT..T...pppp.....f....TT
 TT......ppp....wwwww..TT
 TT.f...ppp....wwwwww..TT
 TT.....ppp....wwwwww.TTT
-TT....ppp.f....wwww..TTT
-TTT...ppS.......T...TTTT
+TT....pppSf....wwww..TTT
+TTT...pp........T...TTTT
 TTTTT.pp....T..TTTTTTTTT
 TTTTTTppTTTTTTTTTTTTTTTT`,
   joins: [
@@ -167,13 +169,14 @@ TTTTTTppTTTTTTTTTTTTTTTT`,
   },
   items: {
     "fold2-behind-grass": [3, 46, "bandage"],
+    "fold2-behind-bush": [20, 34, "grand-capsule"],
     "fold2-lookout": [21, 19, "capsule"],
   },
   signs: [
     { at: [10, 2], says: [["Fold 2", "North: Gusset"]] },
     { at: [4, 37], says: [["Lookout. Hold on to your", "hat, and to small friends."]] },
     { at: [12, 37], says: [["Papermaker", "Wipe your feet. Not on that."]] },
-    { at: [8, 61], says: [["Fold 2", "South: Jotterby"]] },
+    { at: [9, 60], says: [["Fold 2", "South: Jotterby"]] },
   ],
   wild: {
     grass: [

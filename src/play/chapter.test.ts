@@ -850,10 +850,9 @@ function settle(one: Game) {
 }
 
 test(
-  "the mill from the door: each loss puts you back by the last one beaten, and the lever ends it",
+  "the mill from the door: nobody you beat heals you, a loss sends you out, and the lever ends it",
   () => {
     const one = game(WON, { at: MILL_DOOR, dir: "up" });
-    let safe = JOTTERBY;
     for (const id of MILL)
       for (const win of [false, true]) {
         one.tick(400);
@@ -862,12 +861,7 @@ test(
         if (!win) one.party = one.party.map((hurt) => ({ ...hurt, hp: 1 }));
         play(one, win);
         expect([id, one.world.flags.has(id)]).toEqual([id, win]);
-        // Felt’s crash is the only win that doesn’t heal.
-        if (win && id !== MILL[3]) {
-          expect(keyOf(one.safe)).not.toBe(keyOf(safe));
-          expect(one.party).toEqual(one.party.map(healed));
-          safe = one.safe;
-        } else expect(keyOf(win ? one.safe : one.at)).toBe(keyOf(safe));
+        expect(keyOf(win ? one.safe : one.at)).toBe(keyOf(JOTTERBY));
         expect(one.world.flags.has("mill-felt")).toBe(win && id === MILL[3]);
       }
     expect(inMill(one)).not.toContain("felt");
@@ -877,7 +871,7 @@ test(
     expect(one.cutscene).not.toBeNull();
     play(one, true);
     expect(one.world.flags).toContain("mill-clear");
-    expect(keyOf(one.safe)).toBe(keyOf(LEVER));
+    expect(keyOf(one.safe)).toBe(keyOf(JOTTERBY));
     // Once only.
     one.tick(400);
     for (const at of [place("waxham-mill", 8, 5), LEVER]) {
@@ -1115,12 +1109,11 @@ test("walking up each wrong stair, with everyone beaten, puts you in the lobby",
 });
 
 test.each(EGGS)(
-  "the hive hall from the door, %s: each loss puts you back by the last trainer, and a win gives it all",
+  "the hive hall from the door, %s: nobody in it heals you, a loss sends you out, and a win gives it all",
   (_, eggs) => {
     const one = game([...WON, ...OPEN, "badge-1"], { at: LOBBY, dir: "up" });
     one.party = [...eggs, FIGHTER];
     one.abilities = new Set(["light"]);
-    const safe = [JOTTERBY];
     for (const id of HALL_TRAINERS)
       for (const win of [false, true]) {
         one.tick(400);
@@ -1131,16 +1124,13 @@ test.each(EGGS)(
           one.party = one.party.map((hurt) => (hurt.egg === undefined ? { ...hurt, hp: 1 } : hurt));
         play(one, win);
         expect([id, one.world.flags.has(id)]).toEqual([id, win]);
-        if (win) safe.push(one.safe);
-        else {
-          expect(keyOf(one.at)).toBe(keyOf(safe.at(-1)!));
+        expect(keyOf(win ? one.safe : one.at)).toBe(keyOf(JOTTERBY));
+        if (!win) {
           expect([one.gyms, [...one.abilities]]).toEqual([1, ["light"]]);
         }
         expect(read(toSave(one)).repairs).toEqual([]);
       }
-    expect(safe.map(keyOf)).toEqual([JOTTERBY, inHall(4, 25), inHall(6, 16), SKEP.at].map(keyOf));
     expect([one.gyms, [...one.abilities]]).toEqual([2, ["light", "cut"]]);
-    expect(steady(one.party)).toEqual(steady([...eggs, healed(one.party.at(-1)!)]));
     // Talking again gives nothing more.
     const flags = [...one.world.flags];
     one.tick(400);
@@ -1266,12 +1256,10 @@ test.each(FOUGHT)(
       win ? ["rival-2-fought", id, "rival-2-won"].sort() : ["rival-2-fought"],
     );
     expect([keyOf(one.at), keyOf(one.safe)]).toEqual(
-      win ? [inHall(8, 31), inHall(9, 33)].map(keyOf) : [LEVER, LEVER].map(keyOf),
+      [win ? inHall(8, 31) : LEVER, LEVER].map(keyOf),
     );
     expect(one.money).toBe(win ? 3000 + 16 * team[1][1] : 2700);
-    expect(steady(one.party)).toEqual(
-      steady([...eggs, win ? healed(one.party.at(-1)!) : healed(FIGHTER)]),
-    );
+    if (!win) expect(steady(one.party)).toEqual(steady([...eggs, healed(FIGHTER)]));
 
     /** On to Ivy without another battle first. */
     const goOn = (later: Game) => {
@@ -1359,7 +1347,6 @@ test(
     const one = game([...WON, "badge-1", ...LEVER_OPEN], { at: HALL, dir: "up" });
     one.safe = LEVER;
     const ids = ["rival-2-oakub", ...HALL_TRAINERS];
-    const safe = [LEVER, LEVER, inHall(4, 25), inHall(6, 16)];
     for (const [i, id] of ids.entries())
       for (const win of i ? [false, true] : [false]) {
         one.tick(400);
@@ -1368,10 +1355,52 @@ test(
         if (!win) one.party = one.party.map((hurt) => ({ ...hurt, hp: 1 }));
         play(one, win);
         expect([id, one.world.flags.has(id)]).toEqual([id, win]);
-        if (!win) expect(keyOf(one.at)).toBe(keyOf(safe[i]));
+        if (!win) expect(keyOf(one.at)).toBe(keyOf(LEVER));
       }
     expect([one.gyms, one.can("cut")]).toEqual([2, true]);
     expect(one.world.flags).not.toContain("rival-2-won");
   },
   SLOW,
 );
+
+// 10. What Tam says about catching, and what waits behind a bush.
+
+const HOME_EDGE = place("fold1", 62, 8);
+test.each<[string, Flag[], boolean]>([
+  ["after a win", WON, true],
+  ["after a loss", LOST, true],
+  ["an old save from before the story", [], false],
+  ["with the packet", [...WON, "packet-got"], false],
+  ["once more", [...WON, "rival-catching"], false],
+])("Tam says how to catch on the way into Fold 1, %s: %s", (_, flags, says) => {
+  const one = game(flags, { at: place("fold1", 63, 8), dir: "left" });
+  stepOn(one, "left");
+  one.tick(20);
+  expect([keyOf(one.at), one.cutscene !== null]).toEqual([keyOf(HOME_EDGE), says]);
+  play(one, true);
+  expect(one.world.flags.has("rival-catching")).toBe(says || flags.includes("rival-catching"));
+  expect(one.world.people.fold1.map(({ id }) => id)).not.toContain("rival");
+  one.tick(400);
+  walk(one, place("fold1", 53, 5));
+  expect(one.at.x).toBe(53);
+});
+
+test.each([
+  { bush: place("fold1", 25, 12), from: { at: place("fold1", 25, 11), dir: "down" as Dir } },
+  { bush: place("fold2", 19, 34), from: { at: place("fold2", 18, 34), dir: "right" as Dir } },
+])("the item behind the bush at $bush.zone needs Cut", ({ bush, from }) => {
+  const item = ahead(bush, from.dir);
+  const beside = (can: Ability[]) =>
+    dirs.some((dir) => reach(WON, "day", can).places.has(keyOf(ahead(item, dir))));
+  expect([beside([]), beside(ABILITIES.filter((one) => one !== "cut"))]).toEqual([false, false]);
+  const one = game(WON, from);
+  one.pressA();
+  expect(one.top).toBeUndefined();
+  one.abilities.add("cut");
+  one.pressA();
+  stepOn(one, from.dir);
+  one.tick(400);
+  one.pressA();
+  play(one, true);
+  expect(one.world.taken).toContain(keyOf(item));
+});
