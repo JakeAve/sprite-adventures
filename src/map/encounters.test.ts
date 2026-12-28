@@ -127,6 +127,12 @@ test("thimbuzzes are out on Fold 3 by day only", () => {
   expect(homesOf("thimbuzz")).toEqual([{ zone: "fold3", ground: "grass", when: ["day"] }]);
 });
 
+test("prismites live on Fold 4 at any time, and nowhere else", () => {
+  expect(homesOf("prismite")).toEqual([
+    { zone: "fold4", ground: "grass", when: ["morning", "day", "night"] },
+  ]);
+});
+
 test("a species lives where the tables have it, with its times joined", () => {
   expect(homesOf("cobblet")).toEqual(
     ["cave", "kitestring", "pinhole", "pinholedark"].map((zone) => ({

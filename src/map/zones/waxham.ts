@@ -1,8 +1,8 @@
 import type { ZoneFile } from "../zones";
 
 /**
- * A town of beehives and honey stalls. The path at the top will go on to Pulpwood, and the one on the
- * right to the Margin.
+ * A town of beehives and honey stalls. Pulpwood is through the gap at the bottom. The path at the top
+ * will go on to the Margin.
  *
  * Closed for now, all with walls that no ability opens:
  * - The trees at the top, columns 15 and 16, and on the right, rows 16 and 17.
@@ -37,11 +37,11 @@ TT...11111.....pp...33333333..TT
 TT.L.11111.ccc.ppLh.33333333..TT
 TT...11111.....pp...33333333n.TT
 TT.h.HoHoH.fffLpph..HoHHHHoH..TT
-TT...HoDoHS....pp..SHoHDHHoHk.TT
+TT...HoDoHS....ppS.SHoHDHHoHk.TT
 TT.f.pppppppppppppppppppp.....TT
 TT...pppppppppppppppppppp.....TT
-TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
-TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT`,
+TTTTTTTTTTTTTTTppTTTTTTTTTTTTTTT
+TTTTTTTTTTTTTTTXXTTTTTTTTTTTTTTT`,
   ways: {
     pinhole: { at: [4, 6], to: "pinhole/waxham" },
     healing: { at: [10, 15], to: "waxham-healing/out", emblem: "healing" },
@@ -49,6 +49,8 @@ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT`,
     gym: { at: [23, 8], to: "waxham-gym/out", emblem: "gym" },
     mill: { at: [23, 23], to: "waxham-mill/out" },
     inventor: { at: [7, 23], to: "waxham-inventor/out" },
+    pulpwood: { at: [15, 27], to: "pulpwood/waxham", front: [15, 26] },
+    pulpwood2: { at: [16, 27], to: "pulpwood/waxham2", front: [16, 26] },
   },
   // Whoever is here always is, so nobody can shut you in. Only their words change.
   people: {
@@ -135,9 +137,10 @@ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT`,
     },
   },
   signs: [
-    { at: [17, 2], says: [["Pulpwood, to the north, is", "closed for now."]] },
+    { at: [17, 2], says: [["The way north is closed", "for now."]] },
+    { at: [17, 23], says: [["South: Pulpwood", "Keep to the trail."]] },
     { at: [28, 15], says: [["The way east is closed", "for now."]] },
-    { at: [5, 7], says: [["Waxham", "West: Pinhole Cave"]] },
+    { at: [5, 7], says: [["Waxham. West: Pinhole Cave", "South: Pulpwood"]] },
     { at: [13, 15], says: [["Healing house", "Tired teams, come in."]] },
     { at: [18, 15], says: [["Shop", "Please wipe the honey off."]] },
     {
