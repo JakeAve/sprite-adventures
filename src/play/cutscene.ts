@@ -41,10 +41,13 @@ export const sceneAt = (
   facts: Facts,
   ran: ReadonlySet<Scene>,
   canFight: boolean,
+  /** The way the hero is trying to step, to find the scene that stops them. */
+  push?: Dir,
 ) =>
   Object.values(ZONES[zone].scenes).find(
     (scene) =>
       !ran.has(scene) &&
+      scene.push === push &&
       (canFight || !scene.do.some((step) => step.do === "battle")) &&
       holds(scene.if, facts) &&
       (!scene.at || scene.at.some((spot) => spot[0] === x && spot[1] === y)),

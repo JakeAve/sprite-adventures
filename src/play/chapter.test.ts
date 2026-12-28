@@ -892,7 +892,7 @@ function comeTo(below: Place, flags: Flag[], how: string, from: Dir) {
   one.hold("up");
   return one;
 }
-/** With up held all along, a scene stops you every time, and you end free and outside. */
+/** Pressing up again and again, a scene stops you every time, and you end free and outside. */
 function staysOut(one: Game) {
   const { zone } = one.at;
   let stops = 0;
@@ -901,6 +901,10 @@ function staysOut(one: Game) {
     if (one.cutscene && !playing) stops++;
     playing = one.cutscene !== null;
     if (one.top && t % 200 === 0) one.pressA();
+    if (t % 1000 === 0) {
+      one.hold(null);
+      one.hold("up");
+    }
     one.tick(10);
     expect(one.at.zone).toBe(zone);
   }
@@ -909,6 +913,15 @@ function staysOut(one: Game) {
   play(one, true);
   expect([one.at.zone, one.free]).toEqual([zone, true]);
 }
+test("walking past the shut gym’s door says nothing", () => {
+  const one = game([], { at: ahead(LOCKED, "left"), dir: "right" });
+  for (let i = 0; i < 2; i++) stepOn(one, "right");
+  expect([keyOf(one.at), one.cutscene, one.top]).toEqual([
+    keyOf(ahead(LOCKED, "right")),
+    null,
+    undefined,
+  ]);
+});
 const upstairs = (one: Game) => one.world.people["gusset-loft"].map(({ id }) => id);
 
 test.each(COMING)(
@@ -945,6 +958,14 @@ function hear(one: Game): string[] {
   return said;
 }
 const SHUT = ["It’s locked. A sign says “Visiting professor.”"];
+/** Presses up at the door, and gives what is said. */
+function knock(one: Game) {
+  one.tick(400);
+  one.hold("up");
+  for (let t = 0; t < 1000 && !one.cutscene; t += 10) one.tick(10);
+  one.hold(null);
+  return hear(one);
+}
 /** A game opened from a save there. */
 const openAt = (flags: string[], at: Place) => {
   const { state, repairs } = read(toSave(game(flags, { at, dir: "down" })));
@@ -968,12 +989,13 @@ test.each([GYM_DOOR, STAIRS, GLIM.at])(
   (at) => {
     const one = openAt([...WON, "gusset-gym-fern", "gusset-gym-jude"], at);
     expect(upstairs(one)).toEqual([]);
-    // The way out ends below the door, which then says why it is shut.
+    // The way out ends below the door, which says why it is shut to whoever tries it.
     expect(keyOf(wayFrom(GYM_DOOR)!)).toBe(keyOf(LOCKED));
     walk(one, LOCKED);
     expect(keyOf(one.at)).toBe(keyOf(LOCKED));
-    expect(hear(one)).toEqual(SHUT);
-    expect([keyOf(one.at), one.free]).toEqual([keyOf(BACK), true]);
+    staysPut(one);
+    expect(knock(one)).toEqual(SHUT);
+    expect([keyOf(one.at), one.free]).toEqual([keyOf(LOCKED), true]);
     const bed = HEALS.find(({ zone }) => zone === "gusset-healing")!;
     walk(one, bed);
     expect(keyOf(one.at)).toBe(keyOf(bed));
@@ -983,10 +1005,11 @@ test.each([GYM_DOOR, STAIRS, GLIM.at])(
   },
 );
 
-test("a save below the gym’s door is told once that it is shut, and is left alone once it is open", () => {
+test("a save below the gym’s door is told it is shut only on trying it", () => {
   const one = openAt(WON, LOCKED);
-  expect(hear(one)).toEqual(SHUT);
-  expect(keyOf(one.at)).toBe(keyOf(BACK));
+  staysPut(one);
+  expect(knock(one)).toEqual(SHUT);
+  expect(keyOf(one.at)).toBe(keyOf(LOCKED));
   staysPut(one);
   for (const flag of ["packet-given", "badge-1"]) staysPut(openAt([...WON, flag], LOCKED));
 });
@@ -1001,7 +1024,7 @@ test(
       dir: "up",
     });
     walk(one, LOCKED);
-    expect(hear(one)).toEqual(SHUT);
+    expect(knock(one)).toEqual(SHUT);
     walk(one, PROFESSOR.at);
     expect(keyOf(one.at)).toBe(keyOf(PROFESSOR.at));
     one.dir = PROFESSOR.dir;

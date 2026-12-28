@@ -104,7 +104,10 @@ export const BADGES: Record<Badge, { name: string; ability: Ability; says: strin
 
 /** `sets` is set as the talk starts. */
 export type Talk = { if?: Cond; sets?: Flag } & ({ says: string[][] } | { do: Step[] });
-/** Starts on the spots in `at`, or without it anywhere in the zone, as soon as `if` holds. */
-export type Scene = { if: Cond; at?: Spot[]; do: Step[] };
+/**
+ * Starts on the spots in `at`, or without it anywhere in the zone, as soon as `if` holds. With `push` it
+ * waits until the hero tries to step that way, stops them, and plays every time they try.
+ */
+export type Scene = { if: Cond; at?: Spot[]; push?: Dir; do: Step[] };
 /** How someone moves: looks about, stays within so many tiles of home, or walks from stop to stop. */
 export type Moves = { turn: Dir[] } | { wander: number } | { path: Spot[] };
