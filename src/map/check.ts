@@ -254,15 +254,17 @@ function emblem(zone: Zone, name: string, { at: [x, y], emblem: kind }: Way): st
 
 function things(zone: Zone, world: World): string[] {
   return [
-    ...Object.entries(zone.people).flatMap(([name, { at: spot, who }]) => {
+    ...Object.entries(zone.people).flatMap(([name, { at: spot, who, swims }]) => {
       const at = placeIn(zone, spot);
       return [
         ...(NAMES.people.includes(who)
           ? []
           : [`${name} at ${keyOf(at)} has no people sheet called ${who}.`]),
-        ...(WALK.includes(floorAt(world, at))
+        ...((swims ? "~" : WALK).includes(floorAt(world, at))
           ? []
-          : [`${name} stands on ${keyOf(at)}, which nobody can walk on.`]),
+          : [
+              `${name} stands on ${keyOf(at)}, which ${swims ? "is not water" : "nobody can walk on"}.`,
+            ]),
         ...inTheWay(at, `${name} stands on`),
       ];
     }),

@@ -80,13 +80,16 @@ export function gather(world: World, when: When, hero?: Place, zones = Object.ke
   const facts: Facts = { flags: world.flags, when };
   for (const zone of zones) {
     const placeOf = ({ at: [x, y] }: Stander): Place => ({ zone, x, y });
-    const isFree = (at: Place) => !(hero && same(at, hero)) && WALK.includes(floorAt(world, at));
+    const isFree = (at: Place, ground = WALK) =>
+      !(hero && same(at, hero)) && ground.includes(floorAt(world, at));
+    const isHome = (who: Stander) =>
+      isFree(placeOf(who), ZONES[zone].people[who.id].swims ? "~" : WALK);
     const here = Object.entries(ZONES[zone].people)
       .filter(([, person]) => holds(person.if, facts))
       .map(([id, { at, dir }]): Stander => ({ id, at, dir }));
     // Everyone goes home first, so nobody is moved onto someone else's tile.
     world.people[zone] = here;
-    const moved = here.filter((who) => !isFree(placeOf(who)));
+    const moved = here.filter((who) => !isHome(who));
     if (!moved.length) continue;
     const kept = landings(zone);
     for (const who of moved) {
