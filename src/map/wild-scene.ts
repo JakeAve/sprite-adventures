@@ -53,9 +53,10 @@ export function drawWild(
   when: When,
   land: Land,
   from?: Spot,
+  landAt?: (x: number, y: number) => Land,
 ): void {
   const lit = light(land, when);
-  paint(ctx, tiles, placeWild(rows, lit, land, from), rows, lit, from);
+  paint(ctx, tiles, placeWild(rows, lit, land, from, landAt), rows, lit, from);
 }
 
 /**

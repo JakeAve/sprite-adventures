@@ -333,12 +333,12 @@ const BROKEN: Record<string, [files: Record<string, ZoneFile>, problem: string]>
     { west: outside(WEST, toEast), east: outside(EAST) },
     "west joins east (right, by 0), but east does not join back (left, by 0).",
   ],
-  "a join between two lands": [
+  "a join from a cave floor to grass": [
     (() => {
       const { west, east } = pair(WEST);
-      return { west: { ...west, land: "forest" as const }, east };
+      return { west: { ...west, land: "cave" as const }, east };
     })(),
-    "west joins east (right, by 0), but west is forest and east is grass.",
+    "west joins east (right, by 0), but west is cave and east is grass.",
   ],
   "a finished cave with a tile that has no picture": [
     { a: outside("###\n#f#\n###", { kind: "cave" }) },

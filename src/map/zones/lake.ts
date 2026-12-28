@@ -13,7 +13,7 @@ export default {
   name: "Lake Watermark",
   kind: "outside",
   grid: `
-TTTT##########################TTXXTTTTTT
+TTTT##########################TTppTTTTTT
 TTTT##########################T.pp.TTTTT
 TTTT##########################T.pp.TTTTT
 TTTT##############M###########T.pp.TTTTT
@@ -26,8 +26,8 @@ TTT.,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,.TTT
 TTT~~~~~,,,,,,,,,,,,,,,,,,,,,~~~~~~~~TTT
 TT~~~~~~~~~~,,,,,,,,,,~~~~~~~~~~~~~~~~TT
 T~~~~~~~~~~~~~,,,,,,~~~~~~~~~~~~~~~~~~~T
-~~~~~~~~~~~~~~~,,,~~~~~~~~~~~~~~~~~~~~~~
-~~~~~~~~~~~~~~~~~~~~~~~r~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~,,,~~~~~~~~~~~~~~~~~~~~~T
+~~~~~~~~~~~~~~~~~~~~~~~r~~~~~~~~~~~~~~~T
 #############YY#~~r~~rr~rr~~~~~~~~~~~~~~
 #############YY#~~~~r~~~~~r~~~~~~~~~~~~~
 #############YY#~~~~r~~~~~~r~~~~~~~~~~~~
@@ -46,11 +46,12 @@ TTTTTT..T~~~~.T#########################
 TTTTT.f.~~~~.TTTTTTTTTTTTTTTTTTTTTTTTTTT
 TTTTTTTTT~~~~TTTTTTTTTTTTTTTTTTTTTTTTTTT
 TTTTTTTTT~~~~TTTTTTTTTTTTTTTTTTTTTTTTTTT`,
-  joins: [{ side: "down", to: "fold1", by: -35 }],
+  joins: [
+    { side: "up", to: "fold4", by: -12 },
+    { side: "down", to: "fold1", by: -35 },
+  ],
   ways: {
     cave: { at: [18, 3], to: "kitestring/lake" },
-    fold4: { at: [32, 0], to: "fold4/lake", front: [32, 1] },
-    fold42: { at: [33, 0], to: "fold4/lake2", front: [33, 1] },
   },
   people: {
     minnarch: {
