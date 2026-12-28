@@ -57,6 +57,23 @@ const ERRAND = [
   ["She lives on Fold 2, and has a", "packet for me. Please get it."],
 ];
 
+/** Only `give` may set the flag, or the packet could go with no tin. */
+const DELIVERY: Step[] = [
+  {
+    do: "say",
+    says: [
+      ["My paper, {name}! And it’s", "not even bent."],
+      ["Take this Crumb Tin. One of", "your team can hold it."],
+    ],
+  },
+  { do: "give", item: "crumb-tin", flag: "packet-given" },
+  {
+    do: "say",
+    says: [["Wow, it looks like your", "{starter} has already"], ["gained some experience."]],
+  },
+];
+const GOODBYE: Step = { do: "say", says: [["Say goodbye to your mom", "before you go."]] };
+
 /** Goes on the same way after a win and a loss. What differs is in `wins` and `loses`. */
 function firstBattle(yours: Starter): Scene {
   const who = `rival-${yours}`;
@@ -119,17 +136,28 @@ export default {
           ],
         },
         {
-          // Only `give` may set the flag, or the packet could go with no tin.
+          // Nobody is sent to a gym they have beaten, and Glim is back there.
+          if: { has: ["packet-got", "badge-1"], not: ["packet-given"] },
+          do: [...DELIVERY, GOODBYE],
+        },
+        {
           if: { has: ["packet-got"], not: ["packet-given"] },
           do: [
+            ...DELIVERY,
+            { do: "say", says: [["You should try the gym in", "Gusset. You’re ready for it."]] },
+            { do: "turn", who: "glim", to: "hero" },
+            { do: "turn", who: "hero", to: "glim" },
             {
               do: "say",
               says: [
-                ["My paper, {name}! And it’s", "not even bent."],
-                ["Take this Crumb Tin. One of", "your team can hold it."],
+                ["That’s my gym! I was only", "here to see my old friend."],
+                ["I’ll go and unlock it. Come", "and find me, {name}!"],
               ],
             },
-            { do: "give", item: "crumb-tin", flag: "packet-given" },
+            { do: "walk", who: "glim", to: [4, 7] },
+            { do: "leave", who: "glim" },
+            { do: "turn", who: "hero", to: "professor" },
+            GOODBYE,
           ],
         },
         {
@@ -160,6 +188,17 @@ export default {
           if: { has: ["badge-1"] },
           says: [["A badge looks good on you.", "I tell everyone we’ve met."]],
         },
+      ],
+    },
+    // Visiting from the errand until the delivery, while the gym in Gusset is shut.
+    glim: {
+      at: [4, 3],
+      who: "jar-keeper",
+      dir: "right",
+      if: { any: ["rival-1-professor", "packet-got"], not: ["packet-given", "badge-1"] },
+      says: [
+        ["I’m Glim. Professor Linen", "and I go back a long way."],
+        ["My gym in Gusset is locked", "until I’m done visiting."],
       ],
     },
     rival: {

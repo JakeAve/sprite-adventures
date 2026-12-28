@@ -62,7 +62,7 @@ import { wrap } from "./lettering";
 import { naming } from "./naming";
 import { introduce, tell, type Stage } from "./intro";
 import { askWho } from "./opening";
-import { addCaught, starter } from "./party";
+import { addCaught, starter, starterName } from "./party";
 import { amount, MONEY, type State } from "./save";
 import { menu, options, say, title, type Screen } from "./screens";
 import { newSettings } from "./settings";
@@ -432,7 +432,13 @@ export class Game {
   say(pages: string[][], then = () => {}) {
     this.motion = null;
     const screen = say(
-      pages.map((lines) => lines.map((line) => line.replaceAll("{name}", () => this.name))),
+      pages.map((lines) =>
+        lines.map((line) =>
+          line
+            .replaceAll("{name}", () => this.name)
+            .replaceAll("{starter}", () => starterName(this)),
+        ),
+      ),
       () => this.clock,
       () => {
         this.close(screen);

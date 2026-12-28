@@ -39,8 +39,8 @@ export const FLAGS = [
 ] as const;
 export type Flag = (typeof FLAGS)[number];
 
-/** Every part given has to hold: all of `has`, none of `not`, and one of `time`. */
-export type Cond = { has?: Flag[]; not?: Flag[]; time?: When[] };
+/** Every part given has to hold: all of `has`, one of `any`, none of `not`, and one of `time`. */
+export type Cond = { has?: Flag[]; any?: Flag[]; not?: Flag[]; time?: When[] };
 /** What conditions are asked about. A save can hold flags this version doesn't know. */
 export type Facts = { flags: ReadonlySet<string>; when: When };
 
@@ -51,8 +51,9 @@ export const WAITING: Cond = {
 };
 
 /** The only place that answers a condition. With none, the answer is yes. */
-export const holds = ({ has, not, time }: Cond = {}, { flags, when }: Facts): boolean =>
+export const holds = ({ has, any, not, time }: Cond = {}, { flags, when }: Facts): boolean =>
   (!has || has.every((flag) => flags.has(flag))) &&
+  (!any || any.some((flag) => flags.has(flag))) &&
   !not?.some((flag) => flags.has(flag)) &&
   (!time || time.includes(when));
 
