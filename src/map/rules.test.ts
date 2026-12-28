@@ -36,8 +36,6 @@ test("with every ability you can reach everything and never get stuck", () => {
   const places = new Set(found.flatMap((from) => [...from.places]));
   const missed = everyTile
     .filter(({ tile, at }) => ".fpwE=s~iCR@".includes(tile) && !places.has(keyOf(at)))
-    // Below the lake's waterfall is only to look at, until its stream leads on.
-    .filter(({ at: { zone, x, y } }) => !(zone === "lake" && x < 15 && y > 17))
     .map(({ at }) => keyOf(at))
     // Only old saves start there.
     .filter((key) => !/^kitestring[23]/.test(key));

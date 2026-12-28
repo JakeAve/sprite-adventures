@@ -40,9 +40,7 @@ test.each(SETS.map((set) => ({ set, name: set.join(", ") || "nothing" })))(
       for (const place of places) reached.add(place.split(",")[0]);
     }
     // Past the dark in Pinhole Cave.
-    const behind = set.includes("light")
-      ? /^kitestring[23]/
-      : /^(kitestring[23]|waxham|pulpwood|fold4)/;
+    const behind = set.includes("light") ? /^kitestring[23]/ : /^(kitestring[23]|waxham)/;
     const open = Object.keys(ZONES).filter((id) => !behind.test(id));
     expect([...reached].sort()).toEqual(open.sort());
   },
@@ -364,7 +362,7 @@ const BROKEN: Record<string, [files: Record<string, ZoneFile>, problem: string]>
   ],
   "edges that repeat different tiles": [
     pair(WEST, "~~~~~~\n.....T\nTTTTTT"),
-    'west joins east (right, by 0), but west,3,-14 is "T" repeated from here and "~" repeated from there.',
+    'west joins east (right, by 0), but west,3,-13 is "T" repeated from here and "~" repeated from there.',
   ],
   "an open unjoined edge": [
     { a: outside("TTTT\nT...\nTTTT") },

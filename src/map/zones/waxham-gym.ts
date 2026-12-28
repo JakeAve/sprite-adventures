@@ -205,7 +205,7 @@ export default {
       talks: [
         // An odd save can have beaten Skep and still lack it.
         { if: { not: ["badge-2"] }, do: BADGE },
-        { says: [["Pulpwood is south of town.", "Bushes past it? Snip, snip."]] },
+        { says: [["Pulpwood is south of town.", "Bushes in the way? Snip!"]] },
       ],
       trainer: {
         id: "waxham-skep",

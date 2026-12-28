@@ -38,6 +38,15 @@
     () => (failed = true),
   );
 
+  // The water moves here as it does in the game.
+  const STEP = 60;
+  let clock = $state(0);
+  $effect(() => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const timer = setInterval(() => (clock += STEP), STEP);
+    return () => clearInterval(timer);
+  });
+
   const draw = (zone: ZoneId) => (canvas: HTMLCanvasElement) => {
     const x = canvas.getContext("2d")!;
     x.reset();
@@ -51,11 +60,22 @@
       if (room) drawRoom(x, tiles, rows, room);
       else {
         drawWild(x, tiles, withItems(ZONES[zone]), when, land);
-        drawFlowing(x, tiles, rows, when, land, 0);
       }
       for (const { at, emblem } of Object.values(ways))
         if (emblem) drawEmblem(x, tiles, emblem, ...at, when);
       drawPeople(x, world, zone, when, cast);
+      if (room || !/[@Y]/.test(rows.join())) return;
+      const still = document.createElement("canvas");
+      still.width = canvas.width;
+      still.height = canvas.height;
+      still.getContext("2d")!.drawImage(canvas, 0, 0);
+      const sheets = tiles;
+      const light = when;
+      // Its own effect, so a step of the clock doesn't draw the still picture again.
+      $effect(() => {
+        x.drawImage(still, 0, 0, canvas.width / SCALE, canvas.height / SCALE);
+        drawFlowing(x, sheets, rows, light, land, clock);
+      });
     }
   };
 </script>

@@ -9,6 +9,7 @@ import {
   canStand,
   DIRS,
   floorAt,
+  isTallGrass,
   keyOf,
   move,
   newWorld,
@@ -23,6 +24,7 @@ import {
   isDark,
   isUnlit,
   personAt,
+  SIGHT,
   signAt,
   START,
   wayFrom,
@@ -112,27 +114,30 @@ const STAGES: { name: string; flags: Flag[]; goal: Place }[] = [
 const allowed = (flags: Iterable<string>): Ability[] =>
   [...flags].flatMap((flag) => BADGES[flag as Badge]?.ability ?? []);
 /** Places that need Light to get to. */
-const isPastDark = ({ zone }: Place) => /^(waxham|pulpwood|fold4)/.test(zone);
+const isPastDark = ({ zone }: Place) => zone.startsWith("waxham");
 
-/** Every trainer on the way. `to` is the next place past them. */
-const TRAINERS: { id: string; forced: boolean; to: Place }[] = [
+/**
+ * Every trainer on the way. `to` is the next place past them. `roundWith` is an
+ * ability, won after them, that leads around them by the lake.
+ */
+const TRAINERS: { id: string; forced: boolean; to: Place; roundWith?: Ability }[] = [
   { id: "fold1-pip", forced: false, to: JOTTERBY },
   { id: "fold1-wren", forced: false, to: JOTTERBY },
-  { id: "fold2-poppy", forced: true, to: HUT.at },
+  { id: "fold2-poppy", forced: true, roundWith: "climb", to: HUT.at },
   { id: "fold2-bram", forced: false, to: TOP },
-  { id: "fold2-otis", forced: true, to: TOP },
+  { id: "fold2-otis", forced: true, roundWith: "climb", to: TOP },
   { id: "fold2-lottie", forced: false, to: TOP },
-  { id: "fold2-mabel", forced: true, to: TOP },
+  { id: "fold2-mabel", forced: true, roundWith: "climb", to: TOP },
   { id: "gusset-gym-fern", forced: true, to: STAIRS },
   { id: "gusset-gym-jude", forced: true, to: STAIRS },
   // Nothing is past Glim, so this is only the way back.
   { id: "gusset-twill", forced: false, to: STAIRS },
-  { id: "fold3-ned", forced: true, to: ROAD_END },
+  { id: "fold3-ned", forced: true, roundWith: "cut", to: ROAD_END },
   { id: "fold3-kit", forced: false, to: ROAD_END },
-  { id: "fold3-iris", forced: true, to: ROAD_END },
+  { id: "fold3-iris", forced: true, roundWith: "cut", to: ROAD_END },
   { id: "fold3-vera", forced: false, to: ROAD_END },
   { id: "pinhole-moss", forced: false, to: CAVE_END },
-  { id: "pinhole-gus", forced: true, to: CAVE_END },
+  { id: "pinhole-gus", forced: true, roundWith: "cut", to: CAVE_END },
   { id: "mill-one", forced: true, to: LEVER },
   { id: "mill-two", forced: true, to: LEVER },
   { id: "mill-three", forced: true, to: LEVER },
@@ -144,6 +149,10 @@ const TRAINERS: { id: string; forced: boolean; to: Place }[] = [
   { id: "pulpwood-nell", forced: false, to: FOREST_END },
   { id: "pulpwood-orla", forced: false, to: FOREST_END },
   { id: "pulpwood-dag", forced: false, to: FOREST_END },
+  { id: "pulpwood-tess", forced: false, to: FOREST_END },
+  { id: "pulpwood-rolf", forced: false, to: FOREST_END },
+  { id: "pulpwood-wim", forced: false, to: FOREST_END },
+  { id: "fold4-ivo", forced: false, to: BUSHES },
   { id: "fold4-maud", forced: false, to: BUSHES },
   { id: "fold4-bert", forced: false, to: BUSHES },
   { id: "fold4-hugo", forced: false, to: BUSHES },
@@ -165,7 +174,12 @@ const EDGES: { zone: ZoneId; side: Dir; to: ZoneId[]; hows: string[] }[] = [
     ],
     hows: ["biking", "walking"],
   })),
-  { zone: "fold4", side: "up", to: ["fold4-daycare", "pulpwood"], hows: ["biking", "walking"] },
+  {
+    zone: "fold4",
+    side: "up",
+    to: ["fold4-daycare", "lake", "pulpwood"],
+    hows: ["biking", "walking"],
+  },
 ];
 
 const WON: Flag[] = ["new-game", "chose-oakub", "rival-1-fought", "rival-1-won"];
@@ -687,13 +701,14 @@ function gets({ found }: Known, to: Place, without: Place[]): boolean {
 
 test.each(TRAINERS)(
   "$id: forced is $forced",
-  ({ id, forced, to }) => {
+  ({ id, forced, to, roundWith }) => {
     const { moves, seen } = trainerOf(id);
     for (const can of [["light"], ABILITIES] satisfies Ability[][])
       for (const when of TIMES) {
         const all = reach(GIVEN, when, can);
         expect(gets(all, to, [])).toBe(true);
-        expect(gets(all, to, seen), `${when}, with ${can.join(" ")}`).toBe(!forced);
+        const round = can.some((ability) => ability === roundWith);
+        expect(gets(all, to, seen), `${when}, with ${can.join(" ")}`).toBe(round || !forced);
       }
     if (!forced) return;
     // Looking away would let you past, and so would a tile where they can't walk up to you.
@@ -1187,6 +1202,39 @@ test.each([
   },
 );
 
+test("the lake road opens the forest with no badge, and only Cut joins the forest to Waxham", () => {
+  const zones = (from: Place, can: Ability[]) =>
+    new Set(explore([from], (ability) => can.includes(ability)).map(({ at }) => at.zone));
+  const shore = place("lake", 18, 4);
+  const none = zones(shore, []);
+  for (const zone of ["fold4-daycare", "pulpwood", "gusset"]) expect(none, zone).toContain(zone);
+  expect(none).not.toContain("waxham");
+  // Someone who was in the forest before the bushes were there.
+  for (const at of [place("pulpwood", 16, 4), KEEPER.at]) {
+    expect(zones(at, ["light"])).toContain("gusset");
+    expect(zones(at, [])).toContain("gusset");
+  }
+  expect(zones(place("pulpwood", 16, 4), ["cut"])).toContain("waxham");
+});
+
+test("the forest road can't be walked without crossing tall grass, but the lake to the day care can", () => {
+  const dry = (from: Place, to: Place) => {
+    const world = newWorld();
+    const can = (ability: Ability) => ability === "cut";
+    const seen = new Map([[keyOf(from), from]]);
+    for (const at of seen.values())
+      for (const { at: next } of steps(world, at, can))
+        if (/^(lake|fold4|pulpwood)$/.test(next.zone) && !isTallGrass(world, next))
+          seen.set(keyOf(next), next);
+    return seen.has(keyOf(to));
+  };
+  const door = place("fold4", 25, 21);
+  expect(dry(place("lake", 18, 4), door)).toBe(true);
+  expect(dry(place("pulpwood", 16, 4), FOREST_END)).toBe(false);
+  expect(dry(FOREST_END, door)).toBe(false);
+  expect(dry(door, BUSHES)).toBe(false);
+});
+
 test("the lake shore shows a waterfall and a Minnarch that nobody can get to yet", () => {
   const { rows, people } = ZONES.lake;
   const tip = place("lake", 16, 13);
@@ -1195,23 +1243,37 @@ test("the lake shore shows a waterfall and a Minnarch that nobody can get to yet
     row.split("").flatMap((tile, x) => (tile === "Y" ? [[x, y]] : [])),
   );
   // On the smallest screen, too.
-  for (const [x, y] of [minnarch, ...falls]) {
-    expect(Math.abs(x - tip.x)).toBeLessThanOrEqual(4);
-    expect(Math.abs(y - tip.y)).toBeLessThanOrEqual(4);
-  }
+  const inView = ([x, y]: number[], at: Place, down = 4) =>
+    Math.abs(x - at.x) <= 4 && Math.abs(y - at.y) <= down;
+  for (const fall of falls) expect(inView(fall, tip)).toBe(true);
+  // The Minnarch only just: from the right of the tip, in the corner of the view.
+  expect([16, 17].map((x) => inView(minnarch, place("lake", x, 13)))).toEqual([false, true]);
+  // The way in to it can't be seen from land, even on the tallest phone.
+  const y = rows.findIndex((row) => row.includes("@"));
+  const whirlpool = [rows[y].indexOf("@"), y];
+  for (const { at } of explore([tip], () => false))
+    if (at.zone === "lake") expect(inView(whirlpool, at, SIGHT - 1), keyOf(at)).toBe(false);
   expect(newWorld().people.lake).toContainEqual({ id: "minnarch", at: minnarch, dir: "left" });
 
   const reach = (can: Ability[]) => explore([tip], (ability) => can.includes(ability), "lake");
   const isBeside = ({ at }: { at: Place }) =>
     Math.abs(at.x - minnarch[0]) + Math.abs(at.y - minnarch[1]) === 1;
-  // A raft can't go over the fall, since nothing leads back up without Climb.
+  // A raft can go over the fall, and the stream leads home. Only Climb leads back up.
   const foot = Math.max(...falls.map(([, y]) => y));
-  const left = Math.max(...falls.map(([x]) => x));
-  const isBelow = ({ at }: { at: Place }) => at.x <= left && at.y > foot;
-  for (const can of [["light"], ["light", "surf"], ["light", "surf", "climb"]] as Ability[][]) {
+  const below = place("lake", falls[0][0], foot + 1);
+  const from = (at: Place, can: Ability[]) =>
+    new Set(explore([at], (ability) => can.includes(ability)).map((state) => keyOf(state.at)));
+  expect(from(tip, [])).not.toContain(keyOf(below));
+  expect(from(tip, ["surf"])).toContain(keyOf(below));
+  expect(from(below, ["surf"])).toContain(keyOf(START));
+  expect(from(START, ["surf"])).toContain(keyOf(below));
+  const up = (can: Ability[]) =>
+    explore([below], (ability) => can.includes(ability), "lake").some(
+      ({ at }) => at.y < falls[0][1],
+    );
+  expect([up(["surf"]), up(["surf", "climb"])]).toEqual([false, true]);
+  for (const can of [["light"], ["light", "surf"], ["surf", "climb", "push"]] as Ability[][])
     expect(reach(can).some(isBeside)).toBe(false);
-    expect(reach(can).some(isBelow)).toBe(false);
-  }
   expect(reach(["surf", "whirl"]).some(isBeside)).toBe(true);
 });
 

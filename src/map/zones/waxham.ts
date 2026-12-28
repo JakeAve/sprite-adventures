@@ -138,7 +138,7 @@ TTTTTTTTTTTTTTTXXTTTTTTTTTTTTTTT`,
   },
   signs: [
     { at: [17, 2], says: [["The way north is closed", "for now."]] },
-    { at: [17, 23], says: [["South: Pulpwood", "Keep to the trail."]] },
+    { at: [17, 23], says: [["South: Pulpwood", "Bushes! You’ll need Cut."]] },
     { at: [28, 15], says: [["The way east is closed", "for now."]] },
     { at: [5, 7], says: [["Waxham. West: Pinhole Cave", "South: Pulpwood"]] },
     { at: [13, 15], says: [["Healing house", "Tired teams, come in."]] },

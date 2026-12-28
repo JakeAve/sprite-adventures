@@ -4,6 +4,12 @@ import type { ZoneFile } from "../zones";
  * A forest maze south of Waxham. The trail is the short way through; everything off it is a detour or
  * a dead end. Nobody here can be in your way for good: you can walk around every trainer.
  *
+ * Tall grass covers the trail from side to side in places, so nobody gets through without meeting
+ * something.
+ *
+ * The bushes in row 3 need Cut, which is Waxham's badge. The lake road gets you here with no badge, and
+ * they keep you from the second gym before the first.
+ *
  * Waxham is on grass and this is on forest floor, so the two meet at a map edge, not a join.
  */
 export default {
@@ -15,38 +21,38 @@ export default {
 TTTTTTTTTTTTTTTTXXTTTTTTTTTTTTTTTTTTTTTT
 TTTTTTTTTTTTTTT.pp.TTTTTTTTTTTTTTTTTTTTT
 TTTTTTTTTTTTTTT.pp.TTTTTTTTTTTTTTTTTTTTT
-TTTTTTTTTTTTTTT.pp.TTTTTTTTTTT......TTTT
+TTTTTTTTTTTTTTTCCCCTTTTTTTTTTT......TTTT
 TTTTTTTTTTTTTTT.pp.TTTTTTTTTTT......TTTT
 TTTTTTTTTTTTTTT.pp.TTTTTTTTTTTTTT.f.TTTT
-TTTTTTTTT.......pp.S.........TTTT...TTTT
-TTTTTTTT..f.....pp..wwwww..f..TTT...TTTT
-TTTTT........f..pp..wwwwwww.........TTTT
-TTTTT.pppppppppppp..wwwwwww.........TTTT
-TTTTT.pppppppppppp..wwwwwww.........TTTT
-TTTTT.pp.....................TTT....TTTT
+TTTTTTTTTwww....pp.S.........TTTT...TTTT
+TTTTTTTTwwww....pp..wwwww..f..TTT...TTTT
+TTTTT...wwww.f..pp..wwwwwww.........TTTT
+TTTTT.ppwwwwpppppp..wwwwwww.........TTTT
+TTTTT.ppwwwwpppppp..wwwwwww.........TTTT
+TTTTT.ppwwww.................TTT....TTTT
 TTTTT.pp.TTTTTTTTT...TTTTTTTTTTT....TTTT
-TTTTT.pp.TTTTTTTTTwwwTTTTTTTTTTT....TTTT
-TTTTT.pp.TTTTTTTTTwwwTTTTTTT........TTTT
-TTTTT.pp.TTTT.....wwwTTTTTT.wwww.....TTT
-TTTTT.pp.TTTT........TTTTTT.wwww....fTTT
+TTTTTwwwwTTTTTTTTTwwwTTTTTTTTTTT....TTTT
+TTTTTwwwwTTTTTTTTTwwwTTTTTTT........TTTT
+TTTTTwwwwTTTT.....wwwTTTTTT.wwww.....TTT
+TTTTTwwwwTTTT........TTTTTT.wwww....fTTT
 TTTTT.pp.TTTT........TTTTTT.wwww.....TTT
-TTTTT.pp.TTTTTTTTTTTTTTTTTT.wwww.....TTT
-TTTTT.pp.TTTTTTTTTTTTTTTTTT.wwww.....TTT
-TTTTT.pp.TTTTTTTTTTTTTTTTTTT........TTTT
-TTTT..pp......fTTTTTTTTTTTTTTTTTT...TTTT
+TTTTTwwwwTTTTTTTTTTTTTTTTTT.wwww.....TTT
+TTTTTwwwwTTTTTTTTTTTTTTTTTT.wwww.....TTT
+TTTTTwwwwTTTTTTTTTTTTTTTTTTT........TTTT
+TTTT..pp.wwwwwfTTTTTTTTTTTTTTTTTT...TTTT
 TTT.w.pp.wwwww..TTTT.......TTTTTT...TTTT
 TTT.w.pp.wwwww..TTT.........TTTTTwwwTTTT
 TTT...pp.wwwww..TTT.....www.TTTTTwwwTTTT
-TTT...ppppppppppppppppp.www.TTTTTwwwTTTT
-TTT.f...ppppppppppppppp.www.TTTTT...TTTT
+TTT...pppwwwwwppppppppp.www.TTTTTwwwTTTT
+TTT.f...pwwwwwppppppppp.www.TTTTT...TTTT
 TTT......wwwww.......pp.www.TTTTT...TTTT
 TTT......wwwww..TTT..pp.www.TTTTT...TTTT
-TTT............TTTT.fpp.....TTTTTf..TTTT
+TTT......wwwww.TTTT.fpp.....TTTTTf..TTTT
 TTTwwwTTTTTTTTTTTTTT.pp....TTTTTT...TTTT
-TTTwwwTTTTTTTTTTTTTTTpp.TTTTTTTTT...TTTT
-TTTwwwTTTTTTTTTTTTTTTpp.TTTTTT......TTTT
-TTTwwwTTTTTTTTTTTTTTTpp.TTTTT.www....TTT
-TTT...TTTTTTTTTTTTTTTpp.TTTTT.www..f.TTT
+TTTwwwTTTTTTTTTTTTTTTwwwTTTTTTTTT...TTTT
+TTTwwwTTTTTTTTTTTTTTTwwwTTTTTT......TTTT
+TTTwwwTTTTTTTTTTTTTTTwwwTTTTT.www....TTT
+TTT...TTTTTTTTTTTTTTTwwwTTTTT.www..f.TTT
 TTT.......TTTTTTTT...pp...TTT.www....TTT
 TTT.....f..TTTTTT....pp.ww.TT.www....TTT
 TTT........TTTTTT.f..pp.ww...........TTT
@@ -104,6 +110,55 @@ TTTTTTTTTTTTTTTTTTTT.pp.TTTTTTTTTTTTTTTT`,
         team: [
           { who: "nibbin", level: 11 },
           { who: "snoutruff", level: 12 },
+        ],
+      },
+    },
+    tess: {
+      at: [12, 8],
+      who: "picnicker",
+      dir: "down",
+      says: [["Still no sandwich. I think", "something ate it. Twice."]],
+      trainer: {
+        id: "pulpwood-tess",
+        name: "Tess",
+        skill: "able",
+        says: [["I dropped my sandwich in", "this grass. Is it on you?"]],
+        team: [
+          { who: "puffseed", level: 11 },
+          { who: "hoardle", level: 11 },
+        ],
+      },
+    },
+    rolf: {
+      at: [14, 28],
+      who: "hiker",
+      dir: "up",
+      says: [["I’ll cut it back one day.", "It’ll be taller by then."]],
+      trainer: {
+        id: "pulpwood-rolf",
+        name: "Rolf",
+        skill: "able",
+        says: [["There was a road here once.", "Then the grass moved in."]],
+        team: [
+          { who: "cobblet", level: 11 },
+          { who: "snoutruff", level: 12 },
+        ],
+      },
+    },
+    wim: {
+      at: [26, 39],
+      who: "bird-keeper",
+      dir: "left",
+      says: [["One. Two. Oh, never mind.", "They’ve all moved."]],
+      trainer: {
+        id: "pulpwood-wim",
+        name: "Wim",
+        skill: "able",
+        says: [["I was counting birds! You", "made me lose my place."]],
+        team: [
+          { who: "pommartin", level: 11 },
+          { who: "pommartin", level: 11 },
+          { who: "mothball", level: 12 },
         ],
       },
     },
