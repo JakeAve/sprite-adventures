@@ -1,3 +1,4 @@
+import { VISIT } from "../story";
 import type { ZoneFile } from "../zones";
 
 /**
@@ -78,6 +79,7 @@ TTTTTTTTTTTTTTppTTTTTTTTTTTTTTTTTTTTTT`,
       who: "child",
       dir: "down",
       says: [["I counted the lights last", "night. I got to eleventy."]],
+      talks: [{ if: VISIT, says: [["No map? How will you find", "your way back home?"]] }],
       moves: { wander: 2 },
     },
     listener: {

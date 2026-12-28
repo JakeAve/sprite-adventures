@@ -373,8 +373,8 @@ test("the camera stops at the edges and centres a small map", () => {
 });
 
 test("every door, stair, hole, panel and edge leads where it should", () => {
-  // Or a scene stops you at the gym's door, at the hive hall's, and behind that one.
-  game.world.flags.add("packet-given").add("mill-clear").add("rival-2-fought");
+  // Or a scene stops you at the gym's door, at home, at the hive hall's, and behind that one.
+  game.world.flags.add("packet-given").add("home-map").add("mill-clear").add("rival-2-fought");
   const ways = Object.entries(ZONES).flatMap(([zone, z]) =>
     Object.values(z.ways).map(({ at: [x, y] }) => ({ zone, x, y })),
   );

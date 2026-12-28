@@ -85,8 +85,8 @@ test("poison comes first, and one that faints from it eats nothing", () => {
   expect(creature.held).toBeUndefined();
 });
 
-const lost = (events: Event[], from: number) => {
-  const hit = events.find((event) => event.kind === "health" && event.side === "foe");
+const lost = (events: Event[], from: number, side = "foe") => {
+  const hit = events.find((event) => event.kind === "health" && event.side === side);
   return from - (hit?.kind === "health" ? hit.hp : from);
 };
 
@@ -109,6 +109,40 @@ test("a whetstone leaves a hit of 1 at 1, and can't help one with no effect", ()
   tough.moves = [{ id: IDLE, uses: 9 }];
   const weak = knows("button-bop", { held: "whetstone" }, 1);
   expect(lost(play(newBattle([weak], [tough])).events, tough.hp)).toBe(1);
+});
+
+test("a band takes a quarter off a hit at full health, on either side", () => {
+  const full = statsOf(knows(IDLE, {}, 60)).hp;
+  const held = "night-band";
+  const taken = (mine: Partial<Creature>, theirs: Partial<Creature>) =>
+    lost(
+      play(newBattle([knows("button-bop", mine, 60)], [knows(IDLE, theirs, 60)])).events,
+      theirs.hp ?? full,
+    );
+  const plain = taken({}, {});
+  // Or the rounding down goes untested.
+  expect(plain % 4).not.toBe(0);
+  expect(taken({}, { held })).toBe(Math.floor(plain * 0.75));
+  expect(taken({}, { held, hp: full - 1 })).toBe(plain);
+  // The holder's own hits are unchanged.
+  expect(taken({ held }, {})).toBe(plain);
+  // Rounded once, after both.
+  expect(taken({ held: "whetstone" }, { held })).toBe(Math.floor(plain * 1.1 * 0.75));
+
+  const yours = (change: Partial<Creature>) =>
+    lost(
+      play(newBattle([knows(IDLE, change, 60)], [knows("button-bop", {}, 60)])).events,
+      full,
+      "you",
+    );
+  expect(yours({ held })).toBe(Math.floor(yours({}) * 0.75));
+});
+
+test("a band leaves a hit of 1 at 1", () => {
+  const tough = create("tinpan", 100, () => 0.5);
+  tough.moves = [{ id: IDLE, uses: 9 }];
+  tough.held = "night-band";
+  expect(lost(play(newBattle([knows("button-bop", {}, 1)], [tough])).events, tough.hp)).toBe(1);
 });
 
 test("one that copied the foe uses what it holds itself, not what the foe does", () => {

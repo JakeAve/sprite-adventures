@@ -7,6 +7,8 @@
   import { BAD_LINKS, Game, QUICK } from "./game";
   import { cueFor, jingle, want } from "./music";
   import { loadSettings, saveSettings, type Settings } from "./settings";
+  import { spokenMap } from "./region";
+  import RegionMap from "./RegionMap.svelte";
   import type { Row } from "./screens";
   import { link, opens } from "../link";
   import { Autosave, recent } from "./recent";
@@ -77,6 +79,8 @@
           : "portrait",
   );
   let spoken = $state("");
+  /** The zone the open region map shows, if it is open. */
+  let mapped = $state<string | null>(null);
   let frame: HTMLElement;
   let round: HTMLElement;
   let view = $state.raw<HTMLCanvasElement>();
@@ -329,6 +333,8 @@
       if (words.menu !== (top?.kind === "menu")) words.menu = top?.kind === "menu";
       if (words.titled !== (top?.kind === "title")) words.titled = top?.kind === "title";
       if (words.naming !== (top?.kind === "name")) words.naming = top?.kind === "name";
+      const zone = top?.kind === "map" ? top.zone : null;
+      if (mapped !== zone) mapped = zone;
       const line =
         top?.kind === "say"
           ? top.full()
@@ -340,11 +346,13 @@
               ? (top.spoken() ?? spoken)
               : top?.kind === "name"
                 ? top.spoken()
-                : top
-                  ? (top.kind === "list" && top.page
-                      ? `${top.page.facts.join(", ")}. ${top.page.about} `
-                      : "") + describe(top.rows[top.at()])
-                  : "";
+                : top?.kind === "map"
+                  ? spokenMap(top.zone)
+                  : top
+                    ? (top.kind === "list" && top.page
+                        ? `${top.page.facts.join(", ")}. ${top.page.about} `
+                        : "") + describe(top.rows[top.at()])
+                    : "";
       if (spoken !== line) spoken = line;
       request = requestAnimationFrame(loop);
     });
@@ -514,6 +522,9 @@
     bind:this={view}
     {@attach play}
   ></canvas>
+  {#if mapped !== null}
+    <RegionMap zone={mapped} full={mode === "full"} tap={() => game.tap(0, 0)} />
+  {/if}
   <div class="slots">
     {#each QUICK as item, i (item)}
       {@render button(

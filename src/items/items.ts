@@ -16,7 +16,9 @@ export type ItemId =
   | "storm-glass"
   | "fishing-rod"
   | "rolling-pin-disc"
-  | "egg-carrier";
+  | "egg-carrier"
+  | "night-band"
+  | "map";
 export type Kind = "capsule" | "healing" | "held" | "disc" | "change" | "key";
 
 export type Item = {
@@ -121,6 +123,14 @@ export const GOODS: Record<ItemId, Item> = {
     kind: "key",
     price: 0,
   },
+  "night-band": {
+    name: "Night Band",
+    text: "At full health, its holder takes a quarter less damage.",
+    kind: "held",
+    price: 0,
+  },
+  // The menu asks for the flag `home-map`, not for this.
+  map: { name: "Map", text: "Shows the region and where you are.", kind: "key", price: 0 },
 };
 
 /** What a shop can sell. */
