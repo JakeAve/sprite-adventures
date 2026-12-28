@@ -272,7 +272,8 @@ export function makeView(
     const { wipe } = game;
     if (wipe) {
       const middle = (at: number, from: number) => Math.round(at * TILE) - from + TILE / 2;
-      drawWipe(ctx, wipe, middle(spot.x, area[0]), middle(spot.y, area[1]));
+      const reach = game.unlit ? LIGHT : undefined;
+      drawWipe(ctx, wipe, middle(spot.x, area[0]), middle(spot.y, area[1]), reach);
     }
     dim(ctx, game.darkness);
   };
@@ -411,6 +412,8 @@ function drawWipe(
   { shape, part }: NonNullable<Game["wipe"]>,
   x: number,
   y: number,
+  /** Where the circle starts in the dark, or it would spend most of its time closing on black. */
+  reach?: number,
 ) {
   const { width, height } = ctx.canvas;
   // Slow to start.
@@ -423,7 +426,8 @@ function drawWipe(
       ctx.fillRect(row % 2 ? width - wide : 0, row * tall, wide, tall);
     return;
   }
-  const radius = Math.hypot(Math.max(x, width - x), Math.max(y, height - y)) * (1 - gone);
+  const all = Math.hypot(Math.max(x, width - x), Math.max(y, height - y));
+  const radius = (reach ?? all) * (1 - gone);
   // A row at a time, so the edge stays in whole pixels.
   for (let row = 0; row < height; row++) {
     const off = row + 0.5 - y;
@@ -461,6 +465,9 @@ export function unlitBoxes(
   });
 }
 
+/** How far the light reaches in the dark. */
+const LIGHT = 26;
+
 /** Cover everything but a circle around each of these, in pixels of the canvas. */
 export function darken(ctx: CanvasRenderingContext2D, middles: number[][]) {
   const { width, height } = ctx.canvas;
@@ -470,8 +477,8 @@ export function darken(ctx: CanvasRenderingContext2D, middles: number[][]) {
     // By where each starts in this row: of two that overlap, the wider one can have its middle further on.
     const lit = middles.flatMap(([x, y]) => {
       const dy = row + 0.5 - y;
-      if (Math.abs(dy) >= 26) return [];
-      const half = Math.round(Math.sqrt(26 * 26 - dy * dy));
+      if (Math.abs(dy) >= LIGHT) return [];
+      const half = Math.round(Math.sqrt(LIGHT * LIGHT - dy * dy));
       return [[x - half, x + half]];
     });
     for (const [left, right] of lit.sort((a, b) => a[0] - b[0])) {
