@@ -1,6 +1,6 @@
-import { fromRows, sheet, type Sprite } from "../lib.ts";
+import { flip, fromRows, sheet, type Sprite } from "../lib.ts";
 
-/* Things that lie on the map until they are taken. They look the same from every side. */
+/* What is on the map but is nobody. Most lie there until taken, and look the same from every side. */
 
 const still = (picture: Sprite) =>
   sheet(
@@ -73,7 +73,45 @@ const carrier = fromRows(
   },
 );
 
+/** A golden Minnarch at the surface, facing left: its back and long fins, and foam where they cut the water. */
+const minnarch = fromRows(
+  [
+    blank,
+    blank,
+    blank,
+    blank,
+    "...ooooo....",
+    "....oOoOo...",
+    "....ooOoo.oo",
+    "..ggGGgg.oOo",
+    ".gGGGwwGgOo.",
+    "gGeGGGwGGoo.",
+    "gGGGgGGGgOo.",
+    ".pGGggGg.oOo",
+    "..ppppp...oo",
+    "ff.fff.fff..",
+    ".fff.fff.ff.",
+    blank,
+    blank,
+  ],
+  {
+    o: "#f0a030",
+    O: "#c86c28",
+    g: "#c88c28",
+    G: "#ffdc60",
+    w: "#fffaf0",
+    p: "#fff0c0",
+    e: "#22304c",
+    f: "#c8e8ff",
+  },
+);
+
 export const SHEETS = {
+  minnarch: () =>
+    sheet(
+      "people",
+      [minnarch, flip(minnarch), minnarch, flip(minnarch)].map((side) => [side, side, side]),
+    ),
   nest: () => still(nest),
   "egg-carrier": () => still(carrier),
 };

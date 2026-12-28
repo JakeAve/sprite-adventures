@@ -56,6 +56,8 @@ export type Person = {
   moves?: Moves;
   /** Not somebody, but something to take, such as an egg. */
   thing?: true;
+  /** A creature in the water: it lives on `~` and stays there. */
+  swims?: true;
   /** Battles you on sight. `says` is then for once they are beaten. */
   trainer?: Trainer;
 };

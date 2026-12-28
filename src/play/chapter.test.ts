@@ -969,11 +969,39 @@ test("with a light you can walk from Gusset to the lake, take the Egg Carrier, a
   one.pressA();
   play(one, true);
   expect(one.bag.get("egg-carrier")).toBe(1);
-  expect(one.world.people.lake).toEqual([]);
+  expect(one.world.people.lake.map(({ id }) => id)).toEqual(["minnarch"]);
   expect(read(toSave(one)).repairs).toEqual([]);
   one.party = [FIGHTER, { ...EGG, egg: 101 }];
   walk(one, place("lake", 16, 9));
   expect(one.party[1].egg).toBe(95);
+});
+
+test("the lake shore shows a waterfall and a Minnarch that nobody can get to yet", () => {
+  const { rows, people } = ZONES.lake;
+  const tip = place("lake", 16, 13);
+  const { at: minnarch } = people.minnarch;
+  const falls = rows.flatMap((row, y) =>
+    row.split("").flatMap((tile, x) => (tile === "Y" ? [[x, y]] : [])),
+  );
+  // On the smallest screen, too.
+  for (const [x, y] of [minnarch, ...falls]) {
+    expect(Math.abs(x - tip.x)).toBeLessThanOrEqual(4);
+    expect(Math.abs(y - tip.y)).toBeLessThanOrEqual(4);
+  }
+  expect(newWorld().people.lake).toContainEqual({ id: "minnarch", at: minnarch, dir: "left" });
+
+  const reach = (can: Ability[]) => explore([tip], (ability) => can.includes(ability), "lake");
+  const isBeside = ({ at }: { at: Place }) =>
+    Math.abs(at.x - minnarch[0]) + Math.abs(at.y - minnarch[1]) === 1;
+  // A raft can't go over the fall, since nothing leads back up without Climb.
+  const foot = Math.max(...falls.map(([, y]) => y));
+  const left = Math.max(...falls.map(([x]) => x));
+  const isBelow = ({ at }: { at: Place }) => at.x <= left && at.y > foot;
+  for (const can of [["light"], ["light", "surf"], ["light", "surf", "climb"]] as Ability[][]) {
+    expect(reach(can).some(isBeside)).toBe(false);
+    expect(reach(can).some(isBelow)).toBe(false);
+  }
+  expect(reach(["surf", "whirl"]).some(isBeside)).toBe(true);
 });
 
 test(
