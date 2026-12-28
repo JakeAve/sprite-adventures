@@ -1,6 +1,7 @@
 import { expect, test } from "vite-plus/test";
 import { create, healed, type Creature } from "../creatures/creature";
 import { EGG_STEPS } from "../creatures/breeding";
+import { withMore } from "../items/bag";
 import { explore, steps, withoutLoose } from "../map/roam";
 import {
   act,
@@ -186,6 +187,12 @@ const SCENES: { name: string; flags: Flag[]; from: Spot; done: Flag[] }[] = [
     done: ["packet-given"],
   },
   {
+    name: "the visit home",
+    flags: [...WON, "packet-got", "packet-given"],
+    from: { at: place("flyleaf-home", 2, 3), dir: "left" },
+    done: ["home-map"],
+  },
+  {
     name: "the sweeper’s disc",
     flags: WON,
     from: { at: place("kitestring", 5, 19), dir: "up" },
@@ -223,6 +230,8 @@ const GIFTS: [Flag, string][] = [
   ["gym-1-disc", "rolling-pin-disc"],
   ["tower-disc", "broom-swat-disc"],
   ["egg-carrier", "egg-carrier"],
+  ["night-band", "night-band"],
+  ["home-map", "map"],
 ];
 
 /** Saves from before the story, and the abilities each keeps. */
@@ -575,6 +584,8 @@ test.each(SCENES)(
     };
     const saves = new Set<string>();
     const one = game(flags, from, false);
+    for (const [flag, item] of GIFTS)
+      if (flags.includes(flag)) one.bag = withMore(one.bag, item, 1);
     const keep = () => saves.add(JSON.stringify(toSave(one)));
     keep();
     begin(one, keep);

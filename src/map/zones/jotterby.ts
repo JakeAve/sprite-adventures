@@ -1,3 +1,4 @@
+import { VISIT } from "../story";
 import type { ZoneFile } from "../zones";
 
 /**
@@ -55,6 +56,15 @@ TT,,,,,,,,~~~~~~~~,,,~~~~,TT
       who: "child",
       dir: "down",
       says: [["Nothing here is straight.", "The builder chased a gull."]],
+      talks: [
+        {
+          if: VISIT,
+          says: [
+            ["My dad works nights. I", "save him my best stories."],
+            ["Visit home when you can."],
+          ],
+        },
+      ],
       moves: { wander: 2 },
     },
     sailor: {
@@ -65,6 +75,7 @@ TT,,,,,,,,~~~~~~~~,,,~~~~,TT
         ["This jetty was going to", "cross the whole bay."],
         ["We ran out of planks here,", "so we called it finished."],
       ],
+      talks: [{ if: VISIT, says: [["A map saved me once. It", "showed me the way home."]] }],
     },
   },
   signs: [
