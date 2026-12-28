@@ -1,1 +1,38 @@
+# Agents (CLAUDECODE) must review, and check the story, before a push. People are not gated.
+common=$(git rev-parse --path-format=absolute --git-common-dir)
+stamps=$common/agent-checks
+story=$(dirname "$common")/.claude/story # private, only on the author's machine
+id() { git diff origin/main...HEAD -- "$@" | git patch-id --stable | cut -d' ' -f1; }
+code=$(id . ':(exclude)*.md')
+tale=$(id src/map/zones src/map/story.ts src/map/trainers.ts src/play/intro.ts)
+
+case "${1-}" in
+  reviewed) mkdir -p "$stamps" && touch "$stamps/review-$code" && exit 0 ;;
+  story-checked) mkdir -p "$stamps" && touch "$stamps/story-$tale" && exit 0 ;;
+esac
+
+if [ -n "${CLAUDECODE-}" ]; then
+  failed=
+  if [ -n "$code" ] && [ ! -e "$stamps/review-$code" ]; then
+    echo "PUSH BLOCKED: this diff is not marked reviewed."
+    echo "  Review origin/main...HEAD (code-review skill; a build or orchestrate review counts), fix what it finds,"
+    echo "  commit, then run: sh .vite-hooks/pre-push reviewed"
+    failed=1
+  fi
+  if [ -n "$tale" ] && [ -d "$story" ]; then
+    if [ ! -e "$stamps/story-$tale" ]; then
+      echo "PUSH BLOCKED: this diff touches story files. Follow $story/CHECK.md,"
+      echo "  then run: sh .vite-hooks/pre-push story-checked"
+      failed=1
+    fi
+    node "$story/check.mjs" "$PWD" || failed=1
+    # git sets GIT_DIR in worktree hooks, which would point this at the wrong repo
+    if [ -n "$(unset GIT_DIR GIT_WORK_TREE; git -C "$story" status --porcelain)" ]; then
+      echo "PUSH BLOCKED: uncommitted story files. Commit them in $story."
+      failed=1
+    fi
+  fi
+  if [ -n "$failed" ]; then exit 1; fi
+fi
+
 vp test
