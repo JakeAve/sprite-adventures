@@ -99,7 +99,7 @@ const wakes = (name: string) => [
 ];
 const momSays = (name: string) => [
   `There you are, ${name}!`,
-  "The professor is asking for you. It’s about a creature.",
+  "Professor Linen is asking for you. It’s about a creature.",
   "Look for the blue roof, east of here.",
 ];
 
