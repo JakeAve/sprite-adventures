@@ -53,7 +53,7 @@ const RIVALS = {
 };
 
 const ERRAND = [
-  ["Now, a small favor. My", "papermaker is past Jotterby."],
+  ["Now, a small favor. My friend", "Mull is past Jotterby."],
   ["She lives on Fold 2, and has a", "packet for me. Please get it."],
 ];
 
@@ -179,7 +179,7 @@ export default {
           if: { not: ["packet-given"] },
           // Some saves were never asked, so this has to do for them too.
           says: [
-            ["No packet yet? My papermaker", "is keeping it for you."],
+            ["No packet yet? My friend Mull", "is keeping it for you."],
             ["Her hut is on Fold 2, north", "of Jotterby. Go west first."],
           ],
         },

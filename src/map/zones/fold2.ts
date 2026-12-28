@@ -4,7 +4,7 @@ import type { ZoneFile } from "../zones";
  * The windy climb from Jotterby to Gusset, along cliffs above the sea.
  *
  * Poppy, Otis and Mabel each watch a gap five tiles wide from one end of it, so nobody gets past them.
- * Keep the gaps that narrow. The papermaker's hut comes before Otis, for a rest.
+ * Keep the gaps that narrow. Mull's library comes before Otis, for a rest.
  *
  * The gap in the lookout's fence lets a surfer onto the sea, which leads nowhere else.
  *
@@ -175,7 +175,7 @@ TTTTTTppTTTTTTTTTTTTTTTT`,
   signs: [
     { at: [10, 2], says: [["Fold 2", "North: Gusset"]] },
     { at: [4, 37], says: [["Lookout. Hold on to your", "hat, and to small friends."]] },
-    { at: [12, 37], says: [["Papermaker", "Wipe your feet. Not on that."]] },
+    { at: [12, 37], says: [["Mull’s Library", "Wipe your feet. Not on that."]] },
     { at: [9, 60], says: [["Fold 2", "South: Jotterby"]] },
   ],
   wild: {

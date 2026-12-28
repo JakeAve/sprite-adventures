@@ -106,7 +106,7 @@ losing(2);
 forcing(2);
 saving([
   { name: "the angler’s rod", flags: WON, from: ANGLER, done: ["rod"] },
-  { name: "the papermaker’s packet", flags: WON, from: HUT, done: ["packet-got"] },
+  { name: "Mull’s packet", flags: WON, from: HUT, done: ["packet-got"] },
   {
     name: "giving the packet",
     flags: [...WON, "packet-got"],
