@@ -4,9 +4,11 @@
   import Rooms from "./map/Rooms.svelte";
   import Staging from "./map/Staging.svelte";
   import Game from "./play/Game.svelte";
+  import { wholeMap } from "./play/region";
   import RegionMap from "./play/RegionMap.svelte";
 
   let hash = $state(location.hash);
+  let eye = $state.raw(wholeMap());
   const { kind, name } = $derived(link(hash));
 </script>
 
@@ -14,7 +16,9 @@
 
 <main>
   {#if kind === "map" && name === "in-game"}
-    <div class="in-game"><RegionMap zone="flyleaf" full={false} tap={() => {}} /></div>
+    <div class="in-game">
+      <RegionMap zone="flyleaf" full={false} {eye} look={(next) => (eye = next)} />
+    </div>
   {:else if kind === "map" && name === "planning" && import.meta.env.DEV}
     <iframe
       class="planning"

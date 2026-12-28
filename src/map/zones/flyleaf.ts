@@ -10,6 +10,7 @@ import type { ZoneFile } from "../zones";
 export default {
   name: "Flyleaf",
   kind: "outside",
+  sea: ["down"],
   grid: `
 TTTTTTTTTTTTTTTTTTTTTTTTTTTT
 TTTTTTTTTTTTTTTTTTTTTTTTTTTT

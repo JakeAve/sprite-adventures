@@ -15,6 +15,7 @@ import type { ZoneFile } from "../zones";
 export default {
   name: "Fold 2",
   kind: "outside",
+  sea: ["left"],
   grid: `
 TTTTTTTTTTTppTTTTTTTTTTT
 TTTTTTTTTTTppTTTTTTTTTTT
