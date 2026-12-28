@@ -300,6 +300,19 @@ export class Game {
   get free() {
     return !this.top && !this.busy;
   }
+  /**
+   * True while the game is safe to keep: the hero is the player's to move, with nothing playing out. A
+   * step under way is fine, because `at` stays where it began. A new kind of screen isn't, until named here.
+   */
+  get settled() {
+    return (
+      this.screens.every(({ kind }) => kind === "menu" || kind === "options") &&
+      this.party.length > 0 &&
+      !this.stage &&
+      !this.fade &&
+      !this.staged
+    );
+  }
 
   hold(dir: Dir | null) {
     if (dir === this.held) return;
@@ -387,7 +400,8 @@ export class Game {
     else this.fade = { spent: 0, to: null, done };
   }
 
-  openTitle(last: State | null = null, loadFile = () => {}) {
+  /** `again` gets the recent game as Continue is chosen: another tab may have moved it on since `last`. */
+  openTitle(last: State | null = null, loadFile = () => {}, again = () => last) {
     /** Dip to black, leave the title, then do what was picked. */
     const leave = (then?: () => void) => {
       if (this.fade) return;
@@ -407,8 +421,8 @@ export class Game {
     if (last)
       rows.unshift({
         label: "Continue",
-        help: "Carry on from your last save.",
-        go: () => leave(() => this.load(last)),
+        help: "Carry on where you left off.",
+        go: () => leave(() => this.load(again() ?? last)),
       });
     const screen = title(() => this.clock, rows, this.calm);
     this.screens.push(screen);
