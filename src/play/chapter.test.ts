@@ -754,8 +754,8 @@ test("a save from the old gym or tower, safe place and all, can lose a battle an
       const one = game([], GLIM);
       one.load(state);
       one.at = at;
-      walk(one, place("gusset", 5, 10));
-      expect(keyOf(one.at)).toBe("gusset,5,10");
+      walk(one, wayFrom(CAVE_MOUTH)!);
+      expect(keyOf(one.at)).toBe(keyOf(wayFrom(CAVE_MOUTH)!));
     }
   }
 });
@@ -771,9 +771,36 @@ test("a save from inside the old tower comes out in Gusset", () => {
       expect([state.at.zone, state.world.flags.has("tower-disc")]).toEqual([zone, true]);
       const one = game([], GLIM);
       one.load(state);
-      walk(one, place("gusset", 5, 10));
-      expect(keyOf(one.at)).toBe("gusset,5,10");
+      walk(one, wayFrom(CAVE_MOUTH)!);
+      expect(keyOf(one.at)).toBe(keyOf(wayFrom(CAVE_MOUTH)!));
     }
+});
+
+test.each([
+  { door: "minder", house: "gusset-minder" },
+  { door: "lantern-maker", house: "gusset-lantern-maker" },
+])("from the south road you can visit $house, and come out below its door", ({ door, house }) => {
+  const [x, y] = ZONES.gusset.ways[door].at;
+  const inside = wayFrom(place("gusset", x, y))!;
+  expect(inside.zone).toBe(house);
+  const one = game(WON, { at: place("gusset", 14, 27), dir: "up" });
+  expect(one.abilities.size).toBe(0);
+  walk(one, inside);
+  expect(keyOf(one.at)).toBe(keyOf(inside));
+
+  const [{ at }] = Object.values(ZONES[house].people);
+  walk(one, place(house, at[0], at[1] + 1));
+  one.dir = "up";
+  one.tick(400);
+  one.pressA();
+  one.tick(10);
+  expect(one.top?.kind).toBe("say");
+  play(one, true);
+
+  walk(one, inside);
+  one.tick(400);
+  stepOn(one, "down");
+  expect(keyOf(one.at)).toBe(keyOf(place("gusset", x, y + 1)));
 });
 
 test("the gym from the door: each loss puts you back where you last rested, and a win gives it all", () => {
@@ -943,7 +970,7 @@ test.each([1, 6])("with %d in the team, the nest gives one egg, once", (count) =
   one.tick(400);
   expect(one.a).toBe("");
   // Gone for good.
-  walk(one, place("gusset", 5, 10));
+  walk(one, wayFrom(CAVE_MOUTH)!);
   walk(one, NEST.at);
   expect([one.a, eggs().length]).toEqual(["", 1]);
 });

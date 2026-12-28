@@ -601,7 +601,9 @@ test("every zone that has shipped is still there", () => {
     "gusset",
     "gusset-gym",
     "gusset-healing",
+    "gusset-lantern-maker",
     "gusset-loft",
+    "gusset-minder",
     "gusset-shop",
     "jotterby",
     "jotterby-angler",
@@ -939,6 +941,35 @@ TTTTTTTTTTTTTTTTXTTTTTTTTTTT`,
 #......#
 #t....t#
 ####m###`,
+  gusset: `
+TTTTTTTTTTTTTTTTTppTTTTTTTTTTT
+TTTTTTTTTTTTTTTTTppTTTTTTTTTTT
+TTT..T..TT.T..T.Spp......TTTTT
+TTTT.......T..f..pp.2222222.TT
+TT#####...T...T..pp.2222222.TT
+TT#####.T...T....pp.2222222.TT
+TT#####...T...f..pp.HoHHHoH.TT
+TT#####.T....T...pp.HoHDHoH.TT
+TT#####....T.....pppppppp.S.TT
+TT###M#S.T...T.L.pppppppp...TT
+TT..ppppppppppppppp..f.T.L..TT
+TT...pppppppppppppp.T....f..TT
+TT##########EE####vvvv######TT
+TT##########EE####....######TT
+TTT........Tpp..T...T......TTT
+TT..33333.f.ppT..L...11111..TT
+TT..33333...pp....T..11111..TT
+TT..33333...ppp......11111f.TT
+TTf.HoHoH.T.ppp..f.T.HoHoH..TT
+TT..HoDoHS..ppp.....SHoDoH..TT
+TT.L..pppppppppppppppppp..L.TT
+TT...ppppppppppppppppppp....TT
+TT.T..T.T..pppppp..T..T..T..TT
+TT..T..f.T..Spppp.T..f..T.T.TT
+TT.T..T..T...ppp...T..T.f.T.TT
+TT..T...T.....pp..T..T..T...TT
+TTTTTTTTTTTTTTppTTTTTTTTTTTTTT
+TTTTTTTTTTTTTTppTTTTTTTTTTTTTT`,
 };
 // Slow, since it reads a save on every tile.
 test.each(Object.entries(REDRAWN))(
@@ -962,6 +993,9 @@ test.each(Object.entries(REDRAWN))(
         ).toBe(true);
         expect(repairs).toEqual(here === keyOf(at) ? [] : [`moved to ${here}`]);
         if (".m".includes(tile) && repairs.length) moved++;
+        // Only columns were added to Gusset, so nobody who could stand there goes far.
+        if (zone === "gusset" && ".fpE".includes(tile))
+          expect(Math.hypot(state.at.x - at.x, state.at.y - at.y), here).toBeLessThanOrEqual(1);
       }
       // Some of the old floor is furniture or wall now.
       expect(moved).toBeGreaterThan(0);
