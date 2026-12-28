@@ -39,6 +39,11 @@ function setup() {
     wait: (seconds: number) => {
       for (const end = now + seconds; now < end; now += 0.01) player.tick(now);
     },
+    lose: () => {
+      player.lost(now);
+      live = undefined;
+      now = 0;
+    },
     idle: () => player.idle && !live,
   };
 }
@@ -168,6 +173,46 @@ test("silence lets go of everything", () => {
   jingle("wonWild");
   wait(3);
   expect(idle()).toBe(true);
+});
+
+test("on a new clock, a tune carries on from its bar", () => {
+  const { log, want, wait, lose } = setup();
+  want(A);
+  wait(5);
+  lose();
+  want(A);
+  wait(1);
+  expect(log).toEqual(["Sunny Porch 0", "Sunny Porch 2"]);
+});
+
+test("on a new clock, a jingle is dropped and the tune under it carries on", () => {
+  const { log, want, jingle, wait, lose } = setup();
+  want(A);
+  wait(5);
+  jingle("found");
+  wait(0.5);
+  jingle("levelUp");
+  lose();
+  want(A);
+  wait(1);
+  expect(log).toEqual(["Sunny Porch 0", "found", "Sunny Porch 2"]);
+});
+
+test("on a new clock, a fade is over", () => {
+  const { log, want, wait, lose } = setup();
+  want(A);
+  wait(5);
+  want(NIGHT);
+  wait(0.1);
+  lose();
+  want(NIGHT);
+  wait(5);
+  want(B);
+  wait(0.1);
+  lose();
+  want(B);
+  wait(0.1);
+  expect(log).toEqual(["Sunny Porch 0", "Sunny Porch 2", "First Steps 0"]);
 });
 
 const bars = (mel: string) => mel.split("|").map((bar) => bar.trim().split(/\s+/));

@@ -3,13 +3,15 @@
   import type { Game } from "./game";
   import { wrap } from "./lettering";
   import { drawList, drawText, rowBox } from "./panel";
-  import { keep } from "./recent";
+  import { keep, type Autosave } from "./recent";
   import { BadSave, read, toSave } from "./save";
+  import { saveFile } from "./save-file";
   import { SAVE_TEXT, saveFrame } from "./screens";
   import { VIEW_H, VIEW_W } from "./view";
 
   type Props = {
     game: Game;
+    autosave: Autosave;
     /** The game's picture, which the panel lies over, and where its frame for menus is. */
     view: HTMLCanvasElement;
     size: { across: number; x: number; y: number };
@@ -19,26 +21,33 @@
     followClock: () => void;
     close: () => void;
   };
-  let { game, view, size, loading, followClock, close }: Props = $props();
+  let { game, autosave, view, size, loading, followClock, close }: Props = $props();
   let problem = $state("");
+  /** What became of the file, if it didn't fail. */
+  let outcome = $state("");
   let dialog: HTMLDialogElement;
   /** The row with focus. It stays put when a click on nothing takes focus away. */
   let at = $state(0);
   let place = $state.raw({ left: 0, top: 0, scale: 1 });
 
   const rows = $derived<{ label: string; go?: () => void }[]>([
-    ...(loading ? [] : [{ label: "Save to a file", go: download }]),
+    ...(loading ? [] : [{ label: "Save to a file", go: save }]),
     { label: "Open a save" },
     { label: "Close", go: () => dialog.close() },
   ]);
   const frame = $derived(saveFrame(rows.length));
-  const hint = $derived(loading ? SAVE_TEXT.pick : SAVE_TEXT.replace);
+  /** Asked again each time it shows, because `autosave` can't say when it changes. */
+  function hint() {
+    if (loading) return SAVE_TEXT.pick;
+    if (autosave.testing) return SAVE_TEXT.testing;
+    return autosave.stopped ? SAVE_TEXT.stopped : SAVE_TEXT.replace;
+  }
 
   const show = (el: HTMLDialogElement) => el.showModal();
   function draw(canvas: HTMLCanvasElement) {
     const pen = canvas.getContext("2d")!;
     drawList(pen, frame, rows, at);
-    drawText(pen, wrap(problem || hint, 140), 12, 78);
+    drawText(pen, wrap(problem || outcome || hint(), 140), 12, 78);
   }
   $effect(() => {
     const { across, x, y } = size;
@@ -71,31 +80,39 @@
     e.preventDefault();
   }
 
-  function download() {
-    const save = toSave(game);
-    keep(save);
-    const file = new Blob([JSON.stringify(save, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(file);
-    // Swedish dates sort: 2026-12-26 14:05:33.
-    const now = new Date().toLocaleString("sv").replace(/[ :]/g, "-");
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `sprite-adventures-${now}.json`;
-    a.click();
-    // Some browsers start the download late.
-    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  /** Taps so far. Only the latest one's outcome is shown. */
+  let taps = 0;
+  async function save() {
+    const tap = ++taps;
+    problem = outcome = "";
+    const copy = toSave(game);
+    const follow = () => {
+      keep(copy);
+      autosave.kept();
+    };
+    const { testing } = autosave;
+    if (!testing) follow();
+    // A browser only shares during a tap, so nothing may be awaited before this.
+    const end = await saveFile(copy);
+    // Testing leaves Continue alone until there is a file, unless a later save got there first.
+    if (testing && autosave.testing && (end === "shared" || end === "started")) follow();
+    if (tap !== taps) return;
+    if (end === "failed") problem = SAVE_TEXT.failed;
+    else outcome = SAVE_TEXT[end];
   }
 
   async function open(input: HTMLInputElement) {
     const file = input.files?.[0];
     if (!file) return;
-    problem = "";
+    taps++;
+    problem = outcome = "";
     try {
       const { state, repairs } = read(JSON.parse(await file.text()), timeAt(new Date()));
       if (repairs.length) console.warn("Save repaired:", repairs);
       game.load(state);
       followClock();
       keep(toSave(game));
+      autosave.kept();
       close();
     } catch (error) {
       console.warn("Save not opened:", error);
@@ -146,7 +163,9 @@
       </label>
     {/if}
   {/each}
-  <p class="unseen">{hint}</p>
+  {#if !problem && !outcome}<p class="unseen">{hint()}</p>{/if}
+  <!-- Always here, because one added with its words may not be read out. -->
+  <p class="unseen" role="status">{outcome}</p>
   {#if problem}<p class="unseen" role="alert">{problem}</p>{/if}
 </dialog>
 
