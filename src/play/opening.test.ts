@@ -67,6 +67,7 @@ const WAYS = [
 /** From the title to boy or girl. */
 function start() {
   game.openTitle();
+  game.pressA();
   wait(3000);
   game.pressA();
   wait(300);
@@ -152,6 +153,7 @@ test.each(WAYS)("by $way, calm: $calm: the whole story, then boy or girl", ({ ca
 
 test("a tap on Skip leaves the story", () => {
   game.openTitle();
+  game.pressA();
   wait(3000);
   game.pressA();
   wait(300);
@@ -200,6 +202,7 @@ test.each(WAYS)("by $way, calm: $calm: Change starts over", ({ calm, pick, done,
 test.each([true, false])("a double press or a held direction picks nothing, calm: %s", (calm) => {
   game = new Game(calm);
   game.openTitle();
+  game.pressA();
   wait(3000);
   game.pressA();
   wait(300);

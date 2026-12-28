@@ -170,7 +170,14 @@ export function makeView(
       drawTitle(ctx, width, height, {
         duck: top.open() ? Math.max(0, corner()[1] + y + tall - hats) : 0,
         age: top.age(),
-        prompt: top.open() ? undefined : touch() ? "Tap to start" : "Press Enter",
+        prompt: top.waiting()
+          ? "Begin"
+          : top.open()
+            ? undefined
+            : touch()
+              ? "Tap to start"
+              : "Press Enter",
+        begin: top.waiting(),
         still: game.calm,
       });
       if (top.open()) {

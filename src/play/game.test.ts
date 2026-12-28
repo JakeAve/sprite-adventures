@@ -412,6 +412,12 @@ test("the title: skip the intro, open the choices, start a new game", () => {
   game.openTitle();
   const top = game.top;
   if (top?.kind !== "title") throw new Error("no title");
+  // Silent and unmoving until the first press, which starts the intro and its music.
+  wait(3000);
+  game.pressB();
+  expect([top.age(), game.scene.music]).toEqual([0, null]);
+  game.pressA();
+  expect(game.scene.music).toBe("Shimmer");
   game.pressA();
   // Still a real number, or the prompt, clouds and twinkling stop.
   expect([top.open(), Number.isFinite(top.age())]).toEqual([false, true]);
@@ -433,14 +439,26 @@ test("Continue loads the recent game behind the fade", () => {
   game.pressA();
   game.pressA();
   game.pressA();
+  game.pressA();
   wait(200);
   expect([where(), game.top, game.darkness > 0]).toEqual(["cave,1,2", undefined, true]);
   wait(600);
   expect(game.free).toBe(true);
 });
 
+test("a double tap on Begin leaves the intro playing", () => {
+  game.openTitle();
+  const top = game.top;
+  if (top?.kind !== "title") throw new Error("no title");
+  game.tap(80, 70);
+  wait(100);
+  game.tap(80, 70);
+  expect(top.age()).toBe(100);
+});
+
 test("a double tap on the title only opens the choices", () => {
   game.openTitle();
+  game.pressA();
   wait(3000);
   game.tap(80, 70);
   game.tap(80, 70);
@@ -900,6 +918,7 @@ test("the music follows the place, the title and battles", () => {
   const tune = () => cueFor(game.scene)?.tune;
   const outside = { zone: "valley", kind: "outside", surfing: false, when: "day" };
   game.openTitle();
+  game.pressA();
   expect(game.scene).toEqual({ ...outside, music: "Shimmer" });
   for (let i = 0; i < 3; i++) game.pressA();
   wait(600);
