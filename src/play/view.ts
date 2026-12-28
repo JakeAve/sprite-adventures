@@ -15,6 +15,8 @@ import { HEROES, type Game } from "./game";
 import { measure, wrap, write } from "./lettering";
 import { drawNaming } from "./naming";
 import { drawList, drawMore, drawPanel, drawText, PICK, type Box } from "./panel";
+import type { SpeciesId } from "../creatures/species";
+import { drawStage } from "./intro-view";
 import { sliderBox, type Screen } from "./screens";
 import { drawSmash } from "./smash";
 import { drawTitle } from "./title";
@@ -80,6 +82,7 @@ export function makeView(
   /** The map in the light that is coming, while it fades in. */
   const over = document.createElement("canvas").getContext("2d")!;
   const figures = makeSheets("people");
+  const props = makeSheets("tiles");
   HEROES.forEach(figures);
   const stamp = makeStamp(ctx);
   const drawFight = makeBattleView(ctx, stamp);
@@ -176,6 +179,19 @@ export function makeView(
         drawList(ctx, top.frame, top.rows, top.at());
         ctx.restore();
       }
+      dim(ctx, game.darkness);
+      return;
+    }
+    const { stage } = game;
+    if (stage) {
+      const age = game.calm ? Infinity : game.clock - stage.since;
+      const art = {
+        people: figures,
+        tiles: props,
+        creature: (species: SpeciesId, x: number, y: number) => stamp(species, "front", x, y),
+      };
+      drawStage(ctx, stage, age, corner(), game.top?.b === "Skip", art);
+      drawScreens(ctx, game, game.screens, corner(), [2, 104, 156, 38], stamp);
       dim(ctx, game.darkness);
       return;
     }

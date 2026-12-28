@@ -419,6 +419,7 @@ test("the title: skip the intro, open the choices, start a new game", () => {
   expect([top.open(), top.rows.map((row) => row.label)]).toEqual([true, ["New game", "Load file"]]);
   game.pressA();
   wait(600);
+  game.pressB();
   expect(game.top?.kind === "list" && game.top.rows.map((row) => row.label)).toEqual([
     "Boy",
     "Girl",
@@ -447,7 +448,8 @@ test("a double tap on the title only opens the choices", () => {
   expect(game.top?.kind).toBe("title");
   game.tap(80, 70);
   wait(600);
-  expect(game.top?.kind).toBe("list");
+  // New game: the story, not the title.
+  expect(game.top?.kind).toBe("say");
 });
 
 const trainer: Trainer = {
@@ -901,11 +903,18 @@ test("the music follows the place, the title and battles", () => {
   expect(game.scene).toEqual({ ...outside, music: "Shimmer" });
   for (let i = 0; i < 3; i++) game.pressA();
   wait(600);
+  game.pressB();
+  wait(400);
   const home = { ...outside, zone: HOME.zone, kind: "inside" };
   for (const press of ["pressA", "pressB", "pressA"] as const) {
     expect([game.scene, tune()]).toEqual([{ ...home, music: "Music Box" }, "Music Box"]);
     game[press]();
     wait(400);
+  }
+  // Goodbye from the professor, then awake.
+  for (let i = 0; i < 6 && game.top; i++) {
+    game.pressA();
+    wait(3000);
   }
   expect([game.top?.kind, game.scene, tune()]).toEqual([undefined, home, "Warm Cup"]);
 
