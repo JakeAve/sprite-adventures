@@ -375,8 +375,8 @@ function reopen() {
   expect(toSave(state)).toEqual(saved);
 }
 
-const AGAIN = "No packet yet? My papermaker is keeping it for you.";
-const ASK = "Now, a small favor. My papermaker is past Jotterby.";
+const AGAIN = "No packet yet? My friend Mull is keeping it for you.";
+const ASK = "Now, a small favor. My friend Mull is past Jotterby.";
 const LOST = "Everyone loses some. You two will grow together.";
 const NEXT = "Gusset has a gym, up past Fold 2. Mind the dark.";
 
@@ -495,9 +495,9 @@ test("a game from before the opening finds only the professor, with no scene", (
   ]);
   expect(talk(lab(6, 3), "up")).toEqual([
     AGAIN,
-    "Her hut is on Fold 2, north of Jotterby. Go west first.",
+    "Her library is on Fold 2, north of Jotterby. Go west.",
   ]);
-  // The papermaker's part, by hand, and then the way back in.
+  // Mull's part, by hand, and then the way back in.
   game.world.flags.add("packet-got");
   gather(game.world, game.when, game.at);
   expect(inLab()).toEqual(["professor", "glim"]);

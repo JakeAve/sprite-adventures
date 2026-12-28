@@ -87,6 +87,8 @@ export type ZoneFile = {
   land?: Land;
   grid: string;
   joins?: Join[];
+  /** Edges that open onto the sea: the region map draws no land beyond them. */
+  sea?: Dir[];
   ways?: Record<string, Way>;
   people?: Record<string, Person>;
   scenes?: Record<string, Scene>;
@@ -120,6 +122,7 @@ export const build = (files: Record<ZoneId, ZoneFile>): Record<ZoneId, Zone> =>
       id,
       {
         joins: [],
+        sea: [],
         ways: {},
         people: {},
         scenes: {},
