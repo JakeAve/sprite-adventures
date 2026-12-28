@@ -49,7 +49,7 @@ export default {
     waxham: { at: [33, 31], to: "waxham/pinhole" },
     dark: { at: [20, 4], to: "pinholedark/out" },
   },
-  dark: [[26, 17, 28, 11]],
+  dark: [[26, 17, 30, 11]],
   people: {
     moss: {
       at: [13, 8],
