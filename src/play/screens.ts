@@ -1,5 +1,6 @@
 import type { SpeciesId } from "../creatures/species";
 import type { Dir } from "../map/rules";
+import type { ZoneId } from "../map/zones";
 import type { BattleState } from "./battle";
 import { inView, rowBox, type Box, type ListFrame, type ListRow } from "./panel";
 import { FAINTEST, stepped, type Settings } from "./settings";
@@ -46,6 +47,7 @@ export type Screen = {
       type: (key: string) => boolean;
       spoken: () => string;
     }
+  | { kind: "map"; zone: ZoneId }
   | ({ kind: "title"; age: () => number; open: () => boolean; waiting: () => boolean } & Listed)
   | ({ kind: "list" | "menu"; page?: Page } & Listed)
   | ({ kind: "options"; sliders: Slider[] } & Listed)
@@ -299,6 +301,17 @@ export const list = (
 /** The start menu. */
 export const menu = (rows: Row[], start: number, close: (at: number) => void): Screen =>
   listOf("menu", MENU, rows, close, start);
+
+/** The region map. `RegionMap.svelte` draws it over the canvas and passes taps on. */
+export const regionMap = (zone: ZoneId, close: () => void): Screen => ({
+  kind: "map",
+  zone,
+  a: "",
+  b: "Back",
+  ok: () => {},
+  back: close,
+  taps: () => [[[0, 0, 160, 144], close]],
+});
 
 /** The settings. Left and right move a slider; a held direction repeats, so they never flip the switch. */
 export function options(settings: Settings, close: () => void): Screen {
