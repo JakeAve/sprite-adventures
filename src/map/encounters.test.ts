@@ -123,8 +123,11 @@ test.each(["dustkit", "lopdust", "drifthare"] as const)("%s lives nowhere in the
   expect(homesOf(id)).toEqual([]);
 });
 
-test("thimbuzzes are out on Fold 3 by day only", () => {
-  expect(homesOf("thimbuzz")).toEqual([{ zone: "fold3", ground: "grass", when: ["day"] }]);
+test("thimbuzzes are out on Fold 3 and in Pulpwood by day only", () => {
+  expect(homesOf("thimbuzz")).toEqual([
+    { zone: "fold3", ground: "grass", when: ["day"] },
+    { zone: "pulpwood", ground: "grass", when: ["day"] },
+  ]);
 });
 
 test("prismites live on Fold 4 at any time, and nowhere else", () => {

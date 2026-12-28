@@ -55,12 +55,6 @@ TTTTTTTTTTTTTTTTT.ww.pp....TTTTTTTTTTTTT
 TTTTTTTTTTTTTTTTTT...pp...TTTTTTTTTTTTTT
 TTTTTTTTTTTTTTTTTTTT.pp.TTTTTTTTTTTTTTTT
 TTTTTTTTTTTTTTTTTTTT.pp.TTTTTTTTTTTTTTTT
-TTTTTTTTTTTTTTTTTTTT.pp.TTTTTTTTTTTTTTTT
-TTTTTTTTTTTTTTTTTTTT.pp.TTTTTTTTTTTTTTTT
-TTTTTTTTTTTTTTTTTTTT.pp.TTTTTTTTTTTTTTTT
-TTTTTTTTTTTTTTTTTTTT.pp.TTTTTTTTTTTTTTTT
-TTTTTTTTTTTTTTTTTTTT.pp.TTTTTTTTTTTTTTTT
-TTTTTTTTTTTTTTTTTTTT.pp.TTTTTTTTTTTTTTTT
 TTTTTTTTTTTTTTTTTTTT.pp.TTTTTTTTTTTTTTTT`,
   joins: [{ side: "down", to: "fold4", by: 12 }],
   ways: {
@@ -140,7 +134,10 @@ TTTTTTTTTTTTTTTTTTTT.pp.TTTTTTTTTTTTTTTT`,
   ],
   wild: {
     grass: [
-      { who: "hoardle", levels: [10, 12], chance: 100, when: ["day"] },
+      { who: "hoardle", levels: [10, 12], chance: 40, when: ["day"] },
+      { who: "cocoil", levels: [9, 10], chance: 25, when: ["day"] },
+      { who: "puffseed", levels: [10, 12], chance: 20, when: ["day"] },
+      { who: "thimbuzz", levels: [10, 11], chance: 15, when: ["day"] },
       { who: "hoardle", levels: [10, 12], chance: 55, when: ["morning"] },
       { who: "snoutruff", levels: [10, 12], chance: 45, when: ["morning"] },
       { who: "hoardle", levels: [10, 12], chance: 20, when: ["night"] },

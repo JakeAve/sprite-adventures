@@ -57,7 +57,7 @@ const RIVALS = {
     { who: "wickling", level: 9 },
   ]),
   wickling: rival("wickling", { has: ["chose-wickling"] }, [
-    { who: "nibbin", level: 9 },
+    { who: "nibbin", level: 8 },
     { who: "stillet", level: 9 },
   ]),
   stillet: rival("stillet", { has: ["chose-stillet"] }, [
@@ -173,8 +173,8 @@ export default {
         skill: "able",
         says: [["Bees don’t talk, they dance.", "I do both, badly. Battle!"]],
         team: [
-          { who: "cocoil", level: 11 },
-          { who: "thimbuzz", level: 11 },
+          { who: "cocoil", level: 10 },
+          { who: "thimbuzz", level: 10 },
         ],
         wins: [{ do: "say", says: [["Stung! I’ll dance about", "this later. Slowly."]] }],
       },
@@ -190,8 +190,8 @@ export default {
         skill: "able",
         says: [["I guard the honey from", "everyone. Mostly me. Battle!"]],
         team: [
-          { who: "dewmite", level: 11 },
-          { who: "inchlet", level: 10 },
+          { who: "dewmite", level: 9 },
+          { who: "inchlet", level: 9 },
         ],
         wins: [{ do: "say", says: [["Go on, then. One spoonful.", "I’ve lost count of mine."]] }],
       },
@@ -205,18 +205,19 @@ export default {
       talks: [
         // An odd save can have beaten Skep and still lack it.
         { if: { not: ["badge-2"] }, do: BADGE },
-        { says: [["Pulpwood is north of here.", "It’ll open when it’s ready."]] },
+        { says: [["Pulpwood is south of town.", "Bushes past it? Snip, snip."]] },
       ],
       trainer: {
         id: "waxham-skep",
         name: "Skep",
-        skill: "able",
+        // As with Glim, any sharper and someone with only Oakub loses more often than not.
+        skill: "new",
         says: [
           ["You read the dance! My last", "visitor read the fire exit."],
           ["I’m Skep. Four thousand", "bees say hello. Ready?"],
         ],
         team: [
-          { who: "thimbuzz", level: 11 },
+          { who: "thimbuzz", level: 9 },
           { who: "queenpin", level: 12 },
         ],
         wins: BADGE,
