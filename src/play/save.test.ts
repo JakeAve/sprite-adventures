@@ -586,6 +586,7 @@ test("every zone that has shipped is still there", () => {
   expect(Object.keys(ZONES).sort()).toEqual([
     "cave",
     "flyleaf",
+    "flyleaf-bedroom",
     "flyleaf-healing",
     "flyleaf-home",
     "flyleaf-lab",

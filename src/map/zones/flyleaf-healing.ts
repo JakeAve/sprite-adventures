@@ -27,7 +27,7 @@ export default {
               ],
             },
             // In front of the counter.
-            { do: "heal", at: [8, 5] },
+            { do: "heal", at: [4, 5] },
             { do: "say", says: [["All better. Take care", "out there."]] },
           ],
         },
@@ -36,10 +36,10 @@ export default {
   },
   signs: [
     // The healer stands in front of this one.
-    { at: [8, 2], says: [["Jars of dried leaves."]] },
-    { at: [9, 2], says: [["Jars of berries and seeds."]] },
+    { at: [4, 2], says: [["Jars of dried leaves."]] },
+    { at: [5, 2], says: [["Jars of berries and seeds."]] },
     {
-      at: [10, 2],
+      at: [2, 4],
       says: [["A computer. It looks after", "creatures you leave here."]],
       opens: "boxes",
     },
