@@ -202,7 +202,7 @@
       style:top="{h / 2 - (eye.y - top) * scale}px"
     >
       <canvas width={wide * DOT} height={tall * DOT} {@attach paint}></canvas>
-      {#each MARKS as { text, at, town, cave } (at.join())}
+      {#each MARKS as { text, at, town, cave }}
         {#if cave}
           <svg
             class="cave"
