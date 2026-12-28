@@ -682,6 +682,38 @@ test("the jar house is dark, but nobody is turned back, and Light lights it", ()
   expect(one.cutscene).not.toBeNull();
 });
 
+test("a save from the old gym or tower, safe place and all, can lose a battle and walk on", () => {
+  // Beaten, so that nobody stops the walk.
+  const flags = [
+    ...WON,
+    "gusset-gym-fern",
+    "gusset-gym-jude",
+    "gusset-twill",
+    "badge-1",
+    "gym-1-disc",
+  ];
+  const spots: [zone: string, x: number, y: number][] = [
+    ["gusset-gym", 11, 4],
+    ["gusset-gym", 11, 8],
+    ["gusset-gym", 7, 13],
+    ["gusset-loft", 7, 3],
+    ["kitestring3", 5, 6],
+    ["kitestring3", 1, 8],
+  ];
+  for (const [zone, x, y] of spots) {
+    const spot = place(zone, x, y);
+    const { state } = read({ version: 1, at: spot, safe: spot, flags });
+    // Home, or the way out is open.
+    for (const at of [state.at, state.safe].filter((at) => keyOf(at) !== keyOf(START))) {
+      const one = game([], GLIM);
+      one.load(state);
+      one.at = at;
+      walk(one, place("gusset", 5, 10));
+      expect(keyOf(one.at)).toBe("gusset,5,10");
+    }
+  }
+});
+
 test("a save from inside the old tower comes out in Gusset", () => {
   const flags = [...WON, "tower-hal", "tower-june", "tower-odd", "tower-disc"];
   for (const zone of ["kitestring", "kitestring2", "kitestring3"])
