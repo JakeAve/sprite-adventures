@@ -103,4 +103,6 @@ export const ENTRIES: Record<SpeciesId, string> = {
   orrery: "Its little planets keep pace with the real ones.",
   boltoro: "Its horns flash when it stamps. The thunder follows.",
   filamite: "Lights up when it has an idea. Most of them come at night.",
+  thimbuzz: "Flies into windows all day. The thimble was its own idea.",
+  queenpin: "Sticks a new pin in her crown for every bee in the hive.",
 };
