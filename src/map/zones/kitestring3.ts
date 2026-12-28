@@ -1,1 +1,1 @@
-export { default } from "./kitestring";
+export { default } from "./kitestring2";

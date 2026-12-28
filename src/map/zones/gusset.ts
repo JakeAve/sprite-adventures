@@ -6,7 +6,7 @@ import type { ZoneFile } from "../zones";
  *
  * The ledge in row 12 hops south. The steps are the way round for walking back.
  *
- * Rocks block the cave at the top left. Old saves come out of it.
+ * The cave at the top left is shut by rocks inside.
  */
 export default {
   name: "Gusset",
@@ -21,7 +21,7 @@ TT#####.T...T....pp.2222222.TT
 TT#####...T...f..pp.HoHHHoH.TT
 TT#####.T....T...pp.HoHDHoH.TT
 TT#####....T.....pppppppp.S.TT
-TT###r#S.T...T.L.pppppppp...TT
+TT###M#S.T...T.L.pppppppp...TT
 TT..ppppppppppppppp..f.T.L..TT
 TT...pppppppppppppp.T....f..TT
 TT##########EE####vvvv######TT
@@ -45,7 +45,9 @@ TTTTTTTTTTTTTTppTTTTTTTTTTTTTT`,
     { side: "up", to: "fold3", by: 6 },
   ],
   ways: {
-    tower: { at: [5, 9], front: [5, 10] },
+    tower: { at: [5, 9], to: "kitestring/out" },
+    // For old saves: see `kitestring2`.
+    "outside-cave": { at: [5, 10] },
     healing: { at: [6, 19], to: "gusset-healing/out", emblem: "healing" },
     shop: { at: [23, 19], to: "gusset-shop/out", emblem: "shop" },
     gym: { at: [23, 7], to: "gusset-gym/out", emblem: "gym" },
@@ -81,7 +83,7 @@ TTTTTTTTTTTTTTppTTTTTTTTTTTTTT`,
       who: "veteran-woman",
       dir: "left",
       says: [
-        ["There’s a cave behind those", "rocks. Something in it sneezes."],
+        ["That cave is full of rocks.", "Something behind them sneezes."],
         ["I say “bless you” every", "time. It’s only polite."],
       ],
     },
@@ -104,27 +106,27 @@ TTTTTTTTTTTTTTppTTTTTTTTTTTTTT`,
     { at: [26, 8], says: [["Jar house", "Gym leader: Glim. Lights out."]] },
   ],
   bugs: [
-    [9, 3, 3],
-    [13, 6, 3],
-    [8, 7, 2],
-    [15, 4, 2],
-    [18, 6, 3],
-    [21, 2, 3],
-    [11, 9, 3],
-    [21, 10, 3],
-    [26, 9, 2],
-    [5, 14, 3],
-    [10, 16, 3],
-    [15, 16, 3],
-    [19, 14, 3],
-    [25, 14, 2],
-    [18, 18, 2],
-    [4, 21, 2],
-    [9, 21, 3],
-    [21, 22, 3],
-    [26, 21, 2],
-    [7, 24, 3],
-    [16, 24, 3],
-    [24, 24, 3],
+    [9, 3, 5],
+    [13, 6, 5],
+    [8, 7, 4],
+    [15, 4, 4],
+    [18, 6, 5],
+    [21, 2, 5],
+    [11, 9, 5],
+    [21, 10, 5],
+    [26, 9, 4],
+    [5, 14, 5],
+    [10, 16, 5],
+    [15, 16, 5],
+    [19, 14, 5],
+    [25, 14, 4],
+    [18, 18, 4],
+    [4, 21, 4],
+    [9, 21, 5],
+    [21, 22, 5],
+    [26, 21, 4],
+    [7, 24, 5],
+    [16, 24, 5],
+    [24, 24, 5],
   ],
 } satisfies ZoneFile;

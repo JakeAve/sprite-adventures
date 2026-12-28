@@ -1,17 +1,19 @@
 import type { ZoneFile } from "../zones";
 
 /**
- * Behind the rocks in Gusset. Nobody can get in yet, but old saves can start here, from when this was
- * a tower. Its other two floors, `kitestring2` and `kitestring3`, are the same.
+ * The cave in Gusset, shut by rocks just inside. It was a tower once, so old saves can start here, or in
+ * `kitestring2` and `kitestring3`, its other floors. Those are the same as this and nobody can walk in.
  */
 export default {
-  name: "Behind the rocks",
+  name: "Gusset cave",
   kind: "cave",
   grid: `
 #######
 #######
-##...##
+##rrr##
+##.S.##
 ##...##
 ###m###`,
-  ways: { out: { at: [3, 4], to: "gusset/tower" } },
+  ways: { out: { at: [3, 5], to: "gusset/tower" } },
+  signs: [{ at: [3, 3], says: [["Closed by rocks.", "Please don’t sneeze back."]] }],
 } satisfies ZoneFile;

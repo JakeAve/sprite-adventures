@@ -38,11 +38,7 @@ export function drawBugs(
     if (kind === "outside" && light !== "night") continue;
     for (const [bx, by, count] of bugs)
       for (const bug of bugsAround([x + bx, y + by, count], game, kind !== "outside")) {
-        if (!bug.lit) {
-          ctx.fillStyle = "#22304c";
-          ctx.fillRect(bug.x, bug.y, 2, 2);
-          continue;
-        }
+        if (!bug.lit) continue;
         ctx.fillStyle = "#ffdc78";
         ctx.globalAlpha = 0.2;
         ctx.fillRect(bug.x - 3, bug.y - 2, 8, 6);
