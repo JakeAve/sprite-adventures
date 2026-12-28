@@ -42,9 +42,9 @@ TT....ppp.........www.TT
 ~~~###.T....ppppp..###TT
 ~~~####......ppppp.###TT
 ~~~~######...ppppp.###TT
-~~~~########wwwwwww##TTT
-~~~~~#######wwwwwww##TTT
-~~~~~########wwwww###TTT
+~~~~########wWWWWWw##TTT
+~~~~~#######wWWWWWw##TTT
+~~~~~########WWWWW###TTT
 ~~~~~########ppppp###TTT
 ~~~~########.pppp.####TT
 ~~~~####....pppp....##TT

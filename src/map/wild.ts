@@ -16,7 +16,7 @@ import type { Spot } from "./zones";
  * Answers  i item
  *
  * The land is the floor under everything, so . is grass, forest floor or cave floor. A cave has no
- * f or w.
+ * f, w or W.
  */
 export type Land = "grass" | "forest" | "cave";
 export type WildSheet =
@@ -71,7 +71,7 @@ export function placeWild(
 
   /** The letter `place` is given, so that its path and water join ours. */
   const swap = (letter: string, x: number, y: number) => {
-    if (cave && "fw".includes(letter))
+    if (cave && "fwW".includes(letter))
       throw new Error(`No tile for "${letter}" at column ${x}, row ${y}`);
     if ("=EsM".includes(letter)) return "p";
     if (isWater(letter)) return "~";
@@ -94,7 +94,7 @@ export function placeWild(
   /** Sand, or something standing on it. */
   const beach = (x: number, y: number) => {
     const tile = at(x, y) ?? ".";
-    if (".fwT".includes(tile) || isWater(tile)) return false;
+    if (".fwWT".includes(tile) || isWater(tile)) return false;
     return tile === "," || beside(x, y, (i, j) => at(i, j) === ",");
   };
   /** Whether sand is laid here. It runs on under the water's edge, and past the edge of the map. */

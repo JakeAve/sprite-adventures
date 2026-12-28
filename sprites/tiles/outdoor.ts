@@ -60,8 +60,8 @@ function flowers() {
   return b;
 }
 
-function tallGrass() {
-  const b = tile(GRASS[2]);
+function tallGrass(ground = GRASS[2]) {
+  const b = tile(ground);
   for (const y of [0, 8])
     for (const x of [0, 8]) {
       blade(b, x, y, 4, 8, GRASS[1]);
@@ -254,6 +254,7 @@ export const SHEETS = {
         grass(true, true),
         flowers(),
         tallGrass(),
+        tallGrass(PATH[2]),
       ],
     ]),
   path: () => sheet("tiles", edges(path)),
