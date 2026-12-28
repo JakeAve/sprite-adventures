@@ -2030,6 +2030,14 @@ const ON_THE_GROUND: [ZoneId, string, ItemId][] = [
   ["pinhole", "pinhole-past-gus", "fine-capsule"],
   ["pinholedark", "pinholedark-whetstone", "whetstone"],
   ["pinholedark", "pinholedark-east", "big-bandage"],
+  ["pulpwood", "pulpwood-north-east", "fine-capsule"],
+  ["pulpwood", "pulpwood-short-stub", "tea-bag"],
+  ["pulpwood", "pulpwood-south-west", "big-bandage"],
+  ["pulpwood", "pulpwood-by-grower", "dried-plum"],
+  ["fold4", "fold4-west-end", "capsule"],
+  ["fold4", "fold4-in-the-letter", "fine-capsule"],
+  ["fold4", "fold4-east-end", "wake-up-bell"],
+  ["fold4", "fold4-past-bushes", "grand-capsule"],
 ];
 
 test.each(ON_THE_GROUND)("in the %s, %s gives one %s, once", (zone, id, item) => {

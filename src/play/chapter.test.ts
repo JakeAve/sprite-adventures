@@ -67,6 +67,10 @@ const HALL = place("waxham", 23, 9);
 const LOBBY = place("waxham-gym", 8, 35);
 /** Where every wrong stair in the hive hall comes out. */
 const AGAIN = place("waxham-gym", 8, 33);
+const FOREST_END = place("pulpwood", 21, 48);
+/** Before the bushes outside Cardstoke. */
+const BUSHES = place("fold4", 55, 13);
+const KEEPER: Spot = { at: place("fold4-daycare", 6, 4), dir: "up" };
 const SKEP: Spot = { at: place("waxham-gym", 8, 3), dir: "up" };
 
 /** In order. What has happened, and where to go next. The last one that holds is where a game is. */
@@ -100,7 +104,7 @@ const STAGES: { name: string; flags: Flag[]; goal: Place }[] = [
 const allowed = (flags: Iterable<string>): Ability[] =>
   [...flags].flatMap((flag) => BADGES[flag as Badge]?.ability ?? []);
 /** Places that need Light to get to. */
-const isPastDark = ({ zone }: Place) => zone.startsWith("waxham") || zone === "lake";
+const isPastDark = ({ zone }: Place) => /^(waxham|pulpwood|fold4|lake)/.test(zone);
 
 /** Every trainer on the way. `to` is the next place past them. */
 const TRAINERS: { id: string; forced: boolean; to: Place }[] = [
@@ -129,17 +133,32 @@ const TRAINERS: { id: string; forced: boolean; to: Place }[] = [
   { id: "waxham-gym-cole", forced: true, to: SKEP.at },
   // As with Glim, only the way back.
   { id: "waxham-skep", forced: false, to: LOBBY },
+  { id: "pulpwood-nell", forced: false, to: FOREST_END },
+  { id: "pulpwood-orla", forced: false, to: FOREST_END },
+  { id: "pulpwood-dag", forced: false, to: FOREST_END },
+  { id: "fold4-maud", forced: false, to: BUSHES },
+  { id: "fold4-bert", forced: false, to: BUSHES },
+  { id: "fold4-hugo", forced: false, to: BUSHES },
 ];
 
 /** A side of a zone that is shut for now, and the only zones you can go to from there. */
-const EDGES: { zone: ZoneId; side: Dir; to: ZoneId[]; hows: string[] }[] = (
-  ["up", "right"] as const
-).map((side) => ({
-  zone: "waxham",
-  side,
-  to: ["pinhole", "waxham-gym", "waxham-healing", "waxham-inventor", "waxham-mill", "waxham-shop"],
-  hows: ["biking", "walking"],
-}));
+const EDGES: { zone: ZoneId; side: Dir; to: ZoneId[]; hows: string[] }[] = [
+  ...(["up", "right"] as const).map((side) => ({
+    zone: "waxham",
+    side,
+    to: [
+      "pinhole",
+      "pulpwood",
+      "waxham-gym",
+      "waxham-healing",
+      "waxham-inventor",
+      "waxham-mill",
+      "waxham-shop",
+    ],
+    hows: ["biking", "walking"],
+  })),
+  { zone: "fold4", side: "up", to: ["fold4-daycare", "pulpwood"], hows: ["biking", "walking"] },
+];
 
 const WON: Flag[] = ["new-game", "chose-oakub", "rival-1-fought", "rival-1-won"];
 const LOST = WON.slice(0, 3);
@@ -610,8 +629,11 @@ test.each(EDGES)(
       const last = far.get(line);
       if (!last || (at.x - last.x) * dx + (at.y - last.y) * dy > 0) far.set(line, at);
     }
-    // A way is one of `to`, not an edge.
-    for (const [line, at] of far) if (wayFrom(ahead(at, side))) far.delete(line);
+    // A way or a join is one of `to`, not an edge.
+    for (const [line, at] of far) {
+      const next = ahead(at, side);
+      if (wayFrom(next) || next.zone !== zone) far.delete(line);
+    }
     const tried = new Set<string>();
     for (const at of far.values()) {
       const onWater = floorAt(newWorld(), at) === "~";
@@ -995,13 +1017,57 @@ test(
   SLOW,
 );
 
-// 8. Waxham and the mill.
+// 8. Pulpwood and Fold 4, open before the mill is settled.
+
+test(
+  "with Light alone you can get to all of the forest but what is past the bushes, which Cut opens",
+  () => {
+    const flags = [...WON, "badge-1"];
+    const items = Object.entries(ZONES.fold4.items).map(([id, [x, y]]) => ({
+      id,
+      at: keyOf(place("fold4", x, y)),
+    }));
+    const past = (id: string) => id === "fold4-past-bushes";
+    for (const when of TIMES) {
+      const { places, stuck } = reach(flags, when, ["light"]);
+      expect([...stuck]).toEqual([]);
+      for (const at of [KEEPER.at, BUSHES, FOREST_END]) expect(places).toContain(keyOf(at));
+      for (const { id, at } of items) expect(places.has(at), id).toBe(!past(id));
+      for (const { at } of items) expect(reach(flags, when, ["light", "cut"]).places).toContain(at);
+    }
+  },
+  SLOW,
+);
+
+test("you walk from Waxham to the day care, rest there, and leave someone", () => {
+  const beaten = TRAINERS.map(({ id }) => id);
+  const one = game([...WON, "badge-1", ...beaten], { at: place("waxham", 15, 25), dir: "down" });
+  one.party = [{ ...FIGHTER, hp: 1 }, FIGHTER];
+  walk(one, place("fold4-daycare", 3, 7));
+  one.dir = "up";
+  one.tick(400);
+  one.pressA();
+  play(one, true);
+  expect([one.party[0], keyOf(one.safe)]).toEqual([healed(FIGHTER), "fold4-daycare,3,7"]);
+  walk(one, KEEPER.at);
+  one.dir = KEEPER.dir;
+  one.tick(400);
+  one.pressA();
+  for (let t = 0; t < 20_000 && one.top?.kind !== "list"; t += 10) {
+    one.tick(10);
+    if (one.top?.kind === "say") one.pressA();
+  }
+  expect(one.top?.kind).toBe("list");
+  expect(read(toSave(one)).repairs).toEqual([]);
+});
+
+// 9. Waxham and the mill.
 
 test("from inside Waxham, no ability opens the edges", () => {
   const found = explore([place("waxham", 4, 7)], () => true, "waxham");
   const all = found.flatMap(({ world, at }) => steps(world, at, () => true));
   const out = new Set(all.map(({ at }) => at.zone));
-  for (const zone of ["waxham", "pinhole"]) out.delete(zone);
+  for (const zone of ["waxham", "pinhole", "pulpwood"]) out.delete(zone);
   expect([...out].sort()).toEqual([
     "waxham-gym",
     "waxham-healing",
@@ -1176,7 +1242,7 @@ test("the lever says one thing before it is pulled, and another after", () => {
   expect(one.top?.kind === "say" && one.top.lines()[0]).toBe("The lever is down. It looks");
 });
 
-// 8. The hive hall.
+// 10. The hive hall.
 
 const inHall = (x: number, y: number) => place("waxham-gym", x, y);
 const HALL_TRAINERS = ["waxham-gym-ivy", "waxham-gym-cole", "waxham-skep"];
@@ -1353,7 +1419,7 @@ test("someone with nobody who can battle walks through the hall and gets nothing
   expect(keyOf(one.at)).toBe(keyOf(HALL));
 });
 
-// 9. The second battle with the rival.
+// 11. The second battle with the rival.
 
 const CHOICES: { yours: string; chose: Flag[]; team: [string, number][] }[] = [
   {
@@ -1543,7 +1609,7 @@ test(
   SLOW,
 );
 
-// 10. What Tam says about catching, and what waits behind a bush.
+// 12. What Tam says about catching, and what waits behind a bush.
 
 const HOME_EDGE = place("fold1", 62, 8);
 test.each<[string, Flag[], boolean]>([
