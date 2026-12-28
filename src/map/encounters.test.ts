@@ -123,6 +123,10 @@ test.each(["dustkit", "lopdust", "drifthare"] as const)("%s lives nowhere in the
   expect(homesOf(id)).toEqual([]);
 });
 
+test("thimbuzzes are out on Fold 3 by day only", () => {
+  expect(homesOf("thimbuzz")).toEqual([{ zone: "fold3", ground: "grass", when: ["day"] }]);
+});
+
 test("a species lives where the tables have it, with its times joined", () => {
   expect(homesOf("cobblet")).toEqual(
     ["cave", "kitestring", "pinhole", "pinholedark"].map((zone) => ({

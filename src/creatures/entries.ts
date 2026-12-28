@@ -106,4 +106,6 @@ export const ENTRIES: Record<SpeciesId, string> = {
   dustkit: "Sneezes itself a little smaller, then rolls until it’s round.",
   lopdust: "Naps under beds to grow. It takes brooms very personally.",
   drifthare: "Kicks up a cloud. When the dust settles, it’s behind you.",
+  thimbuzz: "Flies into windows all day. The thimble was its own idea.",
+  queenpin: "Sticks a new pin in her crown for every bee in the hive.",
 };
