@@ -20,6 +20,12 @@ test("a condition holds when every part of it does", () => {
   expect(holds({ time: ["morning", "day"] }, day)).toBe(true);
   expect(holds({ time: ["night"] }, day)).toBe(false);
 
+  const either: Flag[] = ["gentleman-parcel", "neighbour-met"];
+  expect(holds({ any: either }, day)).toBe(true);
+  expect(holds({ any: either }, facts("day"))).toBe(false);
+  expect(holds({ any: either, not: ["badge-1"] }, day)).toBe(true);
+  expect(holds({ any: either, not: ["neighbour-met"] }, day)).toBe(false);
+
   const every = { has: ["neighbour-met"], not: ["gentleman-parcel"], time: ["night"] } as const;
   const cond = { has: [...every.has], not: [...every.not], time: [...every.time] };
   expect(holds(cond, facts("night", "neighbour-met"))).toBe(true);

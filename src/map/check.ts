@@ -499,7 +499,8 @@ function scenes(zone: Zone, walked: World, cleared: World): string[] {
   ];
 }
 
-const depends = ({ has, not, time }: Cond = {}) => Boolean(has?.length || not?.length || time);
+const depends = ({ has, any, not, time }: Cond = {}) =>
+  Boolean(has?.length || any || not?.length || time);
 
 /**
  * Still people who come and go can shut you in. Those who are always here are in the way of `roam`,
@@ -517,7 +518,9 @@ function peopleInTheWay(zone: Zone, cleared: World): string[] {
   if (!conds.length) return [];
   const homes = new Set(stillIn(zone).map(([, { at }]) => keyOf(placeIn(zone, at))));
 
-  const named = new Set(conds.flatMap(({ has = [], not = [] }) => [...has, ...not]));
+  const named = new Set(
+    conds.flatMap(({ has = [], any = [], not = [] }) => [...has, ...any, ...not]),
+  );
   let sets: string[][] = [[]];
   for (const flag of named) sets = sets.flatMap((set) => [set, [...set, flag]]);
   const times = Object.keys(TIMES) as When[];
