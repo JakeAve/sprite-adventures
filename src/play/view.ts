@@ -165,11 +165,7 @@ export function makeView(
     for (const { draw } of inView.sort((a, b) => a.y - b.y)) draw();
     ctx.restore();
     if (game.unlit) {
-      const glow = ZONES[at.zone].glow.map(([x, y]) => [x * TILE, y * TILE]);
-      darken(
-        ctx,
-        [[hx, hy], ...glow].map(([x, y]) => [x + TILE / 2 - cx, y + TILE / 2 - cy]),
-      );
+      darken(ctx, [[hx + TILE / 2 - cx, hy + TILE / 2 - cy]]);
     }
     // Their light shows in the dark too.
     ctx.save();

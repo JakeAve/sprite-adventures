@@ -19,6 +19,8 @@ import {
 import { BADGES, type Badge, type Flag, type Step } from "../map/story";
 import {
   HOME,
+  isDark,
+  isUnlit,
   personAt,
   signAt,
   START,
@@ -104,7 +106,7 @@ const STAGES: { name: string; flags: Flag[]; goal: Place }[] = [
 const allowed = (flags: Iterable<string>): Ability[] =>
   [...flags].flatMap((flag) => BADGES[flag as Badge]?.ability ?? []);
 /** Places that need Light to get to. */
-const isPastDark = ({ zone }: Place) => /^(waxham|pulpwood|fold4|lake)/.test(zone);
+const isPastDark = ({ zone }: Place) => /^(waxham|pulpwood|fold4)/.test(zone);
 
 /** Every trainer on the way. `to` is the next place past them. */
 const TRAINERS: { id: string; forced: boolean; to: Place }[] = [
@@ -189,13 +191,8 @@ const SCENES: { name: string; flags: Flag[]; from: Spot; done: Flag[] }[] = [
     from: { at: place("kitestring", 5, 19), dir: "up" },
     done: ["tower-disc"],
   },
-  { name: "the egg in the nest", flags: [...WON, "badge-1"], from: NEST, done: ["dust-egg"] },
-  {
-    name: "the Egg Carrier",
-    flags: [...WON, "badge-1"],
-    from: CARRIER,
-    done: ["egg-carrier"],
-  },
+  { name: "the egg in the nest", flags: WON, from: NEST, done: ["dust-egg"] },
+  { name: "the Egg Carrier", flags: WON, from: CARRIER, done: ["egg-carrier"] },
   { name: "beating Glim", flags: WON, from: GLIM, done: ["gym-1-disc"] },
   ...[[], ["badge-1" as Flag]].map((had) => ({
     name: `a beaten Glim${had.length ? " who still has the disc" : ", with no badge"}`,
@@ -883,63 +880,52 @@ test("a save with the badge but no Light is given Light", () => {
   expect([[...state.abilities], repairs]).toEqual([["light"], ["light given, for badge-1"]]);
 });
 
-/** Where you can walk in the Blind Fold from here, with these abilities, by `keyOf`. */
-const walks = (from: Place, can: Ability[]) =>
-  new Set(
-    explore([from], (ability) => can.includes(ability), "kitestring").map(({ at }) => keyOf(at)),
-  );
+/** Where you can walk in the Blind Fold from here, with no abilities, by `keyOf`. */
+const walks = (from: Place) =>
+  new Set(explore([from], () => false, "kitestring").map(({ at }) => keyOf(at)));
+const CAVE_MOUTH = place("kitestring", ...ZONES.kitestring.ways.out.at);
 
-test("the front of the Blind Fold needs no Light, and the egg and the lake do", () => {
-  const { ways, rows } = ZONES.kitestring;
-  const mouth = place("kitestring", ...ways.out.at);
-  const [without, lit] = [walks(mouth, []), walks(mouth, ["light"])];
-  const under = keyOf(place("kitestring", 7, 15));
-  const end = keyOf(place("kitestring", 25, 4));
-  expect([under, end].map((at) => [without.has(at), lit.has(at)])).toEqual([
-    [false, true],
-    [false, true],
-  ]);
-  // All of the front, and none of the dark.
-  rows.forEach((row, y) =>
+test("all of the Blind Fold is dark, and can be walked without Light", () => {
+  const reached = walks(CAVE_MOUTH);
+  ZONES.kitestring.rows.forEach((row, y) =>
     row.split("").forEach((tile, x) => {
       const at = place("kitestring", x, y);
-      if (tile === "." && !personAt(newWorld(), at))
-        expect(without.has(keyOf(at)), keyOf(at)).toBe(y > 16);
+      if (tile !== ".") return;
+      expect([isUnlit(at), isDark(at)], keyOf(at)).toEqual([true, false]);
+      if (!personAt(newWorld(), at)) expect(reached, keyOf(at)).toContain(keyOf(at));
     }),
   );
-  // Whoever is in the dark without a light can feel their way out.
-  for (const key of lit) {
+  // Whoever is in there can feel their way out.
+  for (const key of reached) {
     const [, x, y] = key.split(",").map(Number);
-    expect(walks(place("kitestring", x, y), []), key).toContain(keyOf(mouth));
+    expect(walks(place("kitestring", x, y)), key).toContain(keyOf(CAVE_MOUTH));
   }
 });
 
 test.each([
   [5, 9],
   [1, 8],
-])("a save from the old tower at %d,%d, with no Light, opens out of the dark", (x, y) => {
+])("a save from the old tower at %d,%d, with no Light, opens in the cave", (x, y) => {
   const spot = place("kitestring", x, y);
   const { state } = read({ version: 1, at: spot, safe: spot, flags: WON, abilities: [] });
-  expect([state.at.zone, state.at.y > 16]).toEqual(["kitestring", true]);
-  for (const from of [state.at, state.safe]) {
-    const zones = new Set(explore([from], () => false).map(({ at }) => at.zone));
-    expect([zones.has("gusset"), zones.has("lake")]).toEqual([true, false]);
-  }
+  expect(state.at.zone).toBe("kitestring");
+  for (const from of [state.at, state.safe])
+    expect(explore([from], () => false).map(({ at }) => at.zone)).toContain("gusset");
 });
 
-test("without Light you are turned back where you can see the egg", () => {
-  const one = game(WON, { at: place("kitestring", 10, 17), dir: "up" });
-  expect(one.unlit).toBe(true);
-  one.hold("up");
-  for (let t = 0; t < 2000 && !one.top; t += 20) one.tick(20);
-  one.hold(null);
-  expect([keyOf(one.at), one.top?.kind]).toEqual(["kitestring,10,17", "say"]);
-  const { glow, people } = ZONES.kitestring;
-  expect(glow).toContainEqual(people.nest.at);
-  // On the smallest screen, too.
-  const [x, y] = people.nest.at;
-  expect(Math.abs(x - one.at.x)).toBeLessThanOrEqual(4);
-  expect(Math.abs(y - one.at.y)).toBeLessThanOrEqual(3);
+test("without Light you can feel your way to the egg and back out", () => {
+  const one = game(WON, { at: CAVE_MOUTH, dir: "up" });
+  expect([one.unlit, one.can("light")]).toEqual([true, false]);
+  walk(one, NEST.at);
+  one.dir = NEST.dir;
+  one.tick(400);
+  one.pressA();
+  play(one, true);
+  expect(one.party.filter(({ egg }) => egg !== undefined)).toMatchObject([{ species: "dustkit" }]);
+  const out = wayFrom(CAVE_MOUTH)!;
+  walk(one, out);
+  expect([keyOf(one.at), one.top]).toEqual([keyOf(out), undefined]);
+  expect(read(toSave(one)).repairs).toEqual([]);
 });
 
 test.each([1, 6])("with %d in the team, the nest gives one egg, once", (count) => {
@@ -962,20 +948,26 @@ test.each([1, 6])("with %d in the team, the nest gives one egg, once", (count) =
   expect([one.a, eggs().length]).toEqual(["", 1]);
 });
 
-test("with a light you can walk from Gusset to the lake, take the Egg Carrier, and walk back", () => {
-  const one = game([...WON, "badge-1"], { at: place("gusset", 5, 10), dir: "up" });
-  walk(one, CARRIER.at);
-  one.dir = CARRIER.dir;
-  one.tick(400);
-  one.pressA();
-  play(one, true);
-  expect(one.bag.get("egg-carrier")).toBe(1);
-  expect(one.world.people.lake.map(({ id }) => id)).toEqual(["minnarch"]);
-  expect(read(toSave(one)).repairs).toEqual([]);
-  one.party = [FIGHTER, { ...EGG, egg: 101 }];
-  walk(one, place("lake", 16, 9));
-  expect(one.party[1].egg).toBe(95);
-});
+test.each([
+  { light: "no light", had: [] },
+  { light: "a light", had: ["badge-1"] },
+])(
+  "with $light you can walk from Gusset to the lake, take the Egg Carrier, and walk back",
+  ({ had }) => {
+    const one = game([...WON, ...had], { at: wayFrom(CAVE_MOUTH)!, dir: "up" });
+    walk(one, CARRIER.at);
+    one.dir = CARRIER.dir;
+    one.tick(400);
+    one.pressA();
+    play(one, true);
+    expect(one.bag.get("egg-carrier")).toBe(1);
+    expect(one.world.people.lake.map(({ id }) => id)).toEqual(["minnarch"]);
+    expect(read(toSave(one)).repairs).toEqual([]);
+    one.party = [FIGHTER, { ...EGG, egg: 101 }];
+    walk(one, place("lake", 16, 9));
+    expect(one.party[1].egg).toBe(95);
+  },
+);
 
 test("the lake shore shows a waterfall and a Minnarch that nobody can get to yet", () => {
   const { rows, people } = ZONES.lake;

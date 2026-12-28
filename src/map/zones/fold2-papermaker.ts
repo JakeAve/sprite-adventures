@@ -39,7 +39,7 @@ export default {
           do: [
             {
               do: "say",
-              says: [["Tea for you, a warm shelf for", "your team. All smooth again."]],
+              says: [["Hot cocoa for you, a shelf for", "your team. All smooth again."]],
             },
             { do: "heal", at: [5, 5] },
           ],

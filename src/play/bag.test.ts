@@ -58,12 +58,12 @@ test("kinds, then items with their counts, then who, and B goes back one at a ti
   pick("Healing");
   expect(top().rows.map(({ label, value, help }) => [label, value!(), help])).toEqual([
     ["Bandage", "× 2", "Heals 20 health."],
-    ["Tea Bag", "× 1", "Cures any status."],
+    ["Herbal Tea Bag", "× 1", "Cures any status."],
   ]);
-  pick("Tea Bag");
-  expect([labels(), top().rows[0].help]).toEqual([["Moss", "Bo"], "Use Tea Bag on Moss."]);
+  pick("Herbal Tea Bag");
+  expect([labels(), top().rows[0].help]).toEqual([["Moss", "Bo"], "Use Herbal Tea Bag on Moss."]);
   game.pressB();
-  expect(picked()).toBe("Tea Bag");
+  expect(picked()).toBe("Herbal Tea Bag");
   game.pressB();
   expect(picked()).toBe("Healing");
   game.pressB();
@@ -94,7 +94,7 @@ test("a use takes one and heals together, and the list stays right as things run
   expect([picked(), top().rows[0].value!()]).toEqual(["Bandage", "× 1"]);
 
   // The last on the last row: the one above is nearest.
-  pick("Tea Bag", "Moss");
+  pick("Herbal Tea Bag", "Moss");
   game.pressA();
   expect([labels(), picked()]).toEqual([["Bandage"], "Bandage"]);
   expect(game.party[0].status).toBeNull();
