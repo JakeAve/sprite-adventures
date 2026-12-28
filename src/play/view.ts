@@ -24,6 +24,7 @@ import { sliderBox, type Screen } from "./screens";
 import { drawSmash } from "./smash";
 import { drawTitle } from "./title";
 import { drawCalming, drawWater } from "./water";
+import { WIPES } from "./wipes";
 
 /** The least the screen shows. Menus and dialog are laid out in a frame this size. */
 export const VIEW_W = 160;
@@ -273,7 +274,9 @@ export function makeView(
     if (wipe) {
       const middle = (at: number, from: number) => Math.round(at * TILE) - from + TILE / 2;
       const reach = game.unlit ? LIGHT : undefined;
-      drawWipe(ctx, wipe, middle(spot.x, area[0]), middle(spot.y, area[1]), reach);
+      ctx.fillStyle = VOID;
+      const hero = { x: middle(spot.x, area[0]), y: middle(spot.y, area[1]), reach };
+      WIPES[wipe.shape].draw(ctx, wipe.part, hero);
     }
     dim(ctx, game.darkness);
   };
@@ -404,37 +407,6 @@ function makeBattleView(ctx: CanvasRenderingContext2D, stamp: Stamp) {
     drawBattle(ctx, state, room, stamp, backdrop, drawCapsule, drawEgg);
     ctx.restore();
   };
-}
-
-/** The map going black as a battle starts. `x`, `y` is the middle of the hero. */
-function drawWipe(
-  ctx: CanvasRenderingContext2D,
-  { shape, part }: NonNullable<Game["wipe"]>,
-  x: number,
-  y: number,
-  /** Where the circle starts in the dark, or it would spend most of its time closing on black. */
-  reach?: number,
-) {
-  const { width, height } = ctx.canvas;
-  // Slow to start.
-  const gone = part * part;
-  ctx.fillStyle = VOID;
-  if (shape === "bars") {
-    const tall = 8;
-    const wide = Math.ceil(width * gone);
-    for (let row = 0; row * tall < height; row++)
-      ctx.fillRect(row % 2 ? width - wide : 0, row * tall, wide, tall);
-    return;
-  }
-  const all = Math.hypot(Math.max(x, width - x), Math.max(y, height - y));
-  const radius = (reach ?? all) * (1 - gone);
-  // A row at a time, so the edge stays in whole pixels.
-  for (let row = 0; row < height; row++) {
-    const off = row + 0.5 - y;
-    const half = Math.round(Math.sqrt(Math.max(0, radius * radius - off * off)));
-    ctx.fillRect(0, row, x - half, 1);
-    ctx.fillRect(x + half, row, width - x - half, 1);
-  }
 }
 
 /** The dip to black between places. */

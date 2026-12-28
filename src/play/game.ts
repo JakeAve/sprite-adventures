@@ -70,6 +70,7 @@ import type { Sound } from "./sounds";
 import { openBoxes } from "./storage";
 import { NOBODY, openFacts, openTeam, optionsFrame, WIDE } from "./team";
 import type { Jingle } from "./tunes";
+import { WIPES, type Wipe } from "./wipes";
 
 export const ABILITIES: Ability[] = ["surf", "cut", "smash", "push", "climb", "whirl", "light"];
 /** Also the names of their sheets. */
@@ -94,8 +95,6 @@ const TURN = 80;
 /** From casting the rod to a bite or none. */
 const CAST = 900;
 const FADE = 160;
-/** How long the picture takes to close over the map as a battle starts. */
-const WIPE = 500;
 /** How long a one-off effect on the map plays. */
 export const EFFECT = 500;
 /** Walking into a wall repeats faster than the thud should. */
@@ -140,9 +139,6 @@ const WAY_SOUNDS: Record<string, Sound> = {
   "%": "fall",
   "0": "warp",
 };
-
-/** `iris` closes on the hero, for the wild. `bars` slide in from both sides, for a trainer. */
-export type Wipe = "iris" | "bars";
 
 /** Everything on screen except the drawing. Time only passes through `tick`. */
 export class Game {
@@ -982,7 +978,7 @@ export class Game {
         this.fade.to = null;
       }
       const { done } = fade;
-      if (done && fade.spent >= (fade.wipe ? WIPE : FADE)) {
+      if (done && fade.spent >= (fade.wipe ? WIPES[fade.wipe].ms : FADE)) {
         fade.done = undefined;
         // Black by now, so it fades back in like any dip.
         if (fade.wipe) Object.assign(fade, { wipe: undefined, spent: FADE });
@@ -1095,7 +1091,7 @@ export class Game {
   /** The shape closing over the map, and how far it has got, from 0 to 1. */
   get wipe() {
     const { wipe, spent } = this.fade ?? {};
-    return wipe ? { shape: wipe, part: Math.min(1, spent! / WIPE) } : null;
+    return wipe ? { shape: wipe, part: Math.min(1, spent! / WIPES[wipe].ms) } : null;
   }
   /** 0 is clear, 1 is black. */
   get darkness() {
