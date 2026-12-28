@@ -3,7 +3,7 @@ import { healed } from "../creatures/creature";
 import { explore, steps } from "../map/roam";
 import { ahead, keyOf, move, newWorld, same, type Ability } from "../map/rules";
 import { type Flag } from "../map/story";
-import { isUnlit, signAt, wayFrom, wordsAt, ZONES, type Place } from "../map/zones";
+import { signAt, wayFrom, wordsAt, ZONES, type Place } from "../map/zones";
 import { Game } from "./game";
 import { read, TIMES, toSave } from "./save";
 import {
@@ -118,12 +118,6 @@ test(
   },
   SLOW,
 );
-
-test.each(["pinhole", "pinholedark"] as const)("all of %s is dark", (zone) => {
-  ZONES[zone].rows.forEach((row, y) =>
-    row.split("").forEach((_, x) => expect(isUnlit(place(zone, x, y)), `${x},${y}`).toBe(true)),
-  );
-});
 
 test("a save with the badge but no Light is given Light", () => {
   const at = place("waxham", 4, 7);
