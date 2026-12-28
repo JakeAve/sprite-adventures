@@ -140,6 +140,7 @@ const TRAINERS: Record<2 | 3 | 4, Forced[]> = {
     { id: "fold3-vera", forced: false, to: ROAD_END },
     { id: "pinhole-moss", forced: false, to: CAVE_END },
     { id: "pinhole-gus", forced: true, roundWith: "cut", to: CAVE_END },
+    { id: "pinhole-lost", forced: true, roundWith: "cut", to: CAVE_END },
     { id: "mill-one", forced: true, to: LEVER },
     { id: "mill-two", forced: true, to: LEVER },
     { id: "mill-three", forced: true, to: LEVER },
@@ -367,7 +368,9 @@ export function losing(chapter: keyof typeof TRAINERS) {
       // Or the guard stops you on the way to those after Glim.
       const badge = ids.indexOf(id) > ids.indexOf("gusset-twill") ? ["badge-1"] : [];
       // The mill is empty once it is settled, so only for those behind the hive hall's door.
-      const open = trainerOf(id).at.zone === "waxham-gym" ? OPEN : [];
+      const { zone } = trainerOf(id).at;
+      const open: Flag[] =
+        zone === "waxham-gym" ? OPEN : zone === "waxham-mill" ? ["mill-argument"] : [];
       const start = () => {
         const one = game([...GIVEN, ...others, ...badge, ...open], { at: JOTTERBY, dir: "down" });
         // Eggs first, so the battle has to skip them.

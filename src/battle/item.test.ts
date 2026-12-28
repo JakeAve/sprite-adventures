@@ -114,3 +114,9 @@ test.each<[string, ItemId, number]>([
   expect(() => useItem(now, "you", { kind: "item", item, at })).toThrow(RangeError);
   expect(state).toEqual(before);
 });
+
+test("honey heals, and gives the one that is out a sugar rush", () => {
+  const state = newBattle([knows(IDLE, 30, { hp: 5 })], [knows(IDLE, 20)]);
+  const after = use(state, "honey").state;
+  expect([activeOf(after, "you").hp, after.sides.you.stages.speed]).toEqual([35, 1]);
+});

@@ -15,7 +15,7 @@ import type { Land } from "./wild";
  *          E steps  s slope  _ ice
  * Water    ~ water  @ whirlpool  Y waterfall
  * Solid    T tree  # cliff or wall  B fence  r rock  H house  c counter  L lamp
- *          A lantern  G bug jar, four together
+ *          A lantern  G bug jar, four together  Q waterwheel, six together
  *          1 2 3 roof  o window
  *          h beehive  n paper roll  k hushboard stack
  *          P picture  a emblem  e bed  l plant  z stove  y pennant, in a `room` only

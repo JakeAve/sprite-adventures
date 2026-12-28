@@ -6,6 +6,7 @@ export type ItemId =
   | "bandage"
   | "big-bandage"
   | "tea-bag"
+  | "honey"
   | "wake-up-bell"
   | "dried-plum"
   | "whetstone"
@@ -28,6 +29,8 @@ export type Item = {
   price: number;
   /** How much health it gives. */
   heals?: number;
+  /** Raises speed by a stage, if used in battle on the creature that is out. */
+  rush?: true;
   /** Ends any status. */
   cures?: true;
   /** Brings a fainted creature back at half health. */
@@ -66,6 +69,14 @@ export const GOODS: Record<ItemId, Item> = {
     kind: "healing",
     price: 150,
     cures: true,
+  },
+  honey: {
+    name: "Honey",
+    text: "Heals 30 health. In battle, a sugar rush raises speed.",
+    kind: "healing",
+    price: 200,
+    heals: 30,
+    rush: true,
   },
   "wake-up-bell": {
     name: "Wake-up Bell",

@@ -23,7 +23,7 @@ const HERE: Person["if"] = { not: ["mill-clear"] };
  *
  * Each of the four watches both tiles in front of a gap, from the near side of it or just beyond, so
  * nobody gets past. The gaps are two wide so that Felt can get round you on his way out. Keep everyone
- * off the row above a stack, which would hide them. Only the beekeeper by the door heals you.
+ * off the row above a stack, which would hide them. Nobody in here heals you: the worker outside does.
  */
 export default {
   name: "Pulp Mill",
@@ -61,16 +61,10 @@ export default {
       talks: [
         {
           if: HERE,
-          do: [
-            {
-              do: "say",
-              says: [
-                ["They stuffed my hives with", "hushboard! My bees are lost."],
-                ["I’d shout at them, but they", "keep giving me leaflets."],
-                ["Have some honey toast. Your", "team, too. Then go and win."],
-              ],
-            },
-            { do: "heal", at: [3, 12] },
+          says: [
+            ["They stuffed my hives with", "hushboard! My bees are dizzy."],
+            ["I can’t help you fight. They", "don’t know up from down."],
+            ["They might sting you instead.", "Probably would. Go and win."],
           ],
         },
       ],
@@ -155,6 +149,44 @@ export default {
     },
   },
   scenes: {
+    // Skep, mid-argument, the first time you come in.
+    argument: {
+      if: { not: ["mill-argument", "mill-felt", "mill-clear"] },
+      // Only by the door, so a save from further in carries on where it was.
+      at: [
+        [3, 15],
+        [4, 15],
+        [3, 14],
+        [4, 14],
+      ],
+      do: [
+        { do: "set", flag: "mill-argument" },
+        { do: "walk", who: "beekeeper", to: [7, 12] },
+        { do: "turn", who: "beekeeper", to: "one" },
+        { do: "turn", who: "one", to: "beekeeper" },
+        {
+          do: "say",
+          says: [
+            ["I don’t think you understand.", "The bees NEED..."],
+            ["Shhh. Have you tried one of", "our leaflets?"],
+            ["The bees NEED to buzz! It’s", "how they find their way home!"],
+            ["Then they can find it", "quietly."],
+          ],
+        },
+        { do: "turn", who: "one", to: "down" },
+        { do: "walk", who: "beekeeper", to: [2, 12] },
+        { do: "turn", who: "beekeeper", to: "hero" },
+        {
+          do: "say",
+          says: [
+            ["Oh, a visitor! I can’t help", "you fight, I’m afraid."],
+            ["My bees don’t know up from", "down, or you from a hat."],
+            ["You go on. I’ll stay with", "the hive."],
+          ],
+        },
+        { do: "turn", who: "beekeeper", to: "right" },
+      ],
+    },
     lever: {
       if: { has: ["mill-felt"], not: ["mill-clear"] },
       at: [LEVER],
@@ -175,7 +207,8 @@ export default {
         {
           do: "say",
           says: [
-            ["Listen! Bzz! They’re coming", "home, and they’re furious."],
+            ["No more hushboard! I’ll pull", "the old stuff from my hives."],
+            ["Listen! Bzz! They’re coming", "home. Not too furious, I hope."],
             ["My gym is open again. Come", "and be stung. In a nice way."],
           ],
         },

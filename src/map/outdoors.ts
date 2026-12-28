@@ -7,6 +7,7 @@ import type { Spot } from "./zones";
  * Ground   . grass  f flowers  w tall grass  W the same on a road  p path  X path at the map's edge  ~ water
  * Standing T tree  B fence  S sign  L lamp and A lantern, two tiles tall, on grass
  *          G bug jar, two tiles wide and two tall, so put four together
+ *          Q waterwheel, two tiles wide and three tall, standing in water. It turns
  * Building 1 red roof  2 blue roof  3 brown roof  H wall  o window  D door
  *
  * A roof is at least two rows. A door is two tiles tall, so put an H above each D. Keep windows
@@ -25,7 +26,8 @@ export type TileSheet =
   | "sign"
   | "lamp"
   | "lantern"
-  | "bug-jar";
+  | "bug-jar"
+  | "waterwheel";
 /** One 16x16 cell of a sheet, and where it goes in map pixels. */
 export type Stamp = { sheet: TileSheet; col: number; row: number; x: number; y: number };
 
@@ -88,8 +90,12 @@ export function place(
     ground.push({ sheet: "grass", col: cover, row: 0, x, y });
 
     if (".fwW".includes(letter)) return;
+    if (letter === "Q") {
+      const row = near(0, -1, "Q") ? (near(0, -2, "Q") ? 2 : 1) : 0;
+      standing.push({ sheet: "waterwheel", col: near(-1, 0, "Q") ? 1 : 0, row, x, y });
+    }
     if ("pX".includes(letter)) ground.push({ sheet: "path", ...edges("pXDW", true) });
-    else if (letter === "~") ground.push({ sheet: "water", ...edges("~", true) });
+    else if ("~Q".includes(letter)) ground.push({ sheet: "water", ...edges("~Q", true) });
     else if (letter === "B") standing.push({ sheet: "fence", ...edges("B") });
     else if (letter === "S") standing.push({ sheet: "sign", col: 0, row: 0, x, y });
     else if (LAMPS[letter]) {
