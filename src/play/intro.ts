@@ -18,7 +18,7 @@ export const BEATS: [Scene, string[][]][] = [
     "professor",
     [
       ["Oh, hello! Welcome to", "the Deckle."],
-      ["I’m the professor.", "I study creatures."],
+      ["I’m Professor Linen.", "I study creatures."],
     ],
   ],
   ["capsule", [["See this? It’s a capsule."]]],
