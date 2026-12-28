@@ -56,12 +56,13 @@ TTTTTTTTTTTTTTTT.......w.w........TTT.......pp.......TTTTTTTTTTTTTTT
 TTTTTTTTTTTTTTTT.............f.f..TTTT......pp......TTTTTTTTTTTTTTTT
 TTTTTTTTTTTTTTTTT.......f........TTTTTTTTTT.pp.TTTTTTTTTTTTTTTTTTTTT
 TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT.pp.TTTTTTTTTTTTTTTTTTTTT
-TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTXXTTTTTTTTTTTTTTTTTTTTTT`,
-  joins: [{ side: "up", to: "pulpwood", by: -12 }],
+TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTppTTTTTTTTTTTTTTTTTTTTTT`,
+  joins: [
+    { side: "up", to: "pulpwood", by: -12 },
+    { side: "down", to: "lake", by: 12 },
+  ],
   ways: {
     daycare: { at: [25, 20], to: "fold4-daycare/out" },
-    lake: { at: [44, 39], to: "lake/fold4", front: [44, 38] },
-    lake2: { at: [45, 39], to: "lake/fold42", front: [45, 38] },
   },
   people: {
     maud: {

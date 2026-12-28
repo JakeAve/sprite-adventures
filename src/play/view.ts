@@ -68,7 +68,6 @@ type Kept = { backdrop: ReturnType<typeof makeBackdrop>; light?: When };
 type Front = {
   backdrop: Kept["backdrop"];
   light: When;
-  tree?: Sheet;
   sheets?: ReturnType<Kept["backdrop"]["sheets"]>;
 };
 
@@ -108,8 +107,7 @@ export function makeView(
     kept.light = light;
     const { backdrop } = kept;
     const sheets = backdrop.sheets();
-    const tree = ZONES[at.zone].land === "forest" ? "pale-tree" : "tree";
-    const front: Front = { backdrop, light, tree: sheets?.[tree], sheets };
+    const front: Front = { backdrop, light, sheets };
     const { x, y, lift, lean, frame } = game.spot;
     const [hx, hy] = [Math.round(x * TILE), Math.round(y * TILE)];
     const [cx, cy, width, height] = area;
@@ -540,7 +538,7 @@ function cover(ctx: CanvasRenderingContext2D, game: Game, front: Front, px: numb
 function treesInFront(
   ctx: CanvasRenderingContext2D,
   game: Game,
-  { light, tree, sheets }: Front,
+  { light, sheets }: Front,
   px: number,
   py: number,
 ) {
@@ -554,6 +552,8 @@ function treesInFront(
     for (const x of [tx - 1, tx, tx + 1, tx + 2]) {
       if (y * TILE <= py) continue;
       const tall = letter(game, x, y);
+      const forest = tall === "T" && ZONES[look(game.at.zone, x, y).zone].land === "forest";
+      const tree = sheets?.[forest ? "pale-tree" : "tree"];
       if (tall === "T" && tree)
         ctx.drawImage(picture(tree, light), x * TILE - TILE / 2, (y - 1) * TILE);
       const sheet = sheets?.[LAMPS[tall] ?? STACKS[tall]];
