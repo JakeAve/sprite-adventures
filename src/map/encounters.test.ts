@@ -1,10 +1,12 @@
 import { expect, test } from "vite-plus/test";
 import type { SpeciesId } from "../creatures/species";
 import { problems } from "./check";
-import { groundAt, homesOf, meet, type Ground, type Wild } from "./encounters";
+import { chanceOf, groundAt, homesOf, meet, type Ground, type Wild } from "./encounters";
 import { newWorld } from "./rules";
 import { build, ZONES, type Place, type ZoneFile } from "./zones";
 
+/** Steps enough for the best chance there is. */
+const LONG = 14;
 /** Gives these numbers in turn, and throws if asked for more. */
 const from = (...left: number[]) => {
   const random = () => {
@@ -65,12 +67,12 @@ test("draws whether, who and the level, in that order", () => {
     const at = { zone: "field", x: 1, y: 1 };
     const met = (when: "morning" | "night", ...draws: number[]) => {
       const { random, left } = from(...draws);
-      const found = meet(newWorld(), at, when, random);
+      const found = meet(newWorld(), at, when, random, LONG);
       expect(left).toEqual([]);
       return found && [found.who, found.level];
     };
-    expect(met("morning", 0.1)).toBeNull();
-    expect(met("morning", 0.099, 0.299, 0)).toEqual(["nibbin", 2]);
+    expect(met("morning", 0.2)).toBeNull();
+    expect(met("morning", 0.199, 0.299, 0)).toEqual(["nibbin", 2]);
     expect(met("morning", 0, 0.3, 0)).toEqual(["pomlet", 5]);
     expect(met("morning", 0, 0.999, 0.999)).toEqual(["pomlet", 7]);
     expect(met("night", 0, 0.3, 0.5)).toEqual(["dewmite", 3]);
@@ -79,30 +81,39 @@ test("draws whether, who and the level, in that order", () => {
 
 test("each ground has its own rate, and ground with no table draws nothing", () => {
   const meets = (at: Place, rate: number) =>
-    meet(newWorld(), at, "day", from(rate, 0, 0).random) !== null;
-  expect([meets(inCave(2, 2), 0.059), meets(inCave(2, 2), 0.06)]).toEqual([true, false]);
-  expect([meets(LAKE, 0.039), meets(LAKE, 0.04)]).toEqual([true, false]);
-  expect(meet(newWorld(), inValley(8, 9), "day", from().random)).toBeNull();
+    meet(newWorld(), at, "day", from(rate, 0, 0).random, LONG) !== null;
+  expect([meets(inCave(2, 2), 0.119), meets(inCave(2, 2), 0.12)]).toEqual([true, false]);
+  expect([meets(LAKE, 0.079), meets(LAKE, 0.08)]).toEqual([true, false]);
+  expect(meet(newWorld(), inValley(8, 9), "day", from().random, LONG)).toBeNull();
   const { wild: tables } = ZONES.fold1;
   const cast = (rate: number) =>
-    meet(newWorld(), { zone: "fold1", x: 5, y: 16 }, "day", from(rate, 0, 0.99).random, "rod");
+    meet(newWorld(), { zone: "fold1", x: 5, y: 16 }, "day", from(rate, 0, 0.99).random, 0, "rod");
   expect(tables.water).toBeUndefined();
   expect([cast(0.49), cast(0.5)]).toEqual([{ who: "minnet", level: 5 }, null]);
   withZone({}, () =>
-    expect(meet(newWorld(), { zone: "field", x: 1, y: 1 }, "day", from().random)).toBeNull(),
+    expect(meet(newWorld(), { zone: "field", x: 1, y: 1 }, "day", from().random, LONG)).toBeNull(),
   );
+});
+
+test("four safe steps, then more likely with each, up to twice the old rate", () => {
+  const over = (ground: Ground) =>
+    [0, 1, 4, 5, 9, 14, 99].map((n) => +chanceOf(ground, n).toFixed(1));
+  expect(over("grass")).toEqual([0, 0, 0, 2, 10, 20, 20]);
+  expect(over("cave")).toEqual([0, 0, 0, 1.2, 6, 12, 12]);
+  expect(over("water")).toEqual([0, 0, 0, 0.8, 4, 8, 8]);
+  expect(over("rod")).toEqual([50, 50, 50, 50, 50, 50, 50]);
 });
 
 test("a step in the tower can meet something, and a step in a plain house can’t", () => {
   for (const zone of ["kitestring", "kitestring2", "kitestring3"]) {
     const met = (when: "day" | "night", who: number) =>
-      meet(newWorld(), { zone, x: 1, y: 7 }, when, from(0.059, who, 0.99).random);
+      meet(newWorld(), { zone, x: 1, y: 7 }, when, from(0.119, who, 0.99).random, LONG);
     expect(met("day", 0.99)).toEqual({ who: "nibbin", level: 7 });
     expect(met("night", 0.79)).toEqual({ who: "flitmouse", level: 7 });
     expect(met("night", 0.81)).toEqual({ who: "webwick", level: 7 });
   }
   const house = { zone: "fold2-papermaker", x: 5, y: 5 };
-  expect(meet(newWorld(), house, "night", from().random)).toBeNull();
+  expect(meet(newWorld(), house, "night", from().random, LONG)).toBeNull();
 });
 
 test("a species lives where the tables have it, with its times joined", () => {

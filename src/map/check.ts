@@ -22,6 +22,7 @@ import {
 } from "./rules";
 import { holds, type Cond, type Facts, type Step } from "./story";
 import { trainerProblems } from "./trainers";
+import { STACKS } from "./outdoors";
 import { placeWild } from "./wild";
 import {
   around,
@@ -89,6 +90,7 @@ export function problems(ids: ZoneId[]): string[] {
         : [
             ...ledges(zone, walked),
             ...boulderRooms(zone, cleared),
+            ...hidden(zone, walked),
             ...peopleInTheWay(zone, cleared),
           ]),
     ];
@@ -357,6 +359,27 @@ function boulderRooms(zone: Zone, world: World): string[] {
   return Array.from(spots, ([spot, w]) => {
     const boulders = w.boulders.filter((b) => b.zone === zone.id).map(keyOf);
     return `${spot} has no way out without a push, with boulders at ${boulders.join(" ") || "none"}.`;
+  });
+}
+
+/** Drawn two tiles tall, so it covers whoever stands above it. */
+const TALL = `TL${Object.keys(STACKS).join("")}`;
+
+/** Something tall right below the tile where you read a sign, use a counter or come out of a door. */
+function hidden(zone: Zone, world: World): string[] {
+  const at = (x: number, y: number) => zone.rows[y]?.[x] ?? "";
+  const served = ([x, y]: Spot) => at(x, y + 1) === "c";
+  const counters = Object.values(zone.people).flatMap((one) =>
+    served(one.at) ? [keyOf(placeIn(zone, [one.at[0], one.at[1] + 1]))] : [],
+  );
+  return cells(zone).flatMap(({ tile, at: used }) => {
+    const { x, y } = used;
+    const isUsed =
+      Object.hasOwn(READ, tile) || "DM".includes(tile) || counters.includes(keyOf(used));
+    const tall = at(x, y + 2);
+    return isUsed && tall && TALL.includes(tall) && canStand(world, { ...used, y: y + 1 })
+      ? [`${zone.id},${x},${y + 2} is "${tall}", which hides you when you use ${keyOf(used)}.`]
+      : [];
   });
 }
 

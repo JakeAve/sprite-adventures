@@ -15,8 +15,17 @@ export type Wild = {
   when?: When[];
 };
 
-/** How often a step, or a cast of the rod, meets something, as a percentage. */
-const RATE: Record<Ground, number> = { grass: 10, cave: 6, water: 4, rod: 50 };
+/** The most often a step meets something, as a percentage. */
+const MOST = { grass: 20, cave: 12, water: 8 };
+/** A cast of the rod meets something this often, however long you waited. */
+const ROD = 50;
+/** Steps that never meet anything, then steps until it is as likely as it gets. */
+const SAFE = 4;
+const CLIMB = 10;
+/** How likely this step is to meet something, the `steps`th on wild ground since the last battle. */
+export const chanceOf = (ground: Ground, steps: number): number =>
+  ground === "rod" ? ROD : (MOST[ground] * Math.min(CLIMB, Math.max(0, steps - SAFE))) / CLIMB;
+
 const TIMES: When[] = ["morning", "day", "night"];
 
 const out = (table: Wild[], when: When) =>
@@ -30,18 +39,19 @@ export function groundAt(world: World, at: Place): Ground | null {
 }
 
 /**
- * What a step onto this place meets, if anything, or a cast into it with `rod` as the ground. Draws
- * whether, then who, then the level.
+ * What a step onto this place meets, if anything, or a cast into it with `rod` as the ground. `steps`
+ * is as for `chanceOf`. Draws whether, then who, then the level.
  */
 export function meet(
   world: World,
   at: Place,
   when: When,
   random: Random,
+  steps: number,
   ground: Ground | null = groundAt(world, at),
 ): { who: SpeciesId; level: number } | null {
   const table = ground && ZONES[at.zone].wild[ground];
-  if (!table || random() * 100 >= RATE[ground]) return null;
+  if (!table || random() * 100 >= chanceOf(ground, steps)) return null;
   let left = random() * 100;
   const found = out(table, when).find(({ chance }) => (left -= chance) < 0);
   if (!found) return null;

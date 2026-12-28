@@ -33,8 +33,8 @@ TT..HoDoHS..ppp.....SHoDoH..TT
 TT.L..pppppppppppppppppp..L.TT
 TT...ppppppppppppppppppp....TT
 TT.BBBBBB..pppppp..BBBBBB...TT
-TT.ffffff..f.pppp..ffffff...TT
-TT.BBBBBB...Sppp...BBBBBB.T.TT
+TT.ffffff..fSpppp..ffffff...TT
+TT.BBBBBB....ppp...BBBBBB.T.TT
 TT............pp............TT
 TTTTTTTTTTTTTTppTTTTTTTTTTTTTT
 TTTTTTTTTTTTTTppTTTTTTTTTTTTTT`,
@@ -92,7 +92,7 @@ TTTTTTTTTTTTTTppTTTTTTTTTTTTTT`,
   },
   signs: [
     { at: [16, 2], says: [["Gusset", "North: Fold 3"]] },
-    { at: [12, 24], says: [["Gusset", "South: Fold 2"]] },
+    { at: [12, 23], says: [["Gusset", "South: Fold 2"]] },
     { at: [9, 19], says: [["Healing house", "Tired teams, come in."]] },
     { at: [20, 19], says: [["Shop", "Nothing here will blow away."]] },
     { at: [7, 9], says: [["Kitestring Tower", "It’s meant to do that."]] },

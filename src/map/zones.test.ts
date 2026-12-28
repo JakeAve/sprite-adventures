@@ -411,6 +411,22 @@ const BROKEN: Record<string, [files: Record<string, ZoneFile>, problem: string]>
     "al stands on a,1,5, which nobody can walk on.",
   ],
   "a sign with no words": [{ a: outside("TTT\nTST\nT.T\nTTT") }, "The sign at a,1,1 has no words."],
+  "a tree over whoever reads a sign": [
+    {
+      a: outside("TTTTT\nTTSTT\nT...T\nT.T.T\nT...T\nTTTTT", {
+        signs: [{ at: [2, 1], says: [["Hello"]] }],
+      }),
+    },
+    'a,2,3 is "T", which hides you when you use a,2,1.',
+  ],
+  "a lamp over whoever uses a counter": [
+    {
+      a: outside("TTTTT\nT...T\nT.c.T\nT...T\nT.L.T\nT...T\nTTTTT", {
+        people: { al: { at: [2, 1], who: "elder", dir: "down", says: [["Hello"]] } },
+      }),
+    },
+    'a,2,4 is "L", which hides you when you use a,2,2.',
+  ],
   "an item id used twice": [
     { a: outside("TTT\nT.T\nTTT", { items: { "valley-lake": [1, 1, "bandage"] } }) },
     "The item valley-lake at a,1,1 has the same id as one in valley.",

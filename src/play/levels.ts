@@ -21,7 +21,7 @@ type Starter = "oakub" | "wickling" | "stillet";
 type Stop = {
   /** A trainer's id, without the starter at the end if there is one trainer for each. */
   id: string;
-  /** Healed on the way here. */
+  /** Healed on the way here, by walking back out of a gym if need be. */
   rest?: true;
   /** Fought a single time, won or lost. */
   once?: true;
