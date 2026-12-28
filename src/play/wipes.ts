@@ -3,7 +3,7 @@
  * one, add an entry here and pick it where a battle starts, in `game.ts`.
  */
 
-type Wipe_ = {
+type Entry = {
   /** How long it takes to close. */
   ms: number;
   /** Paints what is covered by now, in the fill already set. `part` goes from 0 to 1, which covers all. */
@@ -42,6 +42,6 @@ export const WIPES = {
         ctx.fillRect(row % 2 ? width - wide : 0, row * tall, wide, tall);
     },
   },
-} satisfies Record<string, Wipe_>;
+} satisfies Record<string, Entry>;
 
 export type Wipe = keyof typeof WIPES;
