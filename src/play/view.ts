@@ -24,6 +24,7 @@ import { sliderBox, type Screen } from "./screens";
 import { drawSmash } from "./smash";
 import { drawTitle } from "./title";
 import { drawCalming, drawWater } from "./water";
+import { WIPES } from "./wipes";
 
 /** The least the screen shows. Menus and dialog are laid out in a frame this size. */
 export const VIEW_W = 160;
@@ -267,6 +268,14 @@ export function makeView(
     }
 
     drawScreens(ctx, game, game.screens, corner(), [2, 104, 156, 38], stamp, drawBadge);
+    const { wipe } = game;
+    if (wipe) {
+      const middle = (at: number, from: number) => Math.round(at * TILE) - from + TILE / 2;
+      const reach = game.unlit ? LIGHT : undefined;
+      ctx.fillStyle = VOID;
+      const hero = { x: middle(spot.x, area[0]), y: middle(spot.y, area[1]), reach };
+      WIPES[wipe.shape].draw(ctx, wipe.part, hero);
+    }
     dim(ctx, game.darkness);
   };
 }
@@ -426,6 +435,9 @@ export function unlitBoxes(
   });
 }
 
+/** How far the light reaches in the dark. */
+const LIGHT = 26;
+
 /** Cover everything but a circle around each of these, in pixels of the canvas. */
 export function darken(ctx: CanvasRenderingContext2D, middles: number[][]) {
   const { width, height } = ctx.canvas;
@@ -435,8 +447,8 @@ export function darken(ctx: CanvasRenderingContext2D, middles: number[][]) {
     // By where each starts in this row: of two that overlap, the wider one can have its middle further on.
     const lit = middles.flatMap(([x, y]) => {
       const dy = row + 0.5 - y;
-      if (Math.abs(dy) >= 26) return [];
-      const half = Math.round(Math.sqrt(26 * 26 - dy * dy));
+      if (Math.abs(dy) >= LIGHT) return [];
+      const half = Math.round(Math.sqrt(LIGHT * LIGHT - dy * dy));
       return [[x - half, x + half]];
     });
     for (const [left, right] of lit.sort((a, b) => a[0] - b[0])) {
