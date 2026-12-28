@@ -38,6 +38,11 @@ export default {
 #############m##############`,
   ways: { out: { at: [13, 23], to: "pinhole/dark" } },
   dark: [[0, 0, 28, 22]],
+  // The rock either side of the way in, so only the way in is lit.
+  gloom: [
+    [0, 22, 12, 2],
+    [15, 22, 13, 2],
+  ],
   items: {
     "pinholedark-whetstone": [4, 8, "whetstone"],
     "pinholedark-east": [23, 9, "big-bandage"],
