@@ -223,13 +223,20 @@ export type Title = {
   age: number;
   /** What to do to start, or nothing for a still picture. */
   prompt?: string;
+  /** Before the intro: the prompt stands alone, in the middle of the day sky. */
+  begin?: boolean;
   /** Hold still: no blinking, no drifting. */
   still?: boolean;
   /** How far the heroes duck, to leave room for the choices. */
   duck?: number;
 };
 
-export function drawTitle(pen: Pen, w: number, h: number, { age, prompt, still, duck = 0 }: Title) {
+export function drawTitle(
+  pen: Pen,
+  w: number,
+  h: number,
+  { age, prompt, begin, still, duck = 0 }: Title,
+) {
   const cx = Math.round(w / 2);
   const idle = still ? 0 : Math.max(0, age - INTRO);
   const dusk = ease(part(age, 0, 1900));
@@ -352,10 +359,10 @@ export function drawTitle(pen: Pen, w: number, h: number, { age, prompt, still, 
   ribbon(pen, cx, top + (h < 120 ? 31 : 33), age);
 
   // Blinks slowly, and stays put for people who asked for less motion.
-  if (prompt && age >= INTRO - 300 && idle % 1400 < 1000) {
+  if (prompt && (begin || (age >= INTRO - 300 && idle % 1400 < 1000))) {
     const wide = measure(prompt) + 17;
     const x = cx - Math.floor(wide / 2);
-    const y = Math.round((top + 51 + horizon) / 2) - 6;
+    const y = Math.round(begin ? h / 2 : (top + 51 + horizon) / 2) - 6;
     box(pen, NAVY, x + 2, y + 2, wide, 15);
     box(pen, CREAM, x, y, wide, 15);
     box(pen, "#ee6444", x, y, 3, 15);

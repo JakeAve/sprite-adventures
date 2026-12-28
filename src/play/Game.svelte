@@ -295,7 +295,7 @@
             ? top.lines().join(" ")
             : spoken
           : top?.kind === "title" && !top.open()
-            ? `Sprite Adventures. ${touch ? "Tap" : "Press Enter"} to start.`
+            ? `Sprite Adventures. ${touch ? "Tap" : "Press Enter"} to ${top.waiting() ? "begin" : "start"}.`
             : top?.kind === "battle"
               ? top.spoken()
               : top

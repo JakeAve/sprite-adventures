@@ -25,7 +25,7 @@ export type Screen = {
 } & (
   | { kind: "say"; lines: () => string[]; full: () => boolean }
   | { kind: "battle"; state: () => BattleState; spoken: () => string }
-  | ({ kind: "title"; age: () => number; open: () => boolean } & Listed)
+  | ({ kind: "title"; age: () => number; open: () => boolean; waiting: () => boolean } & Listed)
   | ({ kind: "list" | "menu" } & Listed)
   | ({ kind: "options"; sliders: Slider[] } & Listed)
 );
@@ -77,15 +77,18 @@ export function rowTaps(frame: ListFrame, count: number, at: number, pick: (i: n
   return taps;
 }
 
-/** The first thing seen. A press skips the intro, the next opens the choices. */
+/**
+ * The first thing seen. It waits, silent, for a press, because a browser plays no sound before one:
+ * that way the intro and its music start together. Then a press skips the intro, or opens the choices.
+ */
 export function title(
   clock: () => number,
   rows: Row[],
   /** For less motion: no intro to sit through. */
   instant: boolean,
 ): Screen {
-  // A finite start, or everything that moves afterwards stops.
-  let since = clock() - (instant ? INTRO : 0);
+  let waiting = true;
+  let since = 0;
   let open = false;
   let opened = 0;
   let at = 0;
@@ -95,7 +98,15 @@ export function title(
     open = !open;
     opened = clock();
   };
-  const age = () => clock() - since;
+  const age = () => (waiting ? 0 : clock() - since);
+  /** True if the press was used up starting the intro. */
+  const begun = () => {
+    if (!waiting) return false;
+    waiting = false;
+    // A finite start, or everything that moves afterwards stops.
+    since = clock() - (instant ? INTRO : 0);
+    return true;
+  };
   /** True if the press was used up skipping the intro. */
   const skipped = () => {
     if (age() >= INTRO) return false;
@@ -104,8 +115,11 @@ export function title(
   };
   return {
     kind: "title",
-    music: "Shimmer",
+    get music() {
+      return waiting ? null : "Shimmer";
+    },
     get a() {
+      if (waiting) return "Begin";
       return open ? "Pick" : "Start";
     },
     get b() {
@@ -116,13 +130,14 @@ export function title(
     rows,
     at: () => at,
     open: () => open,
+    waiting: () => waiting,
     ok: () => {
-      if (skipped()) return;
+      if (begun() || skipped()) return;
       if (open) rows[at].go();
       else toggle();
     },
     back: () => {
-      if (!skipped()) toggle();
+      if (!begun() && !skipped()) toggle();
     },
     get move() {
       if (!open) return undefined;
@@ -132,7 +147,13 @@ export function title(
     },
     taps() {
       // Anywhere opens the choices, including the edges of a full phone screen.
-      if (!open) return [[[-1000, -1000, 3000, 3000], this.ok]];
+      if (!open) {
+        const press = () => {
+          // The second of a double tap on Begin must not skip the intro.
+          if (waiting || age() >= 300) this.ok();
+        };
+        return [[[-1000, -1000, 3000, 3000], press]];
+      }
       return rowTaps(frame, rows.length, at, (i) => {
         // The second of a double tap lands before the choices can be read.
         if (clock() - opened < 300) return;
