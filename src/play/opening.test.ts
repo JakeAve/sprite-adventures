@@ -13,6 +13,7 @@ import { STARTERS } from "./battle";
 import { Game, NAME } from "./game";
 import { BATTLE_TUNES } from "./music";
 import { canWrite, LINE_HEIGHT, measure, wrap } from "./lettering";
+import { BEATS, SKIP } from "./intro";
 import { cellBox } from "./naming";
 import { askWho } from "./opening";
 import { rowBox } from "./panel";
@@ -72,18 +73,30 @@ function start() {
   game.pressA();
   wait(500);
 }
+/** Past the story, to boy or girl. */
+function skip() {
+  wait(50);
+  game.pressB();
+  wait(500);
+}
 /** Every page until the last is closed. */
 function listen(next: () => void) {
   const said: string[] = [];
   wait(50);
-  while (game.top?.kind === "say") {
+  while (game.top?.kind === "say" || game.fade) {
     wait(3000);
+    // A dip can end with nothing to say yet.
+    if (game.top?.kind !== "say") continue;
     said.push(game.top.lines().join(" "));
     next();
   }
   wait(300);
   return said;
 }
+const wakes = (name: string) => [
+  `${name}, come by my lab. I’ve got something for you.`,
+  `${name}! Are you up? Come downstairs!`,
+];
 const momSays = (name: string) => [
   `There you are, ${name}!`,
   "The professor is asking for you. It’s about a creature.",
@@ -94,6 +107,7 @@ test.each(WAYS)("by $way, calm: $calm: who you are, then home", ({ calm, pick, d
   for (const [at, hero] of (["boy", "girl"] as const).entries()) {
     game = new Game(calm);
     start();
+    skip();
     expect([labels(), game.b]).toEqual([["Boy", "Girl"], ""]);
     game.pressB();
     expect(labels()).toEqual(["Boy", "Girl"]);
@@ -107,7 +121,7 @@ test.each(WAYS)("by $way, calm: $calm: who you are, then home", ({ calm, pick, d
     expect([game.hero, game.name]).toEqual(["boy", NAME]);
     pick(0);
     expect([game.hero, game.name]).toEqual([hero, "Ash-Lee"]);
-    expect(listen(next)).toEqual([]);
+    expect(listen(next)).toEqual(wakes("Ash-Lee"));
     expect([game.free, keyOf(game.at), game.safe, game.party]).toEqual([
       true,
       keyOf(HOME),
@@ -128,9 +142,35 @@ test.each(WAYS)("by $way, calm: $calm: who you are, then home", ({ calm, pick, d
   }
 });
 
+test.each(WAYS)("by $way, calm: $calm: the whole story, then boy or girl", ({ calm, next }) => {
+  game = new Game(calm);
+  start();
+  const said = listen(next);
+  expect(said).toEqual(BEATS.flatMap(([, pages]) => pages.map((lines) => lines.join(" "))));
+  expect([labels(), game.stage?.scene]).toEqual([["Boy", "Girl"], "you"]);
+});
+
+test("a tap on Skip leaves the story", () => {
+  game.openTitle();
+  wait(3000);
+  game.pressA();
+  wait(300);
+  game.pressA();
+  wait(500);
+  const [x, y, w, h] = SKIP;
+  game.tap(x + w / 2, y + h / 2);
+  expect(labels()).toEqual(["Boy", "Girl"]);
+});
+
+test("every line of the story fits its panel", () => {
+  for (const line of BEATS.flatMap(([, pages]) => pages.flat()))
+    expect(measure(line), line).toBeLessThanOrEqual(139);
+});
+
 test.each(WAYS)("by $way, calm: $calm: Change starts over", ({ calm, pick, done, next }) => {
   game = new Game(calm);
   start();
+  skip();
   pick(1);
   wait(300);
   type("Al");
@@ -153,7 +193,7 @@ test.each(WAYS)("by $way, calm: $calm: Change starts over", ({ calm, pick, done,
   game.pressB();
   wait(300);
   pick(0);
-  expect(listen(next)).toEqual([]);
+  expect(listen(next)).toEqual(wakes(NAME));
   expect([game.hero, game.name]).toEqual(["girl", NAME]);
 });
 
@@ -166,6 +206,7 @@ test.each([true, false])("a double press or a held direction picks nothing, calm
   game.pressA();
   wait(200);
   game.pressA();
+  skip();
   expect(labels()).toEqual(["Boy", "Girl"]);
   wait(300);
   game.pressA();
@@ -188,7 +229,7 @@ test.each([true, false])("a double press or a held direction picks nothing, calm
 test("a new game keeps nothing of the one before", () => {
   const play = () => {
     game.newGame();
-    wait(300);
+    skip();
     byKeys(0);
     wait(300);
     game.pressB();
@@ -275,6 +316,7 @@ const TALKS = (() => {
 function toProfessor(random: Random, { at, dir }: { at: Place; dir: Dir }, calm = true) {
   game = new Game(calm, undefined, undefined, undefined, undefined, undefined, random);
   start();
+  skip();
   byKeys(0);
   wait(300);
   type("Ash");

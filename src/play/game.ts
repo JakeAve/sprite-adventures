@@ -58,6 +58,7 @@ import { hatching } from "./hatching";
 import type { Scene as MusicScene } from "./music";
 import { wrap } from "./lettering";
 import { naming } from "./naming";
+import { introduce, tell, type Stage } from "./intro";
 import { askWho } from "./opening";
 import { addCaught, starter } from "./party";
 import { amount, MONEY, type State } from "./save";
@@ -165,6 +166,8 @@ export class Game {
   /** A dip to black. The map changes, or `done` runs, while it is darkest. */
   fade: { spent: number; to: Place | null; done?: () => void } | null = null;
   screens: Screen[] = [];
+  /** A picture in the map's place, while a new game is introduced. */
+  stage: Stage | null = null;
   /** The canvas around the frame, for screens that use all of it. */
   room: Room = FRAME;
   clock = 0;
@@ -988,7 +991,7 @@ export class Game {
     if (this.surfing) this.biking = false;
     this.dir = facing(place, { zone, x, y }) ?? this.dir;
   }
-  /** Asks who you are, over your own room. */
+  /** Tells the story, asks who you are, then wakes you in your room. */
   newGame() {
     this.restart();
     this.at = this.safe = HOME;
@@ -996,12 +999,20 @@ export class Game {
     this.party = [];
     this.world.flags.add("new-game");
     gather(this.world, this.when, this.at);
-    askWho(this, (hero, name) => {
-      this.hero = hero;
-      this.name = name;
-      // A direction still held was meant for the questions.
-      this.stale = true;
-    });
+    const wake = () =>
+      this.dip(() => {
+        this.stage = null;
+        this.say([["{name}! Are you up?", "Come downstairs!"]]);
+      });
+    introduce(this, () =>
+      askWho(this, (hero, name) => {
+        this.hero = hero;
+        this.name = name;
+        // A direction still held was meant for the questions.
+        this.stale = true;
+        tell(this, "bye", [["{name}, come by my lab.", "I’ve got something for you."]], wake);
+      }),
+    );
   }
   /** Carry on from a save. */
   load(state: State) {
@@ -1033,6 +1044,7 @@ export class Game {
     this.changes++;
     this.entries++;
     this.screens = [];
+    this.stage = null;
     this.effects = [];
     this.held = null;
   }
