@@ -15,6 +15,7 @@ import { makeDusk } from "./dusk";
 import { HEROES, type Game } from "./game";
 import { measure, wrap, write } from "./lettering";
 import { drawBugs } from "./bugs";
+import { drawStrings } from "./strings";
 import { drawNaming } from "./naming";
 import { drawList, drawMore, drawPanel, drawText, PICK, type Box } from "./panel";
 import type { SpeciesId } from "../creatures/species";
@@ -163,6 +164,7 @@ export function makeView(
     inView.push({ y: hy, draw: drawPlayer });
     // From the top, so whoever is nearer goes in front.
     for (const { draw } of inView.sort((a, b) => a.y - b.y)) draw();
+    drawStrings(ctx, game, light);
     ctx.restore();
     if (game.unlit) {
       darken(ctx, [[hx + TILE / 2 - cx, hy + TILE / 2 - cy]]);

@@ -120,6 +120,20 @@ TTTTTTTTTTTTTTppTTTTTTTTTTTTTTTTTTTTTT`,
     { at: [34, 9], says: [["The Blind Fold", "Dark inside. Dusty, too."]] },
     { at: [26, 8], says: [["Jar house", "Gym leader: Glim. Lights out."]] },
   ],
+  strings: [
+    [
+      [10, 19],
+      [16, 19],
+    ],
+    [
+      [16, 19],
+      [19, 19],
+    ],
+    [
+      [16, 9],
+      [24, 10],
+    ],
+  ],
   bugs: [
     [9, 3, 5],
     [13, 6, 5],

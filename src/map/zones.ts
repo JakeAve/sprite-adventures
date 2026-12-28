@@ -98,6 +98,8 @@ export type ZoneFile = {
   signs?: Sign[];
   /** Lightning bugs, so many around a tile. Outside they are only out at night, and indoors always. */
   bugs?: [x: number, y: number, count: number][];
+  /** Strings of small paper lanterns, each hung between two lantern tiles. */
+  strings?: [from: Spot, to: Spot][];
   /** The parts you cannot see until you light them. */
   dark?: [x: number, y: number, w: number, h: number][];
   /** As dark to look at, but nobody is turned back without Light. */
@@ -124,6 +126,7 @@ export const build = (files: Record<ZoneId, ZoneFile>): Record<ZoneId, Zone> =>
         items: {},
         signs: [],
         bugs: [],
+        strings: [],
         dark: [],
         gloom: [],
         battle: BATTLE[file.kind],
