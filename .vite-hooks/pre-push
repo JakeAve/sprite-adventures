@@ -2,6 +2,7 @@
 common=$(git rev-parse --path-format=absolute --git-common-dir)
 stamps=$common/agent-checks
 story=$(dirname "$common")/.claude/story # private, only on the author's machine
+git fetch -q origin main || echo "Could not fetch main; going by the last copy."
 id() { git diff origin/main...HEAD -- "$@" | git patch-id --stable | cut -d' ' -f1; }
 code=$(id . ':(exclude)*.md')
 tale=$(id src/map/zones src/map/story.ts src/map/trainers.ts src/play/intro.ts)
@@ -13,6 +14,11 @@ esac
 
 if [ -n "${CLAUDECODE-}" ]; then
   failed=
+  # CI has to run again after an update, so update first and it runs once.
+  if [ -n "$code" ] && ! git merge-base --is-ancestor origin/main HEAD; then
+    echo "PUSH BLOCKED: behind origin/main. Rebase if this branch was never pushed, else merge origin/main."
+    failed=1
+  fi
   if [ -n "$code" ] && [ ! -e "$stamps/review-$code" ]; then
     echo "PUSH BLOCKED: this diff is not marked reviewed."
     echo "  Review origin/main...HEAD (code-review skill; a build or orchestrate review counts), fix what it finds,"
@@ -35,4 +41,4 @@ if [ -n "${CLAUDECODE-}" ]; then
   if [ -n "$failed" ]; then exit 1; fi
 fi
 
-vp test
+node scripts/push-tests.mjs

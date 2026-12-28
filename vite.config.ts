@@ -41,7 +41,12 @@ export default defineConfig({
   // GitHub Pages serves the site from /<repo>/
   base: BASE,
   // Only to catch a hang: correct tests run many times slower on a busy computer.
-  test: { passWithNoTests: true, testTimeout: 60_000 },
+  test: {
+    passWithNoTests: true,
+    testTimeout: 60_000,
+    // Other worktrees have their own copies of the tests.
+    exclude: ["**/node_modules/**", "**/.git/**", ".worktrees/**", ".claude/**"],
+  },
   staged: {
     "*": "vp check --fix",
   },
