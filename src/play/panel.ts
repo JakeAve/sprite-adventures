@@ -12,7 +12,7 @@ export type ListFrame = {
 };
 export type ListRow = { label: string; value?: () => string };
 
-const PAPER = "#fff6e4";
+export const PAPER = "#fff6e4";
 const EDGE = "#ee6444";
 const DROP = "#25447a";
 export const PICK = "#cc4030";
