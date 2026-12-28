@@ -37,7 +37,7 @@ const PLACES: Record<string, TuneName | undefined> = {
   fold1: "First Steps",
   jotterby: "Dew Morning",
   fold2: "First Steps",
-  gusset: "Dew Morning",
+  gusset: "Bottled Lightning",
   "gusset-gym": "Held Breath",
   "gusset-loft": "Held Breath",
   fold3: "First Steps",
@@ -95,6 +95,7 @@ const VARIED: TuneName[] = [
   "Open Road",
   "Little Boat",
   "Under Leaves",
+  "Bottled Lightning",
 ];
 
 function tuneFor({ zone, kind, surfing, music }: Scene) {

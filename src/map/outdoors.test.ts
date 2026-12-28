@@ -56,6 +56,26 @@ test("a lamp is two tiles tall, and lit only at night", () => {
   expect(cells(["L"], "grass")).toEqual(cells(["."], "grass"));
 });
 
+test("a lantern is two tiles tall, and lit only at night", () => {
+  expect(cells([".", "A"], "lantern")).toEqual(["0,0: 0,0", "0,1: 0,1"]);
+  expect(cells([".", "A"], "lantern", "morning")).toEqual(["0,0: 0,0", "0,1: 0,1"]);
+  expect(cells([".", "A"], "lantern", "night")).toEqual(["0,0: 1,0", "0,1: 1,1"]);
+  expect(place([".", "A"], "day").pools).toEqual([]);
+  expect(place([".", "A"], "night").pools).toEqual([{ x: 12, y: 28, outer: 30, inner: 19 }]);
+});
+
+test("a bug jar is four tiles with one light, and only at night", () => {
+  const jar = ["....", ".GG.", ".GG."];
+  const unlit = ["1,1: 0,0", "2,1: 1,0", "1,2: 0,1", "2,2: 1,1"];
+  expect(cells(jar, "bug-jar")).toEqual(unlit);
+  expect(cells(jar, "bug-jar", "morning")).toEqual(unlit);
+  expect(cells(jar, "bug-jar", "night")).toEqual(["1,1: 2,0", "2,1: 3,0", "1,2: 2,1", "2,2: 3,1"]);
+  expect(place(jar, "day").pools).toEqual([]);
+  expect(place(jar, "night").pools).toEqual([{ x: 32, y: 40, outer: 32, inner: 24 }]);
+  // Half a jar, as at the edge of a part of a map.
+  for (const half of [["GG"], ["G", "G"]]) expect(place(half, "night").pools).toEqual([]);
+});
+
 test("only lamps and the bottom windows light the ground, and only at night", () => {
   const rows = ["HooH", "HoDH", "...L"];
   expect(place(rows, "day").pools).toEqual([]);
@@ -68,11 +88,13 @@ test("only lamps and the bottom windows light the ground, and only at night", ()
 
 test.each([
   ["lamp", ["L"]],
+  ["lantern", ["A"]],
+  ["bug jar", ["GG", "GG"]],
   ["window", ["HoH", "HoH"]],
 ])("a %s near the line between two squares lights both the same", (_, thing) => {
   const blank = Array.from({ length: 16 }, () => ".".repeat(16));
   let seen = 0;
-  // The line is at tile 8. Each square knows 2 tiles beyond it.
+  // The line is at tile 8. Each square knows 3 tiles beyond it.
   for (let at = 3; at < 13; at++)
     for (const [x, y] of [
       [at, 7],
@@ -89,13 +111,13 @@ test.each([
       /** The light across the line that one square knows of, from its first column and row. */
       const lit = (axis: "x" | "y", left: number, top: number) =>
         place(
-          rows.slice(top, top + 10).map((row) => row.slice(left, left + 10)),
+          rows.slice(top, top + 11).map((row) => row.slice(left, left + 11)),
           "night",
         )
           .pools.map((pool) => ({ ...pool, x: pool.x + left * 16, y: pool.y + top * 16 }))
           .filter((pool) => Math.abs(pool[axis] - 128) < pool.outer);
-      expect(lit("x", 6, 0)).toEqual(lit("x", 0, 0));
-      expect(lit("y", 0, 6)).toEqual(lit("y", 0, 0));
+      expect(lit("x", 5, 0)).toEqual(lit("x", 0, 0));
+      expect(lit("y", 0, 5)).toEqual(lit("y", 0, 0));
       seen += lit("x", 0, 0).length + lit("y", 0, 0).length;
     }
   expect(seen).toBeGreaterThan(3);

@@ -423,6 +423,14 @@ const BROKEN: Record<string, [files: Record<string, ZoneFile>, problem: string]>
     },
     'a,2,3 is "T", which hides you when you use a,2,1.',
   ],
+  "a lantern over whoever reads a sign": [
+    {
+      a: outside("TTTTT\nTTSTT\nT...T\nT.A.T\nT...T\nTTTTT", {
+        signs: [{ at: [2, 1], says: [["Hello"]] }],
+      }),
+    },
+    'a,2,3 is "A", which hides you when you use a,2,1.',
+  ],
   "a lamp over whoever uses a counter": [
     {
       a: outside("TTTTT\nT...T\nT.c.T\nT...T\nT.L.T\nT...T\nTTTTT", {

@@ -7,55 +7,57 @@ import type { ZoneFile } from "../zones";
  *
  * The ledge in row 12 hops south. The steps are the way round for walking back.
  *
- * The cave at the top left is the Blind Fold.
+ * The cave at the top right is the Blind Fold.
  */
 export default {
   name: "Gusset",
   kind: "outside",
   grid: `
-TTTTTTTTTTTTTTTTTppTTTTTTTTTTT
-TTTTTTTTTTTTTTTTTppTTTTTTTTTTT
-TTT..T..TT.T..T.Spp......TTTTT
-TTTT.......T..f..pp.2222222.TT
-TT#####...T...T..pp.2222222.TT
-TT#####.T...T....pp.2222222.TT
-TT#####...T...f..pp.HoHHHoH.TT
-TT#####.T....T...pp.HoHDHoH.TT
-TT#####....T.....pppppppp.S.TT
-TT###M#S.T...T.L.pppppppp...TT
-TT..ppppppppppppppp..f.T.L..TT
-TT...pppppppppppppp.T....f..TT
-TT##########EE####vvvv######TT
-TT##########EE####....######TT
-TTT........Tpp..T...T......TTT
-TT..33333.f.ppT..L...11111..TT
-TT..33333...pp....T..11111..TT
-TT..33333...ppp......11111f.TT
-TTf.HoHoH.T.ppp..f.T.HoHoH..TT
-TT..HoDoHS..ppp.....SHoDoH..TT
-TT.L..pppppppppppppppppp..L.TT
-TT...ppppppppppppppppppp....TT
-TT.T..T.T..pppppp..T..T..T..TT
-TT..T..f.T..Spppp.T..f..T.T.TT
-TT.T..T..T...ppp...T..T.f.T.TT
-TT..T...T.....pp..T..T..T...TT
-TTTTTTTTTTTTTTppTTTTTTTTTTTTTT
-TTTTTTTTTTTTTTppTTTTTTTTTTTTTT`,
+TTTTTTTTTTTTTTTTTppTTTTTTTTTTTTTTTTTTT
+TTTTTTTTTTTTTTTTTppTTTTTTTTTTTTTTTTTTT
+TTT..T..TT.T..T.Spp......TTTTTTTTTTTTT
+TTTT.......T..f..pp.2222222..#######TT
+TT11111...T...T..pp.2222222.T#######TT
+TT11111.....T....pp.2222222..#######TT
+TT11111.T.T......pp.HoHHHoH..#######TT
+TTHoHoH......GG..pp.HoHDHoH.T#######TT
+TTHoDoH....T.GG..pppppppp.S..###M###TT
+TT..p...AT..f..fAppppppppp....App.SATT
+TT.Appppppppppppppp..f..Appppppppp..TT
+TT...pppppppppppppp.T....fA..T..f..TTT
+TT##########EE####vvvv##############TT
+TT##########EE####....##############TT
+TTT........Tpp..T...T......TT.....TTTT
+TT..33333.f.ppT......11111....33333.TT
+TT..33333...pp....T..11111..f.33333.TT
+TT..33333...ppp......11111f...33333.TT
+TTf.HoHoH.T.ppp..f.T.HoHoH..T.HoHoH.TT
+TT..HoDoHSA.ppp.A..ASHoDoH.A..HoDoH.TT
+TT.A..ppppppppppppppppppppppppppp...TT
+TT...pppppppppppppppppppppppppppp..ATT
+TT.T..T.T..ppppppA.T..T..T..........TT
+TT..T..f.TA.Spppp.T..f..T.T...T..f.TTT
+TT.T..T..T...ppp...T..T.f.T.T..T..T.TT
+TT..T...T.....pp..T..T..T......T....TT
+TTTTTTTTTTTTTTppTTTTTTTTTTTTTTTTTTTTTT
+TTTTTTTTTTTTTTppTTTTTTTTTTTTTTTTTTTTTT`,
   joins: [
     { side: "down", to: "fold2", by: 3 },
     { side: "up", to: "fold3", by: 6 },
   ],
   ways: {
-    tower: { at: [5, 9], to: "kitestring/out" },
+    tower: { at: [32, 8], to: "kitestring/out" },
     // For old saves: see `kitestring2`.
-    "outside-cave": { at: [5, 10] },
+    "outside-cave": { at: [32, 9] },
+    minder: { at: [4, 8], to: "gusset-minder/out" },
+    "lantern-maker": { at: [32, 19], to: "gusset-lantern-maker/out" },
     healing: { at: [6, 19], to: "gusset-healing/out", emblem: "healing" },
     shop: { at: [23, 19], to: "gusset-shop/out", emblem: "shop" },
     gym: { at: [23, 7], to: "gusset-gym/out", emblem: "gym" },
   },
   people: {
     mom: {
-      at: [10, 22],
+      at: [11, 22],
       who: "mom",
       dir: "right",
       says: [
@@ -64,7 +66,7 @@ TTTTTTTTTTTTTTppTTTTTTTTTTTTTT`,
       ],
     },
     neighbor: {
-      at: [19, 19],
+      at: [26, 19],
       who: "gentleman",
       dir: "down",
       says: [
@@ -81,9 +83,9 @@ TTTTTTTTTTTTTTppTTTTTTTTTTTTTT`,
       moves: { wander: 2 },
     },
     listener: {
-      at: [8, 10],
+      at: [31, 9],
       who: "veteran-woman",
-      dir: "left",
+      dir: "right",
       says: [["No more sneezing from the", "cave. I do miss it a bit."]],
       talks: [
         {
@@ -113,15 +115,13 @@ TTTTTTTTTTTTTTppTTTTTTTTTTTTTT`,
     },
   },
   scenes: {
-    // Glim is away until the packet is given. This is the only tile the gym's door opens from.
+    // Glim is away until the packet is given. This is the only tile the gym's door opens from, and
+    // walking past it says nothing.
     "gym-shut": {
       if: { not: ["packet-given", "badge-1"] },
       at: [[23, 8]],
-      do: [
-        { do: "turn", who: "hero", to: "up" },
-        { do: "say", says: [["It’s locked. A sign says", "“Visiting professor.”"]] },
-        { do: "walk", who: "hero", to: [23, 9] },
-      ],
+      push: "up",
+      do: [{ do: "say", says: [["It’s locked. A sign says", "“Visiting professor.”"]] }],
     },
   },
   signs: [
@@ -129,8 +129,22 @@ TTTTTTTTTTTTTTppTTTTTTTTTTTTTT`,
     { at: [12, 23], says: [["Gusset", "South: Fold 2"]] },
     { at: [9, 19], says: [["Healing house", "Tired teams, come in."]] },
     { at: [20, 19], says: [["Shop", "Yes, we’re open. Feel around."]] },
-    { at: [7, 9], says: [["The Blind Fold", "Dark inside. Dusty, too."]] },
+    { at: [34, 9], says: [["The Blind Fold", "Dark inside. Dusty, too."]] },
     { at: [26, 8], says: [["Jar house", "Gym leader: Glim. Lights out."]] },
+  ],
+  strings: [
+    [
+      [10, 19],
+      [16, 19],
+    ],
+    [
+      [16, 19],
+      [19, 19],
+    ],
+    [
+      [16, 9],
+      [24, 10],
+    ],
   ],
   bugs: [
     [9, 3, 5],
@@ -155,5 +169,10 @@ TTTTTTTTTTTTTTppTTTTTTTTTTTTTT`,
     [7, 24, 5],
     [16, 24, 5],
     [24, 24, 5],
+    [31, 3, 4],
+    [34, 11, 5],
+    [33, 14, 4],
+    [31, 22, 5],
+    [14, 7, 7],
   ],
 } satisfies ZoneFile;

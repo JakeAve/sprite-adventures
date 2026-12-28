@@ -243,6 +243,16 @@ export const TUNES = {
     spark: "echo",
     mel: "D5 - - A5 - F5 A5 - | A#5 - A5 F5 - D5 F5 - | G5 - E5 G5 C6 - A#5 G5 | A5 - F5 - D6 - - . | A5 - C6 - A5 G5 F5 - | G5 - - C5 E5 - G5 - | D6 - A#5 D6 F6 - D6 - | E6 - C#6 - A5 - C#6 E6",
   },
+  "Bottled Lightning": {
+    bpm: 112,
+    lead: "pulse",
+    chords: "E C#m A B E G#m A B7 A B G#m C#m F#m A B7 B7",
+    bass: "bounce",
+    comp: "arp",
+    drums: "k.hhs.h.",
+    spark: "bells",
+    mel: "B5 . G#5 B5 E6 - . . | C#6 . B5 G#5 E5 - - . | C#6 . A5 C#6 E6 - C#6 - | D#6 - B5 - F#5 - . . | B5 . G#5 B5 E6 - F#6 - | D#6 - B5 D#6 G#5 - . . | A5 B5 C#6 . E6 . C#6 . | B5 - - - D#5 - F#5 - | E5 - A5 - C#6 - - B5 | D#6 - - C#6 B5 - - . | B5 - C#6 - D#6 - F#6 E6 | E6 - - - C#6 - . . | A5 . C#6 . F#6 - E6 - | E6 . C#6 A5 C#6 - E6 - | F#6 - D#6 - B5 - A5 - | B5 . F#5 . D#5 . . .",
+  },
 } satisfies Record<string, Tune>;
 
 export type TuneName = keyof typeof TUNES;

@@ -1,6 +1,6 @@
 import { CELLS, FACING, type Kind } from "../../sprites/contract";
 import { INK, TILE, type When } from "../map/draw";
-import { SHADE, STACKS } from "../map/outdoors";
+import { LAMPS, SHADE, STACKS } from "../map/outdoors";
 import { drawPerson } from "../map/people";
 import { floorAt } from "../map/rules";
 import { BADGES, type Badge } from "../map/story";
@@ -15,6 +15,7 @@ import { makeDusk } from "./dusk";
 import { HEROES, type Game } from "./game";
 import { measure, wrap, write } from "./lettering";
 import { drawBugs } from "./bugs";
+import { drawStrings } from "./strings";
 import { drawNaming } from "./naming";
 import { drawList, drawMore, drawPanel, drawText, PICK, type Box } from "./panel";
 import type { SpeciesId } from "../creatures/species";
@@ -163,6 +164,7 @@ export function makeView(
     inView.push({ y: hy, draw: drawPlayer });
     // From the top, so whoever is nearer goes in front.
     for (const { draw } of inView.sort((a, b) => a.y - b.y)) draw();
+    drawStrings(ctx, game, light);
     ctx.restore();
     if (game.unlit) {
       darken(ctx, [[hx + TILE / 2 - cx, hy + TILE / 2 - cy]]);
@@ -528,8 +530,8 @@ function treesInFront(
       const tall = letter(game, x, y);
       if (tall === "T" && tree)
         ctx.drawImage(picture(tree, light), x * TILE - TILE / 2, (y - 1) * TILE);
-      const sheet = tall === "L" ? sheets?.lamp : sheets?.[STACKS[tall]];
-      const col = tall === "L" && light === "night" ? 1 : 0;
+      const sheet = sheets?.[LAMPS[tall] ?? STACKS[tall]];
+      const col = LAMPS[tall] && light === "night" ? 1 : 0;
       if (sheet) drawFrame(ctx, sheet, col, 0, x * TILE, (y - 1) * TILE, light);
     }
   ctx.restore();

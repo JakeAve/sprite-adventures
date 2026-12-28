@@ -851,6 +851,12 @@ export class Game {
     }
     this.still = false;
 
+    const stop = sceneAt(this.at, this.facts, this.ran, this.canFight, dir);
+    if (stop) {
+      this.play(stop.do);
+      return false;
+    }
+
     let step = move(this.world, this.at, dir, this.can);
     if (
       step.how === "bump" &&
