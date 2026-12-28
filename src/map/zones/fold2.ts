@@ -6,6 +6,8 @@ import type { ZoneFile } from "../zones";
  * Poppy, Otis and Mabel each watch a gap five tiles wide from one end of it, so nobody gets past them.
  * Keep the gaps that narrow. Mull's library comes before Otis, for a rest.
  *
+ * The cave at the top right is the Blind Fold, in sight of the road up to Gusset.
+ *
  * The gap in the lookout's fence lets a surfer onto the sea, which leads nowhere else.
  *
  * The bush in row 34 needs Cut, long before you have it.
@@ -19,13 +21,13 @@ export default {
   grid: `
 TTTTTTTTTTTppTTTTTTTTTTT
 TTTTTTTTTTTppTTTTTTTTTTT
-TTT...T...SppL...T...TTT
-TT..f......pp.....ww..TT
-TT.........ppp...wwww.TT
-TT.ww.......ppp..wwww.TT
-TT.www..T....ppp..ww..TT
-TT.www...f...ppp....f.TT
-TT..w.......ppp...T...TT
+TTT...T...SppL.######TTT
+TT..f......pp..######.TT
+TT.........ppp.##M###.TT
+TT.ww.......pppppp.S..TT
+TT.www..T....ppppp....TT
+TT.www...f...ppp.wwww.TT
+TT..w.......ppp..wwww.TT
 TT........pppp........TT
 TT######pppp.####vvv##TT
 TT######ppp..####...##TT
@@ -85,7 +87,10 @@ TTTTTTppTTTTTTTTTTTTTTTT`,
     { side: "down", to: "jotterby", by: -2 },
     { side: "up", to: "gusset", by: -3 },
   ],
-  ways: { papermaker: { at: [9, 37], to: "fold2-papermaker/out" } },
+  ways: {
+    papermaker: { at: [9, 37], to: "fold2-papermaker/out" },
+    blindfold: { at: [17, 4], to: "kitestring/out" },
+  },
   people: {
     poppy: {
       at: [8, 54],
@@ -151,6 +156,28 @@ TTTTTTppTTTTTTTTTTTTTTTT`,
         team: [{ who: "pomlet", level: 5 }],
       },
     },
+    listener: {
+      at: [16, 5],
+      who: "veteran-woman",
+      dir: "right",
+      says: [["No more sneezing from the", "cave. I do miss it a bit."]],
+      talks: [
+        {
+          if: { has: ["badge-1"], not: ["dust-egg"] },
+          says: [
+            ["Glim’s badge! Then you can", "light up that cave."],
+            ["Do find out what sneezes in", "there. It keeps me up."],
+          ],
+        },
+        {
+          if: { not: ["dust-egg"] },
+          says: [
+            ["That’s the Blind Fold. It’s", "dark, but you can feel along."],
+            ["Deep in there, something keeps", "sneezing. I say “bless you”."],
+          ],
+        },
+      ],
+    },
     mabel: {
       at: [12, 10],
       who: "bird-keeper",
@@ -175,6 +202,7 @@ TTTTTTppTTTTTTTTTTTTTTTT`,
   },
   signs: [
     { at: [10, 2], says: [["Fold 2", "North: Gusset"]] },
+    { at: [19, 5], says: [["The Blind Fold", "Dark inside. Dusty, too."]] },
     { at: [4, 37], says: [["Lookout. Hold on to your", "hat, and to small friends."]] },
     { at: [12, 37], says: [["Mull’s Library", "Wipe your feet. Not on that."]] },
     { at: [9, 60], says: [["Fold 2", "South: Jotterby"]] },

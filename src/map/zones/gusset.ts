@@ -6,8 +6,6 @@ import type { ZoneFile } from "../zones";
  * bottom, and up to Fold 3 at the top, where a guard asks for the first badge.
  *
  * The ledge in row 12 hops south. The steps are the way round for walking back.
- *
- * The cave at the top right is the Blind Fold.
  */
 export default {
   name: "Gusset",
@@ -21,8 +19,8 @@ TT11111...T...T..pp.2222222.T#######TT
 TT11111.....T....pp.2222222..#######TT
 TT11111.T.T......pp.HoHHHoH..#######TT
 TTHoHoH......GG..pp.HoHDHoH.T#######TT
-TTHoDoH....T.GG..pppppppp.S..###M###TT
-TT..p...AT..f..fAppppppppp....App.SATT
+TTHoDoH....T.GG..pppppppp.S..#######TT
+TT..p...AT..f..fAppppppppp....A....ATT
 TT.Appppppppppppppp..f..Appppppppp..TT
 TT...pppppppppppppp.T....fA..T..f..TTT
 TT##########EE####vvvv##############TT
@@ -46,7 +44,6 @@ TTTTTTTTTTTTTTppTTTTTTTTTTTTTTTTTTTTTT`,
     { side: "up", to: "fold3", by: 6 },
   ],
   ways: {
-    tower: { at: [32, 8], to: "kitestring/out" },
     // For old saves: see `kitestring2`.
     "outside-cave": { at: [32, 9] },
     minder: { at: [4, 8], to: "gusset-minder/out" },
@@ -82,28 +79,6 @@ TTTTTTTTTTTTTTppTTTTTTTTTTTTTTTTTTTTTT`,
       talks: [{ if: VISIT, says: [["No map? How will you find", "your way back home?"]] }],
       moves: { wander: 2 },
     },
-    listener: {
-      at: [31, 9],
-      who: "veteran-woman",
-      dir: "right",
-      says: [["No more sneezing from the", "cave. I do miss it a bit."]],
-      talks: [
-        {
-          if: { has: ["badge-1"], not: ["dust-egg"] },
-          says: [
-            ["Glim’s badge! Then you can", "light up that cave."],
-            ["Do find out what sneezes in", "there. It keeps me up."],
-          ],
-        },
-        {
-          if: { not: ["dust-egg"] },
-          says: [
-            ["That’s the Blind Fold. It’s", "dark, but you can feel along."],
-            ["Deep in there, something keeps", "sneezing. I say “bless you”."],
-          ],
-        },
-      ],
-    },
     watcher: {
       at: [19, 11],
       who: "schoolgirl",
@@ -129,7 +104,6 @@ TTTTTTTTTTTTTTppTTTTTTTTTTTTTTTTTTTTTT`,
     { at: [12, 23], says: [["Gusset", "South: Fold 2"]] },
     { at: [9, 19], says: [["Healing house", "Tired teams, come in."]] },
     { at: [20, 19], says: [["Shop", "Yes, we’re open. Feel around."]] },
-    { at: [34, 9], says: [["The Blind Fold", "Dark inside. Dusty, too."]] },
     { at: [26, 8], says: [["Jar house", "Gym leader: Glim. Lights out."]] },
   ],
   strings: [

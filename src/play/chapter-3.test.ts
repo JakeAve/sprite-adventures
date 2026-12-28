@@ -148,7 +148,7 @@ test("a save from the old gym or tower, safe place and all, can lose a battle an
   }
 });
 
-test("a save from inside the old tower comes out in Gusset", () => {
+test("a save from inside the old tower gets out", () => {
   const flags = [...WON, "tower-hal", "tower-june", "tower-odd", "tower-disc"];
   for (const zone of ["kitestring", "kitestring2", "kitestring3"])
     for (const [x, y] of [
