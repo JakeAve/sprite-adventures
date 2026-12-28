@@ -605,6 +605,7 @@ test("every zone that has shipped is still there", () => {
     "gusset-loft",
     "gusset-minder",
     "gusset-shop",
+    "gusset-sleeper",
     "jotterby",
     "jotterby-angler",
     "jotterby-healing",

@@ -1,7 +1,7 @@
 import type { ZoneFile } from "../zones";
 
 /**
- * A cave from Gusset through the hill to Lake Watermark. It keeps the id of the tower it replaced.
+ * A cave from Fold 2 through the hill to Lake Watermark. It keeps the id of the tower it replaced.
  *
  * It is unlit all the way: all `gloom` and no `dark`, so anyone can feel their way about without
  * Light. The way to the egg goes up through the gap in row 16, through the hall and round to the left.
@@ -43,7 +43,7 @@ export default {
 ###########..###################
 ###########m####################`,
   ways: {
-    out: { at: [11, 31], to: "gusset/tower" },
+    out: { at: [11, 31], to: "fold2/blindfold" },
     lake: { at: [25, 3], to: "lake/cave" },
   },
   gloom: [[0, 0, 32, 32]],

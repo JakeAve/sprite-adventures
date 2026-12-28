@@ -148,7 +148,7 @@ test("a save from the old gym or tower, safe place and all, can lose a battle an
   }
 });
 
-test("a save from inside the old tower comes out in Gusset", () => {
+test("a save from inside the old tower gets out", () => {
   const flags = [...WON, "tower-hal", "tower-june", "tower-odd", "tower-disc"];
   for (const zone of ["kitestring", "kitestring2", "kitestring3"])
     for (const [x, y] of [
@@ -167,6 +167,7 @@ test("a save from inside the old tower comes out in Gusset", () => {
 test.each([
   { door: "minder", house: "gusset-minder" },
   { door: "lantern-maker", house: "gusset-lantern-maker" },
+  { door: "sleeper", house: "gusset-sleeper" },
 ])("from the south road you can visit $house, and come out below its door", ({ door, house }) => {
   const [x, y] = ZONES.gusset.ways[door].at;
   const inside = wayFrom(place("gusset", x, y))!;
