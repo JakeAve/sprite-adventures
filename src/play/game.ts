@@ -306,7 +306,7 @@ export class Game {
    */
   get settled() {
     return (
-      this.screens.every(({ kind }) => kind === "menu" || kind === "options") &&
+      this.screens.every(({ kind }) => ["menu", "options", "map"].includes(kind)) &&
       this.party.length > 0 &&
       !this.stage &&
       !this.fade &&
