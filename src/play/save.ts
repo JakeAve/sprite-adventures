@@ -18,7 +18,7 @@ import {
 import { gaveUp, newSearch, wayOut } from "../map/roam";
 import { FLAGS, holds, WAITING, type Flag } from "../map/story";
 import { isTrainerId } from "../map/trainers";
-import { ITEMS, START, ZONES, type Place, type Spot } from "../map/zones";
+import { isLampPlace, ITEMS, START, ZONES, type Place, type Spot } from "../map/zones";
 import { readBoxes } from "./boxes";
 import { readDayCare, type DayCare } from "./day-care";
 import { foundBy, readFound } from "./found";
@@ -321,7 +321,7 @@ export function read(raw: unknown, now?: When): { state: State; repairs: string[
   if (keyOf(at) !== keyOf(save.at)) repairs.push(`moved to ${keyOf(at)}`);
 
   const biking = save.biking && ZONES[at.zone].kind !== "inside" && !isSurfing(world, at);
-  const lamp = save.lamp && ZONES[at.zone].kind === "cave";
+  const lamp = save.lamp && isLampPlace(at);
   if (biking !== save.biking) repairs.push("off the bike");
   if (lamp !== save.lamp) repairs.push("lamp off");
 

@@ -41,11 +41,11 @@ function fits() {
   }
 }
 
-test("lists all 100 in number order, and names only those seen", () => {
+test("lists all of them in number order, and names only those seen", () => {
   openIndex(game);
   const { rows } = top();
   expect(rows.map(({ label }) => label.slice(0, 5))).toEqual(
-    Array.from({ length: 100 }, (_, i) => `${`${i + 1}`.padStart(3, "0")}  `),
+    Array.from({ length: IDS.length }, (_, i) => `${`${i + 1}`.padStart(3, "0")}  `),
   );
   const known = ["oakub", "pomlet", "cobblet", "minnet"];
   const all = rows.map(textOf).join("\n");
@@ -79,7 +79,7 @@ test("a page opens by a tap, does nothing on A, and goes back to its row", () =>
   openIndex(game);
   const index = top();
   game.tick(300);
-  const [x, y] = rowBox(index.frame, 100, 0, 1)!;
+  const [x, y] = rowBox(index.frame, IDS.length, 0, 1)!;
   game.tap(x + 1, y + 1);
   const page = top();
   expect(page.page).toMatchObject({ species: "bruinut" });
@@ -107,7 +107,7 @@ test("a page says what it is and where it lives", () => {
   game.pressB();
   openIndex(game);
   rowOf("webwick").go();
-  expect(top().rows.map(textOf)).toContain("Kitestring Tower 1 Inside Here at night.");
+  expect(top().rows.map(textOf)).toContain("Fold 3 Grass Here at night.");
   game.pressB();
   rowOf("oakub").go();
   expect(top().page?.facts.at(-1)).toBe("Caught");
@@ -133,7 +133,7 @@ test("it opens from the menu", () => {
   top()
     .rows.find(({ label }) => label === "Index")!
     .go();
-  expect(top().rows).toHaveLength(100);
+  expect(top().rows).toHaveLength(IDS.length);
 });
 
 test("a jump by a screenful is heard, unless there is nowhere to go", () => {

@@ -1,5 +1,5 @@
 import { ahead, isSlope, isTallGrass, keyOf, tileAt, watched, type World } from "./rules";
-import { isDark, ZONES, type Place, type ZoneId } from "./zones";
+import { isUnlit, ZONES, type Place, type ZoneId } from "./zones";
 
 /*
  * What all the map drawing shares: the tile size, the times of day and their colours. Also colours a
@@ -74,7 +74,7 @@ function kindAt(world: World, at: Place): keyof typeof KINDS {
   if ("CROg@Y".includes(c)) return "gate";
   if ("DMXmudq%0".includes(c)) return "way";
   if ("SiNbVtc".includes(c)) return "answer";
-  if (".,xfpE=".includes(c)) return isDark(at) ? "dark" : "walk";
+  if (".,xfpE=".includes(c)) return isUnlit(at) ? "dark" : "walk";
   return "solid";
 }
 

@@ -72,9 +72,9 @@ export function drawStage(
       capsule(1, 26, 58);
       art.creature("nibbin", 64, 34);
     }
-  } else if (scene === "gym") person("kite-maker", 62, 90);
+  } else if (scene === "gym") person("jar-keeper", 62, 90);
   else if (scene === "badge") {
-    person("kite-maker", 34, 90);
+    person("jar-keeper", 34, 90);
     badge(108, Math.round(Math.min(58, -10 + age / 5)), true);
   } else if (scene === "league") {
     for (let i = 0; i < 8; i++) badge(24 + i * 16, 30, age >= i * 150);

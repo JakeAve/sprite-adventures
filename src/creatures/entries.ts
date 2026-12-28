@@ -102,4 +102,5 @@ export const ENTRIES: Record<SpeciesId, string> = {
   sludgeon: "Found a lost boot and has no plans to give it back.",
   orrery: "Its little planets keep pace with the real ones.",
   boltoro: "Its horns flash when it stamps. The thunder follows.",
+  filamite: "Lights up when it has an idea. Most of them come at night.",
 };

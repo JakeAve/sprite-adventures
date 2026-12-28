@@ -91,10 +91,12 @@ export type ZoneFile = {
    */
   items?: Record<string, [x: number, y: number, item: ItemId]>;
   signs?: Sign[];
-  /** The top left tile of each kite in the sky, two tiles each way. Only over grass, paths and blue roofs. */
-  kites?: Spot[];
+  /** Lightning bugs, so many around a tile. Outside they are only out at night, and indoors always. */
+  bugs?: [x: number, y: number, count: number][];
   /** The parts you cannot see until you light them. */
   dark?: [x: number, y: number, w: number, h: number][];
+  /** As dark to look at, but nobody is turned back without Light. */
+  gloom?: [x: number, y: number, w: number, h: number][];
   /** What a battle here looks like. By default it follows `kind`. */
   battle?: BattlePlace;
   /** The creatures that live here, by the ground they are met on. */
@@ -116,8 +118,9 @@ export const build = (files: Record<ZoneId, ZoneFile>): Record<ZoneId, Zone> =>
         scenes: {},
         items: {},
         signs: [],
-        kites: [],
+        bugs: [],
         dark: [],
+        gloom: [],
         battle: BATTLE[file.kind],
         land: file.kind === "cave" ? "cave" : "grass",
         wild: {},
@@ -248,5 +251,11 @@ export function wordsAt(at: Place, facts?: Facts): string[][] {
   return (later && holds(later.if, facts) ? later : sign)?.says ?? [["A plain table."]];
 }
 
-export const isDark = ({ zone, x, y }: Place): boolean =>
-  ZONES[zone].dark.some(([l, t, w, h]) => x >= l && x < l + w && y >= t && y < t + h);
+const isIn = (parts: Zone["dark"], { x, y }: Place) =>
+  parts.some(([l, t, w, h]) => x >= l && x < l + w && y >= t && y < t + h);
+/** Where Light is needed to go on. */
+export const isDark = (at: Place): boolean => isIn(ZONES[at.zone].dark, at);
+/** Where you see only what is around you until you light it. */
+export const isUnlit = (at: Place): boolean => isDark(at) || isIn(ZONES[at.zone].gloom, at);
+/** Where a light is of any use. */
+export const isLampPlace = (at: Place): boolean => ZONES[at.zone].kind === "cave" || isUnlit(at);

@@ -229,5 +229,5 @@ test("every message fits on two lines, for every creature and move", () => {
       }
     });
   // Four for each creature and move, and one that is always the same.
-  expect(seen.size).toBe(4 * 100 * 120 + 1);
+  expect(seen.size).toBe(4 * Object.keys(SPECIES).length * 120 + 1);
 });

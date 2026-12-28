@@ -271,7 +271,7 @@ test("a badge comes with what it allows, once", () => {
       ["badge-1"],
       ["light"],
     ]);
-    expect(keyed(game.top!)).toBe("You got the Kitetail Badge!");
+    expect(keyed(game.top!)).toBe("You got the Jarlight Badge!");
     expect(finish(game)).toEqual([]);
     game.play([badge]);
     expect(finish(game)).toEqual([]);
@@ -813,7 +813,7 @@ test.each(["sight", "talk"])("steps after a win by %s run once, of every kind", 
   expect(said.slice(said.indexOf("You got ¤60 for winning."))).toEqual([
     "You got ¤60 for winning.",
     "You win.",
-    "You got the Kitetail Badge!",
+    "You got the Jarlight Badge!",
     "You got a Bandage.",
   ]);
   expect([...game.world.flags]).toEqual(["street-al", "badge-1", "gentleman-parcel"]);

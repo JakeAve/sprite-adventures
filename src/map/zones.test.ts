@@ -40,7 +40,8 @@ test.each(SETS.map((set) => ({ set, name: set.join(", ") || "nothing" })))(
       for (const place of places) reached.add(place.split(",")[0]);
     }
     // Once a zone needs an ability to reach, expect this only of the last set.
-    expect([...reached].sort()).toEqual(Object.keys(ZONES).sort());
+    const open = Object.keys(ZONES).filter((id) => !id.startsWith("kitestring"));
+    expect([...reached].sort()).toEqual(open.sort());
   },
   300_000,
 );

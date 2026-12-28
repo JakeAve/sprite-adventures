@@ -312,7 +312,7 @@ test("everything fits, for every species at level 100 with the longest name", ()
     const creature = { ...create(species, 100, () => 0.999), training, name };
     return { ...creature, hp: statsOf(creature).hp, status: { kind } as Creature["status"] };
   });
-  expect(all.length).toBe(100);
+  expect(all.length).toBe(Object.keys(SPECIES).length);
   for (const creature of all) {
     for (const level of [99, 100]) {
       openTeam(game, [{ ...creature, level }, creature]);

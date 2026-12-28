@@ -28,7 +28,7 @@ import {
   type ZoneId,
 } from "../map/zones";
 import { STARTERS } from "./battle";
-import { ABILITIES, Game } from "./game";
+import { ABILITIES, Game, QUICK } from "./game";
 import { read, SAVES, TIMES, toSave, type State } from "./save";
 
 /*
@@ -48,14 +48,13 @@ type Spot = { at: Place; dir: Dir };
 const HUT: Spot = { at: place("fold2-papermaker", 5, 5), dir: "up" };
 const PROFESSOR: Spot = { at: place("flyleaf-lab", 6, 3), dir: "up" };
 const ANGLER: Spot = { at: place("jotterby-angler", 5, 5), dir: "up" };
-const KEEPER: Spot = { at: place("kitestring3", 5, 6), dir: "left" };
 const TOP = place("fold2", 11, 2);
 const ROAD_END = place("fold3", 11, 4);
 /** The last tile before the way out to Waxham. */
 const CAVE_END = place("pinhole", 33, 30);
-const GYM_DOOR = place("gusset-gym", 7, 13);
-const STAIRS = place("gusset-gym", 5, 3);
-const TWILL: Spot = { at: place("gusset-loft", 7, 3), dir: "up" };
+const GYM_DOOR = place("gusset-gym", 7, 19);
+const STAIRS = place("gusset-gym", 7, 3);
+const GLIM: Spot = { at: place("gusset-loft", 7, 3), dir: "up" };
 const JOTTERBY = place("jotterby-healing", 4, 5);
 const MILL_DOOR = place("waxham-mill", 3, 14);
 const LEVER = place("waxham-mill", 8, 3);
@@ -71,7 +70,7 @@ const SKEP: Spot = { at: place("waxham-gym", 8, 3), dir: "up" };
 const STAGES: { name: string; flags: Flag[]; goal: Place }[] = [
   { name: "before the packet", flags: [], goal: HUT.at },
   { name: "with the packet", flags: ["packet-got"], goal: PROFESSOR.at },
-  { name: "after giving it", flags: ["packet-got", "packet-given"], goal: TWILL.at },
+  { name: "after giving it", flags: ["packet-got", "packet-given"], goal: GLIM.at },
   {
     name: "with the first badge",
     flags: ["packet-got", "packet-given", "badge-1"],
@@ -103,12 +102,9 @@ const TRAINERS: { id: string; forced: boolean; to: Place }[] = [
   { id: "fold2-otis", forced: true, to: TOP },
   { id: "fold2-lottie", forced: false, to: TOP },
   { id: "fold2-mabel", forced: true, to: TOP },
-  { id: "tower-hal", forced: false, to: KEEPER.at },
-  { id: "tower-june", forced: false, to: KEEPER.at },
-  { id: "tower-odd", forced: false, to: KEEPER.at },
   { id: "gusset-gym-fern", forced: true, to: STAIRS },
   { id: "gusset-gym-jude", forced: true, to: STAIRS },
-  // Nothing is past Twill, so this is only the way back.
+  // Nothing is past Glim, so this is only the way back.
   { id: "gusset-twill", forced: false, to: STAIRS },
   { id: "fold3-ned", forced: true, to: ROAD_END },
   { id: "fold3-kit", forced: false, to: ROAD_END },
@@ -122,7 +118,7 @@ const TRAINERS: { id: string; forced: boolean; to: Place }[] = [
   { id: "mill-felt-battle", forced: true, to: LEVER },
   { id: "waxham-gym-ivy", forced: true, to: SKEP.at },
   { id: "waxham-gym-cole", forced: true, to: SKEP.at },
-  // As with Twill, only the way back.
+  // As with Glim, only the way back.
   { id: "waxham-skep", forced: false, to: LOBBY },
 ];
 
@@ -159,13 +155,12 @@ const SCENES: { name: string; flags: Flag[]; from: Spot; done: Flag[] }[] = [
     from: PROFESSOR,
     done: ["packet-given"],
   },
-  { name: "the tower keeper’s disc", flags: WON, from: KEEPER, done: ["tower-disc"] },
-  { name: "beating Twill", flags: WON, from: TWILL, done: ["gym-1-disc"] },
+  { name: "beating Glim", flags: WON, from: GLIM, done: ["gym-1-disc"] },
   ...[[], ["badge-1" as Flag]].map((had) => ({
-    name: `a beaten Twill${had.length ? " who still has the disc" : ", with no badge"}`,
+    name: `a beaten Glim${had.length ? " who still has the disc" : ", with no badge"}`,
     // A trainer's id is kept with the flags.
     flags: [...WON, "gusset-twill" as string as Flag, ...had],
-    from: TWILL,
+    from: GLIM,
     done: ["gym-1-disc" as Flag],
   })),
   { name: "beating Felt", flags: WON, from: FELT, done: ["mill-felt"] },
@@ -187,7 +182,6 @@ const SCENES: { name: string; flags: Flag[]; from: Spot; done: Flag[] }[] = [
 const GIFTS: [Flag, string][] = [
   ["rod", "fishing-rod"],
   ["packet-given", "crumb-tin"],
-  ["tower-disc", "broom-swat-disc"],
   ["gym-1-disc", "rolling-pin-disc"],
 ];
 
@@ -426,7 +420,7 @@ const EGGS: [string, Creature[]][] = [
 test.each(
   TRAINERS.flatMap(({ id }) =>
     EGGS.flatMap(([name, eggs]) =>
-      // Twill sees the only tile you can talk from.
+      // Glim sees the only tile you can talk from.
       (trainerOf(id).beside.length ? ["sight", "talk"] : ["sight"]).map((by) => ({
         id,
         name,
@@ -441,7 +435,7 @@ test.each(
     const { seen, moves, beside } = trainerOf(id);
     const ids = TRAINERS.map((one) => one.id);
     const others = ids.filter((one) => one !== id);
-    // Or the guard stops you on the way to those after Twill.
+    // Or the guard stops you on the way to those after Glim.
     const badge = ids.indexOf(id) > ids.indexOf("gusset-twill") ? ["badge-1"] : [];
     // The mill is empty once it is settled, so only for those behind the hive hall's door.
     const open = trainerOf(id).at.zone === "waxham-gym" ? OPEN : [];
@@ -657,39 +651,68 @@ test("each goal is a tile you can stand on, facing who you came for", () => {
 
 // 6. The first gym.
 
-test("one stair goes to Twill, by the straight tail, and three only lead back", () => {
-  const stairs = Object.values(ZONES["gusset-gym"].ways).filter(({ to }) => to?.includes("stairs"));
-  const right = stairs.filter(({ at: [x, y], front }) => {
-    const up = wayFrom(place("gusset-gym", x, y))!;
-    const found = explore([up], () => true, "gusset-loft");
-    const back = found.flatMap(({ world, at }) => steps(world, at, () => true));
-    const out = back.map(({ at }) => at).filter(({ zone }) => zone !== "gusset-loft");
-    expect(new Set(out.map(keyOf))).toEqual(new Set([keyOf(place("gusset-gym", ...front!))]));
-    const isRight = found.some(({ at }) => same(at, TWILL.at));
-    const tail = signAt(place("gusset-gym", x - 1, y))!
-      .says.flat()
-      .join(" ");
-    expect(tail.includes("straight"), tail).toBe(isRight);
-    return isRight;
-  });
-  expect([stairs.length, right.length]).toEqual([4, 1]);
+/** The gaps in the gym’s three walls, from the bottom: how many bugs, and whether it goes on. */
+test("in the jar house only one bug, then two, then three lead on", () => {
+  const { bugs, rows, ways } = ZONES["gusset-gym"];
+  const everyone = (one: Place) => withoutLoose(newWorld()).people[one.zone];
+  expect(everyone(GYM_DOOR).length).toBeGreaterThan(0);
+  const walls = [15, 9, 3].map((y) => bugs.filter((bug) => bug[1] === y));
+  for (const [i, wall] of walls.entries()) {
+    const gaps = rows[wall[0][1]].split("").flatMap((tile, x) => (tile === "." ? [x] : []));
+    expect(wall.map(([x]) => x)).toEqual(gaps);
+    expect(wall.map(([, , count]) => count).sort((a, b) => a - b)).toEqual([1, 2, 3]);
+    for (const [x, y, count] of wall) expect(rows[y - 1][x] !== "#").toBe(count === i + 1);
+  }
+  expect(rows[2][7]).toBe("u");
+  expect(ways.stairs.front).toEqual([STAIRS.x, STAIRS.y]);
 });
 
-test("the gym from the door: each loss puts you back by the last trainer, and a win gives it all", () => {
+test("the jar house is dark, but nobody is turned back, and Light lights it", () => {
   const one = game(WON, { at: GYM_DOOR, dir: "up" });
-  const safe = [JOTTERBY];
+  expect([one.unlit, one.can("light")]).toEqual([true, false]);
+  one.pressQuick(QUICK.indexOf("Lamp"));
+  play(one, true);
+  expect(one.unlit).toBe(true);
+  one.abilities.add("light");
+  one.tick(400);
+  one.pressQuick(QUICK.indexOf("Lamp"));
+  expect(one.unlit).toBe(false);
+  expect(read(toSave(one)).repairs).toEqual([]);
+  walk(one, trainerOf("gusset-gym-fern").seen[0]);
+  expect(one.cutscene).not.toBeNull();
+});
+
+test("a save from inside the old tower comes out in Gusset", () => {
+  const flags = [...WON, "tower-hal", "tower-june", "tower-odd", "tower-disc"];
+  for (const zone of ["kitestring", "kitestring2", "kitestring3"])
+    for (const [x, y] of [
+      [5, 9],
+      [1, 8],
+    ]) {
+      const { state } = read({ version: 1, at: place(zone, x, y), flags });
+      expect([state.at.zone, state.world.flags.has("tower-disc")]).toEqual([zone, true]);
+      const one = game([], GLIM);
+      one.load(state);
+      walk(one, place("gusset", 5, 10));
+      expect(keyOf(one.at)).toBe("gusset,5,10");
+    }
+});
+
+test("the gym from the door: each loss puts you back where you last rested, and a win gives it all", () => {
+  const one = game(WON, { at: GYM_DOOR, dir: "up" });
   for (const id of ["gusset-gym-fern", "gusset-gym-jude", "gusset-twill"]) {
     for (const win of [false, true]) {
       one.tick(400);
       if (one.at.zone === JOTTERBY.zone) Object.assign(one, { at: GYM_DOOR });
-      walk(one, TWILL.at);
+      walk(one, GLIM.at);
       if (!one.cutscene) one.tick(20);
       if (!win) one.party = one.party.map((hurt) => ({ ...hurt, hp: 1 }));
       play(one, win);
       expect([id, one.world.flags.has(id)]).toEqual([id, win]);
-      if (win) safe.push(one.safe);
-      else {
-        expect(keyOf(one.at)).toBe(keyOf(safe.at(-1)!));
+      // Nobody in here heals you.
+      expect(keyOf(one.safe)).toBe(keyOf(JOTTERBY));
+      if (!win) {
+        expect(keyOf(one.at)).toBe(keyOf(JOTTERBY));
         expect([one.gyms, one.abilities.size, one.bag.get("rolling-pin-disc") ?? 0]).toEqual([
           0, 0, 0,
         ]);
@@ -701,8 +724,6 @@ test("the gym from the door: each loss puts you back by the last trainer, and a 
     ["light"],
     1,
   ]);
-  expect(one.party).toEqual(one.party.map(healed));
-  expect(new Set(safe.map(({ zone }) => zone)).size).toBe(3);
   // The way out is open.
   walk(one, GYM_DOOR);
   expect(keyOf(one.at)).toBe(keyOf(GYM_DOOR));
@@ -712,8 +733,8 @@ test.each([
   { had: [], gyms: 1, discs: 1 },
   { had: ["badge-1"], gyms: 1, discs: 1 },
   { had: ["gym-1-disc"], gyms: 1, discs: 0 },
-])("a beaten Twill gives only what is missing, with $had", ({ had, gyms, discs }) => {
-  const one = game([...WON, "gusset-twill", ...had], TWILL);
+])("a beaten Glim gives only what is missing, with $had", ({ had, gyms, discs }) => {
+  const one = game([...WON, "gusset-twill", ...had], GLIM);
   // Nobody has to be able to battle for it.
   one.party = [EGG, { ...FIGHTER, hp: 0 }];
   one.tick(10);
@@ -728,8 +749,8 @@ test.each([
   expect([one.gyms, one.bag]).toEqual(after);
 });
 
-test("Twill gives nothing to someone who can’t battle", () => {
-  const one = game(WON, TWILL);
+test("Glim gives nothing to someone who can’t battle", () => {
+  const one = game(WON, GLIM);
   one.party = [EGG, { ...FIGHTER, hp: 0 }];
   one.tick(10);
   one.pressA();

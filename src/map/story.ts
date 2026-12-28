@@ -81,10 +81,10 @@ export type Badge = "badge-1" | "badge-2";
 /** The last page of `says` is also shown on the Player screen. */
 export const BADGES: Record<Badge, { name: string; ability: Ability; says: string[][] }> = {
   "badge-1": {
-    name: "Kitetail Badge",
+    name: "Jarlight Badge",
     ability: "light",
     says: [
-      ["You got the Kitetail Badge!"],
+      ["You got the Jarlight Badge!"],
       ["You can use Light now. It", "shows the way in dark caves."],
     ],
   },

@@ -1,10 +1,12 @@
 import type { ZoneFile } from "../zones";
 
 /**
- * A hill town of kites and washing lines, on two levels. The path goes down to Fold 2 at the bottom, and
- * up to Fold 3 at the top, where a guard asks for the first badge.
+ * A shady hill town on two levels, full of lightning bugs at night. The path goes down to Fold 2 at the
+ * bottom, and up to Fold 3 at the top, where a guard asks for the first badge.
  *
  * The ledge in row 12 hops south. The steps are the way round for walking back.
+ *
+ * Rocks block the cave at the top left. Old saves come out of it.
  */
 export default {
   name: "Gusset",
@@ -12,30 +14,30 @@ export default {
   grid: `
 TTTTTTTTTTTTTTTTTppTTTTTTTTTTT
 TTTTTTTTTTTTTTTTTppTTTTTTTTTTT
-TT...........f..Spp.........TT
-TT..333..........pp.2222222.TT
-TT..333...f......pp.2222222.TT
-TT..HoH..........pp.2222222.TT
-TT..HHH..BBBBB...pp.HoHHHoH.TT
-TT..HoH..fffff...pp.HoHDHoH.TT
-TT..HHH..BBBBB...pppppppp.S.TT
-TT..HDHS.......L.pppppppp...TT
-TT..ppppppppppppppp..f...L..TT
-TT...pppppppppppppp......f..TT
+TTT..T..TT.T..T.Spp......TTTTT
+TTTT.......T..f..pp.2222222.TT
+TT#####...T...T..pp.2222222.TT
+TT#####.T...T....pp.2222222.TT
+TT#####...T...f..pp.HoHHHoH.TT
+TT#####.T....T...pp.HoHDHoH.TT
+TT#####....T.....pppppppp.S.TT
+TT###r#S.T...T.L.pppppppp...TT
+TT..ppppppppppppppp..f.T.L..TT
+TT...pppppppppppppp.T....f..TT
 TT##########EE####vvvv######TT
 TT##########EE####....######TT
-TT..........pp..............TT
-TT..33333.f.pp...L...11111..TT
-TT..33333...pp.......11111..TT
+TTT........Tpp..T...T......TTT
+TT..33333.f.ppT..L...11111..TT
+TT..33333...pp....T..11111..TT
 TT..33333...ppp......11111f.TT
-TTf.HoHoH...ppp..f...HoHoH..TT
+TTf.HoHoH.T.ppp..f.T.HoHoH..TT
 TT..HoDoHS..ppp.....SHoDoH..TT
 TT.L..pppppppppppppppppp..L.TT
 TT...ppppppppppppppppppp....TT
-TT.BBBBBB..pppppp..BBBBBB...TT
-TT.ffffff..f.pppp..ffffff...TT
-TT.BBBBBB...Sppp...BBBBBB.T.TT
-TT............pp............TT
+TT.T..T.T..pppppp..T..T..T..TT
+TT..T..f.T..Spppp.T..f..T.T.TT
+TT.T..T..T...ppp...T..T.f.T.TT
+TT..T...T.....pp..T..T..T...TT
 TTTTTTTTTTTTTTppTTTTTTTTTTTTTT
 TTTTTTTTTTTTTTppTTTTTTTTTTTTTT`,
   joins: [
@@ -43,19 +45,19 @@ TTTTTTTTTTTTTTppTTTTTTTTTTTTTT`,
     { side: "up", to: "fold3", by: 6 },
   ],
   ways: {
-    tower: { at: [5, 9], to: "kitestring/out" },
+    tower: { at: [5, 9], front: [5, 10] },
     healing: { at: [6, 19], to: "gusset-healing/out", emblem: "healing" },
     shop: { at: [23, 19], to: "gusset-shop/out", emblem: "shop" },
     gym: { at: [23, 7], to: "gusset-gym/out", emblem: "gym" },
   },
   people: {
-    washer: {
-      at: [9, 23],
+    mom: {
+      at: [10, 22],
       who: "mom",
-      dir: "left",
+      dir: "right",
       says: [
-        ["I hung out six socks. The", "wind only took four."],
-        ["Two whole socks left! That’s", "the best week I’ve had."],
+        ["We never need a night light", "here. There’s a bug for that."],
+        ["The hard part is asking it", "to go out again."],
       ],
     },
     neighbor: {
@@ -63,51 +65,66 @@ TTTTTTTTTTTTTTppTTTTTTTTTTTTTT`,
       who: "gentleman",
       dir: "down",
       says: [
-        ["No kite will fly over a red", "roof. Nobody knows why."],
-        ["So I’ve ordered a red hat,", "just to be safe."],
+        ["The trees keep it nice and", "dim. The bugs like that."],
+        ["I like it, too. Nobody can", "see my hedge."],
       ],
     },
     child: {
       at: [15, 22],
       who: "child",
       dir: "down",
-      says: [["I let go of my kite to wave", "at it. It waved back."]],
+      says: [["I counted the lights last", "night. I got to eleventy."]],
       moves: { wander: 2 },
     },
-    leaner: {
+    listener: {
       at: [8, 10],
       who: "veteran-woman",
-      dir: "up",
+      dir: "left",
       says: [
-        ["The tower sways in the wind.", "You get used to it."],
-        ["Now I feel ill whenever", "something stands still."],
+        ["There’s a cave behind those", "rocks. Something in it sneezes."],
+        ["I say “bless you” every", "time. It’s only polite."],
       ],
     },
-    flier: {
+    watcher: {
       at: [19, 11],
       who: "schoolgirl",
       dir: "up",
-      says: [["I’m not flying this kite.", "I’m only here to apologize."]],
+      says: [
+        ["Glim’s gym is pitch dark. You", "can still find your way."],
+        ["Count the lights. One comes", "first, and then two."],
+      ],
     },
   },
   signs: [
     { at: [16, 2], says: [["Gusset", "North: Fold 3"]] },
-    { at: [12, 24], says: [["Gusset", "South: Fold 2"]] },
+    { at: [12, 23], says: [["Gusset", "South: Fold 2"]] },
     { at: [9, 19], says: [["Healing house", "Tired teams, come in."]] },
-    { at: [20, 19], says: [["Shop", "Nothing here will blow away."]] },
-    { at: [7, 9], says: [["Kitestring Tower", "It’s meant to do that."]] },
-    { at: [26, 8], says: [["Kite loft", "Gym leader: Twill. Look up."]] },
+    { at: [20, 19], says: [["Shop", "Yes, we’re open. Feel around."]] },
+    { at: [7, 9], says: [["Cave", "Closed until the rocks move."]] },
+    { at: [26, 8], says: [["Jar house", "Gym leader: Glim. Lights out."]] },
   ],
-  kites: [
-    [13, 2],
-    [20, 3],
-    [10, 4],
-    [18, 9],
-    [18, 15],
-    [15, 17],
-    [9, 14],
-    [17, 21],
-    [25, 21],
-    [10, 23],
+  bugs: [
+    [9, 3, 3],
+    [13, 6, 3],
+    [8, 7, 2],
+    [15, 4, 2],
+    [18, 6, 3],
+    [21, 2, 3],
+    [11, 9, 3],
+    [21, 10, 3],
+    [26, 9, 2],
+    [5, 14, 3],
+    [10, 16, 3],
+    [15, 16, 3],
+    [19, 14, 3],
+    [25, 14, 2],
+    [18, 18, 2],
+    [4, 21, 2],
+    [9, 21, 3],
+    [21, 22, 3],
+    [26, 21, 2],
+    [7, 24, 3],
+    [16, 24, 3],
+    [24, 24, 3],
   ],
 } satisfies ZoneFile;
