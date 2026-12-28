@@ -36,7 +36,8 @@ import { prizeOf, titleOf, TRAINER_KINDS } from "../map/trainers";
 import {
   around,
   HOME,
-  isDark,
+  isLampPlace,
+  isUnlit,
   personAt,
   signAt,
   START,
@@ -355,7 +356,7 @@ export class Game {
         this.biking = !this.biking;
         this.sound("bike");
       }
-    } else if (this.kind !== "cave") this.say([["It’s bright enough here."]]);
+    } else if (!isLampPlace(this.at)) this.say([["It’s bright enough here."]]);
     else if (!this.can("light")) this.say([["You can’t light it yet."]]);
     else {
       this.lamp = !this.lamp;
@@ -876,7 +877,7 @@ export class Game {
     gatherUnseen(this.world, this.when, to, near);
     this.changes++;
     if (this.kind === "inside") this.biking = false;
-    if (this.kind !== "cave") this.lamp = false;
+    if (!isLampPlace(this.at)) this.lamp = false;
   }
 
   private finish(motion: Motion) {
@@ -1036,7 +1037,7 @@ export class Game {
     return 1 - Math.abs(this.fade.spent - FADE) / FADE;
   }
   get unlit() {
-    return isDark(this.at) && !this.lamp;
+    return isUnlit(this.at) && !this.lamp;
   }
 
   /** Test tool: stand next to a numbered spot, facing it. */

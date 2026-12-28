@@ -295,14 +295,14 @@ test("the Player screen shows name, money and badges, and every line fits", () =
     ["Money", "¤999,999", undefined],
   ];
   expect(open()).toEqual([...first, ["No badges yet", undefined, undefined]]);
-  const [kitetail, beeswax] = [
-    ["Kitetail Badge", "Light", "badge-1"],
+  const [jarlight, beeswax] = [
+    ["Jarlight Badge", "Light", "badge-1"],
     ["Beeswax Badge", "Cut", "badge-2"],
   ];
   game.world.flags.add("badge-2");
   expect(open()).toEqual([...first, beeswax]);
   game.world.flags.add("badge-1");
-  expect(open()).toEqual([...first, kitetail, beeswax]);
+  expect(open()).toEqual([...first, jarlight, beeswax]);
 });
 
 test("a new game starts with no abilities", () => {

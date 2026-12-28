@@ -5,6 +5,7 @@ import { SPECIES_A } from "./species-a";
 import { SPECIES_B } from "./species-b";
 import { SPECIES_C } from "./species-c";
 import { SPECIES_D } from "./species-d";
+import { SPECIES_E } from "./species-e";
 import { STATS, type Curve, type Species, type Stat, type Stats, type Type } from "./types";
 
 /** From the approved roster. */
@@ -109,6 +110,7 @@ const ROSTER: [no: number, name: string, ...types: Type[]][] = [
   [98, "Sludgeon", "poison", "water"],
   [99, "Orrery", "psychic", "steel"],
   [100, "Boltoro", "electric", "ground"],
+  [101, "Filamite", "bug", "electric"],
 ];
 
 /** One row for each line, in the order it evolves. The best stat is given once if it never changes. */
@@ -184,6 +186,7 @@ const LINES: [
   [[98], [475], "medium", 4, ["fish"], [], ["hp"]],
   [[99], [500], "slow", null, ["stone"], [], ["spAttack"]],
   [[100], [540], "slow", 0, ["beast"], [], ["attack"]],
+  [[101], [390], "medium", 4, ["bug"], [], ["spAttack"]],
 ];
 
 const species = Object.entries(SPECIES);
@@ -192,11 +195,13 @@ const total = (base: Stats) => STATS.reduce((sum, stat) => sum + base[stat], 0);
 const highest = (base: Stats) => Math.max(...STATS.map((stat) => base[stat]));
 const bestOf = (base: Stats) => STATS.filter((stat) => base[stat] === highest(base));
 
-test("100 creatures, none lost in the join", () => {
-  const files = [SPECIES_A, SPECIES_B, SPECIES_C, SPECIES_D].flatMap((file) => Object.keys(file));
+test("no creature is lost in the join", () => {
+  const files = [SPECIES_A, SPECIES_B, SPECIES_C, SPECIES_D, SPECIES_E].flatMap((file) =>
+    Object.keys(file),
+  );
   expect(new Set(files).size).toBe(files.length);
   expect(Object.keys(SPECIES)).toEqual(files);
-  expect(files).toHaveLength(100);
+  expect(files).toHaveLength(ROSTER.length);
 });
 
 test("numbers, names and types match the roster", () => {

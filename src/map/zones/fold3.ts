@@ -2,7 +2,7 @@ import type { ZoneFile } from "../zones";
 
 const HALT = [
   ["Halt! No badge, no Fold 3.", "The rule is older than me."],
-  ["I’m twenty-six. Try the kite", "loft in Gusset."],
+  ["I’m twenty-six. Try the jar", "house in Gusset."],
 ];
 
 /**

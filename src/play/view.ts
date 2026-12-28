@@ -14,7 +14,7 @@ import type { Spot } from "./capsule-view";
 import { makeDusk } from "./dusk";
 import { HEROES, type Game } from "./game";
 import { measure, wrap, write } from "./lettering";
-import { drawKites } from "./kites";
+import { drawBugs } from "./bugs";
 import { drawNaming } from "./naming";
 import { drawList, drawMore, drawPanel, drawText, PICK, type Box } from "./panel";
 import type { SpeciesId } from "../creatures/species";
@@ -163,9 +163,13 @@ export function makeView(
     inView.push({ y: hy, draw: drawPlayer });
     // From the top, so whoever is nearer goes in front.
     for (const { draw } of inView.sort((a, b) => a.y - b.y)) draw();
-    drawKites(ctx, tiles("kite"), game, light);
     ctx.restore();
     if (game.unlit) darken(ctx, hx + TILE / 2 - cx, hy + TILE / 2 - cy);
+    // Their light shows in the dark too.
+    ctx.save();
+    ctx.translate(-cx, -cy);
+    drawBugs(ctx, game, light);
+    ctx.restore();
     return busy;
   }
 

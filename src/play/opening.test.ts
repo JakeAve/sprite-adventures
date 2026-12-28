@@ -380,7 +380,7 @@ function reopen() {
 const AGAIN = "No packet yet? My papermaker is keeping it for you.";
 const ASK = "Now, a small favor. My papermaker is past Jotterby.";
 const LOST = "Everyone loses some. You two will grow together.";
-const NEXT = "Gusset has a gym, up past Fold 2. Mind the kites.";
+const NEXT = "Gusset has a gym, up past Fold 2. Mind the dark.";
 
 test("the professor can only be talked to from in front", () => {
   expect(TALKS.map(({ at }) => keyOf(at))).toEqual(["flyleaf-lab,6,3"]);

@@ -36,7 +36,9 @@ test("with every ability you can reach everything and never get stuck", () => {
   const places = new Set(found.flatMap((from) => [...from.places]));
   const missed = everyTile
     .filter(({ tile, at }) => ".fpwE=s~iCR@".includes(tile) && !places.has(keyOf(at)))
-    .map(({ at }) => keyOf(at));
+    .map(({ at }) => keyOf(at))
+    // Only old saves start there.
+    .filter((key) => !/^kitestring[23]/.test(key));
   // Behind the shop counter.
   expect(missed).toEqual(["room,8,1", "room,7,2", "room,8,2"]);
 });

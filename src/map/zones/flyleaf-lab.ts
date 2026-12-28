@@ -87,7 +87,7 @@ export default {
       at: [6, 2],
       who: "professor",
       dir: "down",
-      says: [["Gusset has a gym, up past", "Fold 2. Mind the kites."]],
+      says: [["Gusset has a gym, up past", "Fold 2. Mind the dark."]],
       talks: [
         {
           if: WAITING,

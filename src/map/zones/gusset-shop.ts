@@ -19,7 +19,7 @@ export default {
       talks: [
         {
           do: [
-            { do: "say", says: [["Welcome! Shut the door,", "or the stock will leave."]] },
+            { do: "say", says: [["Welcome! Mind the shelves.", "It’s dark under these trees."]] },
             { do: "shop", sells: ["capsule", "bandage", "tea-bag", "dried-plum", "wake-up-bell"] },
             { do: "say", says: [["Come again!"]] },
           ],
@@ -31,7 +31,7 @@ export default {
     { at: [1, 2], says: [["Capsules, in a net. They", "roll when the hill does."]] },
     { at: [2, 2], says: [["Bandages, under a brick."]] },
     { at: [3, 2], says: [["Tea bags and dried plums.", "The plums came second."]] },
-    { at: [7, 2], says: [["Kite string. Not for sale."]] },
+    { at: [7, 2], says: [["Empty jars. Lids with holes", "cost extra."]] },
     // The shopkeeper stands in front of this one.
     { at: [8, 2], says: [["Wake-up bells. Don’t touch."]] },
   ],

@@ -2,6 +2,53 @@ import { BODIES, SKIN, walker } from "../figure.ts";
 import { INK } from "../lib.ts";
 
 export const SHEETS = {
+  "jar-keeper": () =>
+    walker({
+      body: BODIES.coat,
+      colours: {
+        h: "#8c64bc",
+        H: "#5c3c8c",
+        s: SKIN.tan,
+        // The lightning bugs in it.
+        l: "#ffdc78",
+        j: "#3c5c94",
+        J: "#2c4470",
+        y: "#ffdc78",
+      },
+      front: `
+        ...h..h.h...
+        .hhhhhhhhhh.
+        hhhlhhhhhhhH
+        .hhhhhhlhhH.
+        hlhhhhhhhhhH
+        hhhhhhhhhlHH
+        hhHssssssHhH
+        .HsessssesH.
+        hhsesssseshH
+        ..ssssssss..`,
+      back: `
+        ...h..h.h...
+        .hhhhhhhhhh.
+        hhhhhhlhhhhH
+        .hlhhhhhhhH.
+        hhhhhhhhlhhH
+        hhhlhhhhhhHH
+        hhhhhhhhhhhH
+        .hhhhlhhhHH.
+        hhhhhhhhhHHH
+        ..HHhHhHHH..`,
+      side: `
+        ...h..h.h...
+        .hhhhhhhhhh.
+        hhhhlhhhhhhH
+        .hhhhhhhlhH.
+        hhhlhhhhhhhH
+        hhhhhhlhhhHH
+        .sssHhhhhlhH
+        .sesssHhhhH.
+        ..sssssHhhHH
+        ..ssssssHH..`,
+    }),
   "kite-maker": () =>
     walker({
       body: BODIES.coat,

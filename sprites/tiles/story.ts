@@ -1,14 +1,13 @@
 /*
  * What chapter 1 adds to the map, and its badges. Columns by rows.
  *
- * kite       4x2  a kite in the air, two frames side by side, each 2x2
  * beehive    1x2  a straw hive on a stand
  * paper-roll 1x2  a mill's roll of paper, on a pallet
  * hushboard  1x2  a stack of thick, soft slabs, tied up
  * lever      2x1  a mill’s big lever: up, pulled
- * badge      2x1  Kitetail, Beeswax: the order of `BADGES` in src/map/story.ts
+ * badge      2x1  Jarlight, Beeswax: the order of `BADGES` in src/map/story.ts
  */
-import { buf, fromRows, INK, path, poly, rect, set, sheet, type Pt, type Sprite } from "../lib.ts";
+import { buf, fromRows, INK, rect, set, sheet, type Pt } from "../lib.ts";
 import { ROOF, WALL, WATER, WOOD } from "./outdoor.ts";
 
 const GOLD = ["#a0683c", "#c88828", "#f0b430"];
@@ -16,59 +15,6 @@ const FELT = ["#806c90", "#a890b0", "#ccb8d0", "#e8dce8"];
 const PLUM = ["#48204c", "#6c3470"];
 const LIME = "#d0ec48";
 const IRON = ["#3c4458", "#5c667c", "#8c98ac"];
-
-/** Side by side, all as tall as the first. */
-function beside(...parts: Sprite[]): Sprite {
-  const out = buf(
-    parts.reduce((w, part) => w + part.w, 0),
-    parts[0].h,
-  );
-  let left = 0;
-  for (const part of parts) {
-    part.p.forEach((c, i) => set(out, left + (i % part.w), Math.floor(i / part.w), c));
-    left += part.w;
-  }
-  return out;
-}
-
-/** A bow on the kite's tail, 5 wide. */
-function bow(b: Sprite, x: number, y: number, [shade, base]: string[]) {
-  rect(b, x - 2, y - 1, 2, 3, base);
-  rect(b, x + 1, y - 1, 2, 3, shade);
-  set(b, x, y, shade);
-}
-
-function kite(frame: number) {
-  const b = buf(32, 32);
-  const top: Pt = [20, 0];
-  const left: Pt = frame ? [8, 6] : [7, 5];
-  const right: Pt = frame ? [28, 12] : [29, 11];
-  const foot: Pt = frame ? [13, 23] : [12, 22];
-  const middle: Pt = [18, 8];
-  poly(b, [top, middle, left], ROOF[2]);
-  poly(b, [top, right, middle], WALL[1]);
-  poly(b, [left, middle, foot], WALL[3]);
-  poly(b, [middle, right, foot], ROOF[1]);
-  // The wind fills one side, then the other.
-  poly(b, frame ? [left, [12, 12], foot] : [right, [20, 14], foot], frame ? WALL[1] : ROOF[0]);
-  const tail: Pt[] = frame
-    ? [foot, [15, 25], [14, 27], [10, 28], [6, 27], [3, 29]]
-    : [foot, [10, 24], [11, 27], [15, 28], [19, 27], [23, 29]];
-  path(b, tail, WOOD[1]);
-  const bows: Pt[] = frame
-    ? [
-        [14, 26],
-        [8, 28],
-        [3, 29],
-      ]
-    : [
-        [11, 26],
-        [17, 28],
-        [23, 29],
-      ];
-  bows.forEach(([x, y], i) => bow(b, x, y, i === 1 ? GOLD.slice(1) : WATER.slice(1)));
-  return b;
-}
 
 function beehive() {
   const b = buf(16, 32);
@@ -146,34 +92,35 @@ function hushboard() {
   return b;
 }
 
-const kitetail = () =>
+/** Three lightning bugs in a jar. */
+const jarlight = () =>
   fromRows(
     [
-      ".........b......",
-      "........bbc.....",
-      ".......bbbcc....",
-      "......bbbbccc...",
-      ".....bbbbbcccc..",
-      "....rrrrrrsssss.",
-      ".....rrrrrssss..",
-      "......rrrrsss...",
-      ".......rrrss....",
-      "........rrs.....",
-      ".........r......",
-      ".gg.hh..w.......",
-      ".ggwhhww........",
-      ".gg.hh..........",
-      "................",
+      "....LLLLLLLl....",
+      "....LlLlLlLl....",
+      ".....GGGGGg.....",
+      "...gGGGGGGGGg...",
+      "..gWGGGGGKKGGg..",
+      "..gWGGGGYYYYGg..",
+      "..gWGGGGYWWYGg..",
+      "..gWKKGGYWWYGg..",
+      "..gYYYYGGYYGGg..",
+      "..gYWWYGGGGGGg..",
+      "..gYWWYGGKKGGg..",
+      "..gGYYGGYYYYGg..",
+      "..gGGGGGYWWYGg..",
+      "..ggGGGGGYYGgg..",
+      "...gggggggggg...",
       "................",
     ],
     {
-      b: WATER[2],
-      c: WATER[1],
-      r: ROOF[2],
-      s: ROOF[1],
-      g: GOLD[2],
-      h: GOLD[1],
-      w: WOOD[1],
+      L: "#ec6470",
+      l: "#b03448",
+      G: "#a8d4f4",
+      g: "#5c94cc",
+      W: "#fffaf0",
+      Y: "#ffdc78",
+      K: INK,
     },
   );
 
@@ -225,10 +172,9 @@ function lever([kx, ky]: Pt, light: string) {
 }
 
 export const SHEETS = {
-  kite: () => beside(kite(0), kite(1)),
   beehive,
   "paper-roll": paperRoll,
   hushboard,
   lever: () => sheet("tiles", [[lever([4, 1], GOLD[2]), lever([11, 7], IRON[0])]]),
-  badge: () => sheet("tiles", [[kitetail(), beeswax()]]),
+  badge: () => sheet("tiles", [[jarlight(), beeswax()]]),
 };

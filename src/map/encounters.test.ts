@@ -31,10 +31,6 @@ test.each<[string, Place, Ground | null]>([
   ["a warp panel", inCave(14, 1), null],
   ["a cave wall", inCave(0, 0), null],
   ["a floor indoors", { zone: "room", x: 4, y: 6 }, null],
-  ["a tower floor", { zone: "kitestring", x: 5, y: 9 }, "cave"],
-  ["a rug in a tower", { zone: "kitestring3", x: 5, y: 6 }, "cave"],
-  ["a tower’s stairs", { zone: "kitestring", x: 5, y: 2 }, null],
-  ["a tower’s mat", { zone: "kitestring", x: 5, y: 10 }, null],
 ])("%s", (_, at, ground) => {
   expect(groundAt(newWorld(), at)).toBe(ground);
 });
@@ -104,16 +100,23 @@ test("four safe steps, then more likely with each, up to twice the old rate", ()
   expect(over("rod")).toEqual([50, 50, 50, 50, 50, 50, 50]);
 });
 
-test("a step in the tower can meet something, and a step in a plain house can’t", () => {
-  for (const zone of ["kitestring", "kitestring2", "kitestring3"]) {
-    const met = (when: "day" | "night", who: number) =>
-      meet(newWorld(), { zone, x: 1, y: 7 }, when, from(0.119, who, 0.99).random, LONG);
-    expect(met("day", 0.99)).toEqual({ who: "nibbin", level: 7 });
-    expect(met("night", 0.79)).toEqual({ who: "flitmouse", level: 7 });
-    expect(met("night", 0.81)).toEqual({ who: "webwick", level: 7 });
-  }
+test("a room with a cave table has cave ground on its floor, and a plain house doesn’t", () => {
+  const tower: Partial<ZoneFile> = {
+    kind: "inside",
+    room: "house",
+    grid: "####\n####\n#xu#\n#.m#",
+    wild: { cave: [wild()] },
+  };
+  withZone(tower, () => {
+    const on = (x: number, y: number) => groundAt(newWorld(), { zone: "field", x, y });
+    expect([on(1, 2), on(1, 3), on(2, 2), on(2, 3)]).toEqual(["cave", "cave", null, null]);
+  });
   const house = { zone: "fold2-papermaker", x: 5, y: 5 };
   expect(meet(newWorld(), house, "night", from().random, LONG)).toBeNull();
+});
+
+test("filamites are out on Fold 2 at night only", () => {
+  expect(homesOf("filamite")).toEqual([{ zone: "fold2", ground: "grass", when: ["night"] }]);
 });
 
 test("a species lives where the tables have it, with its times joined", () => {

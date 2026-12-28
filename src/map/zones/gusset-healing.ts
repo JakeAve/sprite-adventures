@@ -23,12 +23,12 @@ export default {
               do: "say",
               says: [
                 ["Welcome to Gusset’s", "healing house."],
-                ["Hold on to something. I’ll", "see to your team."],
+                ["Come into the light. I’ll", "see to your team."],
               ],
             },
             // In front of the counter.
             { do: "heal", at: [4, 5] },
-            { do: "say", says: [["All better. Mind the wind", "on your way out."]] },
+            { do: "say", says: [["All better. Mind the bugs", "on your way out."]] },
           ],
         },
       ],
@@ -36,7 +36,7 @@ export default {
   },
   signs: [
     // The healer stands in front of this one.
-    { at: [4, 2], says: [["Bandages, tied on tight."]] },
+    { at: [4, 2], says: [["Bandages, for bumped shins."]] },
     { at: [5, 2], says: [["A jar of lost buttons."]] },
     {
       at: [2, 4],
