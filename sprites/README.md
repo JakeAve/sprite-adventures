@@ -33,6 +33,12 @@ files to use. `src/map/outdoors.ts` picks the cells.
   bottom wall. The lit window has its own cell because the color shift can't brighten a dark one.
 - **Lamp** columns are unlit and lit. Its rows are top and bottom.
 
+`tiles/gusset.ts` draws two more lights, which `outdoors.ts` picks too:
+
+- **Lantern** has the same cells as the lamp.
+- **Bug jar** is two tiles wide and two tall. Its columns are left and right unlit, then left and right
+  lit. Its rows are top and bottom.
+
 ## Colors
 
 - Write every color as lowercase `#rrggbb`. A pixel is either solid or clear.

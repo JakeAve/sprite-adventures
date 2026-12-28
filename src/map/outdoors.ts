@@ -5,13 +5,14 @@ import type { Spot } from "./zones";
  * Picks the finished outdoor tiles for a map made of letters.
  *
  * Ground   . grass  f flowers  w tall grass  p path  X path at the map's edge  ~ water
- * Standing T tree  B fence  S sign  L lamp, two tiles tall, on grass
+ * Standing T tree  B fence  S sign  L lamp and A lantern, two tiles tall, on grass
+ *          G bug jar, two tiles wide and two tall, so put four together
  * Building 1 red roof  2 blue roof  3 brown roof  H wall  o window  D door
  *
  * A roof is at least two rows. A door is two tiles tall, so put an H above each D. Keep windows
  * and doors off the ends of a wall.
  *
- * At night, lamps and the bottom windows of a wall light the ground.
+ * At night, lamps, lanterns, bug jars and the bottom windows of a wall light the ground.
  */
 export type TileSheet =
   | "grass"
@@ -22,7 +23,9 @@ export type TileSheet =
   | "roof"
   | "wall"
   | "sign"
-  | "lamp";
+  | "lamp"
+  | "lantern"
+  | "bug-jar";
 /** One 16x16 cell of a sheet, and where it goes in map pixels. */
 export type Stamp = { sheet: TileSheet; col: number; row: number; x: number; y: number };
 
@@ -37,6 +40,14 @@ export const SHADE = 0.3;
 /** One tile wide and two tall, by letter. They stand anywhere, inside or out. */
 export type Stack = "beehive" | "paper-roll" | "hushboard";
 export const STACKS: Record<string, Stack> = { h: "beehive", n: "paper-roll", k: "hushboard" };
+
+/** Two tiles tall, by letter, and lit at night. */
+export const LAMPS: Record<string, "lamp" | "lantern"> = { L: "lamp", A: "lantern" };
+/** The light of each, from the corner of its tile. */
+const GLOW = {
+  lamp: { x: 8, y: 14, outer: 28, inner: 18 },
+  lantern: { x: 12, y: 12, outer: 30, inner: 19 },
+};
 
 const WALLS = "HoD";
 const ROOFS = "123";
@@ -81,11 +92,19 @@ export function place(
     else if (letter === "~") ground.push({ sheet: "water", ...edges("~", true) });
     else if (letter === "B") standing.push({ sheet: "fence", ...edges("B") });
     else if (letter === "S") standing.push({ sheet: "sign", col: 0, row: 0, x, y });
-    else if (letter === "L") {
+    else if (LAMPS[letter]) {
+      const sheet = LAMPS[letter];
       const col = when === "night" ? 1 : 0;
-      for (const row of [0, 1])
-        standing.push({ sheet: "lamp", col, row, x, y: y - TILE + row * TILE });
-      if (col) pools.push({ x: x + 8, y: y + 14, outer: 28, inner: 18 });
+      for (const row of [0, 1]) standing.push({ sheet, col, row, x, y: y - TILE + row * TILE });
+      const glow = GLOW[sheet];
+      if (col) pools.push({ ...glow, x: x + glow.x, y: y + glow.y });
+    } else if (letter === "G") {
+      const night = when === "night";
+      const col = (near(-1, 0, "G") ? 1 : 0) + (night ? 2 : 0);
+      standing.push({ sheet: "bug-jar", col, row: near(0, 1, "G") ? 0 : 1, x, y });
+      // Only from the bottom right, so a jar cut by the edge of a part adds no light in the wrong place.
+      if (night && near(-1, 0, "G") && near(0, -1, "G"))
+        pools.push({ x, y: y + 8, outer: 32, inner: 24 });
     } else if (letter === "T")
       for (const row of [0, 1])
         for (const col of [0, 1])

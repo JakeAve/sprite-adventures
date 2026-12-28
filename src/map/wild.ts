@@ -1,5 +1,5 @@
 import { TILE, type When } from "./draw";
-import { place, STACKS, type Pool, type Stack, type Stamp } from "./outdoors";
+import { LAMPS, place, STACKS, type Pool, type Stack, type Stamp } from "./outdoors";
 import type { Spot } from "./zones";
 
 /*
@@ -179,7 +179,7 @@ export function placeWild(
 
   // The top half of anything two tiles tall belongs to the row its foot is on.
   const foot = ({ sheet, row, y }: WildStamp) =>
-    ["tree", "pale-tree", "lamp", ...Object.values(STACKS)].includes(sheet) && row === 0
+    ["tree", "pale-tree", ...Object.values({ ...LAMPS, ...STACKS })].includes(sheet) && row === 0
       ? y + TILE
       : y;
   standing.sort((a, b) => foot(a) - foot(b));

@@ -22,7 +22,7 @@ import {
 } from "./rules";
 import { holds, type Cond, type Facts, type Step } from "./story";
 import { trainerProblems } from "./trainers";
-import { STACKS } from "./outdoors";
+import { LAMPS, STACKS } from "./outdoors";
 import { placeWild } from "./wild";
 import {
   around,
@@ -46,7 +46,7 @@ import {
 /** Made for trying obstacles, so their ledges and boulders may trap you until you leave. */
 const STAGING = ["valley", "room", "cave"];
 
-const LETTERS = ".,xfpw=Es_~@YT#BrHc123ov<>CROgDMXmudq%0SbVtLPaelzyhnkj";
+const LETTERS = ".,xfpw=Es_~@YT#BrHc123ov<>CROgDMXmudq%0SbVtLAGPaelzyhnkj";
 const WAYS = "DMXmudq%0";
 /** What has to say something when you read it. A table without words is a plain table. */
 const READ: Record<string, string> = { S: "sign", b: "shelf", V: "screen", j: "lever" };
@@ -365,7 +365,7 @@ function boulderRooms(zone: Zone, world: World): string[] {
 }
 
 /** Drawn two tiles tall, so it covers whoever stands above it. */
-const TALL = `TL${Object.keys(STACKS).join("")}`;
+const TALL = `T${Object.keys({ ...LAMPS, ...STACKS }).join("")}`;
 
 /** Something tall right below the tile where you read a sign, use a counter or come out of a door. */
 function hidden(zone: Zone, world: World): string[] {
