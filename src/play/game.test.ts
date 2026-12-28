@@ -2015,7 +2015,7 @@ const reload = () => {
   game.load(state);
 };
 
-/** Taken in `chapter.test.ts`. */
+/** Taken in `chapter-2.test.ts`. */
 const BEHIND_BUSHES = ["fold1-behind-bush", "fold2-behind-bush"];
 const ON_THE_GROUND: [ZoneId, string, ItemId][] = [
   ["valley", "valley-above-waterfall", "grand-capsule"],

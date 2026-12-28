@@ -6,6 +6,31 @@ import { existsSync } from "node:fs";
 
 const MAPS = /^src\/map\/(zones\/|(zones|story|trainers|rules|roam|check|staging)\.ts)/;
 const STORY = /^src\/play\/(intro|opening|cutscene)\.ts/;
+/**
+ * The chapters each place is in. One that isn't here is in all of them. A later chapter also walks
+ * through earlier places: `chapters.test.ts` checks the way, and CI the rest.
+ */
+const CHAPTERS = [
+  [/^(valley|room|cave)$/, []], // for trying things, and not joined to the story
+  [/^flyleaf-lab$/, [1, 2, 3]],
+  [/^flyleaf-home$/, [1, 3]],
+  [/^flyleaf/, [1]],
+  [/^jotterby/, [2]],
+  [/^fold[12]/, [2, 3]],
+  [/^(gusset|kitestring|lake|fold4)/, [3]],
+  [/^pulpwood$/, [3, 4]],
+  [/^(fold3|pinhole|waxham)/, [4]],
+];
+const WALKS = /^src\/play\/walkthrough\.ts/;
+/** Whether a file is part of a chapter, or with no chapter, of any place in the story. */
+const inChapter = (chapter) => ({
+  test(file) {
+    const zone = /^src\/map\/zones\/(.+)\.ts$/.exec(file)?.[1];
+    if (!zone) return [MAPS, STORY, WALKS].some((area) => area.test(file));
+    const chapters = CHAPTERS.find(([places]) => places.test(zone))?.[1];
+    return !chapters || (chapter ? chapters.includes(chapter) : chapters.length > 0);
+  },
+});
 /** Trainers' teams are in the zones. */
 const FIGHTS =
   /^src\/(creatures|battle)\/|^src\/map\/(zones\/|trainers\.ts)|^src\/play\/levels\.ts/;
@@ -13,7 +38,11 @@ const FIGHTS =
 const SLOW = {
   "src/map/zones.test.ts": [MAPS],
   "src/map/story.test.ts": [MAPS, STORY],
-  "src/play/chapter.test.ts": [MAPS, STORY],
+  "src/play/chapters.test.ts": [inChapter()],
+  "src/play/chapter-1.test.ts": [inChapter(1)],
+  "src/play/chapter-2.test.ts": [inChapter(2)],
+  "src/play/chapter-3.test.ts": [inChapter(3)],
+  "src/play/chapter-4.test.ts": [inChapter(4)],
   "src/play/save.test.ts": [MAPS, /^saves\/|^src\/play\/save\.ts/],
   "src/play/stands-out.test.ts": [
     /^sprites\/|^src\/creatures\/species|^src\/play\/(backdrops?|battle|battle-view|stands-out)\.ts/,
