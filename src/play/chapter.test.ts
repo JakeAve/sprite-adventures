@@ -67,7 +67,7 @@ const HALL = place("waxham", 23, 9);
 const LOBBY = place("waxham-gym", 8, 35);
 /** Where every wrong stair in the hive hall comes out. */
 const AGAIN = place("waxham-gym", 8, 33);
-const FOREST_END = place("pulpwood", 21, 48);
+const FOREST_END = place("pulpwood", 21, 42);
 /** Before the bushes outside Cardstoke. */
 const BUSHES = place("fold4", 55, 13);
 const KEEPER: Spot = { at: place("fold4-daycare", 6, 4), dir: "up" };
@@ -1434,7 +1434,7 @@ const CHOICES: { yours: string; chose: Flag[]; team: [string, number][] }[] = [
     yours: "wickling",
     chose: ["new-game", "chose-wickling"],
     team: [
-      ["nibbin", 9],
+      ["nibbin", 8],
       ["stillet", 9],
     ],
   },

@@ -162,7 +162,7 @@ TTTTTTTTTTTppTTTTTTTTTTT`,
         skill: "able",
         says: [["I drew a line here with a", "stick. You’re standing on it."]],
         team: [
-          { who: "nibbin", level: 9 },
+          { who: "nibbin", level: 8 },
           { who: "nibbin", level: 8 },
         ],
       },

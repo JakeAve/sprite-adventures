@@ -147,8 +147,8 @@ export default {
           ["I’m Officer Felt. What? FELT!", "Now you’ve made me shout."],
         ],
         team: [
-          { who: "flitmouse", level: 7 },
-          { who: "hoardle", level: 10 },
+          { who: "flitmouse", level: 8 },
+          { who: "hoardle", level: 9 },
         ],
         wins: FELT_GOES,
       },
