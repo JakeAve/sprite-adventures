@@ -1,5 +1,6 @@
 import { expect, test } from "vite-plus/test";
-import { darken } from "./view";
+import { ZONES } from "../map/zones";
+import { darken, unlitBoxes } from "./view";
 
 test("two lights that overlap leave no dark between them", () => {
   const dark = new Set<string>();
@@ -21,4 +22,14 @@ test("two lights that overlap leave no dark between them", () => {
       if (far < 25) expect(dark.has(`${x},${y}`), `${x},${y}`).toBe(false);
       if (far > 27) expect(dark.has(`${x},${y}`), `${x},${y}`).toBe(true);
     }
+});
+
+test("only the dark tiles of a cave are covered, on the map and past it", () => {
+  const boxes = unlitBoxes(ZONES.pinhole, 0, 0);
+  const covered = (x: number, y: number) =>
+    boxes.some(([l, t, w, h]) => x >= l && x < l + w && y >= t && y < t + h);
+  const [left, top] = ZONES.pinhole.dark[0];
+  expect(covered(left * 16, top * 16)).toBe(true);
+  expect(covered(left * 16 - 1, top * 16)).toBe(false);
+  expect(covered(ZONES.pinhole.rows[0].length * 16 + 5, top * 16)).toBe(true);
 });
