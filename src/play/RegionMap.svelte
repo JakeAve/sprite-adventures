@@ -5,8 +5,8 @@
   const INK = "#3a2a1c";
   const PAPER = "#f3e6c6";
   const EDGE = "#6a4f33";
-  const NAME = `font-size="30" font-weight="700" fill="${INK}" paint-order="stroke" stroke="${PAPER}" stroke-width="6" stroke-linejoin="round"`;
-  const SMALL = `font-size="19" font-style="italic" fill="#6a533a" paint-order="stroke" stroke="${PAPER}" stroke-width="5" stroke-linejoin="round"`;
+  const NAME = `class="name" font-size="30" font-weight="700" fill="${INK}" paint-order="stroke" stroke="${PAPER}" stroke-width="6" stroke-linejoin="round"`;
+  const SMALL = `class="small" font-size="19" font-style="italic" fill="#6a533a" paint-order="stroke" stroke="${PAPER}" stroke-width="5" stroke-linejoin="round"`;
 
   /** The land, as SVG. The order of the random numbers is the drawing: don't change it. */
   function draw() {
@@ -282,7 +282,8 @@
     add(
       `<g transform="translate(300 40)"><path d="M-130,-24H130L114,0L130,24H-130L-114,0Z" fill="#f3e6c6" stroke="#6a4f33" stroke-width="3"/><text y="11" text-anchor="middle" ${NAME} style="font-size:32px;letter-spacing:3px">THE DECKLE</text></g>`,
     );
-    return out;
+    // A nested svg clips: without it a wide screen shows the land spilling past the sea.
+    return `<svg width="600" height="1100">${out}</svg>`;
   }
   const LAND = draw();
 </script>
@@ -332,7 +333,9 @@
         stroke={EDGE}
         stroke-width="3"
       />
-      <text x="300" y="1064" text-anchor="middle" font-size="25" fill={INK}>{here.caption}</text>
+      <text class="caption" x="300" y="1064" text-anchor="middle" font-size="25" fill={INK}>
+        {here.caption}
+      </text>
     </svg>
   </div>
 </div>
@@ -340,6 +343,7 @@
 <style>
   .map {
     grid-area: view;
+    container-type: size;
     position: relative;
     box-sizing: border-box;
     background: var(--color-bg);
@@ -350,7 +354,7 @@
     width: 100%;
     height: 100%;
   }
-  svg {
+  .page > svg {
     position: absolute;
     width: 100%;
     height: 100%;
@@ -373,6 +377,19 @@
     .pulse {
       animation: none;
       opacity: 0;
+    }
+  }
+
+  /* A short map, as on a phone on its side, is drawn under half size, so the words grow. */
+  @container (height < 32rem) {
+    .map :global(.name) {
+      font-size: 40px;
+    }
+    .map :global(.small) {
+      font-size: 30px;
+    }
+    .caption {
+      font-size: 28px;
     }
   }
 
