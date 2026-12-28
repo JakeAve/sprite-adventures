@@ -22,7 +22,7 @@ TT11111.T.T......pp.HoHHHoH..#######TT
 TTHoHoH......GG..pp.HoHDHoH.T#######TT
 TTHoDoH....T.GG..pppppppp.S..###M###TT
 TT..p...AT..f..fAppppppppp....App.SATT
-TT.Appppppppppppppp..f.TAppppppppp..TT
+TT.Appppppppppppppp..f..Appppppppp..TT
 TT...pppppppppppppp.T....fA..T..f..TTT
 TT##########EE####vvvv##############TT
 TT##########EE####....##############TT
