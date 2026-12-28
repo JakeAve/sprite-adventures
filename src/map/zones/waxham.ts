@@ -63,13 +63,13 @@ TTTTTTTTTTTTTTTXXTTTTTTTTTTTTTTT`,
         {
           if: { not: ["mill-clear"] },
           says: [
-            ["The bees went quiet when", "those ruffians showed up."],
-            ["Dressed for Halloween, all of", "them. This is my last jar."],
+            ["The bees hushed when those", "ruffians in costumes came."],
+            ["This is my last jar, so I", "won’t sell it."],
           ],
         },
         {
           do: [
-            { do: "say", says: [["Fresh honey! The bees are", "back, and very cross."]] },
+            { do: "say", says: [["Fresh honey! The bees are", "back, and humming again."]] },
             { do: "shop", sells: ["honey"] },
             { do: "say", says: [["Mind, it’s sticky."]] },
           ],

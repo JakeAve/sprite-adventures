@@ -208,7 +208,7 @@ export default {
           do: "say",
           says: [
             ["No more hushboard! I’ll pull", "the old stuff from my hives."],
-            ["Listen! Bzz! They’re coming", "home, and they’re furious."],
+            ["Listen! Bzz! They’re coming", "home. Not too furious, I hope."],
             ["My gym is open again. Come", "and be stung. In a nice way."],
           ],
         },
