@@ -175,7 +175,7 @@ const bars = (mel: string) => mel.split("|").map((bar) => bar.trim().split(/\s+/
 test.each(Object.entries<Tune>({ ...TUNES, ...JINGLES }))("%s has full bars", (name, tune) => {
   const { steps = 8, chords, drums, mel } = tune;
   const count = chords.split(" ").length;
-  if (name in TUNES) expect(count).toBe(8);
+  if (name in TUNES) expect(count % 8).toBe(0);
   expect(drums).toMatch(new RegExp(`^[ksh.]{${steps}}$`));
   expect(bars(mel).map((bar) => bar.length)).toEqual(Array(count).fill(steps));
   for (const token of bars(mel).flat()) expect(token).toMatch(/^([A-G]#?\d|[-.])$/);
@@ -195,6 +195,8 @@ test("each place, screen and battle has its tune", () => {
   const tune = (scene: Partial<Scene>) =>
     cueFor({ zone: "nowhere", kind: "outside", surfing: false, when: "night", ...scene });
   expect(tune({ zone: "flyleaf" })).toEqual({ tune: "Sunny Porch", when: "night" });
+  expect(tune({ zone: "gusset" })).toEqual({ tune: "Bottled Lightning", when: "night" });
+  expect(tune({ zone: "gusset", when: "day" })).toEqual({ tune: "Bottled Lightning", when: "day" });
   expect(tune({ zone: "fold1" })?.tune).toBe("First Steps");
   expect(tune({ zone: "fold14", surfing: true })?.tune).toBe("Ridge Climb");
   expect(tune({ zone: "fold1", surfing: true })?.tune).toBe("Little Boat");
