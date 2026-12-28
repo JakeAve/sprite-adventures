@@ -12,8 +12,13 @@ To add or change art, read [`sprites/README.md`](sprites/README.md).
 ## Saves
 
 A save is a JSON file. Save and open your own from the game's menu, or open one from the title
-screen. Continue on the title screen starts from a copy of the last save you made or opened, kept in
-the browser.
+screen. Continue on the title screen starts from a copy kept in the browser. The game keeps that copy
+up to date by itself, after a battle, a door or a scene and when you leave the page. A file stays as
+it is.
+
+Continue follows the game you started from the title screen, or last saved or opened as a file.
+Opening a link to a save or a battle, or changing anything in the Testing panel, leaves it as it was
+until you save to a file or open one.
 
 The files in `saves/` are places to start testing from. Open one from the Testing panel, or with a
 link such as <http://localhost:5173/sprite-adventures/#save=night-lake>; reloading the page starts
