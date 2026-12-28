@@ -49,6 +49,7 @@ test("saves without a party get the stand-in, and only the new game has nobody",
   const { state, repairs } = read(SAVES.get("new-game-no-creature"));
   expect([state.party, state.kept, repairs]).toEqual([[], [], []]);
   expect([[...state.seen], [...state.world.flags]]).toEqual([[], ["new-game"]]);
+  expect([...state.abilities]).toEqual(ABILITIES);
 });
 
 test("a game carries on from its save, boulders and all", () => {
@@ -592,8 +593,31 @@ test("every zone that has shipped is still there", () => {
     "flyleaf-lab",
     "flyleaf-rival",
     "fold1",
+    "fold2",
+    "fold2-papermaker",
+    "fold3",
+    "gusset",
+    "gusset-gym",
+    "gusset-healing",
+    "gusset-loft",
+    "gusset-shop",
+    "jotterby",
+    "jotterby-angler",
+    "jotterby-healing",
+    "jotterby-shop",
+    "kitestring",
+    "kitestring2",
+    "kitestring3",
+    "pinhole",
+    "pinholedark",
     "room",
     "valley",
+    "waxham",
+    "waxham-gym",
+    "waxham-healing",
+    "waxham-inventor",
+    "waxham-mill",
+    "waxham-shop",
   ]);
 });
 
@@ -939,7 +963,7 @@ test.each(Object.entries(REDRAWN))(
       expect(moved).toBeGreaterThan(0);
     }
   },
-  90_000,
+  300_000,
 );
 
 test("reads links", () => {

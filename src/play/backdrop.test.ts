@@ -3,8 +3,9 @@ import { newWorld, type Dir } from "../map/rules";
 import { drawEmblem, drawRoom } from "../map/room-scene";
 import { drawWild } from "../map/wild-scene";
 import { SIGHT, ZONES } from "../map/zones";
-import { makeBackdrop, squareRows } from "./backdrop";
+import { makeBackdrop, roomRows, squareRows } from "./backdrop";
 import { Game } from "./game";
+import { read, toSave } from "./save";
 import { camera } from "./view";
 
 vi.mock("../map/wild-scene", () => ({ loadWild: async () => ({}), drawWild: vi.fn() }));
@@ -123,8 +124,10 @@ test("an emblem is over the same door from both sides of the edge", async () => 
   });
   const draw = await screen(game, [800, 360]);
   for (let i = 0; i < 160; i++) draw();
-  // Flyleaf's corner is at 64,-6, and its healing house has its door at 22,11.
-  expect(new Set(doors)).toEqual(new Set(["healing 86,5"]));
+  // Flyleaf's corner is at 64,-6, and its healing house has its door at 22,11. Jotterby's is at -28,-4,
+  // with doors at 21,10 and 14,7.
+  const all = new Set(["healing 86,5", "healing -7,6", "shop -14,3"]);
+  expect(new Set(doors)).toEqual(all);
 
   game.hold("right");
   for (let t = 0; t < 1500; t += 16) game.tick(16);
@@ -132,7 +135,7 @@ test("an emblem is over the same door from both sides of the edge", async () => 
   doors.length = 0;
   game.when = "night";
   for (let i = 0; i < 160; i++) draw();
-  expect(new Set(doors)).toEqual(new Set(["healing 86,5"]));
+  expect(new Set(doors)).toEqual(all);
 });
 
 test("a room is painted once, however the time and the world change", async () => {
@@ -248,4 +251,35 @@ test("a cut in view repaints only what is near it, and nothing beyond a zone wit
   game.changes++;
   draw();
   expect(letters()).toContain("i");
+});
+
+test("the mill's lever is drawn up until it is pulled, and pulled from then on", async () => {
+  const lever = (game: Game) => roomRows("waxham-mill", game.facts)[2][8];
+  const game = new Game();
+  game.at = { zone: "waxham-mill", x: 8, y: 3 };
+  game.world.flags.add("mill-felt");
+  const backdrop = makeBackdrop();
+  await loaded();
+  const draw = () =>
+    backdrop.draw(
+      { drawImage() {} } as unknown as CanvasRenderingContext2D,
+      game,
+      "day",
+      [0, 0, 160, 144],
+    );
+  draw();
+  draw();
+  expect(lever(game)).toBe("j");
+  expect(drawRoom).toHaveBeenCalledTimes(1);
+
+  game.world.flags.add("mill-clear");
+  draw();
+  draw();
+  expect(lever(game)).toBe("J");
+  expect(drawRoom).toHaveBeenCalledTimes(2);
+  expect(vi.mocked(drawRoom).mock.lastCall![2][2][8]).toBe("J");
+
+  const later = new Game();
+  later.load(read(toSave(game)).state);
+  expect(lever(later)).toBe("J");
 });

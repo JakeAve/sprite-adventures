@@ -125,6 +125,19 @@ test("the last of everything leaves the menu", () => {
   expect(said()).toBe("Your bag is empty.");
 });
 
+test("the rod is listed, but not used, held or shown in battle", () => {
+  give({ "fishing-rod": 1 });
+  openFromMenu();
+  expect(labels()).toEqual(["To keep"]);
+  pick("To keep", "Fishing Rod");
+  expect(said()).toBe("You don’t use this from your bag.");
+  game.pressA();
+  expect([picked(), counts()]).toEqual(["Fishing Rod", { "fishing-rod": 1 }]);
+  game.screens = [];
+  openBattleBag({ game, state: newBattle(game.party, [game.party[1]]) } as Fight);
+  expect(said()).toBe("Your bag is empty.");
+});
+
 test("a refused item is kept, and its list stays", () => {
   const before = toSave(game);
   openFromMenu();

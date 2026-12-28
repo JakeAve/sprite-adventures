@@ -44,7 +44,8 @@ export function openIndex(game: Game): void {
     const { name, types } = SPECIES[species];
     const homes = homesOf(species).map(({ zone, ground, when }): Row => ({
       label: ZONES[zone].name,
-      value: () => capital(ground),
+      // A tower has the same ground as a cave.
+      value: () => capital(ground === "cave" ? ZONES[zone].kind : ground),
       help: timesOf(when),
       go: () => {},
     }));

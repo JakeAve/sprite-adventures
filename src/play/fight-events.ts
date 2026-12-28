@@ -236,7 +236,8 @@ export const PLAY: { [K in Event["kind"]]: Play<Event & { kind: K }> } = {
     tell(fight, { won, lost: "You lost the battle.", ran: "You got away." }[how]);
     if (how !== "won") return;
     fight.music = null;
-    fight.game.jingle(trainer ? "wonTrainer" : "wonWild");
+    const beaten = trainer?.tune === "leader" ? "wonLeader" : "wonTrainer";
+    fight.game.jingle(trainer ? beaten : "wonWild");
   },
 };
 

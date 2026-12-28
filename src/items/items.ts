@@ -13,8 +13,10 @@ export type ItemId =
   | "broom-swat-disc"
   | "geode-gleam-disc"
   | "moss-lump"
-  | "storm-glass";
-export type Kind = "capsule" | "healing" | "held" | "disc" | "change";
+  | "storm-glass"
+  | "fishing-rod"
+  | "rolling-pin-disc";
+export type Kind = "capsule" | "healing" | "held" | "disc" | "change" | "key";
 
 export type Item = {
   name: string;
@@ -103,6 +105,14 @@ export const GOODS: Record<ItemId, Item> = {
     kind: "change",
     price: 2000,
   },
+  // Fishing asks for the flag `rod`, not for this.
+  "fishing-rod": {
+    name: "Fishing Rod",
+    text: "Bends more than it should. Face the water to use it.",
+    kind: "key",
+    price: 0,
+  },
+  "rolling-pin-disc": disc("rolling-pin"),
 };
 
 /** What a shop can sell. */

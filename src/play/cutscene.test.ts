@@ -1,5 +1,6 @@
 import { afterEach, expect, test } from "vite-plus/test";
-import { create } from "../creatures/creature";
+import { create, healed, type Creature } from "../creatures/creature";
+import { expAt } from "../creatures/rules";
 import { GOODS, type ItemId } from "../items/items";
 import { DIRS, isLoose, keyOf, type Dir } from "../map/rules";
 import type { Facts, Scene, Step } from "../map/story";
@@ -253,6 +254,28 @@ test("a scene goes on only once a creature is chosen and named, and offers it on
     game.play(steps);
     wait(game, 100);
     expect([game.cutscene, game.top, game.party.length]).toEqual([null, undefined, 1]);
+  }
+});
+
+test("a badge comes with what it allows, once", () => {
+  for (const calm of [false, true]) {
+    const heard: string[] = [];
+    const game = start({ grid: "..." }, [0, 0], { calm, heard });
+    game.abilities.clear();
+    const badge: Step = { do: "badge", flag: "badge-1" };
+    game.play([badge, badge]);
+    game.tick(10);
+    expect(game.top?.kind).toBe("say");
+    expect([game.gyms, [...game.world.flags], [...game.abilities]]).toEqual([
+      1,
+      ["badge-1"],
+      ["light"],
+    ]);
+    expect(keyed(game.top!)).toBe("You got the Kitetail Badge!");
+    expect(finish(game)).toEqual([]);
+    game.play([badge]);
+    expect(finish(game)).toEqual([]);
+    expect([game.gyms, heard.filter((name) => name === "badge")]).toEqual([1, ["badge"]]);
   }
 });
 
@@ -760,4 +783,99 @@ test("talking to a trainer starts the battle once, over a joined edge too", () =
     expect(finish(game)).toEqual(["Hello."]);
     expect([times(), game.free]).toEqual([0, true]);
   }
+});
+
+/** Facing the side of someone who has steps for a win, where they don’t see you. */
+const withWins = (wins: Step[], more: Parameters<typeof ready>[2] = {}) => {
+  const people = { al: guard(0, 0, { trainer: { ...trainer, wins } }) };
+  const { game } = ready({ grid: ".....\n.....", people }, [0, 1], more);
+  game.dir = "up";
+  return game;
+};
+
+test.each(["sight", "talk"])("steps after a win by %s run once, of every kind", (how) => {
+  const game = withWins([
+    say("You win."),
+    { do: "badge", flag: "badge-1" },
+    { do: "give", item: "bandage", flag: "gentleman-parcel" },
+    { do: "heal", at: [2, 1] },
+    { do: "walk", who: "al", to: [4, 1] },
+    { do: "leave", who: "al" },
+  ]);
+  game.abilities.clear();
+  game.party[0].hp--;
+  if (how === "talk") game.pressA();
+  else {
+    game.at = { zone: "street", x: 3, y: 0 };
+    game.tick(10);
+  }
+  const said = finish(game);
+  expect(said.slice(said.indexOf("You got ¤60 for winning."))).toEqual([
+    "You got ¤60 for winning.",
+    "You win.",
+    "You got the Kitetail Badge!",
+    "You got a Bandage.",
+  ]);
+  expect([...game.world.flags]).toEqual(["street-al", "badge-1", "gentleman-parcel"]);
+  expect([...game.abilities]).toEqual(["light"]);
+  expect(game.party[0].hp).toBe(healed(game.party[0]).hp);
+  expect([keyOf(game.safe), spots(game)]).toEqual(["street,2,1", {}]);
+  wait(game, 1000);
+  expect(game.free).toBe(true);
+});
+
+test("steps after a win wait for a win, and don't run again", () => {
+  const game = withWins([say("You win.")]);
+  const talk = () => {
+    game.at = { zone: "street", x: 0, y: 1 };
+    game.dir = "up";
+    game.pressA();
+    return finish(game);
+  };
+  game.safe = { zone: "street", x: 4, y: 1 };
+  game.party = [{ ...create("minnet", 1, () => 0.5), hp: 1 }];
+  game.party[0].moves = [{ id: "raise-bunting", uses: 5 }];
+  expect(talk()).not.toContain("You win.");
+  expect([keyOf(game.at), [...game.world.flags]]).toEqual(["street,4,1", []]);
+  while (!game.free) {
+    game.pressA();
+    game.tick(10);
+  }
+  wait(game, 400);
+  game.party = [strong()];
+  expect(talk().slice(-2)).toEqual(["You got ¤60 for winning.", "You win."]);
+  wait(game, 400);
+  expect(talk()).toEqual(["Hello."]);
+});
+
+test("steps after a win don't run when the battle is skipped", () => {
+  for (const [hp, flags] of [
+    [0, []],
+    [1, ["street-al"]],
+  ] as const) {
+    const game = withWins([say("You win.")]);
+    game.party[0].hp = hp;
+    for (const flag of flags) game.world.flags.add(flag);
+    game.play([{ do: "battle", who: "al" }, say("After.")]);
+    expect(finish(game)).toEqual(["After."]);
+    expect([...game.world.flags]).toEqual(flags);
+  }
+});
+
+test.each([false, true])("steps after a win wait for an evolution, calm: %s", (calm) => {
+  const game = withWins([{ do: "set", flag: "badge-1" }, say("You win.")], { calm });
+  // One short of the level it changes at.
+  const exp = expAt("mediumSlow", 16) - 1;
+  const moves: Creature["moves"] = [{ id: "button-bop", uses: 9 }];
+  game.party = [{ ...create("oakub", 15, () => 0.5), moves, exp }];
+  game.pressA();
+  let evolving = 0;
+  const said = finish(game, ({ screens: [screen], party, world }) => {
+    const inBattle = screen?.kind === "battle";
+    if (inBattle && screen.state().changing) evolving++;
+    if (party[0].species === "oakub" || inBattle) expect(world.flags.has("badge-1")).toBe(false);
+  });
+  expect(evolving).toBeGreaterThan(0);
+  expect(game.party[0].species).toBe("bruinut");
+  expect(said.at(-1)).toBe("You win.");
 });

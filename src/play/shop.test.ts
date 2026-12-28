@@ -167,6 +167,13 @@ test("the shop sells everything with a price, and buys only that", () => {
   leaves();
 });
 
+test("the rod can’t be bought or sold", () => {
+  const purse = { money: MONEY.most, bag: new Map([["fishing-rod", 1]]) };
+  expect(priced()).not.toContain("fishing-rod");
+  expect(sell(purse, "fishing-rod", 1)).toBe("unwanted");
+  expect(() => buy(purse, "fishing-rod", 1)).toThrow(RangeError);
+});
+
 test("selling the last of one goes to the nearest row, and of everything to Buy or Sell", () => {
   enter(0, { capsule: 1, bandage: 1, "tea-bag": 1 });
   for (const [item, next] of [

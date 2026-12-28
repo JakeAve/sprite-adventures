@@ -1,8 +1,9 @@
 import { CELLS, FACING, type Kind } from "../../sprites/contract";
 import { INK, TILE, type When } from "../map/draw";
-import { SHADE } from "../map/outdoors";
+import { SHADE, STACKS } from "../map/outdoors";
 import { drawPerson } from "../map/people";
 import { floorAt } from "../map/rules";
+import { BADGES, type Badge } from "../map/story";
 import { around, look, onGrid, ZONES } from "../map/zones";
 import { drawFrame, loadSheet, picture, type Sheet } from "../sheets";
 import { makeBackdrop, type Area } from "./backdrop";
@@ -13,6 +14,7 @@ import type { Spot } from "./capsule-view";
 import { makeDusk } from "./dusk";
 import { HEROES, type Game } from "./game";
 import { measure, wrap, write } from "./lettering";
+import { drawKites } from "./kites";
 import { drawNaming } from "./naming";
 import { drawList, drawMore, drawPanel, drawText, PICK, type Box } from "./panel";
 import type { SpeciesId } from "../creatures/species";
@@ -61,8 +63,13 @@ function makeSheets(kind: Kind) {
 /** The map in one light, kept between frames. */
 type Kept = { backdrop: ReturnType<typeof makeBackdrop>; light?: When };
 
-/** What stands in front of people: the still map, and trees and lamps from its sheets. */
-type Front = { backdrop: Kept["backdrop"]; light: When; tree?: Sheet; lamp?: Sheet };
+/** What stands in front of people: the still map, and what is two tiles tall, from its sheets. */
+type Front = {
+  backdrop: Kept["backdrop"];
+  light: When;
+  tree?: Sheet;
+  sheets?: ReturnType<Kept["backdrop"]["sheets"]>;
+};
 
 /**
  * Draws the game, filling the canvas. `corner` is where the frame for menus and dialog goes.
@@ -82,10 +89,11 @@ export function makeView(
   /** The map in the light that is coming, while it fades in. */
   const over = document.createElement("canvas").getContext("2d")!;
   const figures = makeSheets("people");
-  const props = makeSheets("tiles");
+  const tiles = makeSheets("tiles");
   HEROES.forEach(figures);
   const stamp = makeStamp(ctx);
   const drawFight = makeBattleView(ctx, stamp);
+  const drawBadge = makeBadges(ctx);
 
   /** The map and all that stands on it. Says whether there was a square to paint. */
   function drawMap(
@@ -100,7 +108,7 @@ export function makeView(
     const { backdrop } = kept;
     const sheets = backdrop.sheets();
     const tree = ZONES[at.zone].land === "forest" ? "pale-tree" : "tree";
-    const front: Front = { backdrop, light, tree: sheets?.[tree], lamp: sheets?.lamp };
+    const front: Front = { backdrop, light, tree: sheets?.[tree], sheets };
     const { x, y, lift, lean, frame } = game.spot;
     const [hx, hy] = [Math.round(x * TILE), Math.round(y * TILE)];
     const [cx, cy, width, height] = area;
@@ -155,6 +163,7 @@ export function makeView(
     inView.push({ y: hy, draw: drawPlayer });
     // From the top, so whoever is nearer goes in front.
     for (const { draw } of inView.sort((a, b) => a.y - b.y)) draw();
+    drawKites(ctx, tiles("kite"), game, light);
     ctx.restore();
     if (game.unlit) darken(ctx, hx + TILE / 2 - cx, hy + TILE / 2 - cy);
     return busy;
@@ -194,11 +203,11 @@ export function makeView(
       const age = game.calm ? Infinity : game.clock - stage.since;
       const art = {
         people: figures,
-        tiles: props,
+        tiles,
         creature: (species: SpeciesId, x: number, y: number) => stamp(species, "front", x, y),
       };
       drawStage(ctx, stage, age, corner(), game.top?.b === "Skip", art);
-      drawScreens(ctx, game, game.screens, corner(), [2, 104, 156, 38], stamp);
+      drawScreens(ctx, game, game.screens, corner(), [2, 104, 156, 38], stamp, drawBadge);
       dim(ctx, game.darkness);
       return;
     }
@@ -210,7 +219,7 @@ export function makeView(
       const state = screen.state();
       // The moves are taller than a message on short screens, and would show above it.
       drawFight(above.length ? { ...state, ask: null } : state, room);
-      drawScreens(ctx, game, above, [room.x, room.y], arrange(room).bottom, stamp);
+      drawScreens(ctx, game, above, [room.x, room.y], arrange(room).bottom, stamp, drawBadge);
       dim(ctx, game.darkness);
       return;
     }
@@ -244,7 +253,7 @@ export function makeView(
       if (other.backdrop.ready(game, next, area)) ready = next;
     }
 
-    drawScreens(ctx, game, game.screens, corner(), [2, 104, 156, 38], stamp);
+    drawScreens(ctx, game, game.screens, corner(), [2, 104, 156, 38], stamp, drawBadge);
     dim(ctx, game.darkness);
   };
 }
@@ -257,6 +266,7 @@ function drawScreens(
   corner: [x: number, y: number],
   talk: Box,
   stamp: Stamp,
+  drawBadge: ReturnType<typeof makeBadges>,
 ) {
   ctx.save();
   ctx.translate(...corner);
@@ -279,7 +289,7 @@ function drawScreens(
       help(ctx, screen);
     } else if (screen.kind === "name") drawNaming(ctx, screen);
     else if (screen.kind !== "title" && screen.kind !== "battle") {
-      drawList(ctx, screen.frame, screen.rows, screen.at(), over);
+      drawList(ctx, screen.frame, screen.rows, screen.at(), over, drawBadge);
       help(ctx, screen);
       if (screen.page) {
         const { species, facts, about } = screen.page;
@@ -304,6 +314,17 @@ function makeStamp(ctx: CanvasRenderingContext2D): Stamp {
     drawFrame(ctx, sheet, col, 0, x + 3, top + 2, "day", true);
     ctx.globalAlpha = 1;
     drawFrame(ctx, sheet, col, 0, x, top, "day", dark);
+  };
+}
+
+/** Draws badges, always by day. The sheet has them in the order of `BADGES`. */
+function makeBadges(ctx: CanvasRenderingContext2D) {
+  const tiles = makeSheets("tiles");
+  // Asked for at the start, so it is here before the Player screen opens.
+  tiles("badge");
+  return (badge: Badge, x: number, y: number) => {
+    const sheet = tiles("badge");
+    if (sheet) drawFrame(ctx, sheet, Object.keys(BADGES).indexOf(badge), 0, x, y, "day");
   };
 }
 
@@ -472,11 +493,11 @@ function cover(ctx: CanvasRenderingContext2D, game: Game, front: Front, px: numb
   treesInFront(ctx, game, front, px, py);
 }
 
-/** Put the treetops and lamps from the rows below back over something drawn at these pixels. */
+/** Put the treetops, lamps and stacks from the rows below back over something drawn at these pixels. */
 function treesInFront(
   ctx: CanvasRenderingContext2D,
   game: Game,
-  { light, tree, lamp }: Front,
+  { light, tree, sheets }: Front,
   px: number,
   py: number,
 ) {
@@ -492,8 +513,9 @@ function treesInFront(
       const tall = letter(game, x, y);
       if (tall === "T" && tree)
         ctx.drawImage(picture(tree, light), x * TILE - TILE / 2, (y - 1) * TILE);
-      if (tall === "L" && lamp)
-        drawFrame(ctx, lamp, light === "night" ? 1 : 0, 0, x * TILE, (y - 1) * TILE, light);
+      const sheet = tall === "L" ? sheets?.lamp : sheets?.[STACKS[tall]];
+      const col = tall === "L" && light === "night" ? 1 : 0;
+      if (sheet) drawFrame(ctx, sheet, col, 0, x * TILE, (y - 1) * TILE, light);
     }
   ctx.restore();
 }

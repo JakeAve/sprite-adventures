@@ -1,0 +1,114 @@
+{
+  "version": 1,
+  "at": {
+    "zone": "waxham",
+    "x": 23,
+    "y": 10
+  },
+  "dir": "down",
+  "hero": "boy",
+  "name": "Robin",
+  "when": "day",
+  "abilities": ["light", "cut"],
+  "running": false,
+  "biking": false,
+  "lamp": false,
+  "taken": [],
+  "flags": [
+    "new-game",
+    "chose-oakub",
+    "rival-1-oakub",
+    "rival-1-fought",
+    "rival-1-won",
+    "fold1-pip",
+    "fold1-wren",
+    "fold2-poppy",
+    "fold2-otis",
+    "fold2-mabel",
+    "packet-got",
+    "gusset-gym-fern",
+    "gusset-gym-jude",
+    "gusset-twill",
+    "badge-1",
+    "gym-1-disc",
+    "fold3-ned",
+    "fold3-iris",
+    "pinhole-gus",
+    "mill-one",
+    "mill-two",
+    "mill-three",
+    "mill-felt-battle",
+    "mill-felt",
+    "mill-clear",
+    "rival-2-fought",
+    "rival-2-won",
+    "waxham-gym-ivy",
+    "waxham-gym-cole",
+    "waxham-skep",
+    "badge-2"
+  ],
+  "cleared": [],
+  "boulders": [],
+  "party": [
+    {
+      "species": "oakub",
+      "level": 16,
+      "exp": 2535,
+      "gender": "male",
+      "hidden": {
+        "hp": 16,
+        "attack": 16,
+        "defense": 16,
+        "spAttack": 16,
+        "spDefense": 16,
+        "speed": 16
+      },
+      "training": {
+        "hp": 0,
+        "attack": 0,
+        "defense": 0,
+        "spAttack": 0,
+        "spDefense": 0,
+        "speed": 0
+      },
+      "moves": [
+        {
+          "id": "sleeves-up",
+          "uses": 30
+        },
+        {
+          "id": "burr-toss",
+          "uses": 35
+        },
+        {
+          "id": "soft-blanket",
+          "uses": 30
+        },
+        {
+          "id": "pruning-snip",
+          "uses": 20
+        }
+      ],
+      "hp": 46,
+      "status": null
+    }
+  ],
+  "kept": [],
+  "dayCare": {
+    "left": [],
+    "egg": null
+  },
+  "money": 3408,
+  "bag": {
+    "capsule": 5,
+    "rolling-pin-disc": 1
+  },
+  "safe": {
+    "zone": "waxham-gym",
+    "x": 8,
+    "y": 3
+  },
+  "boxes": [],
+  "seen": ["oakub", "wickling", "pomlet", "nibbin", "inchlet"],
+  "caught": ["oakub"]
+}

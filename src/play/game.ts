@@ -8,7 +8,7 @@ import { BAG, withMore, without, type Bag } from "../items/bag";
 import { itemName, type ItemId } from "../items/items";
 import { Crowd } from "../map/crowd";
 import type { When } from "../map/draw";
-import { meet } from "../map/encounters";
+import { meet, type Ground } from "../map/encounters";
 import {
   act,
   ahead,
@@ -31,7 +31,7 @@ import {
   type Dir,
 } from "../map/rules";
 import { SPOTS } from "../map/staging";
-import type { Facts, Scene, Step } from "../map/story";
+import { BADGES, type Badge, type Facts, type Scene, type Step } from "../map/story";
 import { prizeOf, titleOf, TRAINER_KINDS } from "../map/trainers";
 import {
   around,
@@ -48,12 +48,13 @@ import {
 import { openBag } from "./bag";
 import { backdropAt, battle, FRAME, type Driver, type Room, type Sample } from "./battle";
 import { BOX, boxName } from "./boxes";
-import { openIndex } from "./creature-index";
+import { capital, openIndex } from "./creature-index";
 import { Cutscene, facing, sceneAt, talkTo } from "./cutscene";
 import { countStep, noDayCare } from "./day-care";
 import { evolution, ready } from "./evolution";
 import { fight, type Opponent } from "./fight";
 import { mark } from "./found";
+import { openSlow } from "./learn";
 import { hatching } from "./hatching";
 import type { Scene as MusicScene } from "./music";
 import { wrap } from "./lettering";
@@ -66,7 +67,7 @@ import { menu, options, say, title, type Screen } from "./screens";
 import { newSettings } from "./settings";
 import type { Sound } from "./sounds";
 import { openBoxes } from "./storage";
-import { NOBODY, openTeam } from "./team";
+import { NOBODY, openFacts, openTeam, optionsFrame, WIDE } from "./team";
 import type { Jingle } from "./tunes";
 
 export const ABILITIES: Ability[] = ["surf", "cut", "smash", "push", "climb", "whirl", "light"];
@@ -89,6 +90,8 @@ const PUSH = 400;
 const BOARD = 340;
 const CROUCH = 80;
 const TURN = 80;
+/** From casting the rod to a bite or none. */
+const CAST = 900;
 const FADE = 160;
 /** How long a one-off effect on the map plays. */
 export const EFFECT = 500;
@@ -222,12 +225,15 @@ export class Game {
   get surfing() {
     return isSurfing(this.world, this.at);
   }
-  private get facts(): Facts {
+  get facts(): Facts {
     return { flags: this.world.flags, when: this.when };
   }
-  /** How many are beaten. There are none yet: the badges will answer this. */
+  private get badges() {
+    return (Object.keys(BADGES) as Badge[]).filter((id) => this.world.flags.has(id));
+  }
+  /** How many are beaten. */
   get gyms(): number {
-    return 0;
+    return this.badges.length;
   }
   /** How a battle here looks. */
   private get look(): Sample["look"] {
@@ -255,7 +261,7 @@ export class Game {
   private get staged() {
     return (
       this.cutscene !== null ||
-      sceneAt(this.at, this.facts, this.ran) !== undefined ||
+      sceneAt(this.at, this.facts, this.ran, this.canFight) !== undefined ||
       this.spotter !== undefined
     );
   }
@@ -281,6 +287,7 @@ export class Game {
     if (this.top) return this.top.a;
     const offer = this.offer;
     if (!offer) return "";
+    if (offer.does === "surf" && offer.fish) return "Choose";
     return offer.does === "whirl" ? "Calm" : offer.does[0].toUpperCase() + offer.does.slice(1);
   }
   get b() {
@@ -447,7 +454,7 @@ export class Game {
         { label: "Bag", help: "What you carry.", go: () => openBag(this) },
         { label: "Index", help: "Creatures you have seen.", go: () => openIndex(this) },
         later("Map", "Where you are."),
-        later("Player", "Badges, money and time."),
+        { label: "Player", help: "Name, money and badges.", go: () => this.openPlayer() },
         { label: "Save", help: "Save or open a file.", go: this.openSaves },
         { label: "Options", help: "Screen, buttons and sound.", go: () => this.openOptions() },
         { label: "Testing", help: "Tools for this map.", go: this.openTests },
@@ -461,6 +468,24 @@ export class Game {
     this.motion = null;
     this.open(screen);
     this.sound("menu");
+  }
+
+  private openPlayer() {
+    const badges = this.badges.map((id) => {
+      const { name, ability, says } = BADGES[id];
+      return {
+        label: name,
+        value: () => capital(ability),
+        help: says.at(-1)!.join(" "),
+        badge: id,
+      };
+    });
+    const none = { label: "No badges yet", help: "Win at a gym to get one." };
+    openFacts(this, WIDE, [
+      { label: "Name", value: () => this.name, help: "What people call you." },
+      { label: "Money", value: () => amount(this.money), help: "What you have to spend." },
+      ...(badges.length ? badges : [none]),
+    ]);
   }
 
   private openOptions() {
@@ -524,15 +549,40 @@ export class Game {
       ),
     );
   }
-  /** What this tile has in the wild, if anything, against the party. */
-  private wildBattle() {
-    if (!this.canFight) return;
-    const found = meet(this.world, this.at, this.when, this.random);
-    if (!found) return;
+  /** What a tile has in the wild, if anything, against the party. True if there was something. */
+  private wildBattle(at = this.at, ground?: Ground): boolean {
+    if (!this.canFight) return false;
+    const found = meet(this.world, at, this.when, this.random, ground);
+    if (!found) return false;
     this.startBattle([create(found.who, found.level, this.random)], (places, { sides, over }) => {
       if (over === "won") this.evolve(places);
       if (over === "caught") this.keep(sides.foe.team[sides.foe.active], () => this.evolve(places));
     });
+    return true;
+  }
+  private cast(at: Place) {
+    if (!this.canFight) return this.say([["None of your creatures", "can battle right now."]]);
+    this.sound("splash");
+    const pull = () => {
+      // Someone may have seen the hero meanwhile.
+      if (this.staged || this.wildBattle(at, "rod")) return;
+      this.say([["Nothing took the bait."]]);
+    };
+    if (this.calm) pull();
+    else this.travel("slide", this.at, CAST, pull);
+  }
+  /** Fish or surf. */
+  private askWater(to: Place) {
+    const back = () => this.toMap(screen);
+    const pick = (offer: Act) => () => {
+      back();
+      if (!this.busy) this.perform(offer);
+    };
+    const rows = [
+      { label: "Fish", help: "Cast your rod.", go: pick({ does: "fish", at: to }) },
+      { label: "Surf", help: "Go out on the water.", go: pick({ does: "surf", to }) },
+    ];
+    const screen = openSlow(this, optionsFrame(rows.length), rows, back);
   }
   /** For a scene. Does nothing if they are beaten, or if nobody in the party has health. */
   fightTrainer(zone: ZoneId, id: string) {
@@ -648,14 +698,18 @@ export class Game {
     if (offer.does === "talk") {
       this.sound("select");
       const { id, person } = personAt(this.world, offer.at)!;
-      // Nobody announces a battle that can't start.
-      const who = this.canFight ? person : { ...person, trainer: undefined };
+      // Nobody announces a battle that can't start, or acts as if it was won.
+      const unbeaten = person.trainer && !this.world.flags.has(person.trainer.id);
+      const who =
+        unbeaten && !this.canFight ? { ...person, trainer: undefined, talks: [] } : person;
       this.play(talkTo(who, this.facts, id), id, offer.at.zone);
     } else if (offer.does === "read") {
       this.sound("select");
       const opens = signAt(offer.at)?.opens;
-      this.say(wordsAt(offer.at), opens && (() => openBoxes(this)));
-    } else if (offer.does === "surf" && !this.calm) {
+      this.say(wordsAt(offer.at, this.facts), opens && (() => openBoxes(this)));
+    } else if (offer.does === "fish") this.cast(offer.at);
+    else if (offer.does === "surf" && offer.fish) this.askWater(offer.to);
+    else if (offer.does === "surf" && !this.calm) {
       this.biking = false;
       this.travel("board", offer.to, BOARD);
     } else if ("to" in offer) {
@@ -715,7 +769,7 @@ export class Game {
 
   /** Start the next step, if there is one to take. */
   private begin(): boolean {
-    const scene = sceneAt(this.at, this.facts, this.ran);
+    const scene = sceneAt(this.at, this.facts, this.ran, this.canFight);
     if (scene) {
       this.ran.add(scene);
       this.play(scene.do);
@@ -995,7 +1049,7 @@ export class Game {
   newGame() {
     this.restart();
     this.at = this.safe = HOME;
-    this.abilities = new Set(ABILITIES);
+    this.abilities = new Set();
     this.party = [];
     this.world.flags.add("new-game");
     gather(this.world, this.when, this.at);

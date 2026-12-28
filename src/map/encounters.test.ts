@@ -29,6 +29,10 @@ test.each<[string, Place, Ground | null]>([
   ["a warp panel", inCave(14, 1), null],
   ["a cave wall", inCave(0, 0), null],
   ["a floor indoors", { zone: "room", x: 4, y: 6 }, null],
+  ["a tower floor", { zone: "kitestring", x: 5, y: 9 }, "cave"],
+  ["a rug in a tower", { zone: "kitestring3", x: 5, y: 6 }, "cave"],
+  ["a tower’s stairs", { zone: "kitestring", x: 5, y: 2 }, null],
+  ["a tower’s mat", { zone: "kitestring", x: 5, y: 10 }, null],
 ])("%s", (_, at, ground) => {
   expect(groundAt(newWorld(), at)).toBe(ground);
 });
@@ -79,17 +83,38 @@ test("each ground has its own rate, and ground with no table draws nothing", () 
   expect([meets(inCave(2, 2), 0.059), meets(inCave(2, 2), 0.06)]).toEqual([true, false]);
   expect([meets(LAKE, 0.039), meets(LAKE, 0.04)]).toEqual([true, false]);
   expect(meet(newWorld(), inValley(8, 9), "day", from().random)).toBeNull();
+  const { wild: tables } = ZONES.fold1;
+  const cast = (rate: number) =>
+    meet(newWorld(), { zone: "fold1", x: 5, y: 16 }, "day", from(rate, 0, 0.99).random, "rod");
+  expect(tables.water).toBeUndefined();
+  expect([cast(0.49), cast(0.5)]).toEqual([{ who: "minnet", level: 5 }, null]);
   withZone({}, () =>
     expect(meet(newWorld(), { zone: "field", x: 1, y: 1 }, "day", from().random)).toBeNull(),
   );
 });
 
+test("a step in the tower can meet something, and a step in a plain house can’t", () => {
+  for (const zone of ["kitestring", "kitestring2", "kitestring3"]) {
+    const met = (when: "day" | "night", who: number) =>
+      meet(newWorld(), { zone, x: 1, y: 7 }, when, from(0.059, who, 0.99).random);
+    expect(met("day", 0.99)).toEqual({ who: "nibbin", level: 7 });
+    expect(met("night", 0.79)).toEqual({ who: "flitmouse", level: 7 });
+    expect(met("night", 0.81)).toEqual({ who: "webwick", level: 7 });
+  }
+  const house = { zone: "fold2-papermaker", x: 5, y: 5 };
+  expect(meet(newWorld(), house, "night", from().random)).toBeNull();
+});
+
 test("a species lives where the tables have it, with its times joined", () => {
-  expect(homesOf("cobblet")).toEqual([
-    { zone: "cave", ground: "cave", when: ["morning", "day", "night"] },
-  ]);
+  expect(homesOf("cobblet")).toEqual(
+    ["cave", "pinhole", "pinholedark"].map((zone) => ({
+      zone,
+      ground: "cave",
+      when: ["morning", "day", "night"],
+    })),
+  );
   const pomlet = homesOf("pomlet");
-  expect(pomlet.map(({ zone }) => zone).sort()).toEqual(["fold1", "valley"]);
+  expect(pomlet.map(({ zone }) => zone).sort()).toEqual(["fold1", "fold2", "valley"]);
   for (const { ground, when } of pomlet) expect([ground, when]).toEqual(["grass", ["morning"]]);
   expect(homesOf("oakub")).toEqual([]);
   withZone({ wild: { grass: [wild({ who: "oakub" })], water: [wild({ who: "oakub" })] } }, () =>
@@ -135,6 +160,16 @@ test.each<[string, Partial<Record<Ground, Wild[]>>, string]>([
     "ground the zone lacks",
     { water: [wild()] },
     "The water table of field is for ground the zone doesn’t have.",
+  ],
+  [
+    "a cave table outside",
+    { cave: [wild()] },
+    "The cave table of field is for ground the zone doesn’t have.",
+  ],
+  [
+    "a rod table with no water",
+    { rod: [wild()] },
+    "The rod table of field is for ground the zone doesn’t have.",
   ],
 ])("%s is reported", (_, tables, problem) => {
   withZone({ wild: tables }, () => expect(problems(["field"])).toContain(problem));

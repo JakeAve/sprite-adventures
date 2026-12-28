@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "vite-plus/test";
 import type { When } from "./draw";
-import { place, type Pool } from "./outdoors";
+import { place, STACKS, type Pool } from "./outdoors";
 import { act, clear, DIRS, move, newWorld, type Dir } from "./rules";
 import { flowing, placeWild, type Land, type WildStamp } from "./wild";
 import { WILDS } from "./wild-maps";
@@ -273,4 +273,15 @@ test.each(Object.entries(WILDS))("every part of the %s can be reached", (_, { ro
       .filter((name, x) => !"T#r".includes(name[0]) && !reached.has(`${x},${y}`)),
   );
   expect(missed).toEqual([]);
+});
+
+test("a stall is a counter, and a stack is two tiles tall, sorted by its foot", () => {
+  const stall = [".......", ".ccc.c.", "......."];
+  expect(cells(stall, "counter")).toEqual(["1,1: 0,1", "2,1: 1,1", "3,1: 2,1", "5,1: 3,1"]);
+  for (const [letter, sheet] of Object.entries(STACKS)) {
+    expect(cells([".", letter], sheet)).toEqual(["0,0: 0,0", "0,1: 0,1"]);
+    expect(cells([letter], "grass")).toHaveLength(1);
+    const { standing } = placeWild(["B", letter], "day", "grass");
+    expect(standing.map((stamp) => stamp.sheet)).toEqual(["fence", sheet, sheet]);
+  }
 });

@@ -32,6 +32,11 @@ const RIVALS = {
   stillet: rival("stillet", "oakub", 3),
 };
 
+const ERRAND = [
+  ["Now, a small favor. My", "papermaker is past Jotterby."],
+  ["She lives on Fold 2, and has a", "packet for me. Please get it."],
+];
+
 /** Losing ends this at the battle, so anything that has to last is set before it. */
 function firstBattle(yours: Starter): Scene {
   const who = `rival-${yours}`;
@@ -60,6 +65,7 @@ function firstBattle(yours: Starter): Scene {
         says: [
           ["Well battled, both of you."],
           ["Rest at the healing house,", "then try Fold 1, to the west."],
+          ...ERRAND,
         ],
       },
     ],
@@ -81,10 +87,7 @@ export default {
       at: [6, 2],
       who: "professor",
       dir: "down",
-      says: [
-        ["Rest at the healing house", "when your team is tired."],
-        ["Tall grass is full of wild", "creatures. Stay alert."],
-      ],
+      says: [["Gusset has a gym, up past", "Fold 2. Mind the kites."]],
       talks: [
         {
           if: WAITING,
@@ -101,13 +104,46 @@ export default {
           ],
         },
         {
-          // Said once. After a win, the scene has said it.
-          if: { has: ["rival-1-fought"], not: ["rival-1-won", "rival-1-professor"] },
-          sets: "rival-1-professor",
-          says: [
-            ["Everyone loses some. You two", "will grow together."],
-            ["Try Fold 1, to the west. Take", "your time."],
+          // Only `give` may set the flag, or the packet could go with no tin.
+          if: { has: ["packet-got"], not: ["packet-given"] },
+          do: [
+            {
+              do: "say",
+              says: [
+                ["My paper, {name}! And it’s", "not even bent."],
+                ["Take this Crumb Tin. One of", "your team can hold it."],
+              ],
+            },
+            { do: "give", item: "crumb-tin", flag: "packet-given" },
           ],
+        },
+        {
+          // Said once. After a win, the scene has said it.
+          if: {
+            has: ["rival-1-fought"],
+            not: ["rival-1-won", "rival-1-professor", "packet-given"],
+          },
+          sets: "rival-1-professor",
+          says: [["Everyone loses some. You two", "will grow together."], ...ERRAND],
+        },
+        {
+          // A save that never fought Tam was never asked.
+          if: { not: ["rival-1-fought", "rival-1-professor", "packet-given"] },
+          sets: "rival-1-professor",
+          says: ERRAND,
+        },
+        {
+          if: { not: ["packet-given"] },
+          // Some saves were never asked, so this has to do for them too.
+          says: [
+            ["No packet yet? My papermaker", "is keeping it for you."],
+            ["Her hut is on Fold 2, north", "of Jotterby. Go west first."],
+          ],
+        },
+        {
+          // Last, so the errand still comes first. True however many badges there are.
+          if: { has: ["badge-1"] },
+          says: [["A badge looks good on you.", "I tell everyone we’ve met."]],
         },
       ],
     },
