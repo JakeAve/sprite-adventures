@@ -269,6 +269,11 @@ export function makeView(
     }
 
     drawScreens(ctx, game, game.screens, corner(), [2, 104, 156, 38], stamp, drawBadge);
+    const { wipe } = game;
+    if (wipe) {
+      const middle = (at: number, from: number) => Math.round(at * TILE) - from + TILE / 2;
+      drawWipe(ctx, wipe, middle(spot.x, area[0]), middle(spot.y, area[1]));
+    }
     dim(ctx, game.darkness);
   };
 }
@@ -398,6 +403,34 @@ function makeBattleView(ctx: CanvasRenderingContext2D, stamp: Stamp) {
     drawBattle(ctx, state, room, stamp, backdrop, drawCapsule, drawEgg);
     ctx.restore();
   };
+}
+
+/** The map going black as a battle starts. `x`, `y` is the middle of the hero. */
+function drawWipe(
+  ctx: CanvasRenderingContext2D,
+  { shape, part }: NonNullable<Game["wipe"]>,
+  x: number,
+  y: number,
+) {
+  const { width, height } = ctx.canvas;
+  // Slow to start.
+  const gone = part * part;
+  ctx.fillStyle = VOID;
+  if (shape === "bars") {
+    const tall = 8;
+    const wide = Math.ceil(width * gone);
+    for (let row = 0; row * tall < height; row++)
+      ctx.fillRect(row % 2 ? width - wide : 0, row * tall, wide, tall);
+    return;
+  }
+  const radius = Math.hypot(Math.max(x, width - x), Math.max(y, height - y)) * (1 - gone);
+  // A row at a time, so the edge stays in whole pixels.
+  for (let row = 0; row < height; row++) {
+    const off = row + 0.5 - y;
+    const half = Math.round(Math.sqrt(Math.max(0, radius * radius - off * off)));
+    ctx.fillRect(0, row, x - half, 1);
+    ctx.fillRect(x + half, row, width - x - half, 1);
+  }
 }
 
 /** The dip to black between places. */

@@ -1032,6 +1032,8 @@ const stepInto = (dir: Dir) => {
   game.hold(dir);
   game.tick(300);
   game.hold(null);
+  // Past the intro to a battle.
+  while (game.fade) game.tick(10);
   roll = 0.5;
 };
 const fighting = () => game.screens[0]?.kind === "battle";
@@ -1096,6 +1098,8 @@ test("nothing wild comes in the first four steps on grass, after a battle too", 
       const from = where();
       for (let t = 0; t < 1000 && where() === from; t += 10) game.tick(10);
       game.hold(null);
+      // Past the intro to a battle.
+      while (game.fade) game.tick(10);
     }
     return steps;
   };
@@ -2288,7 +2292,7 @@ test.each([false, true])("a cast ends in a bite or in words, calm: %s", (calm) =
 
   roll = 0;
   game.pressA();
-  wait(1000);
+  wait(2000);
   expect(fighting()).toBe(true);
   const [battle] = game.screens;
   expect(battle.kind === "battle" && battle.state().foe?.species).toBe("minnet");
@@ -2500,3 +2504,21 @@ test.each(["scene", "dip", "naming"])(
     expect(game.party.map(({ species }) => species)).toEqual(["oakub"]);
   },
 );
+
+test("a battle opens once the map is covered, or at once when calm", () => {
+  for (const calm of [false, true]) {
+    game = new Game(calm, undefined, undefined, undefined, undefined, undefined, () => 0);
+    game.party = [strong()];
+    put("valley", 1, 12, "right");
+    game.wildSteps = 14;
+    game.hold("right");
+    game.tick(300);
+    game.hold(null);
+    if (!calm) {
+      expect([game.top, game.wipe?.shape, game.free]).toEqual([undefined, "iris", false]);
+      while (game.wipe) game.tick(10);
+      expect(game.darkness).toBeGreaterThan(0.9);
+    }
+    expect([game.top?.kind, game.wipe]).toEqual(["battle", null]);
+  }
+});

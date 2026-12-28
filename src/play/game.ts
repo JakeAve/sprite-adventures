@@ -94,6 +94,8 @@ const TURN = 80;
 /** From casting the rod to a bite or none. */
 const CAST = 900;
 const FADE = 160;
+/** How long the picture takes to close over the map as a battle starts. */
+const WIPE = 500;
 /** How long a one-off effect on the map plays. */
 export const EFFECT = 500;
 /** Walking into a wall repeats faster than the thud should. */
@@ -139,6 +141,9 @@ const WAY_SOUNDS: Record<string, Sound> = {
   "0": "warp",
 };
 
+/** `iris` closes on the hero, for the wild. `bars` slide in from both sides, for a trainer. */
+export type Wipe = "iris" | "bars";
+
 /** Everything on screen except the drawing. Time only passes through `tick`. */
 export class Game {
   world = newWorld();
@@ -167,8 +172,11 @@ export class Game {
   seen = new Set<string>();
   caught = new Set<string>();
   motion: Motion | null = null;
-  /** A dip to black. The map changes, or `done` runs, while it is darkest. */
-  fade: { spent: number; to: Place | null; done?: () => void } | null = null;
+  /**
+   * A dip to black. The map changes, or `done` runs, while it is darkest. With `wipe`, a shape
+   * closes over the map instead, and then it fades back in.
+   */
+  fade: { spent: number; to: Place | null; done?: () => void; wipe?: Wipe } | null = null;
   screens: Screen[] = [];
   /** A picture in the map's place, while a new game is introduced. */
   stage: Stage | null = null;
@@ -395,9 +403,9 @@ export class Game {
   }
 
   /** Do something behind a dip to black, or at once when calm. */
-  private dip(done: () => void) {
+  private dip(done: () => void, wipe?: Wipe) {
     if (this.calm) done();
-    else this.fade = { spent: 0, to: null, done };
+    else this.fade = { spent: 0, to: null, done, wipe };
   }
 
   /** `again` gets the recent game as Continue is chosen: another tab may have moved it on since `last`. */
@@ -565,29 +573,32 @@ export class Game {
     lost = () => this.retreat(),
   ) {
     this.wildSteps = 0;
-    const close: () => void = this.openBattle(
-      fight(
-        this,
-        newBattle(this.party, foes, !trainer),
-        this.look,
-        this.random,
-        (end) =>
-          // The party and bag change only here, all at once, so half a battle can't be saved.
-          this.dip(() => {
-            close();
-            const { team } = end.sides.you;
-            const places = ready(this.party, team);
-            this.party = team;
-            this.bag = without(this.bag, end.spent);
-            // Only those that were sent in, which happens in order.
-            for (const { species } of end.sides.foe.team.slice(0, end.sides.foe.active + 1))
-              mark(this, species, "seen");
-            if (end.over === "lost") lost();
-            else then(places, end);
-          }),
-        trainer,
-      ),
-    );
+    const open = () => {
+      const close: () => void = this.openBattle(
+        fight(
+          this,
+          newBattle(this.party, foes, !trainer),
+          this.look,
+          this.random,
+          (end) =>
+            // The party and bag change only here, all at once, so half a battle can't be saved.
+            this.dip(() => {
+              close();
+              const { team } = end.sides.you;
+              const places = ready(this.party, team);
+              this.party = team;
+              this.bag = without(this.bag, end.spent);
+              // Only those that were sent in, which happens in order.
+              for (const { species } of end.sides.foe.team.slice(0, end.sides.foe.active + 1))
+                mark(this, species, "seen");
+              if (end.over === "lost") lost();
+              else then(places, end);
+            }),
+          trainer,
+        ),
+      );
+    };
+    this.dip(open, trainer ? "bars" : "iris");
   }
   /** What a tile has in the wild, if anything, against the party. True if there was something. */
   private wildBattle(at = this.at, ground = groundAt(this.world, at)): boolean {
@@ -971,13 +982,15 @@ export class Game {
         this.fade.to = null;
       }
       const { done } = fade;
-      if (done && fade.spent >= FADE) {
+      if (done && fade.spent >= (fade.wipe ? WIPE : FADE)) {
         fade.done = undefined;
+        // Black by now, so it fades back in like any dip.
+        if (fade.wipe) Object.assign(fade, { wipe: undefined, spent: FADE });
         done();
         // Loading a save stops everything, but the picture still has to fade back in.
         this.fade = fade;
       }
-      if (this.fade.spent >= FADE * 2) this.fade = null;
+      if (!this.fade.wipe && this.fade.spent >= FADE * 2) this.fade = null;
       return;
     }
     if (this.top) {
@@ -1079,9 +1092,14 @@ export class Game {
       y: from.y + (to.y - from.y) * t,
     };
   }
+  /** The shape closing over the map, and how far it has got, from 0 to 1. */
+  get wipe() {
+    const { wipe, spent } = this.fade ?? {};
+    return wipe ? { shape: wipe, part: Math.min(1, spent! / WIPE) } : null;
+  }
   /** 0 is clear, 1 is black. */
   get darkness() {
-    if (!this.fade) return 0;
+    if (!this.fade || this.fade.wipe) return 0;
     return 1 - Math.abs(this.fade.spent - FADE) / FADE;
   }
   get unlit() {
