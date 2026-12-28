@@ -159,7 +159,8 @@ export function title(
       else toggle();
     },
     back: () => {
-      if (!begun() && !skipped()) toggle();
+      // Not from Begin: Escape comes here, and a browser starts no sound for it.
+      if (!waiting && !skipped()) toggle();
     },
     get move() {
       if (!open) return undefined;

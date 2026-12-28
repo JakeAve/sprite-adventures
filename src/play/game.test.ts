@@ -414,6 +414,7 @@ test("the title: skip the intro, open the choices, start a new game", () => {
   if (top?.kind !== "title") throw new Error("no title");
   // Silent and unmoving until the first press, which starts the intro and its music.
   wait(3000);
+  game.pressB();
   expect([top.age(), game.scene.music]).toEqual([0, null]);
   game.pressA();
   expect(game.scene.music).toBe("Shimmer");
