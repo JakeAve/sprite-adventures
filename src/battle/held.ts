@@ -1,12 +1,18 @@
 import { statsOf } from "../creatures/creature";
 import type { BattleMove } from "../creatures/types";
-import { activeOf, setHealth, type Battle, type Event, type SideId } from "./state";
+import { activeOf, other, setHealth, type Battle, type Event, type SideId } from "./state";
 
 /** Not rounded, like `weakened`. */
 export function honed({ state }: Battle, side: SideId, { kind }: BattleMove, amount: number) {
   // Not from `bodyOf`: a copy carries what the other one holds.
   const sharp = activeOf(state, side).held === "whetstone";
   return sharp && kind === "physical" ? amount * 1.1 : amount;
+}
+
+/** `side` is the attacker: the band is on the other one. Not rounded either. */
+export function shielded({ state }: Battle, side: SideId, _move: BattleMove, amount: number) {
+  const hit = activeOf(state, other(side));
+  return hit.held === "night-band" && hit.hp === statsOf(hit).hp ? amount * 0.75 : amount;
 }
 
 export function eatPlum(battle: Battle, side: SideId): void {

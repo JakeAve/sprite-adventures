@@ -64,7 +64,7 @@ import { introduce, tell, type Stage } from "./intro";
 import { askWho } from "./opening";
 import { addCaught, starter, starterName } from "./party";
 import { amount, MONEY, type State } from "./save";
-import { menu, options, say, title, type Screen } from "./screens";
+import { menu, options, regionMap, say, title, type Screen } from "./screens";
 import { newSettings } from "./settings";
 import type { Sound } from "./sounds";
 import { openBoxes } from "./storage";
@@ -306,7 +306,7 @@ export class Game {
    */
   get settled() {
     return (
-      this.screens.every(({ kind }) => kind === "menu" || kind === "options") &&
+      this.screens.every(({ kind }) => ["menu", "options", "map"].includes(kind)) &&
       this.party.length > 0 &&
       !this.stage &&
       !this.fade &&
@@ -460,11 +460,6 @@ export class Game {
     this.screens = this.screens.filter((s) => s !== screen);
   }
   private openMenu() {
-    const later = (label: string, help: string) => ({
-      label,
-      help,
-      go: () => this.say([["Not built yet."]]),
-    });
     const screen = menu(
       [
         {
@@ -477,7 +472,14 @@ export class Game {
         },
         { label: "Bag", help: "What you carry.", go: () => openBag(this) },
         { label: "Index", help: "Creatures you have seen.", go: () => openIndex(this) },
-        later("Map", "Where you are."),
+        {
+          label: "Map",
+          help: "The region and where you are.",
+          go: () => {
+            if (this.world.flags.has("home-map")) this.openMap();
+            else this.say([["You have no map yet."]]);
+          },
+        },
         { label: "Player", help: "Name, money and badges.", go: () => this.openPlayer() },
         { label: "Save", help: "Save or open a file.", go: this.openSaves },
         { label: "Options", help: "Screen, buttons and sound.", go: () => this.openOptions() },
@@ -492,6 +494,15 @@ export class Game {
     this.motion = null;
     this.open(screen);
     this.sound("menu");
+  }
+
+  private openMap() {
+    const screen = regionMap(this.at.zone, () => {
+      this.close(screen);
+      // The second of a double tap must not pick from the menu under it.
+      this.tapsFrom = this.clock + 300;
+    });
+    this.open(screen);
   }
 
   private openPlayer() {

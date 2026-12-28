@@ -194,6 +194,12 @@ const SCENES: { name: string; flags: Flag[]; from: Spot; done: Flag[] }[] = [
     done: ["packet-given"],
   },
   {
+    name: "the visit home",
+    flags: [...WON, "packet-got", "packet-given"],
+    from: { at: place("flyleaf-home", 2, 3), dir: "left" },
+    done: ["home-map"],
+  },
+  {
     name: "the sweeper’s disc",
     flags: WON,
     from: { at: place("kitestring", 5, 19), dir: "up" },
@@ -232,6 +238,8 @@ const GIFTS: [Flag, string][] = [
   ["gym-1-disc", "rolling-pin-disc"],
   ["tower-disc", "broom-swat-disc"],
   ["egg-carrier", "egg-carrier"],
+  ["night-band", "night-band"],
+  ["home-map", "map"],
 ];
 
 /** Saves from before the story, and the abilities each keeps. */

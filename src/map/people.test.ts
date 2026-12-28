@@ -7,7 +7,7 @@ import { personAt, ZONES } from "./zones";
 test("everyone you can talk to on the maps has a sheet", () => {
   const met = new Set<string>();
   for (const when of ["day", "night"] as const) {
-    // Tam is there with the first, and Glim with the second.
+    // Tam is there with the first, Glim and Dad with the second.
     const world = newWorld({ flags: new Set(["new-game", "packet-given"]), when });
     for (const zone of Object.keys(ZONES))
       ZONES[zone].rows.forEach((row, y) =>

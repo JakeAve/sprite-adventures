@@ -1,4 +1,4 @@
-import { WAITING } from "../story";
+import { VISIT, WAITING } from "../story";
 import type { ZoneFile } from "../zones";
 
 /**
@@ -50,6 +50,7 @@ TT........~~~~~~~~........TT
       who: "elder",
       dir: "down",
       says: [["This cove opens onto", "the sea."], ["I could watch it all day."]],
+      talks: [{ if: VISIT, says: [["Going far? Say goodbye at", "home first."]] }],
     },
     child: {
       at: [5, 10],

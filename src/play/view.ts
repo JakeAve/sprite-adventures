@@ -294,7 +294,7 @@ function drawScreens(
         slider(ctx, sliderBox(row), value(), least);
       help(ctx, screen);
     } else if (screen.kind === "name") drawNaming(ctx, screen);
-    else if (screen.kind !== "title" && screen.kind !== "battle") {
+    else if (screen.kind !== "title" && screen.kind !== "battle" && screen.kind !== "map") {
       drawList(ctx, screen.frame, screen.rows, screen.at(), over, drawBadge);
       help(ctx, screen);
       if (screen.page) {
@@ -538,7 +538,7 @@ function treesInFront(
 /** What the picked row does, in the middle of its own panel. */
 function help(
   ctx: CanvasRenderingContext2D,
-  screen: Exclude<Screen, { kind: "say" | "battle" | "name" }>,
+  screen: Exclude<Screen, { kind: "say" | "battle" | "name" | "map" }>,
 ) {
   const box = screen.frame.help;
   if (!box) return;

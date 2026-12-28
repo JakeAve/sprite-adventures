@@ -58,7 +58,9 @@ describe("Autosave", () => {
   /** Not from `settled`, which is what is being tested. */
   const playing = () => {
     const { screens, cutscene, fade, stage, party } = game;
-    const open = screens.map(({ kind }) => kind).filter((k) => k !== "menu" && k !== "options");
+    const open = screens
+      .map(({ kind }) => kind)
+      .filter((k) => !["menu", "options", "map"].includes(k));
     if (open.length) return open.join();
     if (cutscene) return "scene";
     if (fade) return "fade";
@@ -249,6 +251,18 @@ describe("Autosave", () => {
     game.pressB();
     wait(10);
     expect([writes, saved().party.length]).toEqual([1, 2]);
+  });
+
+  test("hidden with the region map open, the walk so far is kept", () => {
+    wait(10);
+    game.world.flags.add("home-map");
+    game.pressMenu();
+    if (game.top?.kind !== "menu") throw new Error("no menu");
+    game.top.rows.find(({ label }) => label === "Map")!.go();
+    expect(game.top?.kind).toBe("map");
+    game.money = 7;
+    autosave.hide();
+    expect(saved().money).toBe(7);
   });
 
   test("a message is over before anything is kept", () => {
