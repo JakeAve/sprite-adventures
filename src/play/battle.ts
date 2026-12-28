@@ -1,13 +1,15 @@
-import { create, statsOf, type Creature } from "../creatures/creature";
+import type { SideId } from "../battle/state";
+import { create, nameOf, statsOf, type Creature } from "../creatures/creature";
 import { MOVES } from "../creatures/moves";
 import { expAt, MAX_LEVEL } from "../creatures/rules";
 import { SPECIES, type SpeciesId } from "../creatures/species";
-import type { Gender } from "../creatures/types";
+import type { Gender, Status } from "../creatures/types";
 import type { When } from "../map/draw";
 import type { Dir } from "../map/rules";
 import { ZONES, type ZoneId } from "../map/zones";
 import { NAMES } from "../sheets";
 import type { Hero } from "./game";
+import type { Look } from "./move-looks";
 import { BATTLE_TUNES } from "./music";
 import type { Box, ListFrame } from "./panel";
 import { rowTaps, step, type Screen } from "./screens";
@@ -88,10 +90,16 @@ export function backdropAt(zone: ZoneId, surfing: boolean): Backdrop {
  */
 export type Shown = {
   species: SpeciesId;
+  /** Its own, even while it looks like another. */
+  name: string;
+  /** What it has turned into. */
+  looks?: SpeciesId;
   level: number;
   gender: Gender;
   hp: number;
   max: number;
+  status?: Status;
+  confused?: boolean;
 };
 /** `exp` is the part of the way to the next level already done, from 0 to 1. */
 export type Mate = Shown & { exp: number };
@@ -111,6 +119,14 @@ export type BattleState = {
   foe: Shown | null;
   /** null leaves the bottom panel empty. */
   ask: Ask | null;
+  /** One in play, after `spent` milliseconds. `calm` is for less motion. */
+  capsule?: { spent: number; shakes: number; caught: boolean; calm: boolean };
+  /** The move being used now, and how long it has shown. */
+  look?: { look: Look; by: SideId; spent: number; calm: boolean };
+  /** One changing shape where the foe stands. `next` is the other shape, and `dark` is all ink. */
+  changing?: { species: SpeciesId; next: SpeciesId; dark: boolean };
+  /** An egg where the foe stands: whole, cracked or open. `by` is how far its top leans, in pixels. */
+  egg?: { frame: 0 | 1 | 2; by: number; species: SpeciesId };
 };
 
 export function show(creature: Creature): Mate {
@@ -118,8 +134,25 @@ export function show(creature: Creature): Mate {
   const { curve } = SPECIES[species];
   const from = expAt(curve, level);
   const exp = level === MAX_LEVEL ? 1 : (creature.exp - from) / (expAt(curve, level + 1) - from);
-  return { species, level, gender, hp, max: statsOf(creature).hp, exp };
+  const status = creature.status?.kind;
+  const name = nameOf(creature);
+  return { species, name, level, gender, hp, max: statsOf(creature).hp, exp, status };
 }
+
+export const TAGS: Record<Status, string> = {
+  burn: "Burn",
+  poison: "Sick",
+  paralysis: "Numb",
+  sleep: "Zzz",
+  freeze: "Ice",
+};
+
+/** The short words a panel shows. "" for none. */
+export const tagOf = ({ status, confused }: Pick<Shown, "status" | "confused">) =>
+  [status && TAGS[status], confused && "?"].filter(Boolean).join(" ");
+
+/** How much taller the foe's panel is while it has a tag. */
+export const TAG_ROW = 9;
 
 /** The filled part of a bar. Anything above 0 shows, and only a full bar looks full. */
 export function barWidth(part: number, whole: number, width: number): number {
@@ -134,6 +167,8 @@ export type Driver = {
   pick: (at: number) => void;
   /** Out of the moves. */
   back: () => void;
+  /** Time in milliseconds, but none while a message or a fade is over the battle. */
+  tick?: (ms: number) => void;
   /** One of `BATTLE_TUNES`, by default `wild`. Can change mid-battle; `null` is silence after a win. */
   music?: TuneName | null;
 };
@@ -164,6 +199,7 @@ export function battle(driver: Driver, room: () => Room, clock: () => number): S
   return {
     kind: "battle",
     state: () => driver.state,
+    tick: (ms) => driver.tick?.(ms),
     get music() {
       return driver.music === undefined ? BATTLE_TUNES.wild : driver.music;
     },
@@ -193,11 +229,12 @@ export function battle(driver: Driver, room: () => Room, clock: () => number): S
     spoken: () => {
       const { mate, foe } = driver.state;
       const now = ask();
+      if (!now) return null;
       const said: string[] = [];
       if (mate) said.push(`Your ${health(mate)}`);
       if (foe) said.push(`Opposing ${health(foe)}`);
-      if (now?.kind === "choices") said.push(`${CHOICES[now.at]}.`);
-      else if (now) {
+      if (now.kind === "choices") said.push(`${CHOICES[now.at]}.`);
+      else {
         const { id, uses } = now.moves[now.at];
         const { name, type, uses: most } = MOVES[id];
         said.push(`${name}, ${type}, ${uses} of ${most} uses.`);
@@ -207,8 +244,20 @@ export function battle(driver: Driver, room: () => Room, clock: () => number): S
   };
 }
 
-const health = ({ species, level, hp, max }: Shown) =>
-  `${SPECIES[species].name}, level ${level}, ${Math.ceil(hp)} of ${max} health.`;
+/** How each is said in a sentence. */
+export const SAID: Record<Status, string> = {
+  burn: "burned",
+  poison: "poisoned",
+  paralysis: "numb",
+  sleep: "asleep",
+  freeze: "frozen",
+};
+
+const health = ({ name, level, hp, max, status, confused }: Shown) => {
+  const ails = [status && SAID[status], confused && "confused"].filter(Boolean);
+  const said = [`level ${level}`, `${Math.ceil(hp)} of ${max} health`, ...ails];
+  return `${name}, ${said.join(", ")}.`;
+};
 
 export const STARTERS: SpeciesId[] = ["oakub", "wickling", "stillet"];
 const TIMES: When[] = ["morning", "day", "night"];
@@ -217,26 +266,25 @@ const isOne = <T extends string>(all: readonly T[], name: string): name is T =>
   (all as readonly string[]).includes(name);
 const hasSheet = (name: string): name is SpeciesId => NAMES.creatures.includes(name);
 
-/** A battle to look at, from `<yours>.<foe>.<place>.<time>`. Only the first part is needed. */
-export function sample(
-  name: string,
-  now: { hero: Hero; place: Backdrop; when: When },
-): BattleState | null {
-  const [yours, foe = nextStarter(yours), place = now.place, when = now.when] = name.split(".");
-  const isHero = yours === "boy" || yours === "girl";
-  if (!(isHero || hasSheet(yours)) || !hasSheet(foe)) return null;
+export type Sample = {
+  you: Creature;
+  foe: Creature;
+  look: Pick<BattleState, "place" | "when" | "hero">;
+};
+
+/** A battle to try, from `<yours>.<foe>.<place>.<time>`. Only the first part is needed. */
+export function sample(name: string, now: Sample["look"]): Sample | null {
+  const [first, ...rest] = name.split(".");
+  const isHero = first === "boy" || first === "girl";
+  const yours = isHero ? "oakub" : first;
+  const [foe = nextStarter(yours), place = now.place, when = now.when] = rest;
+  if (!hasSheet(yours) || !hasSheet(foe)) return null;
   if (!isOne(BACKDROPS, place) || !isOne(TIMES, when)) return null;
-  const at = (species: SpeciesId, part: number) => {
-    const shown = show(create(species, 5, () => 0.5));
-    return { ...shown, hp: Math.round(shown.max * part) };
-  };
+  const at5 = (species: SpeciesId) => create(species, 5, () => 0.5);
   return {
-    place,
-    when,
-    hero: isHero ? yours : now.hero,
-    mate: isHero ? null : at(yours, 0.8),
-    foe: at(foe, 0.45),
-    ask: { kind: "choices", at: 0 },
+    you: at5(yours),
+    foe: at5(foe),
+    look: { place, when, hero: isHero ? first : now.hero },
   };
 }
 

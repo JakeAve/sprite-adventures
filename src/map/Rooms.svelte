@@ -3,7 +3,7 @@
   import { ROOMS, STREET } from "./room-plans";
   import { drawEmblem, drawRoom, loadRooms, type RoomTiles } from "./room-scene";
   import type { Emblem, RoomKind } from "./rooms";
-  import { drawOutdoors, loadTiles, type Tiles } from "./scene";
+  import { drawWild, loadWild, type WildTiles } from "./wild-scene";
 
   const SCALE = 2;
   const KINDS: [RoomKind, string][] = [
@@ -11,6 +11,7 @@
     ["healing", "Healing center"],
     ["shop", "Shop"],
     ["gym", "Gym"],
+    ["lab", "Lab"],
   ];
   const TIMES: [When, string][] = [
     ["morning", "Morning"],
@@ -19,7 +20,7 @@
   ];
 
   let when = $state<When>("day");
-  const sheets = Promise.all([loadRooms(), loadTiles()]);
+  const sheets = Promise.all([loadRooms(), loadWild()]);
 
   const ready = (canvas: HTMLCanvasElement) => {
     const x = canvas.getContext("2d")!;
@@ -30,9 +31,9 @@
   };
   const room = (tiles: RoomTiles, kind: RoomKind) => (canvas: HTMLCanvasElement) =>
     drawRoom(ready(canvas), tiles, ROOMS[kind], kind);
-  const street = (tiles: RoomTiles, outdoors: Tiles) => (canvas: HTMLCanvasElement) => {
+  const street = (tiles: RoomTiles, outdoors: WildTiles) => (canvas: HTMLCanvasElement) => {
     const x = ready(canvas);
-    drawOutdoors(x, outdoors, STREET.rows, when);
+    drawWild(x, outdoors, STREET.rows, when, "grass");
     for (const [kind, [doorX, doorY]] of Object.entries(STREET.doors))
       drawEmblem(x, tiles, kind as Emblem, doorX, doorY, when);
   };

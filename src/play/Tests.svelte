@@ -2,6 +2,7 @@
   import { SPECIES } from "../creatures/species";
   import type { Ability } from "../map/rules";
   import { SPOTS } from "../map/staging";
+  import { FLAGS } from "../map/story";
   import { STARTERS } from "./battle";
   import { ABILITIES, HEROES, type Game } from "./game";
   import { devSaves, SAVES, TIMES } from "./save";
@@ -11,7 +12,14 @@
     game,
     close,
     openSave,
-  }: { game: Game; close: () => void; openSave: (hash: string) => void } = $props();
+    byHand = $bindable(),
+  }: {
+    game: Game;
+    close: () => void;
+    openSave: (hash: string) => void;
+    /** True once a time of day is picked, until the game follows the clock again. */
+    byHand: boolean;
+  } = $props();
 
   const NAMES: Record<Ability, string> = {
     surf: "Surf",
@@ -60,15 +68,37 @@
     </fieldset>
     <fieldset>
       <legend>Time of day</legend>
+      <label>
+        <input type="radio" name="when" checked={!byHand} onchange={() => (byHand = false)} />
+        Follow the clock
+      </label>
       {#each TIMES as time (time)}
         <label>
           <input
             type="radio"
             name="when"
-            checked={game.when === time}
-            onchange={() => (game.when = time)}
+            checked={byHand && game.when === time}
+            onchange={() => {
+              game.when = time;
+              byHand = true;
+            }}
           />
           {time[0].toUpperCase() + time.slice(1)}
+        </label>
+      {/each}
+    </fieldset>
+    <fieldset>
+      <legend>Flags</legend>
+      {#each FLAGS as flag (flag)}
+        <label>
+          <input
+            type="checkbox"
+            checked={game.world.flags.has(flag)}
+            onchange={(e) =>
+              e.currentTarget.checked ? game.world.flags.add(flag) : game.world.flags.delete(flag)
+            }
+          />
+          {flag}
         </label>
       {/each}
     </fieldset>

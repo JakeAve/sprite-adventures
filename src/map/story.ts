@@ -1,0 +1,72 @@
+import type { ItemId } from "../items/items";
+import type { When } from "./draw";
+import type { Dir } from "./rules";
+import type { Spot } from "./zones";
+
+/**
+ * Things that have happened, by lasting ids that save files use. A flag is set once and never
+ * cleared. Never rename or remove one that has shipped.
+ */
+export const FLAGS = [
+  "neighbour-met",
+  "gentleman-parcel",
+  "new-game",
+  "chose-oakub",
+  "chose-wickling",
+  "chose-stillet",
+  "rival-1-fought",
+  "rival-1-won",
+  "rival-1-mom",
+  "rival-1-professor",
+  "mom-errand",
+  "visitor-broom-disc",
+  "visitor-geode-disc",
+] as const;
+export type Flag = (typeof FLAGS)[number];
+
+/** Every part given has to hold: all of `has`, none of `not`, and one of `time`. */
+export type Cond = { has?: Flag[]; not?: Flag[]; time?: When[] };
+/** What conditions are asked about. A save can hold flags this version doesn't know. */
+export type Facts = { flags: ReadonlySet<string>; when: When };
+
+/** A new game before the first creature is chosen. The only time the party can be empty. */
+export const WAITING: Cond = {
+  has: ["new-game"],
+  not: ["chose-oakub", "chose-wickling", "chose-stillet"],
+};
+
+/** The only place that answers a condition. With none, the answer is yes. */
+export const holds = ({ has, not, time }: Cond = {}, { flags, when }: Facts): boolean =>
+  (!has || has.every((flag) => flags.has(flag))) &&
+  !not?.some((flag) => flags.has(flag)) &&
+  (!time || time.includes(when));
+
+/** One thing that happens in a scene. `who` is a person in the zone, or `"hero"` for the player. */
+export type Step =
+  | { do: "say"; says: string[][] }
+  | { do: "walk"; who: string; to: Spot | "hero" }
+  /** `to` is a `Dir`, or who to face. */
+  | { do: "turn"; who: string; to: string }
+  | { do: "come"; who: string; at: Spot }
+  | { do: "leave"; who: string }
+  | { do: "set"; flag: Flag }
+  /** Does nothing if the flag is already set, so nothing is given twice. */
+  | { do: "give"; item: ItemId; flag: Flag }
+  /** Makes the team whole. Losing puts you `at` from then on. */
+  | { do: "heal"; at: Spot }
+  /** Goes on once the player leaves the shop. */
+  | { do: "shop"; sells: ItemId[] }
+  /** Goes on once the player is done with the day care’s keeper. */
+  | { do: "dayCare" }
+  | { do: "wait"; ms: number }
+  /** Does nothing if they are beaten, or if nobody in the party has health. */
+  | { do: "battle"; who: string }
+  /** Shows the three starters, to take one. Does nothing if one was chosen already. */
+  | { do: "choose" };
+
+/** `sets` is set as the talk starts. */
+export type Talk = { if?: Cond; sets?: Flag } & ({ says: string[][] } | { do: Step[] });
+/** Starts on the spots in `at`, or without it anywhere in the zone, as soon as `if` holds. */
+export type Scene = { if: Cond; at?: Spot[]; do: Step[] };
+/** How someone moves: looks about, stays within so many tiles of home, or walks from stop to stop. */
+export type Moves = { turn: Dir[] } | { wander: number } | { path: Spot[] };

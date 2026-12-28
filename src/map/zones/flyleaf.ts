@@ -1,3 +1,4 @@
+import { WAITING } from "../story";
 import type { ZoneFile } from "../zones";
 
 /**
@@ -18,18 +19,18 @@ TT..11111...2222222.....T.TT
 TT..HoHoH...HoHHHoH.f..f..TT
 TT..HoDoH...HoHDHoH.......TT
 TT....p........p..........TT
-TT....ppp......p....33333.TT
+TT....ppp...L..p....33333.TT
 TT.BBBB.ppppppppppp.33333.TT
 TT.Bfff.ppppppppppp.HoHoH.TT
-TT.Bfff.pp.......pp.HoDoH.TT
-TT.BBBB.pf..f.f..ppS..p...TT
+TT.Bfff.ppL......pp.HoDoH.TT
+TT.BBBB.pf..f.f.LppS..p...TT
 TT.S....ppf......pppppppp.TT
 pppppppppp.......pppppppp.TT
 pppppppppp..~~~~.pp.11111.TT
 ...........~~~~~~.p.11111.TT
 TT.........~~~~~~.p.HoHoHfTT
 TT..T...f..~~~~~~~p.HoDoH.TT
-TT........~~~~~~~~p...p...TT
+TT........~~~~~~~~pL..p...TT
 TT.f...T..~~~~~~~~ppppppp.TT
 TT........~~~~~~~~........TT
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -40,7 +41,7 @@ TT........~~~~~~~~........TT
   ways: {
     home: { at: [6, 6], to: "flyleaf-home/out" },
     lab: { at: [15, 6], to: "flyleaf-lab/out" },
-    healing: { at: [22, 11], to: "flyleaf-healing/out" },
+    healing: { at: [22, 11], to: "flyleaf-healing/out", emblem: "healing" },
     rival: { at: [22, 18], to: "flyleaf-rival/out" },
   },
   people: {
@@ -55,6 +56,32 @@ TT........~~~~~~~~........TT
       who: "child",
       dir: "down",
       says: [["You can walk on the", "flowers. They don’t mind."]],
+      moves: { wander: 1 },
+    },
+  },
+  scenes: {
+    // Every way out of town, on foot and by water.
+    edge: {
+      if: WAITING,
+      at: [
+        [0, 14],
+        [0, 15],
+        [0, 16],
+        [0, 22],
+        [0, 23],
+        [0, 24],
+        [0, 25],
+      ],
+      do: [
+        {
+          do: "say",
+          says: [
+            ["It isn’t safe out there", "without a creature."],
+            ["The professor can help. The", "lab has the blue roof."],
+          ],
+        },
+        { do: "walk", who: "hero", to: [2, 15] },
+      ],
     },
   },
   signs: [

@@ -85,6 +85,45 @@ test("a tune carries on from its bar after jingles", () => {
   expect(log).toEqual(["Sunny Porch 0", "found", "levelUp", "Sunny Porch 2"]);
 });
 
+const NIGHT: Cue = { ...A, when: "night" };
+
+test("a change of time carries on from the same bar, however often in one fade", () => {
+  const { log, want, wait } = setup();
+  want(A);
+  wait(5);
+  want(NIGHT);
+  wait(0.1);
+  want({ ...A, when: "morning" });
+  wait(0.1);
+  want(NIGHT);
+  wait(1);
+  expect(log).toEqual(["Sunny Porch 0", "Sunny Porch 2"]);
+});
+
+test("another tune in between starts a change of time from the top", () => {
+  const { log, want, wait } = setup();
+  want(A);
+  wait(5);
+  want(NIGHT);
+  wait(0.1);
+  want(B);
+  wait(0.1);
+  want(NIGHT);
+  wait(1);
+  expect(log).toEqual(["Sunny Porch 0", "Sunny Porch 0"]);
+});
+
+test("a change of time during a jingle carries on", () => {
+  const { log, want, jingle, wait } = setup();
+  want(A);
+  wait(5);
+  jingle("found");
+  wait(0.5);
+  want(NIGHT);
+  wait(3);
+  expect(log).toEqual(["Sunny Porch 0", "found", "Sunny Porch 2"]);
+});
+
 test("a change during a jingle waits for its end, and starts from the top", () => {
   const { log, want, jingle, wait } = setup();
   want(A);

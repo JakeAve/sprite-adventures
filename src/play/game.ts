@@ -1,10 +1,21 @@
-import { create } from "../creatures/creature";
+import { newBattle, type State as BattleEnd } from "../battle/state";
+import { hatched } from "../creatures/breeding";
+import { create, healed, nameOf, type Creature } from "../creatures/creature";
+import { becomes, evolutionOf } from "../creatures/growth";
+import { SPECIES } from "../creatures/species";
+import type { Random } from "../creatures/types";
+import { BAG, withMore, without, type Bag } from "../items/bag";
+import { itemName, type ItemId } from "../items/items";
+import { Crowd } from "../map/crowd";
 import type { When } from "../map/draw";
+import { meet } from "../map/encounters";
 import {
   act,
   ahead,
   clear,
   DIRS,
+  gather,
+  gatherUnseen,
   isSlope,
   isSurfing,
   isTallGrass,
@@ -20,19 +31,50 @@ import {
   type Dir,
 } from "../map/rules";
 import { SPOTS } from "../map/staging";
-import { around, isDark, START, wordsAt, ZONES, type Place } from "../map/zones";
-import { battle, CHOICES, FRAME, type BattleState, type Driver, type Room } from "./battle";
-import type { Scene } from "./music";
-import type { State } from "./save";
+import type { Facts, Scene, Step } from "../map/story";
+import { prizeOf, titleOf, TRAINER_KINDS } from "../map/trainers";
+import {
+  around,
+  HOME,
+  isDark,
+  personAt,
+  signAt,
+  START,
+  wordsAt,
+  ZONES,
+  type Place,
+  type ZoneId,
+} from "../map/zones";
+import { openBag } from "./bag";
+import { backdropAt, battle, FRAME, type Driver, type Room, type Sample } from "./battle";
+import { BOX, boxName } from "./boxes";
+import { openIndex } from "./creature-index";
+import { Cutscene, facing, sceneAt, talkTo } from "./cutscene";
+import { countStep, noDayCare } from "./day-care";
+import { evolution, ready } from "./evolution";
+import { fight, type Opponent } from "./fight";
+import { mark } from "./found";
+import { hatching } from "./hatching";
+import type { Scene as MusicScene } from "./music";
+import { wrap } from "./lettering";
+import { naming } from "./naming";
+import { introduce, tell, type Stage } from "./intro";
+import { askWho } from "./opening";
+import { addCaught, starter } from "./party";
+import { amount, MONEY, type State } from "./save";
 import { menu, options, say, title, type Screen } from "./screens";
 import { newSettings } from "./settings";
 import type { Sound } from "./sounds";
+import { openBoxes } from "./storage";
+import { NOBODY, openTeam } from "./team";
 import type { Jingle } from "./tunes";
 
 export const ABILITIES: Ability[] = ["surf", "cut", "smash", "push", "climb", "whirl", "light"];
 /** Also the names of their sheets. */
 export const HEROES = ["boy", "girl"] as const;
 export type Hero = (typeof HEROES)[number];
+/** For a player who gives no name. */
+export const NAME = "Robin";
 export const QUICK = ["Bike", "Lamp"] as const;
 
 /** Milliseconds a tile. Starting guesses, to tune by feel. */
@@ -52,6 +94,10 @@ const FADE = 160;
 export const EFFECT = 500;
 /** Walking into a wall repeats faster than the thud should. */
 const BUMP_EVERY = 400;
+/** How long you walk into someone who moves about before they make way. */
+const MAKE_WAY = 400;
+/** Between being seen and being walked up to. */
+const SPOTTED = 400;
 /** How long a direction is held before a menu repeats, then how often. */
 const REPEAT_AFTER = 350;
 const REPEAT = 120;
@@ -95,28 +141,57 @@ export class Game {
   at = START;
   dir: Dir = "down";
   hero: Hero = "boy";
+  /** Said in place of `{name}`. */
+  name = NAME;
   abilities = new Set<Ability>(ABILITIES);
   when: When = "day";
   running = false;
   biking = false;
   lamp = false;
+  party: Creature[] = [starter()];
+  /** Creatures there was no room for in the party. */
+  kept: Creature[] = [];
+  dayCare = noDayCare();
+  /** Whole, and never below 0 or above `MONEY.most`. */
+  money = MONEY.start;
+  bag: Bag = new Map(BAG.start);
+  /** Where losing takes you. */
+  safe = START;
+  /** Names of the boxes, "" for none. */
+  boxes: string[] = [];
+  /** Species ids. `foundBy` adds what is in `party` and `kept`. */
+  seen = new Set<string>();
+  caught = new Set<string>();
   motion: Motion | null = null;
   /** A dip to black. The map changes, or `done` runs, while it is darkest. */
   fade: { spent: number; to: Place | null; done?: () => void } | null = null;
   screens: Screen[] = [];
+  /** A picture in the map's place, while a new game is introduced. */
+  stage: Stage | null = null;
   /** The canvas around the frame, for screens that use all of it. */
   room: Room = FRAME;
   clock = 0;
-  /** Taps on a battle count from here on. */
+  /** Taps on anything but a message count from here on. */
   private tapsFrom = 0;
   effects: Effect[] = [];
+  /** What is playing out, during which nothing but turning a page can be pressed. */
+  cutscene: Cutscene | null = null;
   foot = 0;
   /** Goes up when the map looks different, so the drawing knows to repaint. */
   changes = 0;
   /** Goes up when the hero gets somewhere other than by crossing a join, so nothing on screen carries over. */
   entries = 0;
 
+  readonly crowd = new Crowd();
+  /** Scenes seen since the hero last moved, so standing still doesn't start one again. */
+  private ran = new Set<Scene>();
   private held: Dir | null = null;
+  /** How long the hero has been walking into what is ahead. */
+  private leaned = 0;
+  /** `held` is left over from a battle, and does nothing until it changes. */
+  private stale = false;
+  /** On the map, buttons count from here on. */
+  private quietUntil = 0;
   private repeatAt = 0;
   private still = true;
   private menuAt = 0;
@@ -133,6 +208,8 @@ export class Game {
     readonly openSaves = () => {},
     /** Plays a short tune over the music, which then carries on. */
     readonly jingle: (name: Jingle) => void = () => {},
+    /** Decides what is met in the wild, and every roll of those battles. */
+    readonly random: Random = Math.random,
   ) {}
 
   can = (ability: Ability) => this.abilities.has(ability);
@@ -145,8 +222,45 @@ export class Game {
   get surfing() {
     return isSurfing(this.world, this.at);
   }
+  private get facts(): Facts {
+    return { flags: this.world.flags, when: this.when };
+  }
+  /** How many are beaten. There are none yet: the badges will answer this. */
+  get gyms(): number {
+    return 0;
+  }
+  /** How a battle here looks. */
+  private get look(): Sample["look"] {
+    const { at, surfing, when, hero } = this;
+    return { place: backdropAt(at.zone, surfing), when, hero };
+  }
+  private get canFight() {
+    return this.party.some(({ hp }) => hp > 0);
+  }
+  /** The first unbeaten trainer who sees the hero and can walk up to them. */
+  private get spotter() {
+    if (!this.canFight) return undefined;
+    const { zone } = this.at;
+    const here = keyOf(this.at);
+    return this.world.people[zone]?.find(({ id, at: [x, y], dir }) => {
+      const { trainer } = ZONES[zone].people[id];
+      // First, because this is asked several times a frame and looking costs more.
+      if (!trainer || this.world.flags.has(trainer.id)) return false;
+      const line = [{ zone, x, y }, ...watched(this.world, { zone, x, y }, dir)];
+      const at = line.findIndex((spot) => keyOf(spot) === here);
+      return at > 0 && this.crowd.canStop(this.world, line[at - 1]);
+    });
+  }
+  /** True from the moment a scene is due, or a trainer sees the hero. */
+  private get staged() {
+    return (
+      this.cutscene !== null ||
+      sceneAt(this.at, this.facts, this.ran) !== undefined ||
+      this.spotter !== undefined
+    );
+  }
   /** What the music is chosen from. */
-  get scene(): Scene {
+  get scene(): MusicScene {
     const { kind, surfing, when } = this;
     const { music } = this.screens.findLast((screen) => screen.music !== undefined) ?? {};
     return { zone: this.at.zone, kind, surfing, when, music };
@@ -154,6 +268,7 @@ export class Game {
   /** Turning and walking on the spot can be interrupted; a real step cannot. */
   private get busy() {
     return (
+      this.staged ||
       this.fade !== null ||
       (this.motion !== null && this.motion.how !== "bump" && this.motion.how !== "turn")
     );
@@ -169,7 +284,7 @@ export class Game {
     return offer.does === "whirl" ? "Calm" : offer.does[0].toUpperCase() + offer.does.slice(1);
   }
   get b() {
-    return this.top?.b ?? (this.running ? "Walk" : "Run");
+    return this.top?.b ?? (this.staged ? "" : this.running ? "Walk" : "Run");
   }
   get free() {
     return !this.top && !this.busy;
@@ -178,35 +293,47 @@ export class Game {
   hold(dir: Dir | null) {
     if (dir === this.held) return;
     this.held = dir;
+    this.stale = false;
     this.warned = false;
+    this.leaned = 0;
     this.repeatAt = this.clock + REPEAT_AFTER;
     if (dir) this.steer(dir);
     // Start at once: a quick flick can be over before the next tick.
-    if (dir && !this.top && !this.fade && !this.motion) this.begin();
+    if (dir && !this.top && !this.fade && !this.motion && !this.cutscene) this.begin();
   }
   /** Move the cursor, if a menu is open. */
   private steer(dir: Dir) {
     const { top } = this;
     if (!top?.move) return;
-    const spot = () => (top.kind === "battle" ? top.state().ask?.at : null);
+    const spot = () =>
+      top.kind === "battle" ? top.state().ask?.at : top.kind === "list" ? top.at() : null;
     const was = spot();
     top.move(dir);
-    if (top.kind === "battle" ? spot() !== was : dir === "up" || dir === "down")
+    if (
+      spot() !== was ||
+      (top.kind !== "battle" && (top.kind === "name" || dir === "up" || dir === "down"))
+    )
       this.sound("cursor");
   }
+  private get quiet() {
+    return !this.top && this.clock < this.quietUntil;
+  }
   pressA() {
+    if (this.quiet) return;
     if (this.top) {
       this.sound("select");
       this.top.ok();
     } else if (this.offer) this.perform(this.offer);
   }
   pressB() {
+    if (this.quiet) return;
     if (this.top) {
       this.sound("select");
       this.top.back();
-    } else this.running = !this.running;
+    } else if (!this.staged) this.running = !this.running;
   }
   pressMenu() {
+    if (this.quiet) return;
     if (this.top?.kind === "menu") this.pressB();
     else if (this.free) this.openMenu();
   }
@@ -228,7 +355,7 @@ export class Game {
   }
   /** True if there was something there to tap. */
   tap(x: number, y: number) {
-    if (this.top?.kind === "battle" && this.clock < this.tapsFrom) return true;
+    if (this.top && this.top.kind !== "say" && this.clock < this.tapsFrom) return true;
     const hit = this.top
       ?.taps()
       .find(([[l, t, w, h]]) => x >= l && x < l + w && y >= t && y < t + h);
@@ -243,19 +370,27 @@ export class Game {
     return this.top?.drag?.(x, y, start) ?? false;
   }
 
+  /** Do something behind a dip to black, or at once when calm. */
+  private dip(done: () => void) {
+    if (this.calm) done();
+    else this.fade = { spent: 0, to: null, done };
+  }
+
   openTitle(last: State | null = null, loadFile = () => {}) {
     /** Dip to black, leave the title, then do what was picked. */
     const leave = (then?: () => void) => {
       if (this.fade) return;
-      const done = () => {
+      this.dip(() => {
         this.close(screen);
         then?.();
-      };
-      if (this.calm) done();
-      else this.fade = { spent: 0, to: null, done };
+      });
     };
     const rows = [
-      { label: "New game", help: "Start from the beginning.", go: () => leave() },
+      {
+        label: "New game",
+        help: "Start from the beginning.",
+        go: () => leave(() => this.newGame()),
+      },
       { label: "Load file", help: "Open a saved game.", go: loadFile },
     ];
     if (last)
@@ -268,21 +403,29 @@ export class Game {
     this.screens.push(screen);
   }
 
-  say(pages: string[][]) {
+  /** `then` runs once it is closed. */
+  say(pages: string[][], then = () => {}) {
     this.motion = null;
     const screen = say(
-      pages,
+      pages.map((lines) => lines.map((line) => line.replaceAll("{name}", () => this.name))),
       () => this.clock,
       () => {
         this.close(screen);
         // The second of a double tap on a message must not pick what was under it.
         this.tapsFrom = this.clock + 300;
+        then();
       },
       this.calm,
     );
     this.screens.push(screen);
   }
-  private close(screen: Screen) {
+  open(screen: Screen) {
+    // A direction still held must not move the new cursor, nor a double tap pick from it.
+    this.repeatAt = Infinity;
+    this.tapsFrom = this.clock + 300;
+    this.screens.push(screen);
+  }
+  close(screen: Screen) {
     this.screens = this.screens.filter((s) => s !== screen);
   }
   private openMenu() {
@@ -293,9 +436,16 @@ export class Game {
     });
     const screen = menu(
       [
-        later("Team", "Your creatures."),
-        later("Bag", "Items and quick slots."),
-        later("Index", "Creatures you have seen."),
+        {
+          label: "Team",
+          help: "Your creatures.",
+          go: () => {
+            if (this.party.length) openTeam(this, this.party);
+            else this.say([[NOBODY]]);
+          },
+        },
+        { label: "Bag", help: "What you carry.", go: () => openBag(this) },
+        { label: "Index", help: "Creatures you have seen.", go: () => openIndex(this) },
         later("Map", "Where you are."),
         later("Player", "Badges, money and time."),
         { label: "Save", help: "Save or open a file.", go: this.openSaves },
@@ -309,51 +459,202 @@ export class Game {
       },
     );
     this.motion = null;
-    // A direction still held from walking must not move the cursor.
-    this.repeatAt = Infinity;
-    this.screens.push(screen);
+    this.open(screen);
     this.sound("menu");
   }
 
   private openOptions() {
     const screen = options(this.settings, () => this.close(screen));
-    this.repeatAt = Infinity;
-    this.screens.push(screen);
+    this.open(screen);
   }
 
-  openBattle(driver: Driver) {
+  /** Returns what closes it. */
+  openBattle(driver: Driver): () => void {
     this.motion = null;
     this.repeatAt = Infinity;
-    this.screens.push(
-      battle(
-        driver,
-        () => this.room,
-        () => this.clock,
+    const screen = battle(
+      driver,
+      () => this.room,
+      () => this.clock,
+    );
+    this.screens.push(screen);
+    return () => this.toMap(screen);
+  }
+  /** Back to the map. Whatever is still held, or pressed twice, was meant for the screen. */
+  private toMap(screen: Screen) {
+    this.close(screen);
+    this.stale = true;
+    this.quietUntil = this.clock + 300;
+  }
+  /** Test tool: a battle that leaves the game as it was. */
+  openSample({ you, foe, look }: Sample, random: Random = Math.random) {
+    this.stop();
+    const close: () => void = this.openBattle(
+      fight(this, newBattle([you], [foe]), look, random, () => close()),
+    );
+  }
+
+  /** `then` runs if it isn't lost, with the places in the party that `evolve` should ask. */
+  private startBattle(
+    foes: Creature[],
+    then: (places: number[], end: BattleEnd) => void,
+    trainer?: Opponent,
+  ) {
+    const close: () => void = this.openBattle(
+      fight(
+        this,
+        newBattle(this.party, foes, !trainer),
+        this.look,
+        this.random,
+        (end) =>
+          // The party and bag change only here, all at once, so half a battle can't be saved.
+          this.dip(() => {
+            close();
+            const { team } = end.sides.you;
+            const places = ready(this.party, team);
+            this.party = team;
+            this.bag = without(this.bag, end.spent);
+            // Only those that were sent in, which happens in order.
+            for (const { species } of end.sides.foe.team.slice(0, end.sides.foe.active + 1))
+              mark(this, species, "seen");
+            if (end.over === "lost") this.retreat();
+            else then(places, end);
+          }),
+        trainer,
       ),
     );
   }
-  /** Test tool: a battle to look at. Nothing in it can be won or lost. */
-  openSample(state: BattleState) {
-    this.stop();
-    this.openBattle({
-      state,
-      pick: (at) => {
-        const choice = state.ask?.kind === "choices" && CHOICES[at];
-        if (choice === "Run") this.screens = [];
-        else if (choice === "Fight" && state.mate) {
-          const { species, level } = state.mate;
-          state.ask = { kind: "moves", moves: create(species, level, () => 0.5).moves, at: 0 };
-        } else this.say([["Not built yet."]]);
-      },
-      back: () => (state.ask = { kind: "choices", at: 0 }),
+  /** What this tile has in the wild, if anything, against the party. */
+  private wildBattle() {
+    if (!this.canFight) return;
+    const found = meet(this.world, this.at, this.when, this.random);
+    if (!found) return;
+    this.startBattle([create(found.who, found.level, this.random)], (places, { sides, over }) => {
+      if (over === "won") this.evolve(places);
+      if (over === "caught") this.keep(sides.foe.team[sides.foe.active], () => this.evolve(places));
     });
+  }
+  /** For a scene. Does nothing if they are beaten, or if nobody in the party has health. */
+  fightTrainer(zone: ZoneId, id: string) {
+    const person = ZONES[zone].people[id];
+    const trainer = person?.trainer;
+    if (!trainer || this.world.flags.has(trainer.id) || !this.canFight) return;
+    const foes = trainer.team.map(({ who, level }) => create(who, level, this.random));
+    const won = (places: number[]) => {
+      const prize = prizeOf(person);
+      this.money = Math.min(MONEY.most, this.money + prize);
+      this.world.flags.add(trainer.id);
+      this.say([[`You got ${amount(prize)} for winning.`]], () => this.evolve(places));
+    };
+    const { tune } = TRAINER_KINDS[person.who];
+    this.startBattle(foes, won, { name: titleOf(person), skill: trainer.skill, tune });
+  }
+  /**
+   * Asks those in these places, in turn, whether to evolve. For after a battle that wasn't lost, or
+   * for an `item`, which the first of them uses up if it changes.
+   */
+  evolve([at, ...rest]: number[], item?: ItemId): void {
+    if (at === undefined) return;
+    const creature = this.party[at];
+    const to = item ? becomes(creature.species, item) : evolutionOf(creature, this.gyms);
+    if (!to) return this.evolve(rest);
+    const close: () => void = this.openBattle(
+      evolution(this, creature, to, this.look, (changed) => {
+        if (changed) {
+          mark(this, creature.species, "caught");
+          this.party = this.party.with(at, changed);
+          if (item) this.bag = withMore(this.bag, item, -1);
+        }
+        this.dip(() => {
+          close();
+          // The new form may be ready too.
+          this.evolve(changed ? [at, ...rest] : rest);
+        });
+      }),
+    );
+  }
+  /** From the bag. Closes it and the menu first, so nothing is left under the battle screen. */
+  evolveWith(at: number, item: ItemId) {
+    this.screens = [];
+    this.evolve([at], item);
+  }
+  /** It is yours before it is named, so nothing that happens then can lose it. `then` runs last. */
+  keep(creature: Creature, then: () => void) {
+    const to = addCaught(this, creature);
+    this.askName(creature, () => {
+      if (to === "kept") {
+        const box = boxName(this.boxes, Math.floor((this.kept.length - 1) / BOX));
+        this.say([["Your team is full."], wrap(`${nameOf(creature)} went to ${box}.`, 139)], then);
+      } else then();
+    });
+  }
+  /** Names this very object, so it must be the one in the party or a box. */
+  private askName(creature: Creature, then: () => void) {
+    const screen = naming(
+      `Name your ${SPECIES[creature.species].name}?`,
+      (name) => {
+        if (name) creature.name = name;
+        this.toMap(screen);
+        then();
+      },
+      () => this.clock,
+    );
+    this.open(screen);
+  }
+  /** As with `keep`, it is yours before any of this is shown. */
+  private hatch(at: number) {
+    const creature = hatched(this.party[at]);
+    this.party = this.party.with(at, creature);
+    mark(this, creature.species, "caught");
+    const close: () => void = this.openBattle(
+      hatching(this, creature, this.look, () =>
+        this.dip(() => {
+          close();
+          this.askName(creature, () => {});
+        }),
+      ),
+    );
+  }
+  /** For a scene. Heals the team, and makes this the safe place. */
+  rest(safe: Place) {
+    this.jingle("healed");
+    this.dip(() => {
+      this.party = this.party.map(healed);
+      this.safe = safe;
+    });
+  }
+  private retreat() {
+    const lost = Math.floor(this.money / 10);
+    this.money -= lost;
+    this.cutscene = null;
+    this.party = this.party.map(healed);
+    this.arrive(this.safe, "edge");
+    this.biking = this.lamp = false;
+    this.dir = "down";
+    const cost = lost ? [[`You lost ${amount(lost)}.`]] : [];
+    this.say([["You hurry back to safety."], ...cost]);
+  }
+
+  /**
+   * Play a scene, once any step under way is over. It takes the place of one already playing. `talker`
+   * turns to the hero, and `zone` is where the people in it are, if not where the hero is.
+   */
+  play(steps: Step[], talker?: string, zone?: ZoneId) {
+    this.cutscene = new Cutscene(this, steps, talker, zone);
   }
 
   private perform(offer: Act) {
     this.motion = null;
-    if (offer.does === "talk" || offer.does === "read") {
+    if (offer.does === "talk") {
       this.sound("select");
-      this.say(wordsAt(offer.at));
+      const { id, person } = personAt(this.world, offer.at)!;
+      // Nobody announces a battle that can't start.
+      const who = this.canFight ? person : { ...person, trainer: undefined };
+      this.play(talkTo(who, this.facts, id), id, offer.at.zone);
+    } else if (offer.does === "read") {
+      this.sound("select");
+      const opens = signAt(offer.at)?.opens;
+      this.say(wordsAt(offer.at), opens && (() => openBoxes(this)));
     } else if (offer.does === "surf" && !this.calm) {
       this.biking = false;
       this.travel("board", offer.to, BOARD);
@@ -361,16 +662,21 @@ export class Game {
       this.sound(offer.does === "surf" ? "splash" : "waterfall");
       this.biking = false;
       this.travel(offer.does === "surf" ? "walk" : "slide", offer.to, WALK);
+    } else if (offer.does === "take") {
+      const { zone, x, y } = offer.at;
+      const [, , item] = Object.values(ZONES[zone].items).find(([i, j]) => i === x && j === y)!;
+      clear(this.world, offer);
+      this.bag = withMore(this.bag, item, 1);
+      this.changes++;
+      this.jingle("found");
+      this.say([wrap(`You found a ${itemName(item)}.`, 139)]);
     } else {
       clear(this.world, offer);
       this.changes++;
       const breaks = offer.does === "cut" || offer.does === "smash";
       if ((breaks && !this.calm) || offer.does === "whirl")
         this.effects.push({ kind: offer.does, at: offer.at, spent: 0 });
-      if (offer.does === "take") {
-        this.jingle("found");
-        this.say([["You found a parcel."]]);
-      } else this.sound(offer.does);
+      this.sound(offer.does);
     }
   }
 
@@ -390,6 +696,17 @@ export class Game {
     this.foot ^= 1;
   }
 
+  /** For a scene: one step at walking pace, whatever is held. */
+  stride(dir: Dir) {
+    this.dir = dir;
+    this.travel("walk", ahead(this.at, dir), WALK);
+  }
+  /** Be on another tile, in this zone or one joined to it. */
+  moveTo(to: Place) {
+    if (to.zone !== this.at.zone) this.arrive(to, "join");
+    else this.at = to;
+  }
+
   private pace(dir: Dir) {
     if (this.surfing) return WALK;
     if (!this.biking) return this.running ? RUN : WALK;
@@ -398,33 +715,61 @@ export class Game {
 
   /** Start the next step, if there is one to take. */
   private begin(): boolean {
+    const scene = sceneAt(this.at, this.facts, this.ran);
+    if (scene) {
+      this.ran.add(scene);
+      this.play(scene.do);
+      return false;
+    }
+    const { spotter } = this;
+    if (spotter) {
+      const { id } = spotter;
+      this.jingle("spotted");
+      this.play([
+        { do: "wait", ms: SPOTTED },
+        { do: "walk", who: id, to: "hero" },
+        { do: "turn", who: "hero", to: id },
+        ...talkTo(ZONES[this.at.zone].people[id], this.facts, id),
+      ]);
+      return false;
+    }
     const rolling = this.biking && isSlope(this.world, this.at);
-    const dir = this.held ?? (rolling ? "down" : null);
+    const held = this.stale ? null : this.held;
+    const dir = held ?? (rolling ? "down" : null);
     if (!dir) {
       this.still = true;
       return false;
     }
     const turned = dir !== this.dir;
     this.dir = dir;
-    if (turned && this.still && this.held) {
+    if (turned) this.leaned = 0;
+    if (turned && this.still && held) {
       this.still = false;
       this.motion = { how: "turn", to: this.at, by: [0, 0], spent: 0, ms: TURN };
       return true;
     }
     this.still = false;
 
-    const step = move(this.world, this.at, dir, this.can);
-    if (step.how === "dark" && this.held && !this.warned) {
+    let step = move(this.world, this.at, dir, this.can);
+    if (
+      step.how === "bump" &&
+      this.leaned >= MAKE_WAY &&
+      this.crowd.makeWay(this.world, this.at, dir, this.can)
+    )
+      step = move(this.world, this.at, dir, this.can);
+    if (step.how === "dark" && held && !this.warned) {
       this.warned = true;
       this.say([["It’s too dark to go on", "without a light."]]);
     } else if (step.how === "bump" || step.how === "dark") {
       // Rolling into something with no key held should not walk on the spot.
-      if (!this.held) return false;
+      if (!held) return false;
       if (this.clock - this.bumpedAt >= BUMP_EVERY) {
         this.bumpedAt = this.clock;
         this.sound("bump");
       }
-      this.travel("bump", this.at, RUN);
+      // Stops short when it is time for someone to make way.
+      const left = MAKE_WAY - this.leaned;
+      this.travel("bump", this.at, left > 0 ? Math.min(RUN, left) : RUN);
     } else if (step.how === "push") {
       this.changes++;
       // The world has already moved it; a filled hole no longer has a boulder on it.
@@ -461,22 +806,28 @@ export class Game {
     if (how !== "join") this.entries++;
     if (how === "edge" || to.zone !== this.at.zone) {
       reset(this.world, this.at.zone);
-      this.changes++;
       this.effects = [];
     }
     this.at = to;
+    this.ran.clear();
+    // Over a join, whoever may be in sight stays where they are.
+    const near = how === "join" ? around(to.zone) : [];
+    const far = Object.keys(ZONES).filter((id) => !near.some(({ zone }) => zone === id));
+    gather(this.world, this.when, to, far);
+    gatherUnseen(this.world, this.when, to, near);
+    this.changes++;
     if (this.kind === "inside") this.biking = false;
     if (this.kind !== "cave") this.lamp = false;
   }
 
   private finish(motion: Motion) {
     const before = this.at;
-    const wasWatched = this.isWatched(before);
     this.motion = null;
     // First, because it clears the effects of the zone left behind.
-    if (motion.to.zone !== before.zone) this.arrive(motion.to, "join");
-    else this.at = motion.to;
-    const moved = keyOf(before) !== keyOf(this.at);
+    this.moveTo(motion.to);
+    // Being walked about by a scene sets nothing off.
+    const moved = !this.cutscene && keyOf(before) !== keyOf(this.at);
+    if (moved) this.ran.clear();
     if (motion.how === "hop") this.sound("land");
     if (motion.how === "board") {
       this.sound("splash");
@@ -485,22 +836,22 @@ export class Game {
     if (motion.how === "push") this.changes++;
     if (motion.boulder?.fills) this.sound("fill");
     if (moved && isTallGrass(this.world, this.at)) this.sound("grass");
+    if (moved) countStep(this, this.random);
     if (motion.after) motion.after();
-    else if (moved && this.isWatched(this.at) && !wasWatched) {
-      this.jingle("spotted");
-      this.say([["Hey! I saw you there."], ["We would battle now, but", "that part isn’t built."]]);
+    else if (moved && !this.staged) {
+      const due = this.party.findIndex(({ egg }) => egg === 0);
+      if (due < 0) this.wildBattle();
+      else this.hatch(due);
     }
-  }
-  private isWatched(at: Place) {
-    return around(at.zone).some(({ zone }) =>
-      Object.values(ZONES[zone].people).some(
-        ({ at: [x, y], dir, watches }) =>
-          watches && watched(this.world, { zone, x, y }, dir).some((p) => keyOf(p) === keyOf(at)),
-      ),
-    );
   }
 
   tick(ms: number) {
+    this.advance(ms);
+    // After the hero, so nobody takes a tile the hero is about to step to.
+    const taken = this.motion ? [this.at, this.motion.to] : [this.at];
+    this.crowd.tick(this.world, ms, taken, !this.top && !this.fade && !this.staged);
+  }
+  private advance(ms: number) {
     this.clock += ms;
     for (const effect of this.effects) effect.spent += ms;
     this.effects = this.effects.filter((effect) => effect.spent < EFFECT);
@@ -522,19 +873,27 @@ export class Game {
       return;
     }
     if (this.top) {
+      // A direction held since before there was a cursor must not move it.
+      if (!this.top.move) this.repeatAt = Infinity;
       if (this.held && this.top.move && this.clock >= this.repeatAt) {
         this.repeatAt = this.clock + REPEAT;
         this.steer(this.held);
       }
+      if (this.top.kind === "battle") this.top.tick(ms);
       return;
     }
     // Spare time carries into the next step, so speed does not depend on the frame rate.
     for (let left = ms; left > 0 && !this.top && !this.fade;) {
-      if (!this.motion && !this.begin()) return;
+      if (!this.motion && this.cutscene) {
+        this.cutscene.tick(left);
+        // The hero is let go on the next tick.
+        if (this.cutscene.done) this.cutscene = null;
+      } else if (!this.motion && !this.begin()) return;
       const motion = this.motion as Motion | null;
       if (!motion) return;
       const used = Math.min(left, motion.ms - motion.spent);
       motion.spent += used;
+      this.leaned = motion.how === "bump" ? this.leaned + used : 0;
       left -= used;
       if (motion.spent >= motion.ms) this.finish(motion);
     }
@@ -582,6 +941,16 @@ export class Game {
       frame: strides || t >= 0.6 ? 0 : 1 + this.foot,
     };
   }
+  /** Everyone who may be in sight, in tiles of `at.zone`. `who` is a people sheet. */
+  get people(): { who: string; dir: Dir; frame: number; x: number; y: number }[] {
+    return around(this.at.zone).flatMap((near) =>
+      (this.world.people[near.zone] ?? []).map((one) => {
+        const { x, y, frame } = this.crowd.look(one);
+        const { who } = ZONES[near.zone].people[one.id];
+        return { who, dir: one.dir, frame, x: near.x + x, y: near.y + y };
+      }),
+    );
+  }
   /** The water the hero is jumping to, where the raft waits for him. */
   get boarding() {
     if (this.motion?.how !== "board") return null;
@@ -620,9 +989,30 @@ export class Game {
     if (place.zone !== this.at.zone) this.arrive(place);
     this.at = place;
     if (this.surfing) this.biking = false;
-    const [dx, dy] = [x - place.x, y - place.y];
-    if (Math.abs(dx) > Math.abs(dy)) this.dir = dx > 0 ? "right" : "left";
-    else if (dy) this.dir = dy > 0 ? "down" : "up";
+    this.dir = facing(place, { zone, x, y }) ?? this.dir;
+  }
+  /** Tells the story, asks who you are, then wakes you in your room. */
+  newGame() {
+    this.restart();
+    this.at = this.safe = HOME;
+    this.abilities = new Set(ABILITIES);
+    this.party = [];
+    this.world.flags.add("new-game");
+    gather(this.world, this.when, this.at);
+    const wake = () =>
+      this.dip(() => {
+        this.stage = null;
+        this.say([["{name}! Are you up?", "Come downstairs!"]]);
+      });
+    introduce(this, () =>
+      askWho(this, (hero, name) => {
+        this.hero = hero;
+        this.name = name;
+        // A direction still held was meant for the questions.
+        this.stale = true;
+        tell(this, "bye", [["{name}, come by my lab.", "I’ve got something for you."]], wake);
+      }),
+    );
   }
   /** Carry on from a save. */
   load(state: State) {
@@ -632,18 +1022,29 @@ export class Game {
   /** Test tool: put everything back, items included. */
   restart() {
     this.stop();
-    this.world = newWorld();
-    this.at = START;
+    this.world = newWorld({ flags: new Set(), when: this.when });
+    this.at = this.safe = START;
+    this.party = [starter()];
+    this.kept = [];
+    this.dayCare = noDayCare();
+    this.boxes = [];
+    this.seen = new Set();
+    this.caught = new Set();
+    this.money = MONEY.start;
+    this.name = NAME;
+    this.bag = new Map(BAG.start);
     this.dir = "down";
     this.biking = this.lamp = this.running = false;
     this.changes++;
   }
   private stop() {
-    this.motion = this.fade = null;
+    this.motion = this.fade = this.cutscene = null;
+    this.ran.clear();
     // A push cut short leaves the picture without its boulder.
     this.changes++;
     this.entries++;
     this.screens = [];
+    this.stage = null;
     this.effects = [];
     this.held = null;
   }

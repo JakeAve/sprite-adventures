@@ -1,7 +1,8 @@
 <script lang="ts">
-  import type { Dir } from "../map/rules";
+  import { gather, type Dir } from "../map/rules";
   import { setVolumes, unlock } from "./audio";
   import { backdropAt, FRAME, sample } from "./battle";
+  import { timeAt } from "./clock";
   import { BAD_LINKS, Game, QUICK } from "./game";
   import { cueFor, jingle, want } from "./music";
   import { loadSettings, saveSettings, type Settings } from "./settings";
@@ -63,7 +64,7 @@
   let size = $state.raw({ w: VIEW_W, h: VIEW_H, dpr: 1, across: VIEW_W, down: VIEW_H, x: 0, y: 0 });
   let lit = $state<Press | null>(null);
   let pushed = $state<Dir | null>(null);
-  let words = $state({ a: "", b: "Run", free: true, menu: false, titled: true });
+  let words = $state({ a: "", b: "Run", free: true, menu: false, titled: true, naming: false });
   // The title fills every screen.
   const mode = $derived(
     words.titled || (touch && options.full)
@@ -89,6 +90,20 @@
     () => show("saves"),
     jingle,
   );
+  /** True while the time of day is one picked in the Testing panel or set by a link, not the clock's. */
+  let byHand = $state(false);
+  game.when = timeAt(new Date());
+  // Whoever is here at this time.
+  gather(game.world, game.when, game.at);
+  function followClock() {
+    const now = timeAt(new Date());
+    if (now === game.when) return;
+    game.when = now;
+    if (game.top?.kind !== "title") return;
+    // Nobody has seen the map yet, so people can still change.
+    gather(game.world, now, game.at);
+    if (last) Object.assign(last, recent(now));
+  }
   function show(name: "tests" | "saves" | "loading") {
     letGo();
     panel = name;
@@ -102,8 +117,8 @@
     if (!wanted.name) return;
     if (wanted.kind === "battle") {
       const { hero, when, at, surfing } = game;
-      const state = sample(wanted.name, { hero, when, place: backdropAt(at.zone, surfing) });
-      if (state) game.openSample(state);
+      const found = sample(wanted.name, { hero, when, place: backdropAt(at.zone, surfing) });
+      if (found) game.openSample(found);
       else game.say(BAD_LINKS.battle);
       return;
     }
@@ -114,6 +129,8 @@
       const { state, repairs } = read(raw);
       if (repairs.length) console.warn(`${hash} repaired:`, repairs);
       game.load(state);
+      // A link is a checkpoint, so it keeps the save's time.
+      byHand = true;
     } catch (error) {
       console.warn(`${hash} not opened:`, error);
       game.say(BAD_LINKS.broken);
@@ -125,7 +142,8 @@
     else location.hash = hash;
   }
   // A link to a save or a battle goes straight into it.
-  if (!link(location.hash).name) game.openTitle(recent(), () => show("loading"));
+  const last = link(location.hash).name ? null : recent(game.when);
+  if (!link(location.hash).name) game.openTitle(last, () => show("loading"));
   void follow();
 
   const PRESS: Record<Press, () => void> = {
@@ -160,13 +178,20 @@
     // A Mac never reports a key let go while Cmd is down, so let go of everything now.
     if (e.metaKey) letGo();
     if (panel || e.metaKey || e.ctrlKey || e.altKey) return;
+    // Let a button that was reached with Tab do its own thing.
+    const onButton = document.activeElement?.matches("button:focus-visible");
+    if ((e.key === "Enter" || e.key === " ") && onButton) return;
+    // A key still held from before must not type, but Backspace repeats.
+    const typing = game.top?.kind === "name" && (!e.repeat || e.key === "Backspace");
+    if (typing && game.top.type(e.key)) {
+      e.preventDefault();
+      touch = false;
+      return;
+    }
     const key = nameOf(e);
     const dir = DIRS[key];
     const id = key === "Escape" ? (game.top ? "b" : "menu") : KEYS[key];
     if (key !== "`" && !dir && !id) return;
-    // Let a button that was reached with Tab do its own thing.
-    const onButton = document.activeElement?.matches("button:focus-visible");
-    if ((key === "Enter" || key === " ") && onButton) return;
     e.preventDefault();
     if (e.repeat) return;
     touch = false;
@@ -278,6 +303,7 @@
     );
     let last = performance.now();
     let request = requestAnimationFrame(function loop(now) {
+      if (!byHand) followClock();
       if (!panel) game.tick(Math.min(50, now - last));
       last = now;
       draw();
@@ -289,6 +315,7 @@
       if (words.free !== !top) words.free = !top;
       if (words.menu !== (top?.kind === "menu")) words.menu = top?.kind === "menu";
       if (words.titled !== (top?.kind === "title")) words.titled = top?.kind === "title";
+      if (words.naming !== (top?.kind === "name")) words.naming = top?.kind === "name";
       const line =
         top?.kind === "say"
           ? top.full()
@@ -297,10 +324,14 @@
           : top?.kind === "title" && !top.open()
             ? `Sprite Adventures. ${touch ? "Tap" : "Press Enter"} to ${top.waiting() ? "begin" : "start"}.`
             : top?.kind === "battle"
-              ? top.spoken()
-              : top
-                ? describe(top.rows[top.at()])
-                : "";
+              ? (top.spoken() ?? spoken)
+              : top?.kind === "name"
+                ? top.spoken()
+                : top
+                  ? (top.kind === "list" && top.page
+                      ? `${top.page.facts.join(", ")}. ${top.page.about} `
+                      : "") + describe(top.rows[top.at()])
+                  : "";
       if (spoken !== line) spoken = line;
       request = requestAnimationFrame(loop);
     });
@@ -310,6 +341,14 @@
     };
   }
 
+  /** The keys to show on A and B. Z and X are letters while a name is typed. */
+  const hints = $derived(
+    touch
+      ? { a: "A", b: "B" }
+      : words.naming
+        ? { a: "Enter", b: words.b === "Skip" ? "Esc" : "Backspace" }
+        : { a: "Z", b: "X" },
+  );
   const describe = (row?: Row) =>
     row ? `${row.label}${row.value ? `, ${row.value()}` : ""}. ${row.help}` : "Nothing here.";
 
@@ -348,7 +387,11 @@
     if (e.pointerId !== finger?.id) return;
     const { slide, at } = finger;
     finger = mark = null;
-    if (!slide) return;
+    if (!slide) {
+      // A list that scrolls can't tell a tap until the finger lifts.
+      if (e.type === "pointerup" && game.top?.scrolled?.() === false) game.tap(...point(e));
+      return;
+    }
     if (slide.dir) aim(null);
     else if (e.type === "pointerup" && e.timeStamp - at < TAP) {
       // A tap on nothing in particular is A, but it must not pick from an open menu.
@@ -498,10 +541,10 @@
     </svg>
   </div>
   <div class="ab" bind:this={round}>
-    {@render button("b", touch ? "B" : "X", words.b, `B: ${words.b}`, false)}
+    {@render button("b", hints.b, words.b, `B: ${words.b}`, false)}
     {@render button(
       "a",
-      touch ? "A" : "Z",
+      hints.a,
       words.a || (touch ? "" : "Talk"),
       `A: ${words.a || "nothing here"}`,
       !words.a,
@@ -523,9 +566,16 @@
 </div>
 
 {#if panel === "tests"}
-  <Tests {game} {openSave} close={() => (panel = null)} />
+  <Tests {game} {openSave} bind:byHand close={() => (panel = null)} />
 {:else if panel && view}
-  <Saves {game} {view} {size} loading={panel === "loading"} close={() => (panel = null)} />
+  <Saves
+    {game}
+    {view}
+    {size}
+    loading={panel === "loading"}
+    followClock={() => (byHand = false)}
+    close={() => (panel = null)}
+  />
 {/if}
 
 <style>

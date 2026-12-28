@@ -1,12 +1,16 @@
+import type { When } from "./draw";
+import { holds, type Facts } from "./story";
 import {
   corner,
   isDark,
   keyOf,
   onGrid,
   personAt,
+  SIGHT,
   wayFrom,
   ZONES,
   type Place,
+  type Stander,
   type ZoneId,
 } from "./zones";
 
@@ -31,6 +35,10 @@ export type World = {
   /** Items picked up. Gone for good. */
   taken: Set<string>;
   boulders: Place[];
+  /** What has happened, by ids from `FLAGS`. */
+  flags: Set<string>;
+  /** Everyone who is here now, by zone. `gather` works it out. */
+  people: Record<ZoneId, Stander[]>;
 };
 
 export const same = (a: Place, b: Place) => a.x === b.x && a.y === b.y && a.zone === b.zone;
@@ -52,11 +60,105 @@ const bouldersIn = (zone: ZoneId): Place[] =>
     row.split("").flatMap((c, x) => (c === "O" ? [{ zone, x, y }] : [])),
   );
 
-export const newWorld = (): World => ({
-  cleared: new Set(),
-  taken: new Set(),
-  boulders: Object.keys(ZONES).flatMap(bouldersIn),
-});
+export function newWorld({ flags, when }: Facts = { flags: new Set(), when: "day" }): World {
+  const world: World = {
+    cleared: new Set(),
+    taken: new Set(),
+    boulders: Object.keys(ZONES).flatMap(bouldersIn),
+    flags: new Set(flags),
+    people: {},
+  };
+  gather(world, when);
+  return world;
+}
+
+/**
+ * Work out who is in these zones, and put them at home. Someone whose home is under the hero or a
+ * boulder starts on the nearest free dry tile instead.
+ */
+export function gather(world: World, when: When, hero?: Place, zones = Object.keys(ZONES)) {
+  const facts: Facts = { flags: world.flags, when };
+  for (const zone of zones) {
+    const placeOf = ({ at: [x, y] }: Stander): Place => ({ zone, x, y });
+    const isFree = (at: Place) => !(hero && same(at, hero)) && WALK.includes(floorAt(world, at));
+    const here = Object.entries(ZONES[zone].people)
+      .filter(([, person]) => holds(person.if, facts))
+      .map(([id, { at, dir }]): Stander => ({ id, at, dir }));
+    // Everyone goes home first, so nobody is moved onto someone else's tile.
+    world.people[zone] = here;
+    const moved = here.filter((who) => !isFree(placeOf(who)));
+    if (!moved.length) continue;
+    const kept = landings(zone);
+    for (const who of moved) {
+      const to = nearest(world, placeOf(who), (at) => isFree(at) && !kept.has(keyOf(at)));
+      if (to) who.at = [to.x, to.y];
+      // Nowhere at all to put them.
+      else world.people[zone] = world.people[zone].filter((one) => one !== who);
+    }
+  }
+}
+
+/**
+ * The same for the zones around the hero, as `around` gives them, but nobody in sight comes, goes or
+ * moves, and whoever is still here stays where they are.
+ */
+export function gatherUnseen(world: World, when: When, hero: Place, near: Place[]) {
+  const fresh: World = { ...world, people: {} };
+  const zones = near.map(({ zone }) => zone);
+  gather(fresh, when, hero, zones);
+  for (const { zone, x, y } of near) {
+    const isSeen = ({ at }: Stander) =>
+      Math.max(Math.abs(x + at[0] - hero.x), Math.abs(y + at[1] - hero.y)) <= SIGHT;
+    const isIn = (list: Stander[], { id }: Stander) => list.some((one) => one.id === id);
+    const now = fresh.people[zone];
+    const kept = world.people[zone].filter((who) => isSeen(who) || isIn(now, who));
+    const come = now.filter((who) => {
+      const at = { zone, x: who.at[0], y: who.at[1] };
+      return !isIn(kept, who) && !isSeen(who) && !personAt({ people: { [zone]: kept } }, at);
+    });
+    world.people[zone] = [...kept, ...come];
+  }
+}
+
+/**
+ * Someone who wanders, walks a path, is away from home or has been, so they can be asked to make way.
+ * Someone still who is back home may have shut in a hero who went past.
+ */
+export function isLoose(zone: ZoneId, { id, at, from, moved }: Stander): boolean {
+  const { at: home, moves } = ZONES[zone].people[id];
+  return (
+    (moves !== undefined && !("turn" in moves)) ||
+    moved === true ||
+    from !== undefined ||
+    at[0] !== home[0] ||
+    at[1] !== home[1]
+  );
+}
+
+/** Where a way, a ledge or a waterfall can put you in this zone. */
+export function landings(zone: ZoneId): Set<string> {
+  const found = new Set<string>();
+  for (const [id, { ways }] of Object.entries(ZONES))
+    for (const { at } of Object.values(ways)) {
+      const to = wayFrom({ zone: id, x: at[0], y: at[1] });
+      if (to?.zone === zone) found.add(keyOf(to));
+    }
+  ZONES[zone].rows.forEach((row, y) =>
+    row.split("").forEach((_, x) => {
+      const at = { zone, x, y };
+      const beside = (dir: Dir) => gridAt(ahead(at, dir));
+      if (
+        beside("up") === "v" ||
+        beside("right") === "<" ||
+        beside("left") === ">" ||
+        beside("up") === "Y" ||
+        beside("down") === "Y"
+      )
+        found.add(keyOf(at));
+    }),
+  );
+  return found;
+}
 
 /** Put a zone back as it was. Call it when the player leaves; items stay taken. */
 export function reset(world: World, zone: ZoneId) {
@@ -71,7 +173,7 @@ const under = (place: Place) =>
 
 /** The tile at a place, with this world's changes applied. "N" is a person and "i" an item. */
 export function tileAt(world: World, place: Place): string {
-  if (personAt(place)) return "N";
+  if (personAt(world, place)) return "N";
   const { items } = ZONES[place.zone];
   let item = false;
   for (const id in items) item ||= items[id][0] === place.x && items[id][1] === place.y;
@@ -142,7 +244,8 @@ export function move(world: World, from: Place, dir: Dir, can: Can): Move {
 }
 
 function stepTo(world: World, from: Place, dir: Dir, can: Can): Move {
-  const here = tileAt(world, from);
+  // The floor, since for a person their own tile is "N".
+  const here = floorAt(world, from);
   if (here === "m" && dir === "down") return through("way", from);
 
   const next = ahead(from, dir);
@@ -209,16 +312,21 @@ export type Act =
 
 /** What the action key would do here, or null. Changes nothing, so it can label a button. */
 export function act(world: World, from: Place, dir: Dir, can: Can): Act | null {
-  const here = tileAt(world, from);
+  const here = floorAt(world, from);
+  // Someone stepping off the tile is already on their way.
+  const talk = (at: Place): Act | null => {
+    const [x, y] = personAt(world, at)!.at;
+    return x === at.x && y === at.y ? { does: "talk", at } : null;
+  };
   let at = ahead(from, dir);
   let tile = tileAt(world, at);
   if (tile === "c") {
     // Talk across a counter.
     at = ahead(at, dir);
     tile = tileAt(world, at);
-    return tile === "N" ? { does: "talk", at } : null;
+    return tile === "N" ? talk(at) : null;
   }
-  if (tile === "N") return { does: "talk", at };
+  if (tile === "N") return talk(at);
   if ("SbVt".includes(tile)) return { does: "read", at };
   if (tile === "i") return { does: "take", at };
   if (tile === "C" && can("cut")) return { does: "cut", at };
@@ -240,13 +348,16 @@ export function clear(world: World, act: Act) {
     world.cleared.add(keyOf(act.at));
 }
 
-/** Tiles a trainer watches: up to four ahead, until something is in the way. */
+const lit: Can = (ability) => ability === "light";
+/** Tiles a trainer watches: up to four ahead in their zone, as far as they could walk. */
 export function watched(world: World, trainer: Place, dir: Dir): Place[] {
   const seen: Place[] = [];
-  let at = ahead(trainer, dir);
-  while (seen.length < 4 && WALK.includes(tileAt(world, at))) {
-    seen.push(at);
-    at = ahead(at, dir);
+  while (seen.length < 4) {
+    // Never a push, which would move the boulder.
+    const step = move(world, seen.at(-1) ?? trainer, dir, lit);
+    if (step.how !== "walk" || step.to.zone !== trainer.zone) break;
+    if (!WALK.includes(tileAt(world, step.to))) break;
+    seen.push(step.to);
   }
   return seen;
 }

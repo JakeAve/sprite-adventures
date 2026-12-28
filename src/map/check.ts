@@ -1,5 +1,8 @@
+import { GOODS, type ItemId } from "../items/items";
 import { NAMES } from "../sheets";
-import { place } from "./outdoors";
+import type { When } from "./draw";
+import { wildProblems } from "./encounters";
+import { placeRoom } from "./rooms";
 import { explore, openWorld, steps, wayOut } from "./roam";
 import {
   act,
@@ -7,7 +10,9 @@ import {
   canStand,
   DIRS,
   floorAt,
+  isLoose,
   keyOf,
+  landings,
   move,
   newWorld,
   WALK,
@@ -15,29 +20,35 @@ import {
   type Dir,
   type World,
 } from "./rules";
+import { holds, type Cond, type Facts, type Step } from "./story";
+import { trainerProblems } from "./trainers";
+import { placeWild } from "./wild";
 import {
   around,
   corner,
   look,
   onGrid,
+  SIGHT,
   START,
   wayFrom,
+  withItems,
   ZONES,
   type Join,
+  type Person,
   type Place,
   type Spot,
+  type Way,
   type Zone,
   type ZoneId,
 } from "./zones";
 
-/** How far the player can see, in tiles: just over half the tallest phone view. */
-export const SIGHT = 14;
-
 /** Made for trying obstacles, so their ledges and boulders may trap you until you leave. */
 const STAGING = ["valley", "room", "cave"];
 
-const LETTERS = ".,xfpw=Es_~@YT#BrHc123ov<>CROgDMXmudq%0SbVt";
+const LETTERS = ".,xfpw=Es_~@YT#BrHc123ov<>CROgDMXmudq%0SbVtLPaelzy";
 const WAYS = "DMXmudq%0";
+/** What has to say something when you read it. A table without words is a plain table. */
+const READ: Record<string, string> = { S: "sign", b: "shelf", V: "screen" };
 /** What a zone may end in: the edge tile is drawn again and again beyond it. */
 const EDGES = "T#~Xm";
 const OPPOSITE: Record<Dir, Dir> = { up: "down", down: "up", left: "right", right: "left" };
@@ -46,6 +57,11 @@ const dirs = Object.keys(DIRS) as Dir[];
 const all: Can = () => true;
 const none: Can = () => false;
 const noPush: Can = (ability) => ability !== "push";
+const TIMES: Record<When, string> = {
+  morning: "in the morning",
+  day: "by day",
+  night: "at night",
+};
 
 /** What is wrong with these zones, in a sentence each. */
 export function problems(ids: ZoneId[]): string[] {
@@ -61,7 +77,20 @@ export function problems(ids: ZoneId[]): string[] {
       ...edges(zone),
       ...ways(zone),
       ...things(zone, walked),
-      ...(STAGING.includes(id) ? [] : [...ledges(zone, walked), ...boulderRooms(zone, cleared)]),
+      ...movers(zone, walked),
+      ...scenes(zone, walked, cleared),
+      ...wildProblems(zone),
+      ...trainerProblems(
+        zone,
+        () => new Set(explore(entries(zone, cleared), all, id).map(({ at }) => keyOf(at))),
+      ),
+      ...(STAGING.includes(id)
+        ? []
+        : [
+            ...ledges(zone, walked),
+            ...boulderRooms(zone, cleared),
+            ...peopleInTheWay(zone, cleared),
+          ]),
     ];
   });
 }
@@ -86,10 +115,12 @@ function shape(zone: Zone): string[] {
   ];
 }
 
-function drawn({ id, rows, standIn }: Zone): string[] {
-  if (standIn) return [];
+function drawn(zone: Zone): string[] {
+  const { id, kind, rows, room, land } = zone;
+  if (kind === "inside" && !room) return [`${id} is inside and finished, so it needs a \`room\`.`];
   try {
-    place(rows, "day");
+    if (room) placeRoom(rows, room);
+    else placeWild(withItems(zone), "night", land);
     return [];
   } catch (error) {
     return [`${id} cannot be drawn: ${(error as Error).message}.`];
@@ -113,6 +144,9 @@ function joined(zone: Zone, join: Join, world: World): string[] {
   const found: string[] = [];
   if (!other.joins.some((j) => j.side === OPPOSITE[side] && j.to === zone.id && j.by === -by))
     found.push(`${name}, but ${to} does not join back (${OPPOSITE[side]}, by ${-by}).`);
+
+  if (other.land !== zone.land)
+    found.push(`${name}, but ${zone.id} is ${zone.land} and ${to} is ${other.land}.`);
 
   const crosses = shared.some(({ at: from }) => {
     if (!canStand(world, from)) return false;
@@ -165,7 +199,7 @@ function seen(zone: ZoneId, x: number, y: number): string {
 const edges = (zone: Zone) =>
   cells(zone).flatMap(({ tile, at }) => {
     const open = dirs.filter((dir) => !onGrid(ahead(at, dir)));
-    return open.length && !EDGES.includes(tile)
+    return open.length && !`${EDGES}${zone.room ? "oPa" : ""}`.includes(tile)
       ? [`${keyOf(at)} is "${tile}" on an edge with no join (${open.join(", ")}).`]
       : [];
   });
@@ -198,7 +232,22 @@ function ways(zone: Zone): string[] {
           : [`${says} leads to ${way.to}, which leads back to ${home}.`]),
       ];
     }),
+    ...list.flatMap(([name, way]) => emblem(zone, name, way)),
   ];
+}
+
+function emblem(zone: Zone, name: string, { at: [x, y], emblem: kind }: Way): string[] {
+  if (!kind) return [];
+  const says = `The ${kind} emblem of ${zone.id}/${name}`;
+  const up = (by: number) => zone.rows[y - by]?.[x] ?? "";
+  if (up(0) !== "D") return [`${says} is on "${up(0)}", not on a door.`];
+  const isRoof = (tile: string) => tile !== "" && "123".includes(tile);
+  if (up(2) !== "H" && !(isRoof(up(2)) && up(1) !== up(2)))
+    return [`${says} is over "${up(2)}", not on a wall or the last row of a roof.`];
+  let top = 2;
+  while (up(top) === "H" || up(top) === "o") top++;
+  const roof = { healing: "1", shop: "2", gym: "" }[kind];
+  return roof && up(top) === roof ? [`${says} is under roof ${roof}, which it never has.`] : [];
 }
 
 function things(zone: Zone, world: World): string[] {
@@ -212,23 +261,39 @@ function things(zone: Zone, world: World): string[] {
         ...(WALK.includes(floorAt(world, at))
           ? []
           : [`${name} stands on ${keyOf(at)}, which nobody can walk on.`]),
+        ...inTheWay(at, `${name} stands on`),
       ];
     }),
     ...cells(zone).flatMap(({ tile, at }) =>
-      tile !== "S" ||
+      !Object.hasOwn(READ, tile) ||
       zone.signs.some(
         ({ at: spot, says }) =>
           keyOf(placeIn(zone, spot)) === keyOf(at) && says.flat().some((line) => line.trim()),
       )
         ? []
-        : [`The sign at ${keyOf(at)} has no words.`],
+        : [`The ${READ[tile]} at ${keyOf(at)} has no words.`],
     ),
-    ...Object.entries(zone.items).flatMap(([item, spot]) =>
+    ...zone.signs.flatMap(({ at: [x, y], opens }) => {
+      const tile = zone.rows[y]?.[x];
+      return !opens || tile === "V"
+        ? []
+        : [`The ${opens} at ${zone.id},${x},${y} open from “${tile}”, not a screen.`];
+    }),
+    ...Object.entries(zone.items).flatMap(([item, [x, y]]) => {
+      const at = placeIn(zone, [x, y]);
+      const says = `The item ${item} at ${keyOf(at)}`;
+      if (zone.room) return [`${says} is in a room, where items are not drawn yet.`];
+      const tile = zone.rows[at.y]?.[at.x] ?? "";
+      return tile && ".,".includes(tile)
+        ? []
+        : [`${says} is on "${tile}", but it can only lie on "." or ",".`];
+    }),
+    ...Object.entries(zone.items).flatMap(([item, [x, y]]) =>
       Object.values(ZONES)
         .filter((other) => other !== zone && Object.hasOwn(other.items, item))
         .map(
           (other) =>
-            `The item ${item} at ${keyOf(placeIn(zone, spot))} has the same id as one in ${other.id}.`,
+            `The item ${item} at ${keyOf(placeIn(zone, [x, y]))} has the same id as one in ${other.id}.`,
         ),
     ),
   ];
@@ -257,8 +322,8 @@ function ledges(zone: Zone, world: World): string[] {
   }
 }
 
-function boulderRooms(zone: Zone, world: World): string[] {
-  if (!cells(zone).some(({ tile }) => tile === "O")) return [];
+/** Where a way or a joined zone can put you in this zone, and where the game starts. */
+function entries(zone: Zone, world: World): Place[] {
   const doors = Object.values(ZONES).flatMap((other) =>
     other === zone
       ? []
@@ -267,15 +332,24 @@ function boulderRooms(zone: Zone, world: World): string[] {
   const crossings = cells(zone)
     .filter(({ at }) => dirs.some((dir) => ahead(at, dir).zone !== zone.id))
     .map(({ at }) => at);
-  const starts = [START, ...doors, ...crossings].filter(
-    (at) => at.zone === zone.id && canStand(world, at),
-  );
-  const states = explore(starts, all, zone.id);
-  // Asking `wayOut` for every state is slow, so first work back from the exits. A push changes the world.
+  return [START, ...doors, ...crossings].filter((at) => at.zone === zone.id && canStand(world, at));
+}
+
+/** The states with a way out of the zone among those `explore` found. */
+function withWayOut(states: ReturnType<typeof explore>, zone: Zone, can: Can) {
   const free = new Set(
-    states.filter((s) => steps(s.world, s.at, noPush).some((next) => next.at.zone !== zone.id)),
+    states.filter((s) => steps(s.world, s.at, can).some((next) => next.at.zone !== zone.id)),
   );
+  // A push changes the world.
   for (const s of free) for (const before of s.from) if (before.world === s.world) free.add(before);
+  return free;
+}
+
+function boulderRooms(zone: Zone, world: World): string[] {
+  if (!cells(zone).some(({ tile }) => tile === "O")) return [];
+  const states = explore(entries(zone, world), all, zone.id);
+  // Asking `wayOut` for every state is slow, so first work back from the exits.
+  const free = withWayOut(states, zone, noPush);
   const shut = states.filter((s) => !free.has(s) && !wayOut(s.world, s.at, noPush));
   // One sentence for each spot, however many layouts it is shut in with.
   const spots = new Map<string, World>();
@@ -284,4 +358,191 @@ function boulderRooms(zone: Zone, world: World): string[] {
     const boulders = w.boulders.filter((b) => b.zone === zone.id).map(keyOf);
     return `${spot} has no way out without a push, with boulders at ${boulders.join(" ") || "none"}.`;
   });
+}
+
+/** What is wrong with leaving someone at a place. */
+function inTheWay(at: Place, says: string): string[] {
+  return [
+    ...(landings(at.zone).has(keyOf(at))
+      ? [`${says} ${keyOf(at)}, where a way, a ledge or a waterfall puts you.`]
+      : []),
+    ...(keyOf(at) === keyOf(START) ? [`${says} ${keyOf(at)}, where the game starts.`] : []),
+  ];
+}
+
+function movers(zone: Zone, walked: World): string[] {
+  // Only those who are always here, since the rest may not be when someone sets off.
+  const here = walked.people[zone.id].filter(({ id }) => !zone.people[id].if);
+  const world: World = { ...walked, taken: new Set(), people: { [zone.id]: here } };
+  const kept = landings(zone.id);
+  /** Everywhere someone can walk to from here, by the rules people move by. */
+  const walks = (from: Place) => {
+    const reached = new Map([[keyOf(from), from]]);
+    for (const at of reached.values())
+      for (const dir of dirs) {
+        const step = move(world, at, dir, none);
+        if (step.how !== "walk" || step.to.zone !== zone.id || kept.has(keyOf(step.to))) continue;
+        const tile = floorAt(world, step.to);
+        if (WALK.includes(tile) && tile !== "_") reached.set(keyOf(step.to), step.to);
+      }
+    return reached;
+  };
+  return Object.entries(zone.people).flatMap(([name, { at, moves }]) => {
+    const home = placeIn(zone, at);
+    if (moves && "wander" in moves)
+      return moves.wander >= 1 && walks(home).size > 1
+        ? []
+        : [`${name} at ${keyOf(home)} has nowhere to wander.`];
+    if (!moves || !("path" in moves)) return [];
+    const stops = moves.path.map((spot) => placeIn(zone, spot));
+    return [
+      ...stops.flatMap((stop) => inTheWay(stop, `${name} walks to`)),
+      ...[...stops, home].flatMap((to, i) => {
+        const from = [home, ...stops][i];
+        return walks(from).has(keyOf(to))
+          ? []
+          : [`${name} has no way to walk from ${keyOf(from)} to ${keyOf(to)}.`];
+      }),
+    ];
+  });
+}
+
+function scenes(zone: Zone, walked: World, cleared: World): string[] {
+  const isPerson = (who: string) => who === "hero" || Object.hasOwn(zone.people, who);
+  const inSteps = (says: string, list: Step[]) =>
+    list.flatMap((step): string[] => {
+      const names = [
+        ...("who" in step ? [step.who] : []),
+        ...(step.do === "turn" && !Object.hasOwn(DIRS, step.to) ? [step.to] : []),
+      ];
+      const spot =
+        step.do === "come" || step.do === "heal" ? step.at : step.do === "walk" ? step.to : "hero";
+      return [
+        ...names
+          .filter((who) => !isPerson(who))
+          .map((who) => `${says} names ${who}, who is not in ${zone.id}.`),
+        ...(step.do === "battle" && !zone.people[step.who]?.trainer
+          ? [`${says} has a battle with ${step.who}, who is not a trainer.`]
+          : []),
+        ...(step.do === "shop" ? shop(says, step.sells) : []),
+        ...(spot === "hero"
+          ? []
+          : ends(says, "who" in step ? step.who : "hero", placeIn(zone, spot))),
+      ];
+    });
+  const shop = (says: string, sells: ItemId[]) =>
+    sells.length
+      ? sells
+          .filter((item) => !GOODS[item].price)
+          .map((item) => `${says} has a shop that sells ${item}, which has no price.`)
+      : [`${says} has a shop that sells nothing.`];
+  const ends = (says: string, who: string, at: Place) => {
+    const tile = floorAt(walked, at);
+    return [
+      ...(WALK.includes(tile) && tile !== "_"
+        ? []
+        : [`${says} puts ${who} on ${keyOf(at)}, which nobody can stop on.`]),
+      // The hero is in nobody's way.
+      ...(who === "hero" ? [] : inTheWay(at, `${says} puts ${who} on`)),
+    ];
+  };
+  return [
+    ...Object.entries(zone.people).flatMap(([name, { talks = [] }]) =>
+      talks.flatMap((talk) =>
+        "do" in talk ? inSteps(`A talk with ${zone.id}/${name}`, talk.do) : [],
+      ),
+    ),
+    ...Object.entries(zone.scenes).flatMap(([name, scene]) => {
+      const says = `The scene ${zone.id}/${name}`;
+      const sets = scene.do.flatMap((step) => ("flag" in step ? [step.flag] : []));
+      return [
+        ...inSteps(says, scene.do),
+        ...(scene.at ?? [])
+          .map((spot) => placeIn(zone, spot))
+          .filter((at) => !canStand({ ...cleared, people: {} }, at))
+          .map((at) => `${says} starts on ${keyOf(at)}, where nobody can stand.`),
+        // One with spots only starts again when you step on one.
+        ...(scene.at || sets.some((flag) => scene.if.not?.includes(flag))
+          ? []
+          : [
+              `${says} never sets a flag in its own \`if.not\`, so it would start again and again.`,
+            ]),
+      ];
+    }),
+  ];
+}
+
+const depends = ({ has, not, time }: Cond = {}) => Boolean(has?.length || not?.length || time);
+
+/**
+ * Still people who come and go can shut you in. Those who are always here are in the way of `roam`,
+ * which the tests run from the start of the game.
+ *
+ * ponytail: the work doubles with each flag these people name, here and in the zones joined to it.
+ */
+function peopleInTheWay(zone: Zone, cleared: World): string[] {
+  const stillIn = (one: Zone): [string, Person][] =>
+    Object.entries(one.people).filter(
+      ([id, { at, dir, if: cond }]) => depends(cond) && !isLoose(one.id, { id, at, dir }),
+    );
+  const near = [zone, ...zone.joins.flatMap(({ to }) => ZONES[to] ?? [])];
+  const conds = near.flatMap((one) => stillIn(one).map(([, person]) => person.if!));
+  if (!conds.length) return [];
+  const homes = new Set(stillIn(zone).map(([, { at }]) => keyOf(placeIn(zone, at))));
+
+  const named = new Set(conds.flatMap(({ has = [], not = [] }) => [...has, ...not]));
+  let sets: string[][] = [[]];
+  for (const flag of named) sets = sets.flatMap((set) => [set, [...set, flag]]);
+  const times = Object.keys(TIMES) as When[];
+  // The first sentence of each kind for a spot, whatever the flags.
+  const found = new Map<string, string>();
+
+  for (const can of [none, noPush]) {
+    const tries = new Map<string, { reached: Set<string>; free: Set<string> }>();
+    const tryOut = (facts: Facts) => {
+      // The same people here means the same answer.
+      const here = conds.map((cond) => holds(cond, facts)).join();
+      let last = tries.get(here);
+      if (!last) {
+        const people = newWorld(facts).people[zone.id].filter((who) => !isLoose(zone.id, who));
+        const starts = entries(zone, { ...cleared, people: { [zone.id]: people } })
+          // Nobody is on water without surfing.
+          .filter((at) => can !== none || floorAt(cleared, at) !== "~");
+        const states = explore(starts, can, zone.id, facts);
+        const spots = (list: Iterable<{ at: Place }>) =>
+          new Set(Array.from(list, ({ at }) => keyOf(at)));
+        last = { reached: spots(states), free: spots(withWayOut(states, zone, can)) };
+        tries.set(here, last);
+      }
+      return last;
+    };
+    const cases = sets.map((flags) => ({
+      after: flags.length ? ` after ${flags.join(" and ")}` : "",
+      byTime: times.map((when) => ({ when, ...tryOut({ flags: new Set(flags), when }) })),
+    }));
+    // Somewhere nobody can ever leave is not shut by someone who comes and goes.
+    const everFree = new Set([...tries.values()].flatMap(({ free }) => [...free]));
+    for (const { after, byTime } of cases)
+      for (const { when, reached, free } of byTime) {
+        const add = (spot: string, kind: string, says: string) => {
+          if (!found.has(`${kind} ${spot}`)) found.set(`${kind} ${spot}`, says);
+        };
+        for (const spot of reached)
+          if (!free.has(spot) && everFree.has(spot))
+            add(
+              spot,
+              "shut",
+              `${spot} has no way out past the people there ${TIMES[when]}${after}.`,
+            );
+        for (const other of byTime)
+          for (const spot of other.reached)
+            if (!reached.has(spot) && !homes.has(spot))
+              add(
+                spot,
+                "cut off",
+                `${spot} can be reached ${TIMES[other.when]} but not ${TIMES[when]}${after}, so people can shut you in there.`,
+              );
+      }
+  }
+  return [...found.values()];
 }

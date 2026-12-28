@@ -7,7 +7,7 @@ import type { ZoneFile } from "../zones";
  * top, columns 44 to 47, comes from Lake Watermark. To open one, edit both files. The west sign says
  * the path is closed, so change that too.
  *
- * The fences in columns 17, 34 and 50 become ledges, `>`, once those have a finished tile.
+ * The ledges in columns 17, 34 and 50 hop east, towards home. Each has a way round for walking back.
  */
 export default {
   name: "Fold 1",
@@ -15,20 +15,20 @@ export default {
   grid: `
 TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT~~~~TTTTTTTTTTTTTTTT
 TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT~~~~TTTTTTTTTTTTTTTT
-TT............TT.B....wwwwwwT...............~~~~..B...........TT
-TT...wwwwwww..TT.B....wwwwww...........T...~~~~~~.Bwwwwww.....TT
-TT...wwwwwww..TT.B....wwwwww..wwwwwwww.....~~~~~~.Bwwwwww..T..TT
-TT...wwwwwww..TT.B............wwwwwwww.....~~~~~~.Bwwwwww.....TT
-TT...wwwwwww..TT.B............wwwwwwww............B.......f...TT
-TT..S............B.pppppppppppwwwwwwww...T.................S..TT
+TT............TT.>....wwwwwwT...............~~~~..>...........TT
+TT...wwwwwww..TT.>....wwwwww...........T...~~~~~~.>wwwwww.....TT
+TT...wwwwwww..TT.>....wwwwww..wwwwwwww.....~~~~~~.>wwwwww..T..TT
+TT...wwwwwww..TT.>............wwwwwwww.....~~~~~~.>wwwwww.....TT
+TT...wwwwwww..TT.>............wwwwwwww............>.......f...TT
+TT..S............>.pppppppppppwwwwwwww...T.................S..TT
 TTppppppppppf......ppppppppppp......................pppppppppppp
 TTppppppppppp......pp.......pppppppppp....f..ppppppppppppppppppp
 TT.........pppppppppp..f....pppppppppp.......ppppppppp..........
 TT....f....pppppppppp...............ppppppppppp.......f.......TT
-TT..T........wwwwwwww...TTT.......B.ppppppppppp..f..........T.TT
-TT......T....wwwwwwww...TTT....f..B.....wwwwwwww........T.....TT
-TT...........wwwwwwww.............B.....wwwwwwww..............TT
-TT................................B...........................TT
+TT..T........wwwwwwww...TTT.......>.ppppppppppp..f..........T.TT
+TT......T....wwwwwwww...TTT....f..>.....wwwwwwww........T.....TT
+TT...........wwwwwwww.............>.....wwwwwwww..............TT
+TT................................>...........................TT
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -41,6 +41,36 @@ TT................................B...........................TT
       dir: "right",
       says: [["This water comes down", "from Lake Watermark."], ["Nothing’s biting today."]],
     },
+    pip: {
+      at: [56, 11],
+      who: "youngster",
+      dir: "up",
+      says: [["It’s still the best one.", "It’s just tired."]],
+      trainer: {
+        id: "fold1-pip",
+        name: "Pip",
+        skill: "new",
+        says: [["I’ve got one creature,", "and it’s the best one."]],
+        team: [{ who: "nibbin", level: 3 }],
+      },
+    },
+    wren: {
+      at: [26, 6],
+      who: "schoolgirl",
+      dir: "down",
+      says: [["I lost count while we", "battled. Back to one."]],
+      moves: { turn: ["down", "left"] },
+      trainer: {
+        id: "fold1-wren",
+        name: "Wren",
+        skill: "able",
+        says: [["I’m counting everyone who", "walks by. You’re number four."]],
+        team: [
+          { who: "inchlet", level: 2 },
+          { who: "pomlet", level: 4 },
+        ],
+      },
+    },
   },
   signs: [
     {
@@ -52,4 +82,12 @@ TT................................B...........................TT
     },
     { at: [59, 7], says: [["Fold 1", "East: Flyleaf"]] },
   ],
+  wild: {
+    grass: [
+      { who: "nibbin", levels: [2, 4], chance: 50 },
+      { who: "pomlet", levels: [2, 4], chance: 50, when: ["morning"] },
+      { who: "inchlet", levels: [2, 4], chance: 50, when: ["day"] },
+      { who: "dewmite", levels: [2, 4], chance: 50, when: ["night"] },
+    ],
+  },
 } satisfies ZoneFile;

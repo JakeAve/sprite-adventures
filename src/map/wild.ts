@@ -1,5 +1,6 @@
 import { TILE, type When } from "./draw";
-import { place, type Stamp } from "./outdoors";
+import { place, type Pool, type Stamp } from "./outdoors";
+import type { Spot } from "./zones";
 
 /*
  * Picks the finished tiles for a cave, a forest or open country, from a map made of letters.
@@ -52,12 +53,16 @@ const SINGLE: Record<string, WildSheet> = {
   i: "item",
 };
 
-/** Everything that keeps still: the ground, and what casts a shadow, each in the order to draw it. */
+/**
+ * Everything that keeps still: the ground, the light on it, and what casts a shadow, each in the order
+ * to draw it. `from` is where these rows start in a bigger map.
+ */
 export function placeWild(
   rows: string[],
   when: When,
   land: Land,
-): { ground: WildStamp[]; standing: WildStamp[] } {
+  from?: Spot,
+): { ground: WildStamp[]; pools: Pool[]; standing: WildStamp[] } {
   const cave = land === "cave";
   const isWater = (letter: string) => "~@Y".includes(letter) || (letter === "r" && !cave);
 
@@ -77,6 +82,7 @@ export function placeWild(
         .join(""),
     ),
     when,
+    from,
   );
 
   const at = (x: number, y: number) => rows[y]?.[x];
@@ -160,11 +166,11 @@ export function placeWild(
   };
   rows.forEach((row, ty) => row.split("").forEach((letter, tx) => put(letter, tx, ty)));
 
-  // The top half of a tree belongs to the row its trunk is on.
+  // The top half of a tree or a lamp belongs to the row its foot is on.
   const foot = ({ sheet, row, y }: WildStamp) =>
-    (sheet === "tree" || sheet === "pale-tree") && row === 0 ? y + TILE : y;
+    ["tree", "pale-tree", "lamp"].includes(sheet) && row === 0 ? y + TILE : y;
   standing.sort((a, b) => foot(a) - foot(b));
-  return { ground: [...floor, ...sand, ...laid, ...flat], standing };
+  return { ground: [...floor, ...sand, ...laid, ...flat], pools: placed.pools, standing };
 }
 
 /** Waterfalls, their flecks and whirlpools at this many milliseconds. 0 is the still picture. */

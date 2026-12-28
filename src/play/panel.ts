@@ -1,5 +1,5 @@
 import { INK } from "../map/draw";
-import { measure, write, type Pen } from "./lettering";
+import { LINE_HEIGHT, measure, write, type Pen } from "./lettering";
 
 export type Box = [x: number, y: number, w: number, h: number];
 export type ListFrame = {
@@ -12,7 +12,7 @@ export type ListFrame = {
 };
 export type ListRow = { label: string; value?: () => string };
 
-const PAPER = "#fff6e4";
+export const PAPER = "#fff6e4";
 const EDGE = "#ee6444";
 const DROP = "#25447a";
 export const PICK = "#cc4030";
@@ -36,13 +36,13 @@ export function drawMore(pen: Pen, x: number, y: number, up = false) {
   [7, 5, 3, 1].forEach((w, i) => pen.fillRect(x + i, y + (up ? 3 - i : i), w, 1));
 }
 
-function drawCursor(pen: Pen, x: number, y: number) {
+export function drawCursor(pen: Pen, x: number, y: number) {
   pen.fillStyle = PICK;
   [1, 2, 3, 4, 3, 2, 1].forEach((w, i) => pen.fillRect(x, y + i, w, 1));
 }
 
 /** The first row in view and how many fit, with the picked row near the middle. */
-function inView({ area, rowH }: ListFrame, count: number, at: number) {
+export function inView({ area, rowH }: ListFrame, count: number, at: number) {
   const fits = Math.floor(area[3] / rowH);
   const first = Math.max(0, Math.min(count - fits, at - Math.floor(fits / 2)));
   return { first, fits };
@@ -56,7 +56,8 @@ export function rowBox(frame: ListFrame, count: number, at: number, i: number): 
   return [x, y + (i - first) * frame.rowH, w, frame.rowH];
 }
 
-export function drawList(pen: Pen, frame: ListFrame, rows: ListRow[], at: number) {
+/** `over` is a panel drawn on top afterwards. Rows it would cut are left out. */
+export function drawList(pen: Pen, frame: ListFrame, rows: ListRow[], at: number, over?: Box) {
   drawPanel(pen, frame.panel);
   const { first, fits } = inView(frame, rows.length, at);
   const [x, y, w, h] = frame.area;
@@ -66,6 +67,7 @@ export function drawList(pen: Pen, frame: ListFrame, rows: ListRow[], at: number
     const box = rowBox(frame, rows.length, at, i);
     if (!box) return;
     const top = box[1] + Math.floor((frame.rowH - 7) / 2);
+    if (over && top < over[1] + over[3] && top + LINE_HEIGHT > over[1]) return;
     if (i === at) drawCursor(pen, x, top);
     write(pen, label, x + 9, top, INK);
     if (value) write(pen, value(), right - measure(value()), top, INK);

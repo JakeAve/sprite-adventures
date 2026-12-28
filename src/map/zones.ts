@@ -1,4 +1,10 @@
+import type { ItemId } from "../items/items";
+import type { Ground, Wild } from "./encounters";
+import type { Emblem, RoomKind } from "./rooms";
 import type { Dir } from "./rules";
+import type { Cond, Moves, Scene, Talk } from "./story";
+import type { Trainer } from "./trainers";
+import type { Land } from "./wild";
 
 /*
  * The maps. Each file in `zones/` is one zone, and its file name is the zone's lasting id: saves use
@@ -8,8 +14,9 @@ import type { Dir } from "./rules";
  * Ground   . plain  , sand  x rug  f flowers  p path  w tall grass  = bridge, open at its ends only
  *          E steps  s slope  _ ice
  * Water    ~ water  @ whirlpool  Y waterfall
- * Solid    T tree  # cliff or wall  B fence  r rock  H house  c counter
- *          1 2 3 roof  o window, in finished tiles only
+ * Solid    T tree  # cliff or wall  B fence  r rock  H house  c counter  L lamp
+ *          1 2 3 roof  o window
+ *          P picture  a emblem  e bed  l plant  z stove  y pennant, in a `room` only
  * Ledges   v < > hop over in that direction
  * Cleared  C bush  R cracked rock  O boulder  g hole a boulder fills
  * Ways     D door  M cave mouth  X map edge  m exit mat  u stairs  d stairs down  q ladder  % hole
@@ -31,35 +38,65 @@ export type Way = {
    * `0`. Every other tile needs one.
    */
   front?: Spot;
+  /** Shown over this door, on the eave two tiles up. */
+  emblem?: Emblem;
 };
 /** `who` is a people sheet. */
-export type Person = { at: Spot; who: string; dir: Dir; says: string[][]; watches?: true };
+export type Person = {
+  at: Spot;
+  who: string;
+  dir: Dir;
+  /** What they say when none of `talks` holds. */
+  says: string[][];
+  /** Tried in order. The first that holds wins. */
+  talks?: Talk[];
+  /** Only here while this holds. */
+  if?: Cond;
+  moves?: Moves;
+  /** Battles you on sight. `says` is then for once they are beaten. */
+  trainer?: Trainer;
+};
+/**
+ * Someone who is here now. `id` is their key in `people`, `from` the tile they are stepping off, and
+ * `moved` is set once they have left their first tile.
+ */
+export type Stander = { id: string; at: Spot; from?: Spot; dir: Dir; moved?: true };
 /** What an `S`, `b`, `V` or `t` says. */
-export type Sign = { at: Spot; says: string[][] };
+export type Sign = {
+  at: Spot;
+  says: string[][];
+  /** What a screen opens once it is read. */
+  opens?: "boxes";
+};
 export type BattlePlace = "field" | "forest" | "water" | "cave" | "indoors";
 
 export type ZoneFile = {
   name: string;
   kind: "outside" | "inside" | "cave";
-  /** Draw with `draw.ts` until the finished tiles are ready. */
-  standIn?: true;
+  /** Every zone that is inside needs this. It picks the floor, the walls and the rug. */
+  room?: RoomKind;
+  /** The floor under everything. By default a cave has its own, and the rest is grass. */
+  land?: Land;
   grid: string;
   joins?: Join[];
   ways?: Record<string, Way>;
   people?: Record<string, Person>;
+  scenes?: Record<string, Scene>;
   /**
    * By an id that save files use. An item can move, but never rename its id or give it to another
    * item, or a player who picked it up loses track of it.
    */
-  items?: Record<string, Spot>;
+  items?: Record<string, [x: number, y: number, item: ItemId]>;
   signs?: Sign[];
   /** The parts you cannot see until you light them. */
   dark?: [x: number, y: number, w: number, h: number][];
   /** What a battle here looks like. By default it follows `kind`. */
   battle?: BattlePlace;
+  /** The creatures that live here, by the ground they are met on. */
+  wild?: Partial<Record<Ground, Wild[]>>;
 };
-export type Zone = Omit<Required<ZoneFile>, "grid" | "standIn"> &
-  Pick<ZoneFile, "standIn"> & { id: ZoneId; rows: string[] };
+export type Zone = Omit<Required<ZoneFile>, "grid" | "room"> &
+  Pick<ZoneFile, "room"> & { id: ZoneId; rows: string[] };
 
 const BATTLE = { outside: "field", inside: "indoors", cave: "cave" } as const;
 
@@ -71,10 +108,13 @@ export const build = (files: Record<ZoneId, ZoneFile>): Record<ZoneId, Zone> =>
         joins: [],
         ways: {},
         people: {},
+        scenes: {},
         items: {},
         signs: [],
         dark: [],
         battle: BATTLE[file.kind],
+        land: file.kind === "cave" ? "cave" : "grass",
+        wild: {},
         ...file,
         id,
         rows: grid.trim().split("\n"),
@@ -90,6 +130,11 @@ export const ZONES = build(
 );
 
 export const START: Place = { zone: "flyleaf", x: 6, y: 7 };
+/** Where a new game starts, beside the bed. `START` is for saves with nowhere better. */
+export const HOME: Place = { zone: "flyleaf-bedroom", x: 7, y: 3 };
+
+/** How far the player can see, in tiles: just over half the tallest phone view. */
+export const SIGHT = 14;
 
 export const keyOf = ({ zone, x, y }: Place) => `${zone},${x},${y}`;
 
@@ -151,6 +196,15 @@ export function look(zone: ZoneId, x: number, y: number): Place {
   return { zone, x: within(x, rows[0].length), y: within(y, rows.length) };
 }
 
+/** The grid with its items in it, as the letter `i`. */
+export const withItems = ({ rows, items }: Zone): string[] =>
+  rows.map((row, y) =>
+    row
+      .split("")
+      .map((tile, x) => (Object.values(items).some(([i, j]) => i === x && j === y) ? "i" : tile))
+      .join(""),
+  );
+
 const isAt = ([x, y]: Spot, at: Place) => x === at.x && y === at.y;
 
 /** Where the way at a place leads. */
@@ -166,16 +220,23 @@ export function wayFrom(at: Place): Place | undefined {
   return { zone, x: fx, y: fy };
 }
 
-export function personAt(at: Place): Person | undefined {
-  const { people } = ZONES[at.zone];
-  for (const id in people) if (isAt(people[id].at, at)) return people[id];
+/** Who is on this tile. Someone halfway through a step is on both. */
+export function personAt(
+  world: { people: Record<ZoneId, Stander[]> },
+  at: Place,
+): (Stander & { person: Person }) | undefined {
+  // A plain loop: the searches ask this for every tile they look at.
+  for (const who of world.people[at.zone] ?? [])
+    if (isAt(who.at, at) || (who.from && isAt(who.from, at)))
+      return { ...who, person: ZONES[at.zone].people[who.id] };
   return undefined;
 }
 
-export const wordsAt = (at: Place): string[][] =>
-  (personAt(at) ?? ZONES[at.zone].signs.find((sign) => isAt(sign.at, at)))?.says ?? [
-    ["A plain table."],
-  ];
+export const signAt = (at: Place): Sign | undefined =>
+  ZONES[at.zone].signs.find((sign) => isAt(sign.at, at));
+
+/** What a sign, shelf, screen or table says. */
+export const wordsAt = (at: Place): string[][] => signAt(at)?.says ?? [["A plain table."]];
 
 export const isDark = ({ zone, x, y }: Place): boolean =>
   ZONES[zone].dark.some(([l, t, w, h]) => x >= l && x < l + w && y >= t && y < t + h);

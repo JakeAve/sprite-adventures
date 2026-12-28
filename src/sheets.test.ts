@@ -12,6 +12,14 @@ test.each(["morning", "day", "night"] as const)("each kind takes its own shift: 
   }
 });
 
+test("lamplight stays bright on tiles, and still shifts on people", () => {
+  for (const when of ["morning", "night"] as const) {
+    expect(recolour("tiles", "#fff0b0", when)).toBe("#fff0b0");
+    expect(recolour("people", "#fff0b0", when)).toBe(partGrade("#fff0b0", when));
+    expect(partGrade("#fff0b0", when)).not.toBe("#fff0b0");
+  }
+});
+
 test("a sheet is asked for once, and again only after a failure", async () => {
   expect(NAMES.people).toContain("boy");
   const request = vi.fn(async () => new Response(null, { status: 404 }));

@@ -1,0 +1,114 @@
+import { CAPSULES, type CapsuleId } from "../battle/capsule";
+import { MOVES, type MoveId } from "../creatures/moves";
+
+export type ItemId =
+  | CapsuleId
+  | "bandage"
+  | "big-bandage"
+  | "tea-bag"
+  | "wake-up-bell"
+  | "dried-plum"
+  | "whetstone"
+  | "crumb-tin"
+  | "broom-swat-disc"
+  | "geode-gleam-disc"
+  | "moss-lump"
+  | "storm-glass";
+export type Kind = "capsule" | "healing" | "held" | "disc" | "change";
+
+export type Item = {
+  name: string;
+  text: string;
+  kind: Kind;
+  price: number;
+  /** How much health it gives. */
+  heals?: number;
+  /** Ends any status. */
+  cures?: true;
+  /** Brings a fainted creature back at half health. */
+  wakes?: true;
+  /** The move a disc teaches, any number of times. */
+  teaches?: MoveId;
+};
+
+const capsule = (id: CapsuleId, price: number): Item => {
+  const { name, text } = CAPSULES[id];
+  return { name, text, kind: "capsule", price };
+};
+
+const disc = (teaches: MoveId): Item => {
+  const { name } = MOVES[teaches];
+  const text = `Teaches ${name}. You can use it again and again.`;
+  return { name: `${name} Disc`, text, kind: "disc", price: 0, teaches };
+};
+
+/** Everything a bag can hold. Saves name these: add ids, never remove or rename one. */
+export const GOODS: Record<ItemId, Item> = {
+  capsule: capsule("capsule", 150),
+  "fine-capsule": capsule("fine-capsule", 500),
+  "grand-capsule": capsule("grand-capsule", 1000),
+  bandage: { name: "Bandage", text: "Heals 20 health.", kind: "healing", price: 100, heals: 20 },
+  "big-bandage": {
+    name: "Big Bandage",
+    text: "Heals 60 health.",
+    kind: "healing",
+    price: 400,
+    heals: 60,
+  },
+  "tea-bag": {
+    name: "Tea Bag",
+    text: "Cures any status.",
+    kind: "healing",
+    price: 150,
+    cures: true,
+  },
+  "wake-up-bell": {
+    name: "Wake-up Bell",
+    text: "Wakes a fainted creature at half health.",
+    kind: "healing",
+    price: 800,
+    wakes: true,
+  },
+  // What these do is in battle/held.ts.
+  "dried-plum": {
+    name: "Dried Plum",
+    text: "Eaten at half health or less. Heals a quarter, once.",
+    kind: "held",
+    price: 100,
+  },
+  whetstone: {
+    name: "Whetstone",
+    text: "Moves that use attack do a tenth more damage.",
+    kind: "held",
+    price: 1500,
+  },
+  "crumb-tin": {
+    name: "Crumb Tin",
+    text: "Heals a little health each turn.",
+    kind: "held",
+    price: 2500,
+  },
+  "broom-swat-disc": disc("broom-swat"),
+  "geode-gleam-disc": disc("geode-gleam"),
+  // Which creature each one changes is in its species.
+  "moss-lump": {
+    name: "Moss Lump",
+    text: "Lets a Ringcap change shape.",
+    kind: "change",
+    price: 2000,
+  },
+  "storm-glass": {
+    name: "Storm Glass",
+    text: "Lets a Zapquill change shape.",
+    kind: "change",
+    price: 2000,
+  },
+};
+
+/** What a shop can sell. */
+export const priced = () => (Object.keys(GOODS) as ItemId[]).filter((id) => GOODS[id].price > 0);
+
+export const isItem = (id: string): id is ItemId => Object.hasOwn(GOODS, id);
+
+/** A save from a newer version can hold items this one doesn't know. */
+export const itemName = (id: string): string => (isItem(id) ? GOODS[id].name : "something new");

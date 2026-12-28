@@ -1,6 +1,6 @@
 import { expect, test } from "vite-plus/test";
 import type { When } from "./draw";
-import { place } from "./outdoors";
+import { place, REACH } from "./outdoors";
 
 /** The cells of one sheet, as "tile x,tile y: column,row". */
 function cells(rows: string[], sheet: string, when: When = "day") {
@@ -47,6 +47,58 @@ test("a building is ridge, body and eave over walls, with a door two tiles tall"
 test("windows are lit only at night", () => {
   expect(cells(HOUSE, "wall", "morning")).toContain("2,4: 3,1");
   expect(cells(HOUSE, "wall", "night")).toContain("2,4: 4,1");
+});
+
+test("a lamp is two tiles tall, and lit only at night", () => {
+  expect(cells([".", "L"], "lamp")).toEqual(["0,0: 0,0", "0,1: 0,1"]);
+  expect(cells([".", "L"], "lamp", "morning")).toEqual(["0,0: 0,0", "0,1: 0,1"]);
+  expect(cells([".", "L"], "lamp", "night")).toEqual(["0,0: 1,0", "0,1: 1,1"]);
+  expect(cells(["L"], "grass")).toEqual(cells(["."], "grass"));
+});
+
+test("only lamps and the bottom windows light the ground, and only at night", () => {
+  const rows = ["HooH", "HoDH", "...L"];
+  expect(place(rows, "day").pools).toEqual([]);
+  expect(place(rows, "morning").pools).toEqual([]);
+  expect(place(rows, "night").pools).toEqual([
+    { x: 24, y: 32, outer: 20, inner: 12 },
+    { x: 56, y: 46, outer: 28, inner: 18 },
+  ]);
+});
+
+test.each([
+  ["lamp", ["L"]],
+  ["window", ["HoH", "HoH"]],
+])("a %s near the line between two squares lights both the same", (_, thing) => {
+  const blank = Array.from({ length: 16 }, () => ".".repeat(16));
+  let seen = 0;
+  // The line is at tile 8. Each square knows 2 tiles beyond it.
+  for (let at = 3; at < 13; at++)
+    for (const [x, y] of [
+      [at, 7],
+      [7, at],
+    ]) {
+      const rows = blank.map((row, j) => {
+        const part = thing[j - y] ?? "";
+        return row.slice(0, x) + part + row.slice(x + part.length);
+      });
+      for (const { outer, inner } of place(rows, "night").pools) {
+        expect(outer).toBeLessThanOrEqual(REACH);
+        expect(inner).toBeLessThan(outer);
+      }
+      /** The light across the line that one square knows of, from its first column and row. */
+      const lit = (axis: "x" | "y", left: number, top: number) =>
+        place(
+          rows.slice(top, top + 10).map((row) => row.slice(left, left + 10)),
+          "night",
+        )
+          .pools.map((pool) => ({ ...pool, x: pool.x + left * 16, y: pool.y + top * 16 }))
+          .filter((pool) => Math.abs(pool[axis] - 128) < pool.outer);
+      expect(lit("x", 6, 0)).toEqual(lit("x", 0, 0));
+      expect(lit("y", 0, 6)).toEqual(lit("y", 0, 0));
+      seen += lit("x", 0, 0).length + lit("y", 0, 0).length;
+    }
+  expect(seen).toBeGreaterThan(3);
 });
 
 test("a tree is centred on its tile and stands on its bottom edge", () => {

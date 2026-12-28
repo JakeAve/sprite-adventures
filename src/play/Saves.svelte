@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { timeAt } from "./clock";
   import type { Game } from "./game";
   import { wrap } from "./lettering";
   import { drawList, drawText, rowBox } from "./panel";
@@ -14,9 +15,11 @@
     size: { across: number; x: number; y: number };
     /** The title screen's way in, where there is nothing to save yet. */
     loading: boolean;
+    /** Called when a file has opened. */
+    followClock: () => void;
     close: () => void;
   };
-  let { game, view, size, loading, close }: Props = $props();
+  let { game, view, size, loading, followClock, close }: Props = $props();
   let problem = $state("");
   let dialog: HTMLDialogElement;
   /** The row with focus. It stays put when a click on nothing takes focus away. */
@@ -88,9 +91,10 @@
     if (!file) return;
     problem = "";
     try {
-      const { state, repairs } = read(JSON.parse(await file.text()));
+      const { state, repairs } = read(JSON.parse(await file.text()), timeAt(new Date()));
       if (repairs.length) console.warn("Save repaired:", repairs);
       game.load(state);
+      followClock();
       keep(toSave(game));
       close();
     } catch (error) {

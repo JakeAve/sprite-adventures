@@ -40,7 +40,8 @@ const devSaves = (): Plugin => ({
 export default defineConfig({
   // GitHub Pages serves the site from /<repo>/
   base: BASE,
-  test: { passWithNoTests: true },
+  // Only to catch a hang: correct tests run many times slower on a busy computer.
+  test: { passWithNoTests: true, testTimeout: 60_000 },
   staged: {
     "*": "vp check --fix",
   },

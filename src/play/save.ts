@@ -1,6 +1,10 @@
+import type { Creature } from "../creatures/creature";
+import { BAG, type Bag } from "../items/bag";
+import { isItem } from "../items/items";
 import type { When } from "../map/draw";
 import {
   DIRS,
+  gather,
   isSurfing,
   keyOf,
   nearest,
@@ -12,10 +16,20 @@ import {
   type World,
 } from "../map/rules";
 import { gaveUp, newSearch, wayOut } from "../map/roam";
+import { FLAGS, holds, WAITING, type Flag } from "../map/story";
+import { isTrainerId } from "../map/trainers";
 import { ITEMS, START, ZONES, type Place, type Spot } from "../map/zones";
-import { ABILITIES, Game, HEROES, type Hero } from "./game";
+import { readBoxes } from "./boxes";
+import { readDayCare, type DayCare } from "./day-care";
+import { foundBy, readFound } from "./found";
+import { ABILITIES, Game, HEROES, NAME, type Hero } from "./game";
+import { isName } from "./lettering";
+import { readParty, whole } from "./party";
 
 export const TIMES: When[] = ["morning", "day", "night"];
+export const MONEY = { start: 3000, most: 999_999 };
+/** Money as it is written everywhere. */
+export const amount = (money: number) => `¤${money.toLocaleString("en")}`;
 
 /**
  * Where a player is in the game, as written to a file. To change it:
@@ -28,6 +42,8 @@ export type Save = {
   at: Place;
   dir: Dir;
   hero: Hero;
+  /** What the player is called. */
+  name: string;
   when: When;
   abilities: Ability[];
   running: boolean;
@@ -35,15 +51,49 @@ export type Save = {
   lamp: boolean;
   /** Ids from `ITEMS`. */
   taken: string[];
+  /** Ids from `FLAGS`, and of beaten trainers. Where people are is worked out from these and the time. */
+  flags: string[];
   /** What has moved in the zone the player is in. Every other zone is as it started. */
   cleared: Spot[];
   boulders: Spot[];
+  party: Creature[];
+  /** Creatures there was no room for in the party. */
+  kept: Creature[];
+  dayCare: DayCare;
+  money: number;
+  /** How many of each item, by the ids in `GOODS`. */
+  bag: Record<string, number>;
+  /** Where losing takes you. */
+  safe: Place;
+  /** Names of the boxes `kept` is shown in, "" for none. */
+  boxes: string[];
+  /** Species ids. What is in `party` and `kept` is always in both, except eggs. */
+  seen: string[];
+  caught: string[];
 };
 
 /** What a save sets in the game. */
 export type State = Pick<
   Game,
-  "at" | "dir" | "hero" | "when" | "abilities" | "running" | "biking" | "lamp" | "world"
+  | "at"
+  | "dir"
+  | "hero"
+  | "name"
+  | "when"
+  | "abilities"
+  | "running"
+  | "biking"
+  | "lamp"
+  | "world"
+  | "party"
+  | "kept"
+  | "dayCare"
+  | "money"
+  | "bag"
+  | "safe"
+  | "boxes"
+  | "seen"
+  | "caught"
 >;
 
 type Raw = Record<string, unknown>;
@@ -77,12 +127,29 @@ const cellsOf = (zone: Place["zone"]) =>
   ZONES[zone].rows.flatMap((row, y) => row.split("").map((_, x): Place => ({ zone, x, y })));
 
 export function toSave(game: State): Save {
-  const { at, dir, hero, when, abilities, running, biking, lamp, world } = game;
+  const {
+    at,
+    dir,
+    hero,
+    when,
+    abilities,
+    running,
+    biking,
+    lamp,
+    world,
+    party,
+    kept,
+    money,
+    bag,
+    safe,
+  } = game;
+  const { seen, caught } = foundBy(game);
   return {
     version: UPGRADES.length + 1,
     at: { ...at },
     dir,
     hero,
+    name: game.name,
     when,
     abilities: ABILITIES.filter((ability) => abilities.has(ability)),
     running,
@@ -93,8 +160,18 @@ export function toSave(game: State): Save {
       // Ids this version doesn't know, kept by `read`.
       ...[...world.taken].filter((key) => !Object.values(ITEMS).includes(key)),
     ],
+    flags: [...world.flags],
     cleared: spots(cellsOf(at.zone).filter((place) => world.cleared.has(keyOf(place)))),
     boulders: spots(world.boulders.filter((b) => b.zone === at.zone)),
+    party: structuredClone(party),
+    kept: structuredClone(kept),
+    dayCare: structuredClone(game.dayCare),
+    money,
+    bag: Object.fromEntries(bag),
+    safe: { ...safe },
+    boxes: [...game.boxes],
+    seen: [...seen],
+    caught: [...caught],
   };
 }
 
@@ -113,21 +190,37 @@ const CHECKS: Record<keyof Save, (v: unknown) => boolean> = {
   at: isPlace,
   dir: (v) => Object.hasOwn(DIRS, String(v)),
   hero: (v) => HEROES.includes(v as Hero),
+  // `read` puts right anything that isn't a name.
+  name: () => true,
   when: (v) => TIMES.includes(v as When),
   abilities: (v) => listOf(v, (a) => ABILITIES.includes(a as Ability)),
   running: isFlag,
   biking: isFlag,
   lamp: isFlag,
   taken: (v) => listOf(v, (id) => typeof id === "string"),
+  // `read` drops what isn't text.
+  flags: Array.isArray,
   cleared: (v) => listOf(v, isSpot),
   boulders: (v) => listOf(v, isSpot),
+  party: Array.isArray,
+  kept: Array.isArray,
+  dayCare: (v) => Array.isArray((v as Partial<DayCare> | null)?.left),
+  // `read` puts right anything that isn't an amount.
+  money: () => true,
+  // `read` puts right anything that isn't a set of counts.
+  bag: () => true,
+  safe: isPlace,
+  // `read` puts these right.
+  boxes: () => true,
+  seen: () => true,
+  caught: () => true,
 };
 
 /** True if play could have left the zone's bushes, rocks, whirlpools, holes and boulders like this. */
 function fits(world: World, { zone }: Place, cleared: Place[], boulders: Place[]) {
   const count = (tiles: string, places: Place[]) =>
     places.filter(({ x, y }) => tiles.includes(ZONES[zone].rows[y]?.[x] || "?")).length;
-  const bare = { ...world, boulders: [] };
+  const bare = { ...world, boulders: [], people: {} };
   return (
     count("CR@g", cleared) === cleared.length &&
     count("O", cellsOf(zone)) === boulders.length + count("g", cleared) &&
@@ -136,11 +229,28 @@ function fits(world: World, { zone }: Place, cleared: Place[], boulders: Place[]
   );
 }
 
+function readBag(raw: unknown, repairs: string[]): Bag {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+    repairs.push("bag put back as it started");
+    return new Map(BAG.start);
+  }
+  const bag = new Map<string, number>();
+  for (const [id, count] of Object.entries(raw)) {
+    const right = typeof count === "number" && count >= 1 ? whole(count, 1, BAG.most, 0) : 0;
+    if (right > 0) bag.set(id, right);
+    if (right === 0 || right !== count) repairs.push(`count of ${id} set to ${right}`);
+    // Kept even if unknown, as with `taken`.
+    if (right > 0 && !isItem(id)) repairs.push(`no item called ${id}`);
+  }
+  return bag;
+}
+
 /**
  * Turn the contents of a save file into something the game can load, or throw `BadSave`.
  * If the map has changed since, puts right what no longer fits and says so in `repairs`.
+ * `now` takes the place of the save's time of day, which is still checked.
  */
-export function read(raw: unknown): { state: State; repairs: string[] } {
+export function read(raw: unknown, now?: When): { state: State; repairs: string[] } {
   const file = upgrade(raw);
   // A field nobody knows is a typo or lost progress, so never skip it quietly.
   for (const [key, value] of Object.entries(file)) {
@@ -151,10 +261,12 @@ export function read(raw: unknown): { state: State; repairs: string[] } {
   const given = file as Partial<Save>;
   const fresh = new Game();
   const save = { ...toSave(fresh), ...given };
-  const { dir, hero, when, running } = save;
+  const { dir, hero, running } = save;
+  const when = now ?? save.when;
   const { zone } = save.at;
   // The page may have been open since before the zone was added.
-  if (!Object.hasOwn(ZONES, zone)) throw new BadSave(`no zone called ${zone}`, true);
+  for (const id of [zone, save.safe.zone])
+    if (!Object.hasOwn(ZONES, id)) throw new BadSave(`no zone called ${id}`, true);
   const repairs: string[] = [];
 
   const world = newWorld();
@@ -165,6 +277,15 @@ export function read(raw: unknown): { state: State; repairs: string[] } {
       world.taken.add(id);
       repairs.push(`no item called ${id}`);
     }
+  for (const id of save.flags as unknown[]) {
+    if (typeof id !== "string") {
+      repairs.push("a flag that isn't text");
+      continue;
+    }
+    // Kept even if unknown, as with items.
+    world.flags.add(id);
+    if (!FLAGS.includes(id as Flag) && !isTrainerId(id)) repairs.push(`no flag called ${id}`);
+  }
 
   const place = ([x, y]: Spot): Place => ({ zone, x, y });
   const cleared = save.cleared.map(place);
@@ -172,7 +293,7 @@ export function read(raw: unknown): { state: State; repairs: string[] } {
     ? given.boulders.map(place)
     : world.boulders.filter((b) => b.zone === zone);
   const changed: World = {
-    taken: world.taken,
+    ...world,
     cleared: new Set(cleared.map(keyOf)),
     boulders: [...world.boulders.filter((b) => b.zone !== zone), ...boulders],
   };
@@ -183,6 +304,8 @@ export function read(raw: unknown): { state: State; repairs: string[] } {
   const abilities = new Set(save.abilities);
   const search = newSearch();
   let at: Place | undefined = { zone, x: save.at.x, y: save.at.y };
+  // Whoever lives on the hero's tile steps aside, so the hero can stay.
+  gather(world, when, at);
   if (!wayOut(world, at, (ability) => abilities.has(ability), search) || gaveUp(search)) {
     // With no pushing the search is small, and sure.
     const calm = newSearch();
@@ -193,6 +316,8 @@ export function read(raw: unknown): { state: State; repairs: string[] } {
     at = { ...START };
     reset(world, zone);
   }
+  // Again, in case the hero was moved or the zone put back.
+  gather(world, when, at);
   if (keyOf(at) !== keyOf(save.at)) repairs.push(`moved to ${keyOf(at)}`);
 
   const biking = save.biking && ZONES[at.zone].kind !== "inside" && !isSurfing(world, at);
@@ -200,7 +325,60 @@ export function read(raw: unknown): { state: State; repairs: string[] } {
   if (biking !== save.biking) repairs.push("off the bike");
   if (lamp !== save.lamp) repairs.push("lamp off");
 
-  return { state: { at, dir, hero, when, abilities, running, biking, lamp, world }, repairs };
+  const { dayCare, extra } = readDayCare(save.dayCare, repairs);
+  const {
+    party,
+    kept,
+    repairs: healing,
+  } = readParty(save.party, save.kept, holds(WAITING, { flags: world.flags, when }), extra);
+  repairs.push(...healing);
+  // From the file, not `save`: a fresh game has found its starter.
+  const { boxes, repairs: naming } = readBoxes(given.boxes);
+  const found = readFound(given.seen, given.caught);
+  repairs.push(...naming, ...found.repairs);
+  const { seen, caught } = foundBy({ ...found, party, kept });
+
+  const money = whole(save.money, 0, MONEY.most, MONEY.start);
+  if (money !== save.money) repairs.push(`money set to ${money}`);
+  const bag = readBag(save.bag, repairs);
+
+  const name = isName(save.name) ? save.name : NAME;
+  if (name !== save.name) repairs.push(`name set to ${name}`);
+
+  const start = newSearch();
+  let safe: Place = { zone: save.safe.zone, x: save.safe.x, y: save.safe.y };
+  // As it is on arriving there: everyone home, except whoever lives on that tile.
+  const later = newWorld({ flags: world.flags, when });
+  gather(later, when, safe);
+  if (!wayOut(later, safe, (ability) => abilities.has(ability), start) || gaveUp(start)) {
+    safe = { ...START };
+    repairs.push(`safe place moved to ${keyOf(safe)}`);
+  }
+
+  return {
+    state: {
+      at,
+      dir,
+      hero,
+      name,
+      when,
+      abilities,
+      running,
+      biking,
+      lamp,
+      world,
+      party,
+      kept,
+      dayCare,
+      money,
+      bag,
+      safe,
+      boxes,
+      seen,
+      caught,
+    },
+    repairs,
+  };
 }
 
 const files = import.meta.glob<unknown>("../../saves/*.json", { eager: true, import: "default" });

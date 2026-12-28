@@ -35,4 +35,10 @@ export const SPOTS: [name: string, zone: ZoneId, x: number, y: number][] = [
   ["Flyleaf", "flyleaf", 6, 7],
   ["Fold 1, east end", "fold1", 60, 8],
   ["Fold 1, west end", "fold1", 3, 8],
+  ["Someone who walks", "valley", 12, 11],
+  ["Someone out at night", "valley", 9, 6],
+  ["Parcel scene", "valley", 3, 8],
+  ["Healing house door", "flyleaf", 22, 12],
+  ["Ledge on Fold 1", "fold1", 34, 13],
+  ["Day care keeper", "room", 6, 6],
 ];

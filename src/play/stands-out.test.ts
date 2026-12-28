@@ -114,4 +114,4 @@ test("backgrounds fill the canvas, and every creature stands out on them", async
         }
       }
   expect([...lost].filter((key) => !EXCEPTIONS.includes(key))).toEqual([]);
-}, 30_000);
+}, 120_000);

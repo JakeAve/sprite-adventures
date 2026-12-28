@@ -1,0 +1,128 @@
+{
+  "version": 1,
+  "at": {
+    "zone": "valley",
+    "x": 1,
+    "y": 12
+  },
+  "dir": "right",
+  "when": "day",
+  "party": [
+    {
+      "species": "wickling",
+      "level": 6,
+      "exp": 179,
+      "gender": "male",
+      "hidden": {
+        "hp": 16,
+        "attack": 16,
+        "defense": 16,
+        "spAttack": 16,
+        "spDefense": 16,
+        "speed": 16
+      },
+      "training": {
+        "hp": 0,
+        "attack": 0,
+        "defense": 0,
+        "spAttack": 0,
+        "spDefense": 0,
+        "speed": 0
+      },
+      "moves": [
+        {
+          "id": "wick-flick",
+          "uses": 35
+        },
+        {
+          "id": "tied-laces",
+          "uses": 30
+        },
+        {
+          "id": "storm-shutters",
+          "uses": 10
+        }
+      ],
+      "hp": 11,
+      "status": null,
+      "name": "Moss",
+      "held": "dried-plum"
+    },
+    {
+      "species": "oakub",
+      "level": 5,
+      "exp": 135,
+      "gender": "male",
+      "hidden": {
+        "hp": 16,
+        "attack": 16,
+        "defense": 16,
+        "spAttack": 16,
+        "spDefense": 16,
+        "speed": 16
+      },
+      "training": {
+        "hp": 0,
+        "attack": 0,
+        "defense": 0,
+        "spAttack": 0,
+        "spDefense": 0,
+        "speed": 0
+      },
+      "moves": [
+        {
+          "id": "button-bop",
+          "uses": 35
+        },
+        {
+          "id": "sleeves-up",
+          "uses": 30
+        }
+      ],
+      "hp": 15,
+      "status": null,
+      "held": "crumb-tin"
+    },
+    {
+      "species": "stillet",
+      "level": 7,
+      "exp": 236,
+      "gender": "male",
+      "hidden": {
+        "hp": 16,
+        "attack": 16,
+        "defense": 16,
+        "spAttack": 16,
+        "spDefense": 16,
+        "speed": 16
+      },
+      "training": {
+        "hp": 0,
+        "attack": 0,
+        "defense": 0,
+        "spAttack": 0,
+        "spDefense": 0,
+        "speed": 0
+      },
+      "moves": [
+        {
+          "id": "spigot-spit",
+          "uses": 35
+        },
+        {
+          "id": "tucked-hem",
+          "uses": 20
+        }
+      ],
+      "hp": 24,
+      "status": null
+    }
+  ],
+  "bag": {
+    "capsule": 5,
+    "bandage": 2,
+    "dried-plum": 1,
+    "whetstone": 2,
+    "crumb-tin": 1
+  }
+}

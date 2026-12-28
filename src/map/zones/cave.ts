@@ -3,7 +3,6 @@ import type { ZoneFile } from "../zones";
 export default {
   name: "Staging cave",
   kind: "cave",
-  standIn: true,
   grid: `
 ################
 #u..#______#..0#
@@ -28,6 +27,13 @@ export default {
     warp1: { at: [14, 1], to: "cave/warp2" },
     warp2: { at: [14, 7], to: "cave/warp1" },
   },
-  items: { "cave-behind-hole": [9, 11] },
+  items: { "cave-behind-hole": [9, 11, "grand-capsule"] },
   dark: [[0, 7, 7, 6]],
+  wild: {
+    cave: [
+      { who: "cobblet", levels: [2, 3], chance: 100, when: ["morning", "day"] },
+      { who: "cobblet", levels: [2, 3], chance: 40, when: ["night"] },
+      { who: "flitmouse", levels: [2, 4], chance: 60, when: ["night"] },
+    ],
+  },
 } satisfies ZoneFile;

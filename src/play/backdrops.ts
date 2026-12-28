@@ -35,15 +35,10 @@ const GROUND: Record<Backdrop, string> = {
 /** Caves and rooms look the same all day, as on the map. */
 export const timeIn = (place: Backdrop, when: When): When =>
   place === "cave" || place === "indoors" ? "day" : when;
-/** A colour at night in warm light. The more of it, the nearer to how it looks by day. */
-const warmed = (colour: string, part: number) =>
-  mix(grade(colour, "night"), mix(colour, "#ffb850", 0.3), part);
-const INNER = 0.85;
-const OUTER = 0.45;
 export function shadowOn(place: Backdrop, when: When) {
   const ground = GROUND[place];
   const time = timeIn(place, when);
-  return mix(time === "night" ? warmed(ground, INNER) : grade(ground, time), INK, 0.3);
+  return mix(grade(ground, time === "night" ? "inner" : time), INK, 0.3);
 }
 
 /** The canvas edges, the ground line, and where each side stands. All in the frame's coordinates. */
@@ -72,7 +67,7 @@ function makeBrush(pen: Pen, when: When, lights: Light[]) {
   const tonesOf = (colour: string) => {
     let made = tones.get(colour);
     if (!made) {
-      const lit = colour === LAMP ? [LAMP, LAMP] : [warmed(colour, OUTER), warmed(colour, INNER)];
+      const lit = colour === LAMP ? [LAMP, LAMP] : [grade(colour, "outer"), grade(colour, "inner")];
       made = [colour === LAMP ? LAMP : grade(colour, when), ...lit];
       tones.set(colour, made);
     }

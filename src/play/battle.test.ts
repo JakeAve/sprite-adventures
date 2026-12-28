@@ -2,8 +2,8 @@ import { expect, test } from "vite-plus/test";
 import { create } from "../creatures/creature";
 import { MOVES } from "../creatures/moves";
 import { expAt } from "../creatures/rules";
-import { SPECIES, type SpeciesId } from "../creatures/species";
-import { TYPES } from "../creatures/types";
+import { SPECIES } from "../creatures/species";
+import { STATUSES, TYPES } from "../creatures/types";
 import {
   arrange,
   backdropAt,
@@ -14,10 +14,13 @@ import {
   FRAME,
   sample,
   show,
+  TAG_ROW,
+  tagOf,
+  TAGS,
   type BattleState,
   type Room,
 } from "./battle";
-import { measure } from "./lettering";
+import { canWrite, measure } from "./lettering";
 import { rowBox, type Box } from "./panel";
 
 /** The least there is, then two phones, each upright and sideways. With the height of a move. */
@@ -140,6 +143,26 @@ test("every name fits", () => {
   );
 });
 
+test("every tag clears the health numbers", () => {
+  // From the left of the row to where the widest numbers start.
+  const free = arrange(FRAME).matePanel[2] - 18 - measure("714/714");
+  for (const status of [undefined, ...STATUSES])
+    for (const confused of [false, true]) {
+      const tag = tagOf({ status, confused });
+      expect(canWrite(tag), tag).toBe(true);
+      expect(measure(tag), tag).toBeLessThan(free);
+    }
+  expect(tagOf({ status: "paralysis", confused: true })).toBe(`${TAGS.paralysis} ?`);
+  expect(tagOf({ confused: true })).toBe("?");
+});
+
+test("the foe’s panel with a tag stays off your creature", () => {
+  for (const room of [...ROOMS.map(([room]) => room), ...sweep()]) {
+    const { foePanel, mate } = arrange(room);
+    expect(foePanel[1] + foePanel[3] + TAG_ROW).toBeLessThanOrEqual(mate[1]);
+  }
+});
+
 test("the background suits the place", () => {
   expect(backdropAt("valley", false)).toBe("field");
   expect(backdropAt("valley", true)).toBe("water");
@@ -153,7 +176,18 @@ test("a creature as its panel shows it", () => {
   const oakub = create("oakub", 5, () => 0.5);
   const max = oakub.hp;
   oakub.hp = 7;
-  expect(show(oakub)).toEqual({ species: "oakub", level: 5, gender: "male", hp: 7, max, exp: 0 });
+  expect(show(oakub)).toEqual({
+    species: "oakub",
+    name: "Oakub",
+    level: 5,
+    gender: "male",
+    hp: 7,
+    max,
+    exp: 0,
+  });
+
+  oakub.status = { kind: "sleep", turns: 2 };
+  expect(show(oakub).status).toBe("sleep");
 
   const { curve } = SPECIES.oakub;
   oakub.exp = (expAt(curve, 5) + expAt(curve, 6)) / 2;
@@ -173,7 +207,12 @@ test("a bar shows any health at all, and looks full only when it is", () => {
 const NOW = { hero: "girl", place: "field", when: "day" } as const;
 
 function open(room = FRAME) {
-  const state = sample("oakub", NOW)!;
+  const state: BattleState = {
+    ...NOW,
+    mate: show(create("oakub", 5, () => 0.5)),
+    foe: show(create("wickling", 5, () => 0.5)),
+    ask: { kind: "choices", at: 0 },
+  };
   const heard: (number | "back")[] = [];
   const screen = battle(
     { state, pick: (at) => heard.push(at), back: () => heard.push("back") },
@@ -269,7 +308,7 @@ test("back works from the moves only, and nothing does while a turn plays", () =
     [],
     1,
   ]);
-  expect(screen.kind === "battle" && screen.spoken()).toMatch(/health\.$/);
+  expect(screen.kind === "battle" && screen.spoken()).toBeNull();
 });
 
 test("a battle is read out", () => {
@@ -284,28 +323,48 @@ test("a battle is read out", () => {
   expect(spoken()).toBe(`${both} ${name}, ${type}, 3 of ${uses} uses.`);
 });
 
+test("a creature with a name is called by it, even while it looks like another", () => {
+  const { state, screen } = open();
+  const moss = { ...create("oakub", 5, () => 0.5), name: "Moss" };
+  state.mate = { ...show(moss), looks: "wickling" };
+  expect(state.mate.name).toBe("Moss");
+  expect(screen.kind === "battle" && screen.spoken()).toMatch(/^Your Moss, .* Opposing Wickling, /);
+});
+
+test("ailments are read out", () => {
+  const { state, screen } = open();
+  state.mate = { ...state.mate!, hp: 7, max: 20, status: "paralysis", confused: true };
+  state.foe = { ...state.foe!, hp: 9, max: 19, status: "sleep" };
+  expect(screen.kind === "battle" && screen.spoken()).toBe(
+    "Your Oakub, level 5, 7 of 20 health, numb, confused. Opposing Wickling, level 5, 9 of 19 health, asleep. Fight.",
+  );
+});
+
 test("a battle from a link", () => {
-  const seen = (state: BattleState | null) =>
-    state && [state.hero, state.mate?.species, state.foe?.species, state.place, state.when];
-  const pairs: [SpeciesId, SpeciesId][] = [
-    ["oakub", "wickling"],
-    ["wickling", "stillet"],
-    ["stillet", "oakub"],
-  ];
-  for (const [yours, foe] of pairs)
-    expect(seen(sample(yours, NOW))).toEqual(["girl", yours, foe, "field", "day"]);
-  expect(seen(sample("bruinut.stillet.cave.night", NOW))).toEqual([
-    "girl",
+  const seen = (name: string) => {
+    const found = sample(name, NOW);
+    return found && [found.you.species, found.foe.species, ...Object.values(found.look)];
+  };
+  expect(seen("oakub")).toEqual(["oakub", "wickling", "field", "day", "girl"]);
+  expect(seen("wickling")).toEqual(["wickling", "stillet", "field", "day", "girl"]);
+  expect(seen("stillet")).toEqual(["stillet", "oakub", "field", "day", "girl"]);
+  expect(seen("bruinut.stillet.cave.night")).toEqual([
     "bruinut",
     "stillet",
     "cave",
     "night",
+    "girl",
   ]);
-  expect(seen(sample("boy", NOW))).toEqual(["boy", undefined, "oakub", "field", "day"]);
-  const { mate, foe } = sample("oakub", NOW)!;
-  expect(mate!.hp / mate!.max).toBeCloseTo(0.8, 1);
-  expect(foe!.hp / foe!.max).toBeCloseTo(0.45, 1);
+  expect(seen("boy")).toEqual(["oakub", "wickling", "field", "day", "boy"]);
   for (const bad of ["nobody", "constructor", "oakub.nobody", "oakub.boy", "oakub.oakub.moon"])
-    expect(sample(bad, NOW), bad).toBeNull();
-  expect(sample("oakub.oakub.field.noon", NOW)).toBeNull();
+    expect(seen(bad), bad).toBeNull();
+  expect(seen("oakub.oakub.field.noon")).toBeNull();
+});
+
+test("every creature can be on either side of a linked battle, at full health", () => {
+  for (const id of Object.keys(SPECIES)) {
+    const { you, foe } = sample(`${id}.${id}`, NOW)!;
+    for (const { species, level, hp } of [you, foe].map(show))
+      expect([species, level, hp]).toEqual([id, 5, show(you).max]);
+  }
 });

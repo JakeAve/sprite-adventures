@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "at": {
+    "zone": "flyleaf",
+    "x": 6,
+    "y": 7
+  },
+  "dir": "down",
+  "hero": "boy",
+  "name": "Robin",
+  "when": "day",
+  "abilities": ["surf", "cut", "smash", "push", "climb", "whirl", "light"],
+  "running": false,
+  "biking": false,
+  "lamp": false,
+  "taken": [],
+  "flags": ["new-game"],
+  "cleared": [],
+  "boulders": [],
+  "party": [],
+  "kept": [],
+  "money": 3000,
+  "safe": {
+    "zone": "flyleaf",
+    "x": 6,
+    "y": 7
+  },
+  "boxes": [],
+  "seen": [],
+  "caught": []
+}

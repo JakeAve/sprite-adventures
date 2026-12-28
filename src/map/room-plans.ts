@@ -18,15 +18,15 @@ export const ROOMS: Record<RoomKind, string[]> = {
 #........#
 ####mm####`),
   healing: rows(`
-##o#o#P#a###
+##o#a##P#o##
 ############
-#e.e.e.lbbz#
-#e.e.e.c...#
-#......ccc.#
+####bb..e.e#
+####....e.e#
+#lVccc.....#
 #..........#
-#.xxxx.....#
-#.xxxx..tt.#
-#..........#
+#...xx..e.e#
+#tt.xx..e.e#
+#...xx.....#
 ####mm######`),
   shop: rows(`
 ##o##a##o#
@@ -53,11 +53,21 @@ export const ROOMS: Record<RoomKind, string[]> = {
 #..........#
 #..........#
 #####mm#####`),
+  lab: rows(`
+##o##P##o###
+############
+#bbyyV.bbyl#
+#..........#
+#.tttt.tt..#
+#.tttt.tt..#
+#..........#
+#..........#
+####mm######`),
 };
 
 /** Where the healer, the shopkeeper and the gym leader stand. */
 export const KEEPER: Record<Emblem, [x: number, y: number]> = {
-  healing: [8, 3],
+  healing: [4, 3],
   shop: [8, 3],
   gym: [5, 3],
 };
