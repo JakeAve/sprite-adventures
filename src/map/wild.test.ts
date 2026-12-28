@@ -294,3 +294,14 @@ test("a waterwheel turns, two tiles wide and three tall", () => {
   expect(still).toEqual(["0,0", "1,0", "0,1", "1,1", "0,2", "1,2"]);
   expect(flowing(rows, 90)[0].col).toBe(2);
 });
+
+test("across a join, each tile and its tree take their own land", () => {
+  const rows = ["TT"];
+  const { ground, standing } = placeWild(rows, "day", "grass", undefined, (x) =>
+    x ? "forest" : "grass",
+  );
+  expect(ground.map((s) => s.sheet).slice(0, 2)).toEqual(["grass", "forest-floor"]);
+  const trees = standing.map((s) => `${s.sheet} ${s.x}`).sort();
+  const each = ["pale-tree 24", "pale-tree 8", "tree -8", "tree 8"];
+  expect(trees).toEqual(each.flatMap((tree) => [tree, tree]));
+});

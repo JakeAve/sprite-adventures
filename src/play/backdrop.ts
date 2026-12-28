@@ -175,7 +175,9 @@ export function makeBackdrop(): Backdrop {
       part.translate(-MARGIN * TILE, -MARGIN * TILE);
       const from: Spot = [square.x * SQUARE + l - MARGIN, square.y * SQUARE + t - MARGIN];
       const rows = square.rows.slice(t, b + 2 * MARGIN).map((row) => row.slice(l, r + 2 * MARGIN));
-      drawWild(part, tiles!, rows, light, ZONES[zone].land, from);
+      const landAt = (x: number, y: number) =>
+        ZONES[look(zone, from[0] + x - origin[0], from[1] + y - origin[1]).zone].land;
+      drawWild(part, tiles!, rows, light, ZONES[zone].land, from, landAt);
       for (const near of around(zone))
         for (const { at, emblem } of Object.values(ZONES[near.zone].ways)) {
           const [x, y] = [near.x + at[0] + origin[0], near.y + at[1] + origin[1]];

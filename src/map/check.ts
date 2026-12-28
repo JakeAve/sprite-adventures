@@ -147,7 +147,8 @@ function joined(zone: Zone, join: Join, world: World): string[] {
   if (!other.joins.some((j) => j.side === OPPOSITE[side] && j.to === zone.id && j.by === -by))
     found.push(`${name}, but ${to} does not join back (${OPPOSITE[side]}, by ${-by}).`);
 
-  if (other.land !== zone.land)
+  // Each tile is drawn with its own zone's floor, but a cave is another kind of picture.
+  if (other.land !== zone.land && [other.land, zone.land].includes("cave"))
     found.push(`${name}, but ${zone.id} is ${zone.land} and ${to} is ${other.land}.`);
 
   const crossings = shared.filter(({ at: from }) => {

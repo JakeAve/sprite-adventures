@@ -58,13 +58,15 @@ const SINGLE: Record<string, WildSheet> = {
 
 /**
  * Everything that keeps still: the ground, the light on it, and what casts a shadow, each in the order
- * to draw it. `from` is where these rows start in a bigger map.
+ * to draw it. `from` is where these rows start in a bigger map, and `landAt` is for rows that run
+ * across a join into another land.
  */
 export function placeWild(
   rows: string[],
   when: When,
   land: Land,
   from?: Spot,
+  landAt: (x: number, y: number) => Land = () => land,
 ): { ground: WildStamp[]; pools: Pool[]; standing: WildStamp[] } {
   const cave = land === "cave";
   const isWater = (letter: string) => "~@Y".includes(letter) || (letter === "r" && !cave);
@@ -121,14 +123,18 @@ export function placeWild(
   const sand: WildStamp[] = [];
   const laid: WildStamp[] = [];
   const flat: WildStamp[] = [];
-  const standing = placed.standing.map((stamp): WildStamp =>
-    stamp.sheet === "tree" && land === "forest" ? { ...stamp, sheet: "pale-tree" } : stamp,
-  );
+  // A tree is four stamps around the tile it grows on, and all of them take that tile's land.
+  const standing = placed.standing.map((stamp): WildStamp => {
+    if (stamp.sheet !== "tree") return stamp;
+    const x = (stamp.x + TILE / 2) / TILE - stamp.col;
+    const y = stamp.y / TILE + 1 - stamp.row;
+    return landAt(x, y) === "forest" ? { ...stamp, sheet: "pale-tree" } : stamp;
+  });
 
   for (const stamp of placed.ground) {
     const x = stamp.x / TILE;
     const y = stamp.y / TILE;
-    if (stamp.sheet === "grass") floor.push({ ...stamp, sheet: FLOOR[land] });
+    if (stamp.sheet === "grass") floor.push({ ...stamp, sheet: FLOOR[landAt(x, y)] });
     else if (stamp.sheet === "water" && beside(x, y, beach))
       laid.push({
         ...stamp,
