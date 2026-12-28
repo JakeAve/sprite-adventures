@@ -137,7 +137,7 @@ test.each(DOORS)("by %s: the visit plays once and gives both gifts", (_, from, d
   expect(go(game, dir, HOUSE)).toEqual(VISIT);
   expect(gifts(game)).toEqual(BOTH);
   expect([keyOf(game.at), game.dir]).toEqual([keyOf(house(5, 4)), "right"]);
-  expect(homes(game)).toEqual({ mom: [4, 4], dad: [6, 4] });
+  expect(homes(game)).toEqual({ mom: [4, 4] });
   reopen(game);
 
   Object.assign(game, { at: house(5, 7) });
@@ -165,12 +165,9 @@ test("before the packet is given: no Dad, no scene and no hints", () => {
   expect(hints(before)).toEqual(USUAL);
 });
 
-test("afterwards Mom and Dad have more to say, and the four say what they used to", () => {
+test("afterwards Dad is gone, Mom has more to say and the four say what they used to", () => {
   const game = open(DONE, house(5, 4), "right");
-  expect(talk(game, house(5, 4), "right")).toEqual([
-    "Wear the band on whoever / goes first.",
-    "Eight badges first. Then / we’ll see about your old man.",
-  ]);
+  expect(homes(game)).toEqual({ mom: [1, 3] });
   expect(talk(game, house(2, 3), "left")).toEqual([
     "Eat something warm out / there, Posy.",
     "If you find something nice / out there, bring it home.",
@@ -196,7 +193,7 @@ test.each(TILES.map((at) => [keyOf(at), at] as const))(
     expect(listen(game)).toEqual(VISIT);
     expect(gifts(game)).toEqual(BOTH);
     const all = [game.at, ...game.world.people[HOUSE].map((who) => house(...who.at))].map(keyOf);
-    expect(new Set(all).size).toBe(3);
+    expect(new Set(all).size).toBe(2);
     expect(wayOut(game.world, game.at, () => false)).toBe(true);
     reopen(game);
   },

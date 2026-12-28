@@ -64,11 +64,9 @@ export default {
       at: [6, 4],
       who: "night-shift",
       dir: "down",
-      if: { has: ["packet-given"] },
-      says: [
-        ["Wear the band on whoever", "goes first."],
-        ["Eight badges first. Then", "we’ll see about your old man."],
-      ],
+      // Home for one visit. He leaves at the end of it.
+      if: { has: ["packet-given"], not: ["home-map"] },
+      says: [["I’ll be at the far end of", "the road. Don’t hurry."]],
     },
   },
   scenes: {
@@ -123,6 +121,8 @@ export default {
         { do: "turn", who: "dad", to: "hero" },
         { do: "turn", who: "hero", to: "dad" },
         { do: "say", says: [["I’ll be at the far end of", "the road. Don’t hurry."]] },
+        { do: "walk", who: "dad", to: [4, 7] },
+        { do: "leave", who: "dad" },
       ],
     },
   },
