@@ -39,9 +39,8 @@ test("with every ability you can reach everything and never get stuck", () => {
     .map(({ at }) => keyOf(at))
     // Only old saves start there.
     .filter((key) => !/^kitestring[23]/.test(key));
-  // The Minnarch's ring of rocks, which opens with Watermark Deep, and behind the shop counter.
-  const ring = ["lake,19,14", "lake,20,14", "lake,20,15"];
-  expect(missed).toEqual([...ring, "room,8,1", "room,7,2", "room,8,2"]);
+  // Behind the shop counter.
+  expect(missed).toEqual(["room,8,1", "room,7,2", "room,8,2"]);
 });
 
 test("with no abilities you can still never get stuck, and stay off gated ground", () => {

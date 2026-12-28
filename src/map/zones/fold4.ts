@@ -5,6 +5,8 @@ import type { ZoneFile } from "../zones";
  * the road are a clearing where the tall grass grows in letters, which is Prismite's, and a pond. The road
  * past the pond goes down to Lake Watermark, so you can get here through the Blind Fold with no badge.
  *
+ * Tall grass covers the road on both sides of the day care, but not between it and the lake.
+ *
  * The bushes in row 12 need Cut. They fill the only gap. Past them is a pocket with something to find,
  * and the back of Cardstoke's gatehouse. It has no door, and trees close the rest, so no ability leads
  * on until Cardstoke is built.
@@ -30,18 +32,18 @@ TTTTwww..pp..www.TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTpp.TTTTTTTTTTT
 TTTTwww..pp..www.TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTCCCTTTTTTTTTTT
 TTTTwww..pp......TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTpp.TTTTTTTTTTT
 TTTTT....pp.....TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT.....pp.S...TTTTTTT
-TTTTTTT..pp..TTTTTTT..........................TT......pp......TTTTTT
-TTTTTTT..pp.fTTTTTT...33333333...BBBBBBBBBBB...T.www..pp.wwww.TTTTTT
-TTTTTTT..pp..TTTTTT...33333333...B.f......fB...T.www..pp.wwww.TTTTTT
-TTTTTTT..pp..TTTTTT...33333333.f.B.....f...B...T.www..pp.wwww.TTTTTT
+TTTTTTTwwwwwwTTTTTTT..........................TT......pp......TTTTTT
+TTTTTTTwwwwwwTTTTTT...33333333...BBBBBBBBBBB...T.www..pp.wwww.TTTTTT
+TTTTTTTwwwwwwTTTTTT...33333333...B.f......fB...T.www..pp.wwww.TTTTTT
+TTTTTTTwwwwwwTTTTTT...33333333.f.B.....f...B...T.www..pp.wwww.TTTTTT
 TTTTTT...pp......TT...HoHHHHoH...B..f......B...T......pp.wwww.TTTTTT
 TTTTT.ww.pp..wwww.T...HoHDHHoH...B........fB.f.T......pp.wwww.TTTTTT
 TTTTT.ww.pp..wwww.T..L..ppp.S....BBBB...BBBB...T.....fpp......TTTTTT
-TTTTT.ww.pp.............ppp.....L....ppp..............pp......TTTTTT
-TTTTT.ww.ppppppppppppppppppppppppppppppppppppppppppppppp......TTTTTT
-TTTTT.ww.ppppppppppppppppppppppppppppppppppppppppppppppp......TTTTTT
-TTTTT.ww..................................pp......www.........TTTTTT
-TTTTT.......wwwww...f.........f...........ppS.....www.........TTTTTT
+TTTTT.ww.pp......www....ppp.....L....ppp......www.....pp......TTTTTT
+TTTTT.ww.ppppppppwwwppppppppppppppppppppppppppwwwppppppp......TTTTTT
+TTTTT.ww.ppppppppwwwppppppppppppppppppppppppppwwwppppppp......TTTTTT
+TTTTT.ww.........www......................pp..www.www.........TTTTTT
+TTTTT.......wwwwwwwwf.........f...........ppS.www.www.........TTTTTT
 TTTTT............TTT......................pp..TTT............TTTTTTT
 TTTTT...TTTTTTTTTTTTTTT....TTTTTTTTTTTTTT.pp.TTTTTTTTTTTTTwwwTTTTTTT
 TTTTT...TTTTTTTTT................TTTTT..............TTTTTTwwwTTTTTTT
@@ -105,6 +107,22 @@ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTXXTTTTTTTTTTTTTTTTTTTTTT`,
         team: [
           { who: "woolt", level: 12 },
           { who: "zapkin", level: 13 },
+        ],
+      },
+    },
+    ivo: {
+      at: [13, 13],
+      who: "youngster",
+      dir: "left",
+      says: [["I’m going back to the path.", "Where’s the path?"]],
+      trainer: {
+        id: "fold4-ivo",
+        name: "Ivo",
+        skill: "able",
+        says: [["I walked through all that", "grass. I’m basically wild."]],
+        team: [
+          { who: "nibbin", level: 12 },
+          { who: "toadstub", level: 13 },
         ],
       },
     },
