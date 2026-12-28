@@ -315,7 +315,9 @@ test("being walked about by a scene counts no steps at the day care", () => {
 test.each(Object.keys(GOODS) as ItemId[])("%s fits when it is found or given", (item) => {
   const game = start({ grid: "..", items: { shell: [1, 0, item] } }, [0, 0]);
   game.dir = "right";
-  const name = item === "egg-carrier" ? "an Egg Carrier" : `a ${GOODS[item].name}`;
+  const name = ["egg-carrier", "tea-bag"].includes(item)
+    ? `an ${GOODS[item].name}`
+    : `a ${GOODS[item].name}`;
   const give: Step = { do: "give", item, flag: "gentleman-parcel" };
   for (const [act, words] of [
     [() => game.pressA(), `You found ${name}.`],
