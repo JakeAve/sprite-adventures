@@ -10,8 +10,7 @@ const LESSON: Cond = {
 /**
  * The shore path between Jotterby and Flyleaf.
  *
- * Closed for now: the stream at the top, columns 44 to 47, comes from Lake Watermark. To open it,
- * edit both files.
+ * The stream at the top, columns 44 to 47, comes down from the waterfall at Lake Watermark.
  *
  * The bush in row 12 needs Cut, long before you have it.
  *
@@ -44,6 +43,7 @@ TT................................>...........................TT
   joins: [
     { side: "left", to: "jotterby", by: -4 },
     { side: "right", to: "flyleaf", by: -6 },
+    { side: "up", to: "lake", by: 35 },
   ],
   people: {
     // After the first battle, won or lost, but not for a save that is past the errand.

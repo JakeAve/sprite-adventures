@@ -36,13 +36,12 @@ test("with every ability you can reach everything and never get stuck", () => {
   const places = new Set(found.flatMap((from) => [...from.places]));
   const missed = everyTile
     .filter(({ tile, at }) => ".fpwE=s~iCR@".includes(tile) && !places.has(keyOf(at)))
-    // Below the lake's waterfall is only to look at, until its stream leads on.
-    .filter(({ at: { zone, x, y } }) => !(zone === "lake" && x < 15 && y > 17))
     .map(({ at }) => keyOf(at))
     // Only old saves start there.
     .filter((key) => !/^kitestring[23]/.test(key));
-  // Behind the shop counter.
-  expect(missed).toEqual(["room,8,1", "room,7,2", "room,8,2"]);
+  // The Minnarch's ring of rocks, which opens with Watermark Deep, and behind the shop counter.
+  const ring = ["lake,19,14", "lake,20,14", "lake,20,15"];
+  expect(missed).toEqual([...ring, "room,8,1", "room,7,2", "room,8,2"]);
 });
 
 test("with no abilities you can still never get stuck, and stay off gated ground", () => {

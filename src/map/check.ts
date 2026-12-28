@@ -150,18 +150,20 @@ function joined(zone: Zone, join: Join, world: World): string[] {
   if (other.land !== zone.land)
     found.push(`${name}, but ${zone.id} is ${zone.land} and ${to} is ${other.land}.`);
 
-  const crosses = shared.some(({ at: from }) => {
+  const crossings = shared.filter(({ at: from }) => {
     if (!canStand(world, from)) return false;
     const step = move(world, from, side, noPush);
     const offer = act(world, from, side, all);
     const next = "to" in step ? step.to : offer?.does === "surf" ? offer.to : null;
     return step.how !== "way" && step.how !== "edge" && next?.zone === to;
   });
-  if (!crosses)
+  if (!crossings.length)
     found.push(`${name}, but nobody can cross from ${keyOf(shared[0].at)} or beside it.`);
 
-  const xs = shared.map(({ at: { x } }) => x);
-  const ys = shared.map(({ at: { y } }) => y);
+  // What can be seen while crossing.
+  const spots = crossings.length ? crossings : shared;
+  const xs = spots.map(({ at: { x } }) => x);
+  const ys = spots.map(({ at: { y } }) => y);
   const [left, right] = [Math.min(...xs) - SIGHT, Math.max(...xs) + SIGHT];
   const [top, bottom] = [Math.min(...ys) - SIGHT, Math.max(...ys) + SIGHT];
   const differs = (): string[] => {

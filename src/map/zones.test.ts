@@ -362,7 +362,7 @@ const BROKEN: Record<string, [files: Record<string, ZoneFile>, problem: string]>
   ],
   "edges that repeat different tiles": [
     pair(WEST, "~~~~~~\n.....T\nTTTTTT"),
-    'west joins east (right, by 0), but west,3,-14 is "T" repeated from here and "~" repeated from there.',
+    'west joins east (right, by 0), but west,3,-13 is "T" repeated from here and "~" repeated from there.',
   ],
   "an open unjoined edge": [
     { a: outside("TTTT\nT...\nTTTT") },

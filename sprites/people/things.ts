@@ -1,4 +1,6 @@
+import { CELLS } from "../contract.ts";
 import { flip, fromRows, sheet, type Sprite } from "../lib.ts";
+import { item } from "../tiles/obstacle.ts";
 
 /* What is on the map but is nobody. Most lie there until taken, and look the same from every side. */
 
@@ -41,37 +43,19 @@ const nest = fromRows(
   },
 );
 
-/** A padded bag with a handle, and two eggs that look out of it. */
-const carrier = fromRows(
-  [
-    blank,
-    blank,
-    "....HHHH....",
-    "...H....H...",
-    "..H......H..",
-    "..H.ww...H..",
-    "..Hwwwewwe..",
-    "..wwwwewwwe.",
-    ".llllllllll.",
-    ".rRrrRrrRrr.",
-    ".rrRrrRrrRr.",
-    ".RrrRrrRrrR.",
-    ".rRrrRrrRrD.",
-    ".rrRrrRrrRD.",
-    ".RrrRrrRrrD.",
-    ".DDDDDDDDDD.",
-    "..DD....DD..",
-  ],
-  {
-    H: "#8c5a34",
-    w: "#f4f0fa",
-    e: "#c0b8d8",
-    l: "#fff6e4",
-    r: "#ec6470",
-    R: "#f49898",
-    D: "#b03448",
-  },
-);
+/** The Egg Carrier lies wrapped, as the same parcel in the same place on its tile as `tiles/item`. */
+const parcel = (): Sprite => {
+  const { w, p } = item();
+  const { w: across, h: down } = CELLS.people;
+  return {
+    w: across,
+    h: down,
+    p: Array.from({ length: across * down }, (_, i) => {
+      const y = Math.floor(i / across) - 3;
+      return y < 0 ? null : p[y * w + (i % across) + 2];
+    }),
+  };
+};
 
 /** A golden Minnarch at the surface, facing left: its back and long fins, and foam where they cut the water. */
 const minnarch = fromRows(
@@ -113,5 +97,5 @@ export const SHEETS = {
       [minnarch, flip(minnarch), minnarch, flip(minnarch)].map((side) => [side, side, side]),
     ),
   nest: () => still(nest),
-  "egg-carrier": () => still(carrier),
+  "egg-carrier": () => still(parcel()),
 };

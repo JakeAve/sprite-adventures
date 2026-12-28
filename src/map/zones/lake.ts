@@ -2,11 +2,11 @@ import type { ZoneFile } from "../zones";
 
 /**
  * The north shore of Lake Watermark, between the Blind Fold and the road up to Fold 4. From its tip you
- * see two things you can't get to yet: the waterfall that runs down towards Fold 1, and a Minnarch
- * behind a whirlpool. The whirlpool will also lead down to Watermark Deep.
+ * see two things you can't get to yet: the waterfall that runs down towards Fold 1, and a Minnarch in a
+ * ring of rocks. Watermark Deep will be under it: open the ring, with a whirlpool, once that is built.
  *
- * The rocks at the foot of the fall keep a raft from going over. Take them out once the stream below
- * leads on to Fold 1; until then nobody could get back.
+ * A raft can go over the fall. The stream below runs down into Fold 1, so nobody is stranded without
+ * Climb, which is the only way back up.
  */
 export default {
   name: "Lake Watermark",
@@ -24,13 +24,13 @@ TTTT...,,,,,,,,,,,,,,,,,......,,pp.f.TTT
 TTT.,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,.TTT
 TTT~~~~~,,,,,,,,,,,,,,,,,,,,,~~~~~~~~TTT
 TT~~~~~~~~~~,,,,,,,,,,~~~~~~~~~~~~~~~~TT
-T~~~~~~~~~~~~~,,,,,,~~~~~~~~~~~~~~~~~~~T
-~~~~~~~~~~~~~~~,,,~~~~~~~~~~~~~~~~~~~~~~
-~~~~~~~~~~~~~~~~~~~r~~~~~~~~~~~~~~~~~~~~
-#############YY#~~r~@~~~~~~~~~~~~~~~~~~~
-#############YY#~~~r~~~~~~~~~~~~~~~~~~~~
+T~~~~~~~~~~~~~,,,,,,~~~r~~~~~~~~~~~~~~~T
+~~~~~~~~~~~~~~~,,,~rr~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~r~~r~~r~~~~~~~~~~~~~~~
+#############YY#~~r~~r~~~~~~~~~~~~~~~~~~
+#############YY#~~~rr~r~~~~~~~~~~~~~~~~~
 #############YY#~~~~~~~~~~~~~~~~~~~~~~~~
-TTTTTTTT..T..rr#~~~~~~~~~~~~~~~~~~~~~~~~
+TTTTTTTT..T..~~#~~~~~~~~~~~~~~~~~~~~~~~~
 TTTT..TT...T.~~#~~~~~~~~~~~~~~~~~~~~~~~~
 TTT.f...T....~~#~~~~~~~~~~~~~~~~~~~~~~~~
 TTTT..T....f.~~#~~~~~~~~~~~~~~~~~~~~~~~~
@@ -45,7 +45,25 @@ TTT.f.....~~~.T#~~~~~~~~~~~~~~~~~~~~~~~~
 TTTT.T.T..~~.f.#~~~~~~~~~~~~~~~~~~~~~~~~
 TTTTT....T~~...#~~~~~~~~~~~~~~~~~~~~~~~~
 TTTT..f...~~.T.#~~~~~~~~~~~~~~~~~~~~~~~~
-TTTTTTTTTT~~TTT#~~~~~~~~~~~~~~~~~~~~~~~~`,
+TTTT....T.~~.TT#~~~~~~~~~~~~~~~~~~~~~~~~
+TTTTT.f..~~~.T##########################
+TTTT..T..~~..T##########################
+TTTTT...~~~.TTTTTTTTTTTTTTTTTTTTTTTTTTTT
+TTTT.f..~~..TTTTTTTTTTTTTTTTTTTTTTTTTTTT
+TTTTT..T~~~.TTTTTTTTTTTTTTTTTTTTTTTTTTTT
+TTTT.....~~f.TTTTTTTTTTTTTTTTTTTTTTTTTTT
+TTTTTT.f.~~.TTTTTTTTTTTTTTTTTTTTTTTTTTTT
+TTTTT....~~~.TTTTTTTTTTTTTTTTTTTTTTTTTTT
+TTTTT.T..~~..TTTTTTTTTTTTTTTTTTTTTTTTTTT
+TTTTT....~~~.TTTTTTTTTTTTTTTTTTTTTTTTTTT
+TTTT...f.~~.TTTTTTTTTTTTTTTTTTTTTTTTTTTT
+TTTT..T..~~~TTTTTTTTTTTTTTTTTTTTTTTTTTTT
+TTTTT.f.~~~~.TTTTTTTTTTTTTTTTTTTTTTTTTTT
+TTTTTT..~~~~TTTTTTTTTTTTTTTTTTTTTTTTTTTT
+TTTTTTT.~~~~TTTTTTTTTTTTTTTTTTTTTTTTTTTT
+TTTTTTTTT~~~~TTTTTTTTTTTTTTTTTTTTTTTTTTT
+TTTTTTTTT~~~~TTTTTTTTTTTTTTTTTTTTTTTTTTT`,
+  joins: [{ side: "down", to: "fold1", by: -35 }],
   ways: {
     cave: { at: [18, 3], to: "kitestring/lake" },
     fold4: { at: [32, 0], to: "fold4/lake", front: [32, 1] },

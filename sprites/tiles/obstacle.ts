@@ -213,7 +213,7 @@ const socket = () =>
     { r: CAVE_FLOOR[0], k: INK, w: CAVE_WALL[1] },
   );
 
-const item = () =>
+export const item = () =>
   fromRows(
     [
       "................",
