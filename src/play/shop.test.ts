@@ -177,8 +177,8 @@ test("the rod can’t be bought or sold", () => {
 test("selling the last of one goes to the nearest row, and of everything to Buy or Sell", () => {
   enter(0, { capsule: 1, bandage: 1, "tea-bag": 1 });
   for (const [item, next] of [
-    ["Bandage", "Tea Bag"],
-    ["Tea Bag", "Capsule"],
+    ["Bandage", "Herbal Tea Bag"],
+    ["Herbal Tea Bag", "Capsule"],
   ]) {
     pick(...(labels().includes("Sell") ? ["Sell"] : []), item, "× 1");
     a();

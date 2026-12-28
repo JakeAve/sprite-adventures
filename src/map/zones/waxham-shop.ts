@@ -41,7 +41,7 @@ export default {
   signs: [
     { at: [1, 2], says: [["Capsules, plain and fine.", "The fine ones are polished."]] },
     { at: [2, 2], says: [["Bandages, in two sizes: big,", "and not big."]] },
-    { at: [3, 2], says: [["Tea bags and dried plums.", "Honey costs extra."]] },
+    { at: [3, 2], says: [["Herbal tea and dried plums.", "Honey costs extra."]] },
     { at: [7, 2], says: [["Candles that look like other", "candles."]] },
     // The shopkeeper stands in front of this one.
     { at: [8, 2], says: [["Wake-up bells, wrapped in", "wool. Somebody complained."]] },

@@ -60,7 +60,7 @@ test("every item a species changes with is one, and each such item changes one",
 });
 
 test("only real items are items", () => {
-  expect(itemName("tea-bag")).toBe("Tea Bag");
+  expect(itemName("tea-bag")).toBe("Herbal Tea Bag");
   for (const id of ["new-thing", "toString", "__proto__"]) {
     expect(isItem(id)).toBe(false);
     expect(itemName(id)).toBe("something new");

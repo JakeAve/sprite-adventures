@@ -53,7 +53,7 @@ export const sceneAt = (
 /** What is said on getting an item, as in "You got a Bandage." */
 export function gained(how: "got" | "found", item: ItemId): string[][] {
   const name = itemName(item);
-  return [wrap(`You ${how} ${/^[AEIOU]/.test(name) ? "an" : "a"} ${name}.`, 139)];
+  return [wrap(`You ${how} ${/^([AEIOU]|Herb)/.test(name) ? "an" : "a"} ${name}.`, 139)];
 }
 
 /** Which way to look from one tile to another, or undefined if they are the same. */
