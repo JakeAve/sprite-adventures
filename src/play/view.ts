@@ -405,17 +405,21 @@ function dim(ctx: CanvasRenderingContext2D, darkness: number) {
 }
 
 /** Cover everything but a circle around each of these, in pixels of the canvas. */
-function darken(ctx: CanvasRenderingContext2D, middles: number[][]) {
+export function darken(ctx: CanvasRenderingContext2D, middles: number[][]) {
   const { width, height } = ctx.canvas;
   ctx.fillStyle = "#101424";
   for (let row = 0; row < height; row++) {
     let from = 0;
-    for (const [x, y] of [...middles].sort((a, b) => a[0] - b[0])) {
+    // By where each starts in this row: of two that overlap, the wider one can have its middle further on.
+    const lit = middles.flatMap(([x, y]) => {
       const dy = row + 0.5 - y;
-      if (Math.abs(dy) >= 26) continue;
+      if (Math.abs(dy) >= 26) return [];
       const half = Math.round(Math.sqrt(26 * 26 - dy * dy));
-      if (x - half > from) ctx.fillRect(from, row, x - half - from, 1);
-      from = Math.max(from, x + half);
+      return [[x - half, x + half]];
+    });
+    for (const [left, right] of lit.sort((a, b) => a[0] - b[0])) {
+      if (left > from) ctx.fillRect(from, row, left - from, 1);
+      from = Math.max(from, right);
     }
     if (from < width) ctx.fillRect(from, row, width - from, 1);
   }
