@@ -501,7 +501,7 @@ test("a game from before the opening finds only the professor, with no scene", (
 
 const CHOSE: Flag[] = ["new-game", "chose-oakub", "rival-1-fought"];
 const STAGES: [string, Flag[], string][] = [
-  ["before the choice", ["new-game"], "Come in, {name}! Good, you’re just in time."],
+  ["before the choice", ["new-game"], "Come in, {name}! Your bag has five capsules in it."],
   ["won", [...CHOSE, "rival-1-won"], AGAIN],
   ["lost, not talked to", CHOSE, LOST],
   ["lost, talked to", [...CHOSE, "rival-1-professor"], AGAIN],

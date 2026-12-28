@@ -53,9 +53,10 @@ export default {
   ],
   wild: {
     cave: [
-      { who: "cobblet", levels: [9, 12], chance: 100, when: ["morning", "day"] },
-      { who: "cobblet", levels: [9, 12], chance: 50, when: ["night"] },
-      { who: "gloambat", levels: [9, 12], chance: 50, when: ["night"] },
+      { who: "cobblet", levels: [9, 12], chance: 30 },
+      { who: "flitmouse", levels: [9, 12], chance: 30 },
+      { who: "gloambat", levels: [9, 12], chance: 25 },
+      { who: "webwick", levels: [9, 12], chance: 15 },
     ],
   },
 } satisfies ZoneFile;

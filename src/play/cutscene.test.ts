@@ -561,6 +561,8 @@ test("being walked through tall grass by a scene never starts a battle", () => {
   wait(game, 100);
   expect([game.at.x, game.screens]).toEqual([2, []]);
 
+  expect(game.wildSteps).toBe(0);
+  game.wildSteps = 14;
   game.hold("right");
   wait(game, 400);
   expect([game.at.x, game.screens[0]?.kind]).toEqual([3, "battle"]);
@@ -572,6 +574,7 @@ test("a step to where a scene is due plays the scene, not a battle", () => {
   };
   const game = start({ ...GRASS, scenes }, [0, 0], { random: () => 0 });
   const step = (dir: Dir) => {
+    game.wildSteps = 14;
     game.hold(dir);
     wait(game, 400);
     game.hold(null);

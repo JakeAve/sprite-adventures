@@ -1,15 +1,8 @@
 import type { Step } from "../story";
-import type { Trainer } from "../trainers";
 import type { Person, Spot, ZoneFile } from "../zones";
 
 /** The only tile the lever can be pulled from. */
 const LEVER: Spot = [8, 3];
-
-/** Losing from then on puts you `at`, so nobody watches it or stands there. */
-const beaten = (says: string[], at: Spot): Trainer["wins"] => [
-  { do: "say", says: [says, ["You look tired. Have a nap.", "We all do."]] },
-  { do: "heal", at },
-];
 
 /** The flag comes first, so closing the game while he walks leaves nothing half done. */
 const FELT_GOES: Step[] = [
@@ -30,7 +23,7 @@ const HERE: Person["if"] = { not: ["mill-clear"] };
  *
  * Each of the four watches both tiles in front of a gap, from the near side of it or just beyond, so
  * nobody gets past. The gaps are two wide so that Felt can get round you on his way out. Keep everyone
- * off the row above a stack, which would hide them.
+ * off the row above a stack, which would hide them. Only the beekeeper by the door heals you.
  */
 export default {
   name: "Pulp Mill",
@@ -41,7 +34,7 @@ export default {
 ################
 #yyb.yyyjyyybyy#
 #..............#
-#nnkknn..nnkknn#
+#nncknn..nnkcnn#
 #..............#
 #..............#
 #kknnk..nnkknnk#
@@ -98,7 +91,7 @@ export default {
           { who: "nibbin", level: 10 },
           { who: "nibbin", level: 9 },
         ],
-        wins: beaten(["I lost. Can I at least lose", "quietly?"], [9, 13]),
+        wins: [{ do: "say", says: [["I lost. Can I at least lose", "quietly?"]] }],
       },
     },
     two: {
@@ -116,7 +109,7 @@ export default {
           { who: "flitmouse", level: 9 },
           { who: "nibbin", level: 9 },
         ],
-        wins: beaten(["I’ll be telling nobody about", "this. That part’s easy."], [10, 12]),
+        wins: [{ do: "say", says: [["I’ll be telling nobody about", "this. That part’s easy."]] }],
       },
     },
     three: {
@@ -134,7 +127,7 @@ export default {
           { who: "nibbin", level: 11 },
           { who: "flitmouse", level: 9 },
         ],
-        wins: beaten(["Fine. Walk past. On your", "toes, if you’d be so kind."], [8, 9]),
+        wins: [{ do: "say", says: [["Fine. Walk past. On your", "toes, if you’d be so kind."]] }],
       },
     },
     felt: {
@@ -186,7 +179,6 @@ export default {
             ["My gym is open again. Come", "and be stung. In a nice way."],
           ],
         },
-        { do: "heal", at: LEVER },
       ],
     },
   },

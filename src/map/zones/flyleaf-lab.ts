@@ -95,8 +95,8 @@ export default {
             {
               do: "say",
               says: [
-                ["Come in, {name}! Good,", "you’re just in time."],
-                ["These three are ready to see", "the world, but not alone."],
+                ["Come in, {name}! Your", "bag has five capsules in it."],
+                ["They’re for catching. These", "three just want to go along."],
                 ["Look at each one, then take", "the one you like best."],
               ],
             },

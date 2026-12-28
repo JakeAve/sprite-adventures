@@ -1024,6 +1024,7 @@ test("the music follows the place, the title and battles", () => {
 /** One step, with something wild there. */
 const stepInto = (dir: Dir) => {
   roll = 0;
+  game.wildSteps = 14;
   game.hold(dir);
   game.tick(300);
   game.hold(null);
@@ -1078,6 +1079,31 @@ test("a step in tall grass can start a battle; a turn, a bump, a door and a fall
   expect(game.screens[0]).toMatchObject({ kind: "battle", music: "Scuffle" });
 });
 
+test("nothing wild comes in the first four steps on grass, after a battle too", () => {
+  put("valley", 1, 12, "right");
+  game.party = [strong()];
+  /** How many steps until something comes, when it comes as soon as it can. */
+  const until = () => {
+    let steps = 0;
+    for (; !fighting() && steps < 20; steps++) {
+      roll = 0;
+      game.hold(steps % 2 ? "left" : "right");
+      wait(60);
+      const from = where();
+      for (let t = 0; t < 1000 && where() === from; t += 10) game.tick(10);
+      game.hold(null);
+    }
+    return steps;
+  };
+  expect(until()).toBe(5);
+  roll = 0.5;
+  choose("run");
+  listen("You got away.");
+  game.pressA();
+  wait(1000);
+  expect([game.free, until()]).toEqual([true, 5]);
+});
+
 test("with nobody in the party, nothing wild comes, no trainer sees you, and Team says so", () => {
   let steps = 0;
   game = newGame(true, (name) => (steps += Number(name === "grass")));
@@ -1112,14 +1138,17 @@ test("with nobody in the party, nothing wild comes, no trainer sees you, and Tea
   expect(game.top?.kind).toBe("menu");
 });
 
-test("a step over a joined edge can start a battle, but not one into a trainerâ€™s view", () => {
+test("a step over a joined edge starts no battle, and the next can, unless a trainer sees you", () => {
   withPair(() => {
     const cave = [{ who: "cobblet" as const, levels: [2, 2] as [number, number], chance: 100 }];
     for (const zone of ["west", "east"])
       Object.assign(ZONES[zone], { kind: "cave", wild: { cave } });
     put("west", 4, 1, "right");
     stepInto("right");
-    expect([where(), fighting()]).toEqual(["east,0,0", true]);
+    expect([where(), fighting(), game.wildSteps]).toEqual(["east,0,0", false, 1]);
+    wait(400);
+    stepInto("right");
+    expect([where(), fighting()]).toEqual(["east,2,0", true]);
 
     game.restart();
     put("west", 4, 6, "right");
@@ -1130,8 +1159,8 @@ test("a step over a joined edge can start a battle, but not one into a trainerâ€
 
     game.restart();
     game.world.flags.add("east-guard");
-    put("west", 4, 6, "right");
-    stepInto("right");
+    put("east", 1, 5, "left");
+    stepInto("left");
     expect([where(), fighting()]).toEqual(["east,0,5", true]);
   });
 });
@@ -1982,6 +2011,8 @@ const reload = () => {
   game.load(state);
 };
 
+/** Taken in `chapter.test.ts`. */
+const BEHIND_BUSHES = ["fold1-behind-bush", "fold2-behind-bush"];
 const ON_THE_GROUND: [ZoneId, string, ItemId][] = [
   ["valley", "valley-above-waterfall", "grand-capsule"],
   ["valley", "valley-lake", "fine-capsule"],
@@ -2031,7 +2062,7 @@ test.each(ON_THE_GROUND)("in the %s, %s gives one %s, once", (zone, id, item) =>
 
 test("those are all the items on the ground", () => {
   const ids = Object.values(ZONES).flatMap(({ items }) => Object.keys(items));
-  expect(ids.sort()).toEqual(ON_THE_GROUND.map(([, id]) => id).sort());
+  expect(ids.sort()).toEqual([...ON_THE_GROUND.map(([, id]) => id), ...BEHIND_BUSHES].sort());
 });
 
 test.each([

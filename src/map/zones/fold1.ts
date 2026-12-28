@@ -1,10 +1,19 @@
+import type { Cond } from "../story";
 import type { ZoneFile } from "../zones";
+
+/** Tam says how to catch a creature, once. */
+const LESSON: Cond = {
+  has: ["rival-1-fought"],
+  not: ["rival-catching", "packet-got", "packet-given", "badge-1"],
+};
 
 /**
  * The shore path between Jotterby and Flyleaf.
  *
  * Closed for now: the stream at the top, columns 44 to 47, comes from Lake Watermark. To open it,
  * edit both files.
+ *
+ * The bush in row 12 needs Cut, long before you have it.
  *
  * The ledges in columns 17, 34 and 50 hop east, towards home. Each has a way round for walking back.
  */
@@ -24,9 +33,9 @@ ppppppppppppf......ppppppppppp......................pppppppppppp
 ppppppppppppp......pp.......pppppppppp....f..ppppppppppppppppppp
 TT.........pppppppppp..f....pppppppppp.......ppppppppp..........
 TT....f....pppppppppp...............ppppppppppp.......f.......TT
-TT..T........wwwwwwww...TTT.......>.ppppppppppp..f..........T.TT
-TT......T....wwwwwwww...TTT....f..>.....wwwwwwww........T.....TT
-TT...........wwwwwwww.............>.....wwwwwwww..............TT
+TT..T........wwwwwwww..STCT.......>.ppppppppppp..f..........T.TT
+TT......T....wwwwwwww...T.T....f..>.....wwwwwwww........T.....TT
+TT...........wwwwwwww...BBB.......>.....wwwwwwww..............TT
 TT................................>...........................TT
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -37,6 +46,14 @@ TT................................>...........................TT
     { side: "right", to: "flyleaf", by: -6 },
   ],
   people: {
+    // After the first battle, won or lost, but not for a save that is past the errand.
+    rival: {
+      at: [57, 8],
+      who: "rival",
+      dir: "right",
+      if: LESSON,
+      says: [["Capsules are in your bag.", "Go on, try the grass."]],
+    },
     angler: {
       at: [42, 4],
       who: "angler",
@@ -77,7 +94,36 @@ TT................................>...........................TT
       },
     },
   },
+  items: { "fold1-behind-bush": [25, 13, "wake-up-bell"] },
+  scenes: {
+    catching: {
+      if: LESSON,
+      // The whole gap on the way in from home.
+      at: [
+        [62, 8],
+        [62, 9],
+        [62, 10],
+      ],
+      do: [
+        { do: "walk", who: "rival", to: "hero" },
+        { do: "turn", who: "rival", to: "hero" },
+        { do: "turn", who: "hero", to: "rival" },
+        {
+          do: "say",
+          says: [
+            ["{name}! See that tall", "grass? Creatures hide there."],
+            ["Tire one out, but don’t let", "it faint. Then open your bag."],
+            ["Throw a capsule. The weaker", "it is, the better it works."],
+          ],
+        },
+        { do: "set", flag: "rival-catching" },
+        { do: "walk", who: "rival", to: [50, 9] },
+        { do: "leave", who: "rival" },
+      ],
+    },
+  },
   signs: [
+    { at: [23, 12], says: [["This bush is too thick to", "push through. Try a blade."]] },
     { at: [4, 7], says: [["Fold 1", "West: Jotterby"]] },
     { at: [59, 7], says: [["Fold 1", "East: Flyleaf"]] },
   ],

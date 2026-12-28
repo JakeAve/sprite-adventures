@@ -92,9 +92,10 @@ export default {
   ],
   wild: {
     cave: [
-      { who: "cobblet", levels: [8, 10], chance: 100, when: ["morning", "day"] },
-      { who: "cobblet", levels: [8, 10], chance: 50, when: ["night"] },
-      { who: "flitmouse", levels: [8, 10], chance: 50, when: ["night"] },
+      { who: "cobblet", levels: [8, 10], chance: 40 },
+      { who: "flitmouse", levels: [8, 10], chance: 35 },
+      { who: "webwick", levels: [8, 10], chance: 15 },
+      { who: "zapkin", levels: [8, 10], chance: 10 },
     ],
     rod: [{ who: "minnet", levels: [7, 10], chance: 100 }],
   },
