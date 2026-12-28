@@ -258,7 +258,7 @@ test("every line can be written and fits its panel", () => {
   const widest = "MMMMMMMMa";
   expect([isName(widest), measure(widest)]).toEqual([true, 52]);
   for (const raw of [...words, ...Object.values(BAD_LINKS), said].flat(2)) {
-    const line = raw.replaceAll("{name}", widest);
+    const line = raw.replaceAll("{name}", widest).replaceAll("{starter}", widest);
     expect(canWrite(line), line).toBe(true);
     expect(measure(line), line).toBeLessThan(140);
   }
@@ -312,14 +312,17 @@ test("a new game starts with no abilities", () => {
   expect(game.abilities.size).toBe(0);
 });
 
-test("the player's name is said as it is, wherever a line has {name}", () => {
+test("names are said as they are, wherever a line has {name} or {starter}", () => {
   game = newGame(true);
   game.name = "$&";
-  game.say([["Hi, {name}. {name}!", "It’s {name}."], ["Bye, {name}."]]);
+  game.party[0].name = "$&!";
+  game.say([["Hi, {name}. {name}!", "It’s {name}."], ["Bye, {name}."], ["Go, {starter}!"]]);
   const lines = () => (game.top?.kind === "say" ? game.top.lines() : []);
   expect(lines()).toEqual(["Hi, $&. $&!", "It’s $&."]);
   game.pressA();
   expect(lines()).toEqual(["Bye, $&."]);
+  game.pressA();
+  expect(lines()).toEqual(["Go, $&!!"]);
 });
 
 test("every choice, value and help line can be written and fits", () => {

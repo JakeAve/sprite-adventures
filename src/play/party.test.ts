@@ -14,7 +14,8 @@ import { MOVES } from "../creatures/moves";
 import { expAt } from "../creatures/rules";
 import { SPECIES, type SpeciesId } from "../creatures/species";
 import { STATS, STATUSES } from "../creatures/types";
-import { readParty, starter } from "./party";
+import { newWorld } from "../map/rules";
+import { readParty, starter, starterName } from "./party";
 import { BadSave } from "./save";
 
 const all = (value: unknown) => Object.fromEntries(STATS.map((stat) => [stat, value]));
@@ -513,4 +514,35 @@ test("anything in any field is put right for good, or refused", () => {
     go({ ...oakub(), status: { kind: "sleep", turns: value } });
   }
   expect(kept).toBeGreaterThan(100);
+});
+
+test("the starter is named wherever it is, and someone else when it is gone", () => {
+  const made = (species: SpeciesId, change: Partial<Creature> = {}): Creature => ({
+    ...create(species, 5, () => 0.5),
+    ...change,
+  });
+  const mine = made("oakub");
+  const other = made("wickling");
+  const egg = made("oakub", { egg: 1 });
+  const name = (
+    party: Creature[],
+    { kept = [] as Creature[], left = [] as Creature[], flags = ["chose-oakub"] } = {},
+  ) =>
+    starterName({
+      world: { ...newWorld(), flags: new Set(flags) },
+      party,
+      kept,
+      dayCare: { left: left.map((creature) => ({ creature, steps: 0 })), egg: null },
+    });
+  const [plain, theirs] = [nameOf(mine), nameOf(other)];
+  const grown = made(SPECIES.oakub.evolves!.to as SpeciesId);
+  expect(name([other, mine])).toBe(plain);
+  expect(name([other, made("oakub", { name: "Pip" })])).toBe("Pip");
+  expect(name([other, grown])).toBe(nameOf(grown));
+  expect(name([other], { kept: [mine] })).toBe(plain);
+  expect(name([other], { left: [mine] })).toBe(plain);
+  expect(name([egg, other, mine])).toBe(plain);
+  expect(name([egg, other])).toBe(theirs);
+  expect(name([other, mine], { flags: [] })).toBe(theirs);
+  expect(name([egg])).toBe("team");
 });
