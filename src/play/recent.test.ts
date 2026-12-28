@@ -119,6 +119,8 @@ describe("Autosave", () => {
     game.hold("right");
     wait(300);
     game.hold(null);
+    // Past the intro to the battle.
+    wait(900);
     roll = 0.5;
     expect(game.screens[0]?.kind).toBe("battle");
   };
