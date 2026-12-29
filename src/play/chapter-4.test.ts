@@ -223,13 +223,16 @@ test(
         expect(keyOf(win ? one.safe : one.at)).toBe(keyOf(JOTTERBY));
         expect(one.world.flags.has("mill-felt")).toBe(win && id === MILL[3]);
       }
-    expect(inMill(one)).not.toContain("felt");
+    // Felt took his grunts with him.
+    expect(inMill(one)).toEqual(["beekeeper"]);
     expect(one.world.flags).not.toContain("mill-clear");
 
     walk(one, LEVER);
     expect(one.cutscene).not.toBeNull();
     play(one, true);
     expect(one.world.flags).toContain("mill-clear");
+    // Skep walks out after asking you to the gym.
+    expect(inMill(one)).toEqual([]);
     expect(keyOf(one.safe)).toBe(keyOf(JOTTERBY));
     // Once only.
     one.tick(400);
@@ -286,7 +289,7 @@ test(
     });
     walk(one, place("waxham", 23, 24));
     walk(one, place("waxham-mill", 7, 3));
-    expect([one.cutscene, inMill(one)]).toEqual([null, ["beekeeper", "one", "two", "three"]]);
+    expect([one.cutscene, inMill(one)]).toEqual([null, ["beekeeper"]]);
     const { state, repairs } = read(toSave(one));
     expect(repairs).toEqual([]);
     const later = game([], { at: MILL_DOOR, dir: "up" });
@@ -335,7 +338,7 @@ test(
 
 test.each<[Flag[], string[]]>([
   [[], ["beekeeper", "one", "two", "three", "felt"]],
-  [["mill-felt"], ["beekeeper", "one", "two", "three"]],
+  [["mill-felt"], ["beekeeper"]],
   [["mill-felt", "mill-clear"], []],
 ])("in the mill after %j: %j", (flags, people) => {
   for (const when of TIMES)

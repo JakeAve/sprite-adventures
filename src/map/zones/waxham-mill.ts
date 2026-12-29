@@ -4,7 +4,7 @@ import type { Person, Spot, ZoneFile } from "../zones";
 /** The only tile the lever can be pulled from. */
 const LEVER: Spot = [8, 3];
 
-/** The flag comes first, so closing the game while he walks leaves nothing half done. */
+/** The flag comes first, so closing the game while they walk leaves nothing half done. */
 const FELT_GOES: Step[] = [
   { do: "set", flag: "mill-felt" },
   { do: "say", says: [["This isn’t over. I’d slam the", "door, but... you know."]] },
@@ -14,12 +14,19 @@ const FELT_GOES: Step[] = [
     do: "say",
     says: [["Crash! He walked into a tall", "stack of pans."], ["Sorry! Sorry. Shh."]],
   },
+  // His grunts follow him out, one at a time.
+  ...["three", "one", "two"].flatMap((who): Step[] => [
+    { do: "walk", who, to: [4, 14] },
+    { do: "leave", who },
+  ]),
 ];
 
 const HERE: Person["if"] = { not: ["mill-clear"] };
+const SHUSHING: Person["if"] = { not: ["mill-felt"] };
 
 /**
- * The Shushers make hushboard here. You pass three of them and Officer Felt, then pull the lever.
+ * The Shushers make hushboard here. You pass three of them and Officer Felt, who all leave once he is beaten,
+ * then pull the lever.
  *
  * Each of the four watches both tiles in front of a gap, from the near side of it or just beyond, so
  * nobody gets past. The gaps are two wide so that Felt can get round you on his way out. Keep everyone
@@ -56,17 +63,10 @@ export default {
       who: "beekeeper",
       dir: "right",
       if: HERE,
-      // Only until you leave, after the lever.
-      says: [["I’ll be right behind you. I", "have bees to say sorry to."]],
-      talks: [
-        {
-          if: HERE,
-          says: [
-            ["They stuffed my hives with", "hushboard! My bees are dizzy."],
-            ["I can’t help you fight. They", "don’t know up from down."],
-            ["They might sting you instead.", "Probably would. Go and win."],
-          ],
-        },
+      says: [
+        ["They stuffed my hives with", "hushboard! My bees are dizzy."],
+        ["I can’t help you fight. They", "don’t know up from down."],
+        ["They might sting you instead.", "Probably would. Go and win."],
       ],
     },
     // What these say is for once they are beaten, and for someone with nobody who can battle.
@@ -74,7 +74,7 @@ export default {
       at: [7, 11],
       who: "grunt-cap",
       dir: "down",
-      if: HERE,
+      if: SHUSHING,
       says: [["I’m on my break. It’s the", "quiet part of the day."]],
       trainer: {
         id: "mill-one",
@@ -92,7 +92,7 @@ export default {
       at: [11, 11],
       who: "grunt-bunches",
       dir: "left",
-      if: HERE,
+      if: SHUSHING,
       says: [["Hushboard is very soft. I’ve", "slept on worse. Like now."]],
       trainer: {
         id: "mill-two",
@@ -110,7 +110,7 @@ export default {
       at: [9, 8],
       who: "grunt-cap",
       dir: "left",
-      if: HERE,
+      if: SHUSHING,
       says: [["Four thousand and six. Four", "thousand and seven. Steps."]],
       trainer: {
         id: "mill-three",
@@ -212,6 +212,8 @@ export default {
             ["My gym is open again. Come", "and be stung. In a nice way."],
           ],
         },
+        { do: "walk", who: "beekeeper", to: [4, 14] },
+        { do: "leave", who: "beekeeper" },
       ],
     },
   },

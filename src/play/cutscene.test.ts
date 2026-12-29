@@ -696,7 +696,7 @@ test.each([1, 2, 3, 4])("seen from %d tiles away, they walk up and never jump", 
     if (t > 1000) throw new Error("no words");
     game.tick(10);
     const { x } = game.crowd.look(al);
-    // 10 ms at 267 ms a tile.
+    // 10 ms at 220 ms a tile.
     expect(Math.abs(x - last)).toBeLessThan(0.05);
     if (t < 39) expect(x).toBe(0);
     last = x;

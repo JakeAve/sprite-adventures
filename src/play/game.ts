@@ -6,7 +6,7 @@ import { SPECIES } from "../creatures/species";
 import type { Random } from "../creatures/types";
 import { BAG, withMore, without, type Bag } from "../items/bag";
 import type { ItemId } from "../items/items";
-import { Crowd } from "../map/crowd";
+import { Crowd, STEP } from "../map/crowd";
 import type { When } from "../map/draw";
 import { groundAt, meet } from "../map/encounters";
 import {
@@ -81,7 +81,7 @@ export const NAME = "Robin";
 export const QUICK = ["Bike", "Lamp"] as const;
 
 /** Milliseconds a tile. Starting guesses, to tune by feel. */
-const WALK = 267;
+const WALK = STEP;
 const RUN = 133;
 const BIKE = 67;
 const SLIDE = 67;
