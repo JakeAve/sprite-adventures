@@ -52,11 +52,17 @@ export const FLAGS = [
   "wheel-bakery",
   "lock-fixed",
   "met-jerry",
+  // All four guards on the wall have theirs. Which ones do is at the end of the list.
   "buns-given",
   "buns-paid",
   "badge-3",
   // The Shushers have been through the market with it.
   "press-gone",
+  // The guards on Cardstoke's wall who have had their buns. The fourth also sets `buns-given`.
+  "buns-north-west",
+  "buns-north-east",
+  "buns-south-west",
+  "buns-south-east",
 ] as const;
 export type Flag = (typeof FLAGS)[number];
 

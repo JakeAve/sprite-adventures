@@ -1,5 +1,6 @@
-import type { Step } from "../story";
+import type { Flag, Step, Talk } from "../story";
 import type { ZoneFile } from "../zones";
+import { BUNS } from "./cardstoke-wall";
 
 const SHOP: Step = { do: "shop", sells: ["bread"] };
 
@@ -7,7 +8,7 @@ const SHOP: Step = { do: "shop", sells: ["bread"] };
 const WHEEL_GONE: Step = {
   do: "say",
   says: [
-    ["Grandad fished that", "out of the canal."],
+    ["That was Grandad’s. Nobody", "told me it was a LOCK wheel!"],
     ["No flour to lift", "anyway. Take it!"],
   ],
 };
@@ -20,6 +21,7 @@ const LEND: Step[] = [
       ["Do me a favor?", "The guards are hungry"],
       ["and my knees won’t", "do the steps."],
       ["Take my bike.", "Bring it back for a prize!"],
+      ["Four guards up there, one", "in each corner tower."],
     ],
   },
   { do: "set", flag: "bike-lent" },
@@ -32,10 +34,30 @@ const LEND: Step[] = [
   },
 ];
 
-const REMIND: Step = {
-  do: "say",
-  says: [["The guards are up on the", "wall. Any of them will do."]],
-};
+/**
+ * How many guards are left. Conditions can't count, so there is a row for each set of guards served, the
+ * biggest first: the first row that holds then has them all.
+ */
+const REMINDERS: Talk[] = BUNS.reduce<Flag[][]>(
+  (sets, flag) => [...sets, ...sets.map((set) => [...set, flag])],
+  [[]],
+)
+  .filter((served) => served.length < BUNS.length)
+  .sort((a, b) => b.length - a.length)
+  .flatMap((served) => {
+    const left = ["Four guards", "Three guards", "Two guards", "One guard"][served.length];
+    const remind: Step = {
+      do: "say",
+      says: [[`${left} left to find.`, "Look in the corner towers."]],
+    };
+    return [
+      {
+        if: { has: ["wheel-bakery", ...served], not: ["buns-given", "lock-fixed"] },
+        do: [WHEEL_GONE, remind, SHOP],
+      },
+      { if: { has: served, not: ["buns-given"] }, do: [remind, SHOP] },
+    ];
+  });
 
 export default {
   name: "Bakery",
@@ -75,11 +97,7 @@ export default {
           do: [WHEEL_GONE, ...LEND],
         },
         { if: { not: ["bike-lent"] }, do: LEND },
-        {
-          if: { has: ["wheel-bakery"], not: ["buns-given", "lock-fixed"] },
-          do: [WHEEL_GONE, REMIND, SHOP],
-        },
-        { if: { not: ["buns-given"] }, do: [REMIND, SHOP] },
+        ...REMINDERS,
         {
           if: { has: ["lock-fixed"] },
           do: [{ do: "say", says: [["Flour! Sacks and sacks. My", "knees are thrilled."]] }, SHOP],
