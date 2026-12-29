@@ -3,30 +3,35 @@ import { ahead, canStand, DIRS, floorAt, keyOf, newWorld, type Dir } from "../ma
 import type { Flag } from "../map/story";
 import { isLaterAt, signAt, ZONES, type Place } from "../map/zones";
 import { ABILITIES, type Game } from "./game";
-import { read, toSave } from "./save";
+import { read, TIMES, toSave } from "./save";
 import {
   ALL_TRAINERS,
   allowed,
+  BUSHES,
+  comeTo,
+  COMING,
   dirs,
   edging,
+  EGG,
+  FIGHTER,
+  forcing,
   game,
+  gets,
+  HALL_DOOR,
+  losing,
   noWayOn,
   place,
   play,
   reach,
+  SAM,
+  saving,
   SLOW,
+  staysOut,
   stepOn,
+  trainerOf,
   walk,
   WON,
   type Spot,
-  losing,
-  forcing,
-  saving,
-  SAM as LEADER,
-  comeTo,
-  staysOut,
-  COMING,
-  HALL_DOOR,
 } from "./walkthrough";
 
 /*
@@ -51,6 +56,7 @@ edging([
   },
 ]);
 
+/** With two badges, and everyone beaten but those in the wrestling hall. */
 const TWO = [
   ...WON,
   "badge-1",
@@ -528,92 +534,169 @@ test(
   SLOW,
 );
 
+// The wrestling hall.
+
+const inHall = (x: number, y: number) => place("cardstoke-gym", x, y);
+const HALL_FLAGS: Flag[] = [...WON, "badge-1", "badge-2", ...FIXED];
+const SAM_WON = "cardstoke-sam" as string as Flag;
+const SAM_AFTER = ["There’s a boulder outside the south gate. Be gentle."];
+
 losing(5, place("cardstoke-healing", 4, 5));
 forcing(5);
 saving([
+  { name: "beating Sam", flags: HALL_FLAGS, from: SAM, done: ["badge-3"] },
   {
-    name: "beating Sam",
-    flags: [...WON, "badge-1", "badge-2", "rival-bike", "lock-fixed"],
-    from: LEADER,
-    done: ["badge-3"],
-  },
-  {
-    name: "a beaten Sam",
-    flags: [
-      ...WON,
-      "badge-1",
-      "badge-2",
-      "rival-bike",
-      "lock-fixed",
-      "cardstoke-sam" as string as Flag,
-    ],
-    from: LEADER,
+    name: "a beaten Sam, with no badge",
+    flags: [...HALL_FLAGS, SAM_WON],
+    from: SAM,
     done: ["badge-3"],
   },
 ]);
-test.each(COMING.filter(({ from }) => from !== "up" || true))(
-  "hall shut $how $from",
+
+test.each(COMING)(
+  "the wrestling hall is shut until the lock is mended, $how $from, whatever you can do",
   ({ how, from }) => {
-    staysOut(comeTo(town(23, 15), [...WON, "badge-1", "badge-2", "rival-bike"], how, from));
-    const one = comeTo(
-      town(23, 15),
-      [...WON, "badge-1", "badge-2", "rival-bike", "lock-fixed"],
-      how,
-      from,
-    );
+    const begin = (flags: Flag[]) =>
+      comeTo(town(23, 15), [...WON, "badge-1", "badge-2", "rival-bike", ...flags], how, from);
+    // Even with both wheels, until Sam has them.
+    for (const flags of [[], WHEELS]) {
+      staysOut(begin(flags));
+      const one = begin(flags);
+      for (let t = 0; t < 2000 && !one.cutscene; t += 10) one.tick(10);
+      one.hold(null);
+      const said = new Set<string>();
+      play(one, true, () => {
+        if (one.top?.kind === "say") said.add(one.top.lines().join(" "));
+      });
+      expect([...said]).toEqual(["The wrestling hall is shut. “Holding the lock. Sorry.”"]);
+    }
+    const one = begin([...WHEELS, "lock-fixed"]);
     for (let t = 0; t < 2000 && one.at.zone === "cardstoke"; t += 10) one.tick(10);
     expect(keyOf(one.at)).toBe(keyOf(HALL_DOOR));
   },
   SLOW,
 );
+
+test("only mats are watched, and there is a way between the two you can miss", () => {
+  const seen = (name: string) => trainerOf(`cardstoke-gym-${name}`).seen;
+  const mats = {
+    marta: [7, 8, 9, 10].map((x) => inHall(x, 18)),
+    nils: [1, 2, 3, 4].map((x) => inHall(x, 11)),
+    piet: [11, 12, 13, 14].map((x) => inHall(x, 11)),
+  };
+  for (const [name, tiles] of Object.entries(mats)) {
+    expect(seen(name).map(keyOf).sort(), name).toEqual(tiles.map(keyOf).sort());
+    for (const { x, y } of tiles) expect(ZONES["cardstoke-gym"].rows[y][x], name).toBe("x");
+  }
+  for (const when of TIMES)
+    expect(
+      gets(reach(HALL_FLAGS, when, allowed(TWO)), SAM.at, [...seen("nils"), ...seen("piet")]),
+    ).toBe(true);
+});
+
+test("a beaten Sam with no badge gives it once, even to someone who can’t battle", () => {
+  const one = game([...HALL_FLAGS, SAM_WON], SAM);
+  one.party = [EGG, { ...FIGHTER, hp: 0 }];
+  ask(one, "up");
+  expect([one.gyms, [...one.abilities]]).toEqual([3, ["light", "cut", "push"]]);
+  const after = [...one.world.flags];
+  expect(ask(one, "up")).toEqual(SAM_AFTER);
+  expect([one.gyms, [...one.world.flags]]).toEqual([3, after]);
+});
+
+test("someone with nobody who can battle walks through the hall and gets nothing", () => {
+  const one = game(HALL_FLAGS, { at: HALL_DOOR, dir: "up" });
+  one.party = [EGG, { ...FIGHTER, hp: 0 }];
+  walk(one, SAM.at);
+  expect([keyOf(one.at), one.cutscene]).toEqual([keyOf(SAM.at), null]);
+  expect(ask(one, "up")).toEqual(["Oh no. Your team’s worn out. Rest first. Please."]);
+  expect([one.gyms, one.can("push"), [...one.world.flags]]).toEqual([2, false, HALL_FLAGS]);
+  walk(one, town(23, 15));
+  expect(keyOf(one.at)).toBe(keyOf(town(23, 15)));
+});
+
+const BOULDER = place("fold4", 48, 7);
+const HOLE = place("fold4", 47, 7);
+const BY_BOULDER: Spot = { at: place("fold4", 49, 7), dir: "left" };
+const bouldersIn = (one: Game) =>
+  one.world.boulders.filter(({ zone }) => zone === "fold4").map(keyOf);
+/** Pushes left, for one push at most. */
+function lean(one: Game) {
+  one.hold("left");
+  one.tick(200);
+  one.hold(null);
+  one.tick(1500);
+}
+
+test("without Push the boulder on Fold 4 stays put", () => {
+  const one = game(TWO, BY_BOULDER);
+  lean(one);
+  expect([keyOf(one.at), bouldersIn(one)]).toEqual([keyOf(BY_BOULDER.at), [keyOf(BOULDER)]]);
+  expect(canStand(one.world, HOLE)).toBe(false);
+});
+
 test(
-  "whole",
+  "on foot, from below the bushes with two badges to Push, and what is behind the boulder",
   () => {
-    const one = game(TWO, { at: place("fold4", 54, 13), dir: "up" });
-    one.pressA();
-    one.tick(1000);
-    // Plays whatever stops it on the way.
-    const get = (at: Spot["at"]) => {
+    const one = game(TWO, { at: BUSHES, dir: "up" });
+    /** Walks there, and plays whatever stops you on the way. */
+    const get = (at: Place) => {
       for (let i = 0; i < 9; i++) {
         walk(one, at);
-        if (one.cutscene) play(one, true);
         one.tick(400);
-        if (keyOf(one.at) === keyOf(at)) break;
+        if (!one.cutscene) break;
+        play(one, true);
       }
-      expect(keyOf(one.at)).toBe(keyOf(at));
+      expect([keyOf(one.at), one.cutscene]).toEqual([keyOf(at), null]);
     };
+    /** Walks there and presses A, and goes on from a save. */
     const go = ({ at, dir }: Spot) => {
       get(at);
-      return ask(one, dir);
+      return visit(one, { at, dir });
     };
-    one.tick(400);
-    go(LOCK_SAM);
-    go(PHOTO);
-    go(SIGN);
-    go(HOIST);
-    go(LOCK_SAM);
-    expect(has(one, "lock-fixed")).toBe(true);
-    go(LEADER);
-    console.log(
-      "R",
-      [...one.world.flags].filter((f) => /cardstoke|badge/.test(f)).join(),
-      [...one.abilities].join(),
-    );
-    get(place("fold4", 49, 7));
-    one.hold("left");
-    one.tick(600);
-    one.hold(null);
-    one.tick(1500);
-    console.log("R", keyOf(one.at), one.world.boulders.filter((b) => b.zone === "fold4").length);
-    walk(one, place("fold4", 46, 7));
-    one.tick(400);
-    one.dir = "left";
-    one.tick(20);
-    expect(one.a).toBe("Take");
-    one.pressA();
-    play(one, true);
+    expect(canStand(one.world, ahead(BUSHES, "up"))).toBe(false);
+    go({ at: BUSHES, dir: "up" });
+    expect(canStand(one.world, ahead(BUSHES, "up"))).toBe(true);
+
+    get(town(23, 44));
+    expect(has(one, "rival-bike")).toBe(true);
+    reopen(one);
+    expect(go(LOCK_SAM)).toEqual(SAYS.sam);
+    expect(go(PHOTO)).toEqual(SAYS.photoLinks);
+    expect(go(SIGN)).toEqual(SAYS.signTaken);
+    expect(go(HOIST)).toEqual(SAYS.hoistTaken);
+    get(LOCK_SAM.at);
+    fix(one);
+    get(JERRY.at);
+    getBike(one);
+
+    expect(go(BILL)).toEqual(SAYS.bill);
+    // The far end of this guard's round, until they come.
+    get(wall(1, 41));
+    const isBeside = () =>
+      one.world.people["cardstoke-wall"].some(
+        ({ id, at: [x, y] }) => id === "guard-west" && x === 1 && y === 40,
+      );
+    for (let t = 0; t < 60_000 && !isBeside(); t += 20) one.tick(20);
+    expect(visit(one, { at: wall(1, 41), dir: "up" })).toEqual(SAYS.buns);
+    get(BILL.at);
+    getBread(one);
+    expect(bread(one)).toBe(3);
+
+    // Sam sees you come, so the battle is over by the time you can press A.
+    expect(go(SAM)).toEqual(SAM_AFTER);
+    expect(has(one, "badge-3", SAM_WON)).toBe(true);
+    expect([one.gyms, [...one.abilities].sort()]).toEqual([3, ["cut", "light", "push"]]);
+
+    get(BY_BOULDER.at);
+    expect(bouldersIn(one)).toEqual([keyOf(BOULDER)]);
+    lean(one);
+    expect([keyOf(one.at), bouldersIn(one)]).toEqual([keyOf(BOULDER), []]);
+    // The hole stays filled in a save.
+    reopen(one);
+    expect([bouldersIn(one), canStand(one.world, HOLE)]).toEqual([[], true]);
+    go({ at: place("fold4", 46, 7), dir: "left" });
     expect(one.bag.get("whetstone")).toBe(1);
-    expect(read(toSave(one)).repairs).toEqual([]);
   },
   SLOW,
 );
