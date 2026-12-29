@@ -42,6 +42,7 @@ const NAMES: Exclude<WildSheet, "murk-floor" | "murk-path" | "murk-tree" | Pictu
   "beehive",
   "paper-roll",
   "hushboard",
+  "press",
 ];
 
 /** A sheet with its red, green and blue turned down. */
@@ -73,8 +74,12 @@ export async function loadWild(): Promise<WildTiles> {
 const PICTURES: PictureSheet[] = [
   "cardstoke",
   "cardstoke-night",
+  "cardstoke-later",
+  "cardstoke-later-night",
   "cardstoke-wall",
   "cardstoke-wall-night",
+  "cardstoke-wall-later",
+  "cardstoke-wall-later-night",
 ];
 
 /** These are big, and only their own maps need them, so no other map waits for them. */
@@ -109,8 +114,9 @@ export function drawPicture(
   rows: string[],
   when: When,
   picture: Picture,
+  isLater?: (x: number, y: number) => boolean,
 ): void {
-  const { ground, pools, standing } = placePicture(rows, when, picture);
+  const { ground, pools, standing } = placePicture(rows, when, picture, isLater);
   // The night sheet is in night colors already.
   paint(ctx, tiles, { ground, pools, standing: [] }, rows, when === "night" ? "day" : when);
   paint(ctx, tiles, { ground: [], pools: [], standing }, rows, when);

@@ -40,8 +40,13 @@ export const REACH = 32;
 export const SHADE = 0.3;
 
 /** One tile wide and two tall, by letter. They stand anywhere, inside or out. */
-export type Stack = "beehive" | "paper-roll" | "hushboard";
-export const STACKS: Record<string, Stack> = { h: "beehive", n: "paper-roll", k: "hushboard" };
+export type Stack = "beehive" | "paper-roll" | "hushboard" | "press";
+export const STACKS: Record<string, Stack> = {
+  h: "beehive",
+  n: "paper-roll",
+  k: "hushboard",
+  K: "press",
+};
 
 /** Two tiles tall, by letter, and lit at night. */
 export const LAMPS: Record<string, "lamp" | "lantern"> = { L: "lamp", A: "lantern" };

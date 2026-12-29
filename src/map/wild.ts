@@ -9,7 +9,7 @@ import type { Spot } from "./zones";
  * Ground   , sand  = bridge, left to right only  E steps  s slope  _ ice
  * Water    @ whirlpool  Y waterfall
  * Solid    # cliff, or cave wall  r rock, in water unless it is in a cave
- * Standing c counter  h beehive  n paper roll  k hushboard stack, the last three two tiles tall
+ * Standing c counter  h beehive  n paper roll  k hushboard stack  K hand press, the stacks and press two tiles tall
  * Ledges   v < > hop over in that direction
  * Cleared  C bush  R cracked rock  O boulder  g hole a boulder fills
  * Ways     M cave mouth  q ladder  % hole  0 warp panel  and in a cave only: m exit  u stairs
@@ -19,9 +19,12 @@ import type { Spot } from "./zones";
  * f, w or W.
  */
 export type Land = "grass" | "forest" | "murk" | "cave";
-/** A whole map drawn as one sheet, a cell a tile. Its night sheet has the lit windows. */
+/**
+ * A whole map drawn as one sheet, a cell a tile. Its night sheet has the lit windows, and its later
+ * sheets everything that a zone's `later` changes.
+ */
 export type Picture = "cardstoke" | "cardstoke-wall";
-export type PictureSheet = Picture | `${Picture}-night`;
+export type PictureSheet = `${Picture}${"" | "-later"}${"" | "-night"}`;
 export type WildSheet =
   | Stack
   | PictureSheet
@@ -90,7 +93,7 @@ export function placeWild(
       throw new Error(`No tile for "${letter}" at column ${x}, row ${y}`);
     if ("=EsM".includes(letter)) return "p";
     if (isWater(letter)) return "~";
-    return `,#v<>CROg%i_q0rchnk${cave ? "mu" : ""}`.includes(letter) ? "." : letter;
+    return `,#v<>CROg%i_q0rchnkK${cave ? "mu" : ""}`.includes(letter) ? "." : letter;
   };
   const placed = place(
     rows.map((row, y) =>
@@ -215,12 +218,20 @@ export function placePicture(
   rows: string[],
   when: When,
   picture: Picture,
+  isLater: (x: number, y: number) => boolean = () => false,
 ): ReturnType<typeof placeWild> {
   const lamps = rows.map((row) => row.replace(/[^L]/g, "."));
   const { standing } = placeWild(lamps, when, "grass");
-  const sheet: PictureSheet = when === "night" ? `${picture}-night` : picture;
+  const sheetAt = (x: number, y: number): PictureSheet =>
+    `${picture}${isLater(x, y) ? "-later" : ""}${when === "night" ? "-night" : ""}`;
   const ground = rows.flatMap((row, y) =>
-    row.split("").map((_, x): WildStamp => ({ sheet, col: x, row: y, x: x * TILE, y: y * TILE })),
+    row.split("").map((_, x): WildStamp => ({
+      sheet: sheetAt(x, y),
+      col: x,
+      row: y,
+      x: x * TILE,
+      y: y * TILE,
+    })),
   );
   return { ground, pools: [], standing };
 }

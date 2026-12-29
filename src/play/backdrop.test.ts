@@ -201,10 +201,35 @@ test("a picture waits for its sheets, and is painted again only when the light c
   expect(draw("night")).toBe(true);
   expect(draw("night")).toBe(false);
   expect(vi.mocked(drawPicture).mock.calls.map((call) => call.slice(2))).toEqual([
-    [ZONES.town.rows, "day", "cardstoke"],
-    [ZONES.town.rows, "night", "cardstoke"],
+    [ZONES.town.rows, "day", "cardstoke", expect.any(Function)],
+    [ZONES.town.rows, "night", "cardstoke", expect.any(Function)],
   ]);
   expect(drawEmblem).not.toHaveBeenCalled();
+});
+
+test("a picture is painted again once when a flag changes it, and not for any other flag", async () => {
+  const file = { name: "Town", kind: "outside" as const, picture: "cardstoke" as const };
+  const later = [
+    { after: "bike" as const, areas: [[1, 0, 2, 1] as [number, number, number, number]] },
+  ];
+  Object.assign(ZONES, build({ town: { ...file, later, grid: "HHH\n...\n..." } }));
+  const game = new Game();
+  game.at = { zone: "town", x: 0, y: 2 };
+  const backdrop = makeBackdrop();
+  await loaded();
+  const ctx = { drawImage() {} } as unknown as CanvasRenderingContext2D;
+  const draw = () => backdrop.draw(ctx, game, "day", [0, 0, 48, 48]);
+  /** Which of the top row's cells were last drawn from the later sheet. */
+  const changed = () => [0, 1, 2].map((x) => vi.mocked(drawPicture).mock.lastCall![5]!(x, 0));
+  expect(draw()).toBe(true);
+  expect(changed()).toEqual([false, false, false]);
+  game.world.flags.add("home-map");
+  expect(draw()).toBe(false);
+  game.world.flags.add("bike");
+  expect(draw()).toBe(true);
+  expect(draw()).toBe(false);
+  expect(changed()).toEqual([false, true, true]);
+  expect(drawPicture).toHaveBeenCalledTimes(2);
 });
 
 test("the next light is painted a band at a time, and then there is nothing left", async () => {

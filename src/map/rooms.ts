@@ -8,7 +8,7 @@ import { STACKS, type Stack } from "./outdoors";
  * Ground    . floor  x rug  m exit mat  u stairs up  d stairs down
  * Wall      # wall  o window  P picture  a this kind's emblem
  * Standing  c counter  t table  e bed
- * Stacks    h beehive  n paper roll  k hushboard, two tiles tall like these, but away from a wall too
+ * Stacks    h beehive  n paper roll  k hushboard  K hand press, two tiles tall like these, but away from a wall too
  * Lever     j up  J pulled. Zones write only j: `roomRows` in src/play/backdrop.ts makes it J
  * Tall      b shelf  V screen  l plant  z stove  y pennant, or a machine in a lab
  *

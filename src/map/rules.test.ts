@@ -39,8 +39,8 @@ test("with every ability you can reach everything and never get stuck", () => {
     .map(({ at }) => keyOf(at))
     // Only old saves start there.
     .filter((key) => !/^kitestring[23]/.test(key));
-  // Behind the shop counter.
-  expect(missed).toEqual(["room,8,1", "room,7,2", "room,8,2"]);
+  // Behind the shop counter, and the bakery's corner behind Bill.
+  expect(missed).toEqual(["cardstoke-bakery,3,2", "room,8,1", "room,7,2", "room,8,2"]);
 });
 
 test("with no abilities you can still never get stuck, and stay off gated ground", () => {
@@ -206,6 +206,29 @@ test("joined zones line up, two joins away, and notice a zone being replaced", (
     expect(around("three")[1]).toEqual(spot("two", -2, 3));
     delete ZONES.two;
     expect(around("one")).toEqual([spot("one", 0, 0)]);
+  });
+});
+
+test("a flag changes the ground, and the last change to a tile wins", () => {
+  const later: ZoneFile["later"] = [
+    {
+      after: "home-map",
+      areas: [],
+      tiles: [
+        ["~", 1, 0, 2, 1],
+        ["H", 2, 0, 1, 1],
+      ],
+    },
+    { after: "bike", areas: [], tiles: [[".", 0, 0, 1, 1]] },
+  ];
+  withZones({ canal: outside("HHH.", { picture: "cardstoke", later }) }, () => {
+    const w = newWorld();
+    const ground = () => [0, 1, 2, 3].map((x) => tileAt(w, spot("canal", x, 0))).join("");
+    expect(ground()).toBe("HHH.");
+    w.flags.add("home-map");
+    expect(ground()).toBe("H~H.");
+    w.flags.add("bike");
+    expect(ground()).toBe(".~H.");
   });
 });
 

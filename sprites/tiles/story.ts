@@ -4,6 +4,7 @@
  * beehive    1x2  a straw hive on a stand
  * paper-roll 1x2  a mill's roll of paper, on a pallet
  * hushboard  1x2  a stack of thick, soft slabs, tied up
+ * press      1x2  a hand press for printing, with a screw missing
  * lever      2x1  a mill’s big lever: up, pulled
  * badge      2x1  Jarlight, Beeswax: the order of `BADGES` in src/map/story.ts
  */
@@ -92,6 +93,39 @@ function hushboard() {
   return b;
 }
 
+function press() {
+  const b = buf(16, 32);
+  // The frame: a beam on two posts.
+  for (const x of [1, 12]) {
+    rect(b, x, 5, 3, 24, IRON[1]);
+    rect(b, x, 5, 1, 24, IRON[2]);
+  }
+  rect(b, 0, 2, 16, 7, IRON[1]);
+  rect(b, 0, 2, 16, 1, IRON[2]);
+  rect(b, 0, 8, 16, 1, IRON[0]);
+  // A screw on the left, and only its hole on the right.
+  rect(b, 2, 4, 3, 3, GOLD[2]);
+  rect(b, 2, 5, 3, 1, GOLD[0]);
+  rect(b, 10, 3, 5, 5, IRON[2]);
+  rect(b, 11, 4, 3, 3, INK);
+  // The spindle, and the plate it pushes down.
+  rect(b, 7, 9, 2, 9, IRON[2]);
+  rect(b, 8, 9, 1, 9, IRON[0]);
+  rect(b, 4, 17, 8, 3, IRON[0]);
+  rect(b, 4, 17, 8, 1, IRON[2]);
+  // The handle.
+  rect(b, 4, 12, 12, 2, WOOD[2]);
+  rect(b, 4, 13, 12, 1, WOOD[1]);
+  rect(b, 13, 11, 3, 4, WOOD[3]);
+  rect(b, 13, 14, 3, 1, WOOD[1]);
+  // A sheet of paper on the bed.
+  rect(b, 4, 22, 8, 2, WALL[3]);
+  rect(b, 0, 24, 16, 3, IRON[2]);
+  rect(b, 0, 26, 16, 1, IRON[0]);
+  for (const x of [0, 11]) rect(b, x, 29, 5, 3, IRON[0]);
+  return b;
+}
+
 /** Three lightning bugs in a jar. */
 const jarlight = () =>
   fromRows(
@@ -175,6 +209,7 @@ export const SHEETS = {
   beehive,
   "paper-roll": paperRoll,
   hushboard,
+  press,
   lever: () => sheet("tiles", [[lever([4, 1], GOLD[2]), lever([11, 7], IRON[0])]]),
   badge: () => sheet("tiles", [[jarlight(), beeswax()]]),
 };

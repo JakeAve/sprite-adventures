@@ -46,10 +46,10 @@ import {
 /** Made for trying obstacles, so their ledges and boulders may trap you until you leave. */
 const STAGING = ["valley", "room", "cave"];
 
-const LETTERS = ".,xfpwW=Es_~@YT#BrHc123ov<>CROgDMXmudq%0SbVtLAGPQaelzyhnkj";
+const LETTERS = ".,xfpwW=Es_~@YT#BrHc123ov<>CROgDMXmudq%0SbVtLAGPQaelzyhnkjK";
 const WAYS = "DMXmudq%0";
 /** What has to say something when you read it. A table without words is a plain table. */
-const READ: Record<string, string> = { S: "sign", b: "shelf", V: "screen", j: "lever" };
+const READ: Record<string, string> = { S: "sign", b: "shelf", V: "screen", j: "lever", K: "press" };
 /** What a zone may end in: the edge tile is drawn again and again beyond it. */
 const EDGES = "T#~Xm";
 const OPPOSITE: Record<Dir, Dir> = { up: "down", down: "up", left: "right", right: "left" };
@@ -74,6 +74,7 @@ export function problems(ids: ZoneId[]): string[] {
     return [
       ...shape(zone),
       ...drawn(zone),
+      ...changes(zone),
       ...zone.joins.flatMap((join) => joined(zone, join, cleared)),
       ...edges(zone),
       ...ways(zone),
@@ -128,6 +129,24 @@ function drawn(zone: Zone): string[] {
   } catch (error) {
     return [`${id} cannot be drawn: ${(error as Error).message}.`];
   }
+}
+
+function changes({ id, picture, later, rows }: Zone): string[] {
+  if (later.length && !picture) return [`${id} has a \`later\`, so it needs a \`picture\`.`];
+  return later.flatMap(({ after, areas, tiles = [] }) => [
+    ...[...areas, ...tiles.map(([, ...area]) => area)].flatMap(([x, y, w, h]) =>
+      x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= rows[0].length && y + h <= rows.length
+        ? []
+        : [
+            `${id} changes ${w} by ${h} tiles at ${x},${y} after ${after}, which are not all on the grid.`,
+          ],
+    ),
+    ...tiles.flatMap(([letter]) =>
+      letter.length === 1 && LETTERS.includes(letter)
+        ? []
+        : [`${id} has an unknown letter after ${after}, "${letter}".`],
+    ),
+  ]);
 }
 
 function joined(zone: Zone, join: Join, world: World): string[] {
@@ -484,6 +503,11 @@ function scenes(zone: Zone, walked: World, cleared: World): string[] {
       ...inSteps(`A win over ${zone.id}/${name}`, trainer?.wins ?? []),
       ...inSteps(`A loss to ${zone.id}/${name}`, trainer?.loses ?? []),
     ]),
+    ...zone.signs.flatMap(({ at: [x, y], talks = [] }) =>
+      talks.flatMap((talk) =>
+        "do" in talk ? inSteps(`A talk with the sign at ${zone.id},${x},${y}`, talk.do) : [],
+      ),
+    ),
     ...Object.entries(zone.scenes).flatMap(([name, scene]) => {
       const says = `The scene ${zone.id}/${name}`;
       const sets = scene.do.flatMap((step) => ("flag" in step ? [step.flag] : []));

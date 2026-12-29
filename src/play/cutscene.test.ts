@@ -102,6 +102,32 @@ test("the first talk that holds wins, and `says` is the fallback", () => {
   expect(at("day", "neighbour-met")).toEqual([say("Hello.")]);
 });
 
+test("a sign's talk plays like a person's, and nobody turns", () => {
+  const game = start(
+    {
+      grid: "S.\n..",
+      signs: [
+        {
+          at: [0, 0],
+          says: [["Done."]],
+          talks: [
+            { if: { not: ["neighbour-met"] }, sets: "neighbour-met", says: [["First."]] },
+            { if: { not: ["gentleman-parcel"] }, sets: "gentleman-parcel", says: [["Next."]] },
+          ],
+        },
+      ],
+    },
+    [0, 1],
+  );
+  game.dir = "up";
+  for (const words of ["First.", "Next.", "Done."]) {
+    game.pressA();
+    expect(finish(game)).toEqual([words]);
+    expect(game.dir).toBe("up");
+  }
+  expect([...game.world.flags]).toEqual(["neighbour-met", "gentleman-parcel"]);
+});
+
 test("they turn to the hero, across a counter too, and back if at home", () => {
   for (const calm of [false, true]) {
     const game = start({ grid: "...\n.c.\n...", people: { a: person(1, 0) } }, [1, 2], { calm });

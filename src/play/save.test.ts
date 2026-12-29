@@ -586,7 +586,10 @@ test("every zone that has shipped is still there", () => {
   // Saves name these. Add each new zone, and never remove one.
   expect(Object.keys(ZONES).sort()).toEqual([
     "cardstoke",
+    "cardstoke-bakery",
+    "cardstoke-bikes",
     "cardstoke-healing",
+    "cardstoke-museum",
     "cardstoke-shop",
     "cardstoke-wall",
     "cave",
