@@ -1,9 +1,25 @@
 import { expect, test } from "vite-plus/test";
-import { keyOf, type Dir } from "../map/rules";
+import { ahead, canStand, DIRS, floorAt, keyOf, newWorld, type Dir } from "../map/rules";
+import type { Flag } from "../map/story";
 import { isLaterAt, signAt, ZONES, type Place } from "../map/zones";
-import type { Game } from "./game";
+import { ABILITIES, type Game } from "./game";
 import { read, toSave } from "./save";
-import { ALL_TRAINERS, edging, game, place, play, SLOW, stepOn, walk, WON } from "./walkthrough";
+import {
+  ALL_TRAINERS,
+  allowed,
+  dirs,
+  edging,
+  game,
+  noWayOn,
+  place,
+  play,
+  reach,
+  SLOW,
+  stepOn,
+  walk,
+  WON,
+  type Spot,
+} from "./walkthrough";
 
 /*
  * Chapter 5: Cardstoke and the top of its wall.
@@ -32,13 +48,18 @@ const town = (x: number, y: number) => place("cardstoke", x, y);
 const wall = (x: number, y: number) => place("cardstoke-wall", x, y);
 const isHere = (one: Game, id: string) => one.world.people.cardstoke.some((who) => who.id === id);
 
-/** Presses A this way, and gives every page said. */
+const SHOP = "(the shop opens)";
+/** Presses A this way, and gives every page said. A shop is left at once. */
 function ask(one: Game, dir: Dir): string[] {
   const said: string[] = [];
   one.dir = dir;
   one.tick(400);
   one.pressA();
   play(one, true, () => {
+    if (one.top && one.top.kind !== "say") {
+      if (said.at(-1) !== SHOP) said.push(SHOP);
+      one.pressB();
+    }
     const page = one.top?.kind === "say" ? one.top.lines().join(" ") : "";
     if (page && page !== said.at(-1)) said.push(page);
   });
@@ -140,3 +161,356 @@ test("with the rod, the canal can be fished", () => {
   one.tick(10);
   expect(one.a).toBe("Fish");
 });
+
+// The stuck canal.
+
+const SAM: Spot = { at: town(32, 20), dir: "right" };
+const PHOTO: Spot = { at: place("cardstoke-museum", 7, 3), dir: "up" };
+const JUNE: Spot = { at: place("cardstoke-museum", 8, 4), dir: "right" };
+const JERRY: Spot = { at: place("cardstoke-bikes", 8, 5), dir: "up" };
+const BILL: Spot = { at: place("cardstoke-bakery", 3, 5), dir: "up" };
+const SIGN: Spot = { at: town(22, 40), dir: "up" };
+const HOIST: Spot = { at: town(37, 34), dir: "up" };
+const GUARDS = Object.keys(ZONES["cardstoke-wall"].people);
+
+/** Every page, as `script.md` and the spec have it. Written out again, so a wrong one can't pass. */
+const SAYS = {
+  sam: [
+    "Oh! Hello. Sorry. I can’t shake hands.",
+    "The wheels broke. If I let go, whoosh.",
+    "New ones take weeks. I can’t. Sorry.",
+  ],
+  samLinks: ["Wait... the photo! The bike shop’s sign!"],
+  oneWheel: ["Oh, that fits! Just one more. Please."],
+  bothWheels: [
+    "Turn... turn... there!",
+    "I can let go! I can’t feel my arms.",
+    "Come to the hall. I’ll be gentle.",
+  ],
+  photo: ["An old photo of the canal lock. Two big", "iron wheels, and a crowd looking proud."],
+  photoLinks: ["Those are the lock’s wheels!", "And one looks just like the bike shop’s sign."],
+  june: [
+    "Welcome to the Pressing House.",
+    "Our press used to go THUMP. All day long.",
+    "Then a screw went missing. No thump.",
+  ],
+  juneAfter: [
+    "That was opening day. Nothing was wasted",
+    "in Cardstoke back then.",
+    "When the lock got new wheels, folk found",
+    "jobs for the old ones. Waste good iron? Never!",
+    "There’s nothing as good as iron.",
+  ],
+  sign: ["A big old iron wheel, swallowed by ivy."],
+  signTaken: [
+    "It’s the wheel from the photo!",
+    "You cut the ivy away.",
+    "You took the iron wheel. It’s heavier than it looks.",
+  ],
+  signGone: ["No sign now. Just a round, clean patch of wall."],
+  hoist: ["The sack hoist. No barges, so no flour."],
+  hoistTaken: [
+    "That’s a lock wheel on the sack hoist!",
+    "You unhook the wheel. The sack sways, but stays put.",
+  ],
+  hoistGone: ["No wheel, no hoist. The sack looks relieved."],
+  jerry: [
+    "I’d love to sell you a bike. I would!",
+    "But the parts are sat on a barge.",
+    "Canal’s backed up. Nothing gets unloaded.",
+  ],
+  jerryAgain: ["Still no parts. Ask me about wheels,", "and I’ve only got the one on my sign."],
+  jerryAfter: ["My sign? A LOCK wheel? Well, I never.", "Take it. Sam needs it more than I do."],
+  jerryTwo: ["The photo had two?"],
+  jerryGives: [
+    "The parts are here! And this one’s yours.",
+    "No, put that away. You fixed the canal.",
+    "You got a bike of your own! Press Bike outdoors to ride.",
+  ],
+  jerryDone: ["How’s the bike? Mind the cobbles. And the canal."],
+  bill: [
+    "Do me a favor? The guards are hungry",
+    "and my knees won’t do the steps.",
+    "Take my bike. Bring it back for a prize!",
+    "You got Bill’s bike, and a bag of warm buns.",
+    "Press Bike outdoors to ride. It only goes in Cardstoke.",
+  ],
+  billAfter: ["Grandad fished that out of the canal.", "No flour to lift anyway. Take it!"],
+  billReminds: ["The guards are up on the wall. Any of them will do.", SHOP],
+  billPays: ["You’re a treasure. Here, for your trouble.", "You got Loaf of Bread × 3."],
+  billSells: ["Fresh bread! One loaf feeds a whole team.", SHOP],
+  billFlour: ["Flour! Sacks and sacks. My knees are thrilled.", SHOP],
+  buns: ["Buns! Still warm. Tell the baker thanks."],
+};
+
+const has = (one: Game, ...flags: Flag[]) => flags.every((flag) => one.world.flags.has(flag));
+const bread = (one: Game) => one.bag.get("bread") ?? 0;
+const start = (...flags: Flag[]) =>
+  game([...TWO, "rival-bike", ...flags], { at: town(23, 44), dir: "up" });
+
+/** Saves and opens the save, which has to be whole, and goes on from there. */
+function reopen(one: Game) {
+  const { state, repairs } = read(JSON.parse(JSON.stringify(toSave(one))));
+  expect(repairs).toEqual([]);
+  expect([...state.world.flags].sort()).toEqual([...one.world.flags].sort());
+  expect(state.bag).toEqual(one.bag);
+  one.load(state);
+}
+/** Goes there, presses A, and goes on from a save. */
+function visit(one: Game, { at, dir }: Spot): string[] {
+  one.moveTo(at);
+  const said = ask(one, dir);
+  expect([keyOf(one.at), one.cutscene]).toEqual([keyOf(at), null]);
+  reopen(one);
+  return said;
+}
+/** To a guard on their way round, wherever they are by now. */
+function visitGuard(one: Game, id: string): string[] {
+  // Away from them all, until buttons count again.
+  one.moveTo(wall(1, 46));
+  one.tick(400);
+  const [x, y] = one.world.people["cardstoke-wall"].find((who) => who.id === id)!.at;
+  const dir = dirs.find((way) => canStand(one.world, wall(x - DIRS[way][0], y - DIRS[way][1])))!;
+  one.moveTo(wall(x - DIRS[dir][0], y - DIRS[dir][1]));
+  expect(keyOf(ahead(one.at, dir))).toBe(keyOf(wall(x, y)));
+  // Their first pause is longer than the wait in here.
+  return visit(one, { at: one.at, dir });
+}
+
+/** Gives Sam both wheels, so the lock is mended and Sam can go. */
+function fix(one: Game) {
+  expect(isHere(one, "sam")).toBe(true);
+  expect(visit(one, SAM)).toEqual(SAYS.bothWheels);
+  expect([has(one, "lock-fixed"), isHere(one, "sam")]).toEqual([true, false]);
+  // Nobody is there to say it twice.
+  expect(visit(one, SAM)).toEqual([]);
+}
+function getBike(one: Game) {
+  expect(has(one, "bike")).toBe(false);
+  expect(visit(one, JERRY)).toEqual(SAYS.jerryGives);
+  expect(has(one, "bike")).toBe(true);
+  expect(visit(one, JERRY)).toEqual(SAYS.jerryDone);
+}
+/** Back to the bakery with the buns given. */
+function getBread(one: Game) {
+  const had = bread(one);
+  expect(visit(one, BILL)).toEqual(SAYS.billPays);
+  expect([bread(one), has(one, "bike-back", "buns-paid")]).toEqual([had + 3, true]);
+  expect(one.rides).toBe(has(one, "bike"));
+  const after = has(one, "lock-fixed")
+    ? SAYS.billFlour
+    : has(one, "wheel-bakery")
+      ? [...SAYS.billAfter, SHOP]
+      : SAYS.billSells;
+  expect(visit(one, BILL)).toEqual(after);
+  expect(bread(one)).toBe(had + 3);
+}
+
+const orders = <T>(all: T[]): T[][] =>
+  all.length
+    ? all.flatMap((one, i) => orders(all.toSpliced(i, 1)).map((rest) => [one, ...rest]))
+    : [[]];
+const ORDERS = orders(["Sam", "photo", "Jerry", "Bill"]).flatMap((order) =>
+  ["done", "skipped"].map((run) => ({ order, run, name: order.join(", ") })),
+);
+
+test("there are 24 orders, with the bun run and without", () => {
+  expect(new Set(ORDERS.map(({ name, run }) => name + run)).size).toBe(48);
+});
+
+test.each(ORDERS)("$name, with the bun run $run: the canal is mended", ({ order, run }) => {
+  const one = start();
+  const knows = () => has(one, "heard-sam", "seen-photo");
+  /** Both wheels come at the first press after knowing, and never before. */
+  const press = () => {
+    const taken = has(one, "wheel-shop");
+    const want = (gone: string[], now: string[], not: string[]) =>
+      taken ? gone : knows() ? now : not;
+    expect(visit(one, SIGN)).toEqual(want(SAYS.signGone, SAYS.signTaken, SAYS.sign));
+    expect(visit(one, HOIST)).toEqual(want(SAYS.hoistGone, SAYS.hoistTaken, SAYS.hoist));
+    for (const wheel of ["wheel-shop", "wheel-bakery"] as const)
+      expect(has(one, wheel), wheel).toBe(knows());
+  };
+  press();
+  for (const who of order) {
+    if (who === "Sam")
+      expect(visit(one, SAM)).toEqual(
+        has(one, "seen-photo") ? [...SAYS.sam, ...SAYS.samLinks] : SAYS.sam,
+      );
+    else if (who === "photo") {
+      expect(visit(one, JUNE)).toEqual(SAYS.june);
+      expect(visit(one, PHOTO)).toEqual(has(one, "heard-sam") ? SAYS.photoLinks : SAYS.photo);
+      expect(visit(one, JUNE)).toEqual(SAYS.juneAfter);
+    } else if (who === "Jerry") {
+      expect(visit(one, JERRY)).toEqual(knows() ? SAYS.jerryAfter : SAYS.jerry);
+      expect(visit(one, JERRY)).toEqual(knows() ? SAYS.jerryAfter : SAYS.jerryAgain);
+    } else {
+      const after = knows() ? SAYS.billAfter : [];
+      expect(visit(one, BILL)).toEqual([...after, ...SAYS.bill]);
+      expect(visit(one, BILL)).toEqual([...after, ...SAYS.billReminds]);
+      if (run === "done") {
+        expect(visitGuard(one, "guard-west")).toEqual(SAYS.buns);
+        getBread(one);
+      }
+    }
+    press();
+  }
+  fix(one);
+  press();
+  getBike(one);
+  expect(visit(one, BILL)).toEqual(run === "done" ? SAYS.billFlour : SAYS.billReminds);
+  expect(bread(one)).toBe(run === "done" ? 3 : 0);
+});
+
+test("with only the sign’s wheel, Sam and Jerry ask for one more", () => {
+  const one = start("heard-sam", "seen-photo");
+  expect(visit(one, { ...SIGN, at: town(24, 40) })).toEqual(SAYS.signTaken);
+  expect([has(one, "wheel-shop"), has(one, "wheel-bakery")]).toEqual([true, false]);
+  expect(visit(one, SIGN)).toEqual(SAYS.signGone);
+  expect(visit(one, SAM)).toEqual(SAYS.oneWheel);
+  expect(has(one, "lock-fixed")).toBe(false);
+  expect(visit(one, JERRY)).toEqual([...SAYS.jerryAfter, ...SAYS.jerryTwo]);
+  expect(visit(one, BILL)).toEqual(SAYS.bill);
+  expect(visit(one, HOIST)).toEqual(SAYS.hoistTaken);
+  expect(visit(one, JERRY)).toEqual(SAYS.jerryAfter);
+  fix(one);
+  getBike(one);
+});
+
+test("with only the hoist’s wheel, Sam asks for one more, and Jerry doesn’t know yet", () => {
+  const one = start("heard-sam", "seen-photo");
+  expect(visit(one, HOIST)).toEqual(SAYS.hoistTaken);
+  expect([has(one, "wheel-shop"), has(one, "wheel-bakery")]).toEqual([false, true]);
+  expect(visit(one, SAM)).toEqual(SAYS.oneWheel);
+  expect(has(one, "lock-fixed")).toBe(false);
+  expect(visit(one, JERRY)).toEqual(SAYS.jerry);
+  expect(visit(one, JERRY)).toEqual(SAYS.jerryAgain);
+  expect(visit(one, BILL)).toEqual([...SAYS.billAfter, ...SAYS.bill]);
+  expect(visit(one, SIGN)).toEqual(SAYS.signTaken);
+  expect(visit(one, JERRY)).toEqual(SAYS.jerryAfter);
+  fix(one);
+  getBike(one);
+});
+
+const WHEELS: Flag[] = ["heard-sam", "seen-photo", "wheel-shop", "wheel-bakery"];
+const BEFORE: { when: string; flags: Flag[] }[] = [
+  { when: "at first", flags: [] },
+  { when: "after the lock", flags: [...WHEELS, "lock-fixed"] },
+  { when: "with a bike of your own", flags: [...WHEELS, "lock-fixed", "bike"] },
+];
+test.each(BEFORE.flatMap((row) => GUARDS.map((guard) => ({ ...row, guard }))))(
+  "the bun run begun $when, to $guard, can be saved at every part",
+  ({ flags, guard }) => {
+    const one = start(...flags);
+    expect(visit(one, BILL)).toEqual(SAYS.bill);
+    // Out, onto the bike, and up the south steps.
+    one.moveTo(town(27, 44));
+    one.tick(400);
+    one.pressQuick(0);
+    expect(one.biking).toBe(true);
+    reopen(one);
+    stepOn(one, "down");
+    one.tick(400);
+    expect([one.at.zone, one.biking]).toEqual(["cardstoke-wall", true]);
+    reopen(one);
+    expect(one.biking).toBe(true);
+
+    expect(visitGuard(one, guard)).toEqual(SAYS.buns);
+    expect(has(one, "buns-given")).toBe(true);
+    // Once is enough, for all of them.
+    for (const id of GUARDS) expect(visitGuard(one, id)).not.toEqual(SAYS.buns);
+    getBread(one);
+    expect(visitGuard(one, guard)).not.toEqual(SAYS.buns);
+  },
+);
+
+test.each([
+  ["given and not brought back", true],
+  ["never given", false],
+])("buns %s stop nothing, and the run can still end", (_, given) => {
+  const one = start("heard-sam", "seen-photo");
+  expect(visit(one, BILL)).toEqual(SAYS.bill);
+  if (given) expect(visitGuard(one, "guard-east")).toEqual(SAYS.buns);
+  expect(visit(one, SIGN)).toEqual(SAYS.signTaken);
+  expect(visit(one, HOIST)).toEqual(SAYS.hoistTaken);
+  fix(one);
+  getBike(one);
+  if (!given) {
+    expect(visit(one, BILL)).toEqual(SAYS.billReminds);
+    expect(visitGuard(one, "guard-east")).toEqual(SAYS.buns);
+  }
+  getBread(one);
+});
+
+const FIXED: Flag[] = ["rival-bike", ...WHEELS, "lock-fixed"];
+test.each([
+  { name: "stuck", flags: ["rival-bike"] as Flag[] },
+  { name: "mended", flags: FIXED },
+])(
+  "with the canal $name, nobody is shut in or out, with the badges or with everything",
+  ({ flags }) => {
+    const goals = [PHOTO.at, JERRY.at, BILL.at, SAM.at, GATEHOUSE];
+    for (const can of [allowed(TWO), ABILITIES])
+      expect(noWayOn(reach([...TWO, ...flags], "day", can), goals, goals)).toEqual([]);
+  },
+  SLOW,
+);
+
+test("the barges move once the lock is mended", () => {
+  // Left, top, width, height, from the spec.
+  const tiles = (all: number[][]) =>
+    all.flatMap(([x, y, w, h]) =>
+      Array.from({ length: w * h }, (_, i) => town(x + (i % w), y + Math.floor(i / w))),
+    );
+  const old = tiles([
+    [36, 4, 1, 5],
+    [37, 5, 1, 5],
+    [36, 12, 1, 4],
+    [12, 24, 5, 1],
+    [30, 25, 5, 1],
+    [9, 38, 1, 4],
+  ]);
+  const now = tiles([
+    [37, 5, 1, 5],
+    [12, 26, 5, 1],
+    [28, 26, 5, 1],
+    [29, 23, 5, 1],
+    [10, 38, 1, 4],
+    [10, 29, 1, 4],
+  ]);
+  const isNow = new Set(now.map(keyOf));
+  const [before, after] = [[], FIXED].map((flags) =>
+    newWorld({ flags: new Set(flags), when: "day" }),
+  );
+  for (const at of old) {
+    expect(floorAt(before, at), keyOf(at)).toBe("H");
+    expect(floorAt(after, at), keyOf(at)).toBe(isNow.has(keyOf(at)) ? "H" : "~");
+  }
+  for (const at of now) expect(floorAt(after, at), keyOf(at)).toBe("H");
+});
+
+test(
+  "on foot, from the south gate to a bike of your own",
+  () => {
+    const one = start();
+    const go = ({ at, dir }: Spot) => {
+      walk(one, at);
+      expect(keyOf(one.at)).toBe(keyOf(at));
+      return ask(one, dir);
+    };
+    expect(go(JERRY)).toEqual(SAYS.jerry);
+    expect(go(SAM)).toEqual(SAYS.sam);
+    expect(go(PHOTO)).toEqual(SAYS.photoLinks);
+    expect(go(SIGN)).toEqual(SAYS.signTaken);
+    expect(go(HOIST)).toEqual(SAYS.hoistTaken);
+    expect(go(SAM)).toEqual(SAYS.bothWheels);
+    expect(isHere(one, "sam")).toBe(false);
+    expect(go(JERRY)).toEqual(SAYS.jerryGives);
+    walk(one, town(23, 40));
+    one.tick(400);
+    one.pressQuick(0);
+    expect(one.biking).toBe(true);
+    expect(read(toSave(one)).repairs).toEqual([]);
+  },
+  SLOW,
+);
