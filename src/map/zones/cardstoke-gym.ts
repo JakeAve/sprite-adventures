@@ -147,7 +147,7 @@ export default {
     { at: [14, 20], says: [["Rolled towels, sorted by how", "sorry they look."]] },
     ...[6, 7, 8].map((x) => ({
       at: [x, 4] as Spot,
-      says: [["A jug of water and a plate", "of buns. Bill was here."]],
+      says: [["A low table, wiped clean.", "Bill’s buns never last."]],
     })),
     ...[1, 2, 13, 14].map((x) => ({
       at: [x, 23] as Spot,
