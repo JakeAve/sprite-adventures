@@ -320,7 +320,7 @@ export function makeBackdrop(): Backdrop {
     }
     whole = pen.canvas;
     cut = undefined;
-    const ground = picture === "cardstoke" && pictures?.["cardstoke-ground"];
+    const ground = picture && pictures?.[`${picture}-ground`];
     if (ground) {
       const over = blank(whole.width, whole.height);
       over.drawImage(whole, 0, 0);

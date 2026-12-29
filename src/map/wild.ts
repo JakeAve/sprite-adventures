@@ -24,10 +24,10 @@ export type Land = "grass" | "forest" | "murk" | "cave";
 /**
  * A whole map drawn as one sheet, a cell a tile. Its night sheet has the lit windows, and its later
  * sheets everything that a zone's `later` changes. Its ground sheet is clear where the picture goes in
- * front of people.
+ * front of people. A picture with nothing to walk behind has none.
  */
 export type Picture = "cardstoke" | "cardstoke-wall";
-export type PictureSheet = `${Picture}${"" | "-later"}${"" | "-night"}` | "cardstoke-ground";
+export type PictureSheet = `${Picture}${"" | "-later"}${"" | "-night"}` | `${Picture}-ground`;
 export type WildSheet =
   | Stack
   | PictureSheet

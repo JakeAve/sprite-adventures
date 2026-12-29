@@ -1,8 +1,8 @@
 import { CELLS, FACING, type Kind } from "../../sprites/contract";
 import { grade, INK, TILE, type When } from "../map/draw";
-import { LAMPS, SHADE, STACKS } from "../map/outdoors";
+import { LAMPS, roofCell, SHADE, STACKS } from "../map/outdoors";
 import { drawPerson } from "../map/people";
-import { floorAt, isGrassLetter, type Dir } from "../map/rules";
+import { floorAt, isGrassLetter, POSTS, type Dir } from "../map/rules";
 import { BADGES, type Badge } from "../map/story";
 import { around, landAt, look, onGrid, ZONES, type Zone } from "../map/zones";
 import { drawFrame, loadSheet, picture, type Sheet } from "../sheets";
@@ -529,7 +529,7 @@ function cover(ctx: CanvasRenderingContext2D, game: Game, front: Front, px: numb
   treesInFront(ctx, game, front, px, py);
 }
 
-/** Put roofs, and the treetops, lamps and stacks from the rows below, back over something drawn at these pixels. */
+/** Put roofs, and the treetops, lamps, signs and stacks from the rows below, back over something drawn at these pixels. */
 function treesInFront(
   ctx: CanvasRenderingContext2D,
   game: Game,
@@ -545,10 +545,16 @@ function treesInFront(
   ctx.rect(...patch);
   ctx.clip();
   backdrop.front(ctx, game, patch);
-  for (const y of [ty + 1, ty + 2])
+  for (const y of [ty - 1, ty, ty + 1, ty + 2])
     for (const x of [tx - 1, tx, tx + 1, tx + 2]) {
-      if (y * TILE <= py) continue;
       const tall = letter(game, x, y);
+      // Nobody is ever in front of a roof: its last row is solid, and so is the wall below.
+      const roof = roofCell((dx, dy) => letter(game, x + dx, y + dy));
+      if (roof && sheets)
+        drawFrame(ctx, sheets.roof, roof.col, roof.row, x * TILE, y * TILE, light);
+      // Someone on a post's own tile is behind it. Anything else on their row is beside them.
+      if (tall && POSTS.includes(tall) ? y * TILE < py : y * TILE <= py) continue;
+      if (tall === "S" && sheets) drawFrame(ctx, sheets.sign, 0, 0, x * TILE, y * TILE, light);
       const land = landAt(look(game.at.zone, x, y));
       const tree =
         sheets?.[land === "murk" ? "murk-tree" : land === "forest" ? "pale-tree" : "tree"];
@@ -556,7 +562,10 @@ function treesInFront(
         ctx.drawImage(picture(tree, light), x * TILE - TILE / 2, (y - 1) * TILE);
       const sheet = sheets?.[LAMPS[tall] ?? STACKS[tall]];
       const col = LAMPS[tall] && light === "night" ? 1 : 0;
-      if (sheet) drawFrame(ctx, sheet, col, 0, x * TILE, (y - 1) * TILE, light);
+      if (sheet)
+        // Only a lamp has someone on its own tile, behind its bottom half as well.
+        for (const row of LAMPS[tall] ? [0, 1] : [0])
+          drawFrame(ctx, sheet, col, row, x * TILE, (y - 1 + row) * TILE, light);
     }
   ctx.restore();
 }

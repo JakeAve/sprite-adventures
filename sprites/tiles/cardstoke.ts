@@ -360,14 +360,17 @@ function emblem(sign: NonNullable<House["sign"]>, x: number, y: number) {
   }
 }
 
-/** The roof starts low in the top row: people walk behind it there, and their heads must show. */
+/** How far down the roof ends, from the top of the house's first tile. */
+const roofTall = (b: House) => (b.h > 4 && !b.gable ? 32 : 24);
+
+/** The roof starts low in the top row, so that the heads of people behind it show there. */
 function building(b: House) {
   const [x, w] = [b.x * TILE, b.w * TILE];
   const base = (b.door + 1) * TILE;
   const top = base - b.h * TILE;
   const wall = WALL[b.wall];
   const roof = ROOF[b.roof];
-  const eave = top + (b.gable ? 24 : b.h > 4 ? 32 : 24);
+  const eave = top + roofTall(b);
 
   shade(x + 4, eave + 4, w, base - eave - 1);
   box(x + 1, eave, w - 2, base - eave, wall[1]);
@@ -802,6 +805,32 @@ function lamp(tx: number, ty: number) {
 const lamplight = (alpha: number) => (x: number, y: number, w: number) =>
   tint(x, y, w, 1, (c) => blend(c, LIT, alpha));
 
+/** Something that stands in town: its last row of tiles, and what of it people walk behind. */
+type Thing = {
+  base: number;
+  behind: [x: number, y: number, w: number, h: number];
+  draw: () => void;
+};
+/** From the back, so what is nearer covers what is behind. */
+const THINGS = [
+  ...HOUSES.map((b): Thing => {
+    // Every row that is all roof, at most two. The first may start with some street showing.
+    const rows = Math.min(2, Math.floor(roofTall(b) / TILE));
+    return { base: b.door, behind: [b.x, b.door - b.h + 1, b.w, rows], draw: () => building(b) };
+  }),
+  ...STALLS.map((s): Thing => ({
+    base: s[1] + 1,
+    behind: [s[0], s[1], 3, 1],
+    draw: () => stall(s),
+  })),
+  ...PLANTERS.map((p): Thing => ({
+    base: p[1],
+    behind: [p[0], p[1] - 1, 1, 1],
+    draw: () => planter(p),
+  })),
+  { base: 31, behind: [22, 29, 4, 1], draw: fountain } satisfies Thing,
+].sort((a, b) => a.base - b.base);
+
 /**
  * Lamplight is in the picture, so it stays off the roofs. `far` is the town as the wall's top sees it:
  * with its lamps painted in, and paler by day, darker by night.
@@ -848,14 +877,7 @@ function town(far: boolean) {
   (later ? BARGES_LATER : BARGES).forEach(barge);
   tube();
   WHEELS.forEach(lockWheel);
-  // From the back, so what is nearer covers what is behind.
-  const things: [number, () => void][] = [
-    ...HOUSES.map((b): [number, () => void] => [b.door, () => building(b)]),
-    ...STALLS.map((s): [number, () => void] => [s[1] + 1, () => stall(s)]),
-    ...PLANTERS.map((p): [number, () => void] => [p[1], () => planter(p)]),
-    [31, fountain],
-  ];
-  for (const [, thing] of things.sort((a, b) => a[0] - b[0])) thing();
+  THINGS.forEach(({ draw }) => draw());
   hoistWheel();
   if (!far) return;
   for (const [x, y] of LAMPS) lamp(x, y);
@@ -901,22 +923,18 @@ function wallTop() {
 }
 
 /**
- * What the game cuts out of the finished picture to get what goes in front of people: clear where a house
- * or the fountain covers its top row, which people walk behind, and solid everywhere else.
+ * What the game cuts out of the finished picture to get what goes in front of people: clear where a thing
+ * covers the tiles it says people walk behind, and solid everywhere else. Those are the `^` of the grid.
  */
 function ground() {
   // `shade` skips clear pixels, so on an empty picture these leave only their own shapes.
   pen = buf(W * TILE, H * TILE);
-  HOUSES.forEach(building);
-  fountain();
-  const tops = [...HOUSES.map((b) => [b.x, b.door - b.h + 1, b.w]), [22, 29, 4]];
-  const open = new Set(
-    tops.flatMap(([x, y, w]) => Array.from({ length: w }, (_, i) => y * W + x + i)),
+  THINGS.forEach(({ draw }) => draw());
+  const isBehind = (x: number, y: number) =>
+    THINGS.some(({ behind: [l, t, w, h] }) => x >= l && x < l + w && y >= t && y < t + h);
+  pen.p = pen.p.map((c, i) =>
+    c && isBehind((i % pen.w) >> 4, Math.floor(i / pen.w) >> 4) ? null : INK,
   );
-  pen.p = pen.p.map((c, i) => {
-    const [x, y] = [i % pen.w, Math.floor(i / pen.w)];
-    return c && open.has((y >> 4) * W + (x >> 4)) ? null : INK;
-  });
 }
 
 /**

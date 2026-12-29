@@ -7,7 +7,7 @@ const all = await drawings();
 const seen = new Set<string>();
 const problems = all.flatMap(({ kind, name, sprite }) => {
   const id = `${kind}/${name}`;
-  const found = faults(kind, sprite);
+  const found = faults(kind, sprite, name);
   if (!/^[a-z0-9-]+$/.test(name))
     found.push("the name may only have lowercase letters, digits and hyphens");
   if (seen.has(id)) found.push("the name is used twice");

@@ -1,5 +1,5 @@
 import { noise, TILE, type When } from "./draw";
-import type { Spot } from "./zones";
+import { roofOf, type Spot } from "./zones";
 
 /*
  * Picks the finished outdoor tiles for a map made of letters.
@@ -61,6 +61,18 @@ const GLOW = {
 const WALLS = "HoD";
 const ROOFS = "123";
 
+/** The cell of the roof sheet for a tile, from the letters around it. Undefined if it is no roof. */
+export function roofCell(at: (dx: number, dy: number) => string | undefined) {
+  const tile = (dx: number, dy: number) => roofOf(at(dx, dy) ?? "");
+  const letter = tile(0, 0);
+  if (!letter || !ROOFS.includes(letter)) return undefined;
+  const is = (dx: number, dy: number) => tile(dx, dy) === letter;
+  return {
+    col: !is(-1, 0) ? 0 : is(1, 0) ? 1 : 2,
+    row: ROOFS.indexOf(letter) * 3 + (!is(0, -1) ? 0 : is(0, 1) ? 1 : 2),
+  };
+}
+
 /**
  * The ground, the light on it, and everything on it that casts a shadow, each in the order to draw it.
  * `from` is where these rows start in a bigger map, so that the grass differs from one part to the next.
@@ -90,6 +102,8 @@ export function place(
       y,
     });
     const side = (letters: string) => (!near(-1, 0, letters) ? 0 : near(1, 0, letters) ? 1 : 2);
+
+    const roof = roofCell((dx, dy) => rows[ty + dy]?.[tx + dx]);
 
     const [nx, ny] = [tx + from[0], ty + from[1]];
     const tufts = (noise(nx + 2, ny) > 0.6 ? 1 : 0) + (noise(nx + 10, ny) > 0.6 ? 2 : 0);
@@ -128,11 +142,8 @@ export function place(
             x: x - TILE / 2 + col * TILE,
             y: y - TILE + row * TILE,
           });
-    else if (ROOFS.includes(letter)) {
-      const part = !near(0, -1, letter) ? 0 : near(0, 1, letter) ? 1 : 2;
-      const row = ROOFS.indexOf(letter) * 3 + part;
-      standing.push({ sheet: "roof", col: side(letter), row, x, y });
-    } else if (WALLS.includes(letter)) {
+    else if (roof) standing.push({ sheet: "roof", ...roof, x, y });
+    else if (WALLS.includes(letter)) {
       const door = letter === "D" || near(0, 1, "D");
       const pane = when === "night" ? 4 : 3;
       const col = door ? 5 : letter === "o" ? pane : side(WALLS);

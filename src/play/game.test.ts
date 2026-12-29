@@ -107,9 +107,10 @@ test("steps count at the day care, through a door too, but not turns and bumps",
   expect([where(), game.dir, steps()]).toEqual(["valley,8,9", "right", 0]);
   walk("right", 300);
   expect([where(), steps()]).toEqual(["valley,10,9", 2]);
-  // A sign is in the way.
+  // The house is in the way.
+  put("valley", 11, 9, "up");
   walk("up", 500);
-  expect([where(), steps()]).toEqual(["valley,10,9", 2]);
+  expect([where(), steps()]).toEqual(["valley,11,9", 2]);
   put("valley", 12, 9, "up");
   walk("up", 200);
   expect([where(), steps(), game.party[1].egg]).toEqual(["room,4,7", 3, 6]);

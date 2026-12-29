@@ -8,7 +8,7 @@ const all = await drawings();
 
 test.each(all)("$kind/$name keeps the contract and matches its PNG", async (drawing) => {
   const { kind, name, sprite } = drawing;
-  expect(faults(kind, sprite)).toEqual([]);
+  expect(faults(kind, sprite, name)).toEqual([]);
   const png = await readPng(readFileSync(new URL(`${kind}/${name}.png`, import.meta.url)));
   expect([png.w, png.h]).toEqual([sprite.w, sprite.h]);
   const drawn = sprite.p.flatMap((c) => (c ? [...rgb(c), 255] : [0, 0, 0, 0]));

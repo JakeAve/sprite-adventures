@@ -1,4 +1,4 @@
-import { ahead, isSlope, isTallGrass, keyOf, tileAt, watched, type World } from "./rules";
+import { ahead, isSlope, isTallGrass, keyOf, tileAt, WALK, watched, type World } from "./rules";
 import { isUnlit, ZONES, type Place, type ZoneId } from "./zones";
 
 /*
@@ -73,8 +73,8 @@ function kindAt(world: World, at: Place): keyof typeof KINDS {
   if ("v<>".includes(c)) return "ledge";
   if ("CROg@Y".includes(c)) return "gate";
   if ("DMXmudq%0".includes(c)) return "way";
-  if ("SiNbVtc".includes(c)) return "answer";
-  if (".,xfpE=".includes(c)) return isUnlit(at) ? "dark" : "walk";
+  if ("S$iNbVtc".includes(c)) return "answer";
+  if (WALK.includes(c)) return isUnlit(at) ? "dark" : "walk";
   return "solid";
 }
 

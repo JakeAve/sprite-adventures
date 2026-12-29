@@ -27,7 +27,7 @@ export async function drawings(): Promise<{ kind: Kind; name: string; sprite: Sp
 }
 
 /** Everything wrong with a sheet, in words. Empty when it is fine. */
-export function faults(kind: Kind, { w, h, p }: Sprite): string[] {
+export function faults(kind: Kind, { w, h, p }: Sprite, name = ""): string[] {
   const cell = CELLS[kind];
   const cols = w / cell.w;
   const rows = h / cell.h;
@@ -43,6 +43,9 @@ export function faults(kind: Kind, { w, h, p }: Sprite): string[] {
   for (const c of new Set(p))
     if (c !== null && !/^#[0-9a-f]{6}$/.test(c))
       found.push(`"${c}" is not a lowercase #rrggbb color`);
+
+  // A mask's clear cell is a whole tile that goes in front of people.
+  if (name.endsWith("-ground")) return found;
 
   const full = new Set(
     p.flatMap((c, i) =>

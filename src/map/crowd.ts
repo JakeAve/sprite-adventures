@@ -8,6 +8,7 @@ import {
   nearest,
   same,
   tileAt,
+  OPEN,
   WALK,
   type Can,
   type Dir,
@@ -153,13 +154,16 @@ export class Crowd {
 
   /**
    * The way to the closest tile that is `ok` in a scene. It may cross places where nobody can stop,
-   * like the front of a door, and water for a hero who is on it.
+   * like the front of a door, and water for a hero who is on it. It goes behind things only when there
+   * is no way in full view.
    */
   wayTo(world: World, from: Place, taken: Place[], ok: (at: Place) => boolean) {
-    return this.search(world, from, taken, ok, (at) => {
-      const tile = tileAt(world, at);
-      return tile !== "_" && `${WALK}~`.includes(tile);
-    });
+    const over = (ground: string) =>
+      this.search(world, from, taken, ok, (at) => {
+        const tile = tileAt(world, at);
+        return tile !== "_" && `${ground}~`.includes(tile);
+      });
+    return over(OPEN) ?? over(WALK);
   }
 
   /** Where to draw someone, in tiles of their zone, and which frame of their sheet. */
@@ -230,14 +234,14 @@ export class Crowd {
   }
 
   /**
-   * Ground people may stop on: not ice, nor where a way, a ledge or a waterfall puts the hero. Nor
+   * Ground people may stop on: not ice, nor behind anything, nor where a way, a ledge or a waterfall puts the hero. Nor
    * where something was cleared or a boulder began, since it comes back when the hero leaves the zone.
    */
   canStop(world: World, at: Place) {
     const zone = ZONES[at.zone];
     let kept = this.kept.get(zone);
     if (!kept) this.kept.set(zone, (kept = landings(at.zone)));
-    const isGround = (tile: string) => tile !== "_" && WALK.includes(tile);
+    const isGround = (tile: string) => tile !== "_" && OPEN.includes(tile);
     return isGround(floorAt(world, at)) && isGround(zone.rows[at.y][at.x]) && !kept.has(keyOf(at));
   }
 
