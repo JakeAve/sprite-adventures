@@ -31,7 +31,7 @@ import {
   type Dir,
 } from "../map/rules";
 import { SPOTS } from "../map/staging";
-import { BADGES, type Badge, type Facts, type Scene, type Step } from "../map/story";
+import { BADGES, rides, type Badge, type Facts, type Scene, type Step } from "../map/story";
 import { prizeOf, titleOf, TRAINER_KINDS } from "../map/trainers";
 import {
   around,
@@ -236,6 +236,10 @@ export class Game {
   get facts(): Facts {
     return { flags: this.world.flags, when: this.when };
   }
+  /** Whether there is a bike to ride here. Indoors and on the water it still has to wait. */
+  get rides(): boolean {
+    return rides(this.facts, this.at.zone);
+  }
   private get badges() {
     return (Object.keys(BADGES) as Badge[]).filter((id) => this.world.flags.has(id));
   }
@@ -370,7 +374,8 @@ export class Game {
   pressQuick(slot: number) {
     if (!this.free) return;
     if (QUICK[slot] === "Bike") {
-      if (this.kind === "inside") this.say([["No bikes indoors."]]);
+      if (!this.rides) this.say([["You have no bike of", "your own yet."]]);
+      else if (this.kind === "inside") this.say([["No bikes indoors."]]);
       else if (this.surfing) this.say([["Not on the water."]]);
       else {
         this.biking = !this.biking;
@@ -935,7 +940,7 @@ export class Game {
     gather(this.world, this.when, to, far);
     gatherUnseen(this.world, this.when, to, near);
     this.changes++;
-    if (this.kind === "inside") this.biking = false;
+    if (this.kind === "inside" || !this.rides) this.biking = false;
     if (!isLampPlace(this.at)) this.lamp = false;
   }
 

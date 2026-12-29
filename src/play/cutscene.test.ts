@@ -3,7 +3,7 @@ import { create, healed, type Creature } from "../creatures/creature";
 import { expAt } from "../creatures/rules";
 import { GOODS, type ItemId } from "../items/items";
 import { DIRS, isLoose, keyOf, type Dir } from "../map/rules";
-import type { Facts, Scene, Step } from "../map/story";
+import type { Facts, Flag, Scene, Step } from "../map/story";
 import type { Trainer } from "../map/trainers";
 import { build, ZONES, type Person, type ZoneFile } from "../map/zones";
 import { talkTo } from "./cutscene";
@@ -31,6 +31,7 @@ const say = (text: string): Step => ({ do: "say", says: [[text]] });
 afterEach(() => {
   delete ZONES.street;
   delete ZONES.lane;
+  delete ZONES["cardstoke-test"];
 });
 /** A game in a zone called `street`, with the hero on a tile of it. */
 function start(
@@ -412,6 +413,7 @@ test("a scene works for a hero who is mid-step, surfing or on a bike", () => {
   expect([keyOf(water.at), water.surfing]).toEqual(["street,0,0", false]);
 
   const bike = start({ grid: "...." }, [3, 0]);
+  bike.world.flags.add("bike");
   bike.biking = true;
   bike.play(steps);
   finish(bike, () => bike.pressQuick(0));
@@ -428,6 +430,115 @@ test("a scene works for a hero who is mid-step, surfing or on a bike", () => {
   door.play([{ do: "walk", who: "hero", to: [2, 1] }]);
   finish(door);
   expect(keyOf(door.at)).toBe("street,2,1");
+});
+
+/** On foot in Cardstoke, joined on its left to a zone that isn't part of it. */
+function inCardstoke(flags: Flag[] = []) {
+  const others: Record<string, ZoneFile> = {
+    "cardstoke-test": {
+      name: "",
+      kind: "outside",
+      grid: "....\n....",
+      people: { al: person(3, 1, { who: "netter", trainer }) },
+      joins: [{ side: "left", to: "street", by: 0 }],
+    },
+  };
+  const joins: ZoneFile["joins"] = [{ side: "right", to: "cardstoke-test", by: 0 }];
+  const game = start({ grid: "....\n....", joins }, [3, 0], { others, random: () => 0.5 });
+  game.at = { zone: "cardstoke-test", x: 0, y: 0 };
+  for (const flag of flags) game.world.flags.add(flag);
+  return game;
+}
+const set = (game: Game, flag: Flag) => {
+  game.play([{ do: "set", flag }]);
+  expect(finish(game)).toEqual([]);
+};
+/** Presses the quick slot. Says what was said, and whether the hero is riding. */
+const pressBike = (game: Game) => {
+  game.pressQuick(0);
+  const said = game.top ? keyed(game.top) : "";
+  if (game.top) game.pressA();
+  return [said, game.biking];
+};
+const NO_BIKE = ["You have no bike of your own yet.", false];
+
+test("with no bike the quick slot says so, and with one it rides anywhere outdoors", () => {
+  const game = inCardstoke();
+  expect(pressBike(game)).toEqual(NO_BIKE);
+  set(game, "bike");
+  expect(game.biking).toBe(false);
+  expect(pressBike(game)).toEqual(["", true]);
+  game.moveTo({ zone: "street", x: 3, y: 0 });
+  expect([game.rides, game.biking]).toEqual([true, true]);
+});
+
+test("a loaned bike rides until it goes back, and is not lent again", () => {
+  const game = inCardstoke();
+  set(game, "bike-lent");
+  expect(pressBike(game)).toEqual(["", true]);
+  set(game, "bike-back");
+  expect(game.biking).toBe(false);
+  expect(pressBike(game)).toEqual(NO_BIKE);
+  set(game, "bike-lent");
+  expect(pressBike(game)).toEqual(NO_BIKE);
+});
+
+test("a loaned bike is still being ridden after a save and load", () => {
+  const game = inCardstoke(["bike-lent"]);
+  pressBike(game);
+  const { state, repairs } = read(JSON.parse(JSON.stringify(toSave(game))));
+  expect(repairs).toEqual([]);
+  game.load(state);
+  expect([game.at.zone, game.rides, game.biking]).toEqual(["cardstoke-test", true, true]);
+});
+
+test("a loaned bike stops at the edge of Cardstoke, and works again on return", () => {
+  const game = inCardstoke(["bike-lent"]);
+  pressBike(game);
+  const ride = (dir: Dir, zone: string) => {
+    game.hold(dir);
+    for (let t = 0; game.at.zone !== zone; t++) {
+      if (t > 1000) throw new Error("never there");
+      game.tick(10);
+    }
+    game.hold(null);
+    wait(game, 400);
+  };
+  ride("left", "street");
+  expect(game.biking).toBe(false);
+  expect(pressBike(game)).toEqual(NO_BIKE);
+  ride("right", "cardstoke-test");
+  expect(game.biking).toBe(false);
+  expect(pressBike(game)).toEqual(["", true]);
+});
+
+test("losing a battle gets you off a loaned bike, which is still on loan", () => {
+  const game = inCardstoke(["bike-lent"]);
+  game.safe = { ...game.at };
+  game.party = [{ ...create("minnet", 1, () => 0.5), hp: 1 }];
+  game.party[0].moves = [{ id: "raise-bunting", uses: 5 }];
+  pressBike(game);
+  game.play([{ do: "battle", who: "al" }]);
+  // The scene ends with the loss, and what is said after it is still up.
+  finish(game);
+  for (let t = 0; !game.free; t++) {
+    if (t > 1000) throw new Error("never free");
+    if (t % 20 === 0) game.pressA();
+    game.tick(10);
+  }
+  expect([keyOf(game.at), game.biking]).toEqual(["cardstoke-test,0,0", false]);
+  wait(game, 400);
+  expect(pressBike(game)).toEqual(["", true]);
+});
+
+test("a bike given during the loan stays when the loaned one goes back", () => {
+  const game = inCardstoke(["bike-lent"]);
+  pressBike(game);
+  set(game, "bike");
+  set(game, "bike-back");
+  expect(game.biking).toBe(true);
+  game.moveTo({ zone: "street", x: 3, y: 0 });
+  expect([game.rides, game.biking]).toEqual([true, true]);
 });
 
 test("a talk over a joined edge moves the people on the far side", () => {

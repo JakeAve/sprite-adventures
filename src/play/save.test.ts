@@ -822,6 +822,7 @@ test("with no way out at all, the player goes to the start and the zone is put b
   // Biking is fine where the player ends up, though not where they were.
   const inside = open({ grid, kind: "inside", ways: {} }, 1, 1, {
     biking: true,
+    flags: ["bike"],
     boulders: [[2, 1]],
   });
   expect(inside.repairs).toEqual([home]);
@@ -833,6 +834,17 @@ test("with no way out at all, the player goes to the start and the zone is put b
   } satisfies ZoneFile["ways"];
   expect(open({ grid: SHUT, ways: nowhere }, 1, 1).repairs).toEqual([home]);
   expect(open({ grid: "TT\nTT", ways: {} }, 0, 0).repairs).toEqual([home]);
+});
+
+test("a save on a bike stays on it only with a bike to ride", () => {
+  const load = (flags: string[]) => {
+    const { state, repairs } = open({ grid: SHUT }, 2, 1, { biking: true, flags });
+    return [state.biking, repairs];
+  };
+  expect(load([])).toEqual([false, ["off the bike"]]);
+  expect(load(["bike"])).toEqual([true, []]);
+  // The loan is for Cardstoke only.
+  expect(load(["bike-lent"])).toEqual([false, ["off the bike"]]);
 });
 
 test("a big shut puzzle is searched once, and never picked", () => {

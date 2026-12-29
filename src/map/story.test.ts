@@ -157,6 +157,7 @@ const WAYS = [
 test.each(WAYS)("$how west at row $y without a creature brings you back", ({ y, how }) => {
   const game = atEdge(y);
   game.biking = how === "biking";
+  game.world.flags.add("bike");
   expect(game.surfing).toBe(how === "surfing");
   go(game, "left", () => game.cutscene !== null);
   expect(keyOf(game.at)).toBe(`flyleaf,0,${y}`);
@@ -177,6 +178,7 @@ test.each(WAYS)("$how west at row $y without a creature brings you back", ({ y, 
   // Held all along: stopped every time, and never across.
   const held = atEdge(y);
   held.biking = how === "biking";
+  held.world.flags.add("bike");
   let stops = 0;
   let playing = false;
   go(held, "left", () => {
@@ -192,6 +194,7 @@ test.each<Flag[]>([[], ["new-game", "chose-oakub"]])("with flags %j you cross", 
   for (const { y, how } of WAYS) {
     const game = atEdge(y, flags);
     game.biking = how === "biking";
+    game.world.flags.add("bike");
     go(game, "left", () => game.at.zone !== "flyleaf");
     expect([game.at.zone, game.cutscene], `${how} at row ${y}`).toEqual(["fold1", null]);
   }
@@ -235,6 +238,7 @@ function atGate(x: number, how: string, flags: Flag[]) {
   game.at = { zone: "fold3", x, y: GATE + 2 };
   game.dir = "up";
   game.biking = how === "biking";
+  game.world.flags.add("bike");
   return game;
 }
 const GATES = [11, 12].flatMap((x) => ["walking", "biking"].map((how) => ({ x, how })));

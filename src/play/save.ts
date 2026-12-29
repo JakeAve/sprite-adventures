@@ -16,7 +16,7 @@ import {
   type World,
 } from "../map/rules";
 import { gaveUp, newSearch, wayOut } from "../map/roam";
-import { BADGES, FLAGS, holds, WAITING, type Flag } from "../map/story";
+import { BADGES, FLAGS, holds, rides, WAITING, type Flag } from "../map/story";
 import { isTrainerId } from "../map/trainers";
 import { isDark, isLampPlace, ITEMS, START, ZONES, type Place, type Spot } from "../map/zones";
 import { readBoxes } from "./boxes";
@@ -339,7 +339,11 @@ export function read(raw: unknown, now?: When): { state: State; repairs: string[
   gather(world, when, at);
   if (keyOf(at) !== keyOf(save.at)) repairs.push(`moved to ${keyOf(at)}`);
 
-  const biking = save.biking && ZONES[at.zone].kind !== "inside" && !isSurfing(world, at);
+  const biking =
+    save.biking &&
+    rides({ flags: world.flags, when }, at.zone) &&
+    ZONES[at.zone].kind !== "inside" &&
+    !isSurfing(world, at);
   const lamp = save.lamp && isLampPlace(at);
   if (biking !== save.biking) repairs.push("off the bike");
   if (lamp !== save.lamp) repairs.push("lamp off");

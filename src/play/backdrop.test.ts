@@ -77,6 +77,7 @@ test.each([
 ] as [number, number][])("crossing the edge at %i by %i moves nothing", async (...size) => {
   const game = new Game();
   Object.assign(game, { at: { zone: "fold1", x: 58, y: 8 }, dir: "right", biking: true });
+  game.world.flags.add("bike");
   // Or he stops the bike.
   game.world.flags.add("fold1-pip");
   const draw = await screen(game, size);
@@ -115,6 +116,7 @@ test.each([
 test("an emblem is over the same door from both sides of the edge", async () => {
   const game = new Game();
   Object.assign(game, { at: { zone: "fold1", x: 58, y: 8 }, dir: "right", biking: true });
+  game.world.flags.add("bike");
   // Where each emblem goes in the land, whose first tile is Fold 1's.
   const doors: string[] = [];
   let from: readonly [number, number] = [0, 0];
@@ -160,6 +162,7 @@ test("a room is painted once, however the time and the world change", async () =
 test("the next light is painted a band at a time, and then there is nothing left", async () => {
   const game = new Game();
   Object.assign(game, { at: { zone: "fold1", x: 58, y: 8 }, dir: "right", biking: true });
+  game.world.flags.add("bike");
   const [now, later] = [makeBackdrop(), makeBackdrop()];
   await loaded();
   const painted = vi.mocked(drawWild).mock.calls;

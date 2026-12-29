@@ -132,8 +132,11 @@ export class Cutscene {
     else if (step.do === "come") this.put(step.who, this.free(step.who, this.placeOf(step.at)));
     else if (step.do === "leave")
       game.world.people[this.zone] = this.people.filter(({ id }) => id !== step.who);
-    else if (step.do === "set") flags.add(step.flag);
-    else if (step.do === "wait") this.wait = step.ms;
+    else if (step.do === "set") {
+      flags.add(step.flag);
+      // The bike may have just gone back.
+      if (!game.rides) game.biking = false;
+    } else if (step.do === "wait") this.wait = step.ms;
     else if (step.do === "battle") yield* this.battle(step.who);
     else if (step.do === "choose") openStarters(game);
     else if (step.do === "heal") game.rest(this.placeOf(step.at));

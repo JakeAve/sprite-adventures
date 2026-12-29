@@ -116,6 +116,7 @@ test("steps count at the day care, through a door too, but not turns and bumps",
 });
 
 test("bikes stay out of the house and off the water", () => {
+  game.world.flags.add("bike");
   put("valley", 12, 9, "up");
   game.pressQuick(0);
   expect(game.biking).toBe(true);
@@ -133,6 +134,7 @@ test("a bike rolls down the slope with no key held, and a walker does not", () =
   put("valley", 24, 15, "down");
   wait(1000);
   expect(where()).toBe("valley,24,15");
+  game.world.flags.add("bike");
   game.pressQuick(0);
   wait(1000);
   expect(where()).toBe("valley,24,21");
@@ -194,6 +196,7 @@ test("getting on to surf is a hop to a waiting raft, splashing on landing", () =
 
 test("pushing gets you off the bike, and a jump mid-push repaints", () => {
   put("valley", 17, 17, "right");
+  game.world.flags.add("bike");
   game.biking = true;
   game.hold("right");
   game.tick(100);
@@ -217,6 +220,7 @@ test("every line can be written and fits its panel", () => {
     Array.from(call.matchAll(/"([^"]*)"/g), ([, line]) => line),
   );
   expect(said).toContain("No bikes indoors.");
+  expect(said).toContain("You have no bike of");
   expect(said).toContain("without a light.");
   const inSteps = (steps: Step[]) =>
     steps.flatMap((step) => {
@@ -708,6 +712,7 @@ test("a bike rolls to a stop at the dark, and says nothing", () => {
   try {
     game.abilities.delete("light");
     put("hill", 0, 0, "down");
+    game.world.flags.add("bike");
     game.biking = true;
     wait(1000);
     expect([where(), game.top, game.motion]).toEqual(["hill,0,1", undefined, null]);
@@ -1222,6 +1227,7 @@ test.each([
   game.safe = { zone: "valley", x: 17, y: 17 };
   put(zone, x, y, dir);
   game.lamp = zone === "cave";
+  game.world.flags.add("bike");
   game.biking = zone === "cave";
   const moved = { zone, x: 1, y: 1 };
   game.world.cleared.add(keyOf(moved));

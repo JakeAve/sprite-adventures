@@ -39,6 +39,11 @@ export const FLAGS = [
   "rival-2-won",
   "night-band",
   "home-map",
+  // Yours for good.
+  "bike",
+  // On loan, in Cardstoke only, until it goes back.
+  "bike-lent",
+  "bike-back",
 ] as const;
 export type Flag = (typeof FLAGS)[number];
 
@@ -62,6 +67,11 @@ export const holds = ({ has, any, not, time }: Cond = {}, { flags, when }: Facts
   (!any || any.some((flag) => flags.has(flag))) &&
   !not?.some((flag) => flags.has(flag)) &&
   (!time || time.includes(when));
+
+/** Whether the hero has a bike to ride in this zone: their own, or the one on loan in Cardstoke. */
+export const rides = ({ flags }: Facts, zone: string): boolean =>
+  flags.has("bike") ||
+  (flags.has("bike-lent") && !flags.has("bike-back") && zone.startsWith("cardstoke"));
 
 /** One thing that happens in a scene. `who` is a person in the zone, or `"hero"` for the player. */
 export type Step =
