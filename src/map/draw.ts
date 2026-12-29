@@ -19,7 +19,7 @@ const hex = (v: number[]) =>
     .map((n) => Math.min(255, Math.round(n)))
     .map((n) => n.toString(16).padStart(2, "0"))
     .join("")}`;
-const mix = (a: string, b: string, t: number) => {
+export const mix = (a: string, b: string, t: number) => {
   const to = rgb(b);
   return hex(rgb(a).map((v, i) => v + (to[i] - v) * t));
 };
