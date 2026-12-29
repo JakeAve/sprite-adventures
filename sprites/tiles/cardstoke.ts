@@ -424,7 +424,7 @@ function building(b: House) {
     for (const c of [8, w - 40]) {
       box(x + c - 2, base - 32, 36, 26, WOOD[1]);
       glass(x + c, base - 30, 32, 22, "#a8d4f4");
-      bike(x + c + 4, base - 22);
+      bike(x + c + 8, base - 18);
     }
     for (let i = 0; i < w; i += 8) {
       const c = i % 16 ? PAPER : "#2c7c54";
@@ -742,18 +742,19 @@ function lockWheel([tx, ty]: [number, number]) {
   }
 }
 
-/** A bicycle from the side, 24 wide, its wheels' tops at y. */
+/** A parked bicycle from the side, the size of the ridden ones: 16 wide, its wheels' tops at y. */
 function bike(x: number, y: number) {
-  for (const w of [0, 15]) {
-    for (let a = 0; a < 6.28; a += 0.3)
-      box(x + w + 4 + Math.round(Math.cos(a) * 4), y + 4 + Math.round(Math.sin(a) * 4), 2, 2, INK);
-    box(x + w + 4, y + 4, 2, 2, "#bcbcc8");
+  for (const w of [0, 10]) {
+    box(x + w + 1, y, 4, 1, INK);
+    box(x + w + 1, y + 5, 4, 1, INK);
+    box(x + w, y + 1, 1, 4, INK);
+    box(x + w + 5, y + 1, 1, 4, INK);
   }
-  box(x + 5, y + 3, 15, 2, "#cc4030");
-  box(x + 8, y - 2, 2, 6, "#cc4030");
-  box(x + 6, y - 3, 6, 2, INK);
-  box(x + 18, y - 4, 2, 8, "#cc4030");
-  box(x + 17, y - 5, 5, 2, INK);
+  box(x + 3, y + 2, 10, 1, "#cc4030");
+  box(x + 5, y - 1, 1, 3, "#cc4030");
+  box(x + 3, y - 2, 5, 1, INK);
+  box(x + 13, y - 3, 1, 6, "#cc4030");
+  box(x + 12, y - 3, 3, 1, INK);
 }
 
 function tube() {
@@ -895,7 +896,7 @@ function wallTop() {
   for (const [x, y] of CORNERS) {
     const west = x === 0;
     tower([x, y, 2, 3], { face: 26, door: west ? 18 : 2 });
-    bike(west ? 7 : right - 32, (y ? 43 : 3) * TILE + 6);
+    bike(west ? 11 : right - 28, (y ? 43 : 3) * TILE + 10);
   }
 }
 
