@@ -15,6 +15,7 @@ const tiles = Object.fromEntries(NAMES.map((name) => [name, { name }])) as unkno
 let corner = [0, 0];
 const ctx = {
   save() {},
+  fillRect() {},
   translate: (x: number, y: number) => (corner = [x, y]),
   restore: () => (corner = [0, 0]),
 } as unknown as CanvasRenderingContext2D;
