@@ -133,7 +133,7 @@ export class Cutscene {
     const { flags } = game.world;
     if (step.do === "say") {
       if (step.says.length) game.say(step.says);
-    } else if (step.do === "walk") yield* this.walk(step.who, step.to);
+    } else if (step.do === "walk") yield* this.walk(step.who, step.to, step.behind);
     else if (step.do === "turn") this.turn(step.who, step.to);
     else if (step.do === "come") this.put(step.who, this.free(step.who, this.placeOf(step.at)));
     else if (step.do === "leave")
@@ -242,7 +242,7 @@ export class Cutscene {
   }
 
   /** With no way there, they are put at the end, so a scene can't get stuck. */
-  private *walk(id: string, to: Spot | "hero") {
+  private *walk(id: string, to: Spot | "hero", behind: string[] = []) {
     const { game } = this;
     const from = this.where(id);
     const goal = to === "hero" ? this.where(to) : this.placeOf(to);
@@ -258,8 +258,16 @@ export class Cutscene {
     const way = beside?.way ?? (end && wayTo((at) => same(at, end))?.way);
     if (!way) return this.put(id, end);
     for (const dir of way) {
+      let left = this.where(id)!;
       if (id === "hero") game.stride(dir);
       else game.crowd.send(this.find(id)!, dir);
+      for (const next of behind) {
+        const at = this.where(next);
+        // Someone who is not in the line stays where they are, and so do those after them.
+        if (!at || !isBeside(at, left)) break;
+        game.crowd.send(this.find(next)!, facing(at, left)!);
+        left = at;
+      }
       yield;
     }
   }

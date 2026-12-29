@@ -324,10 +324,6 @@ const BROKEN: Record<string, [files: Record<string, ZoneFile>, problem: string]>
     { a: inside("###\n#b#\n#.#\n###") },
     "The shelf at a,1,1 has no words.",
   ],
-  "a press without words": [
-    { a: inside("###\n#.#\n#K#\n#.#\n###") },
-    "The press at a,1,2 has no words.",
-  ],
   "a sign’s talk with someone from elsewhere": [
     {
       a: inside("###\n#b#\n#.#\n###", {
@@ -392,9 +388,9 @@ const BROKEN: Record<string, [files: Record<string, ZoneFile>, problem: string]>
     },
     "The item pebble at a,1,1 is in a picture, where items are not drawn yet.",
   ],
-  "a change to a zone with no picture": [
+  "a change to a zone with no picture or room": [
     { a: outside("TTT\nT.T\nTTT", { later: [{ after: "bike", areas: [[1, 1, 1, 1]] }] }) },
-    "a has a `later`, so it needs a `picture`.",
+    "a has a `later`, so it needs a `picture` or a `room`.",
   ],
   "a changed area that is off the grid": [
     { a: changed({ areas: [[1, 1, 3, 1]] }) },
@@ -607,6 +603,10 @@ const BROKEN: Record<string, [files: Record<string, ZoneFile>, problem: string]>
   ],
   "a scene with someone from elsewhere": [
     withScene({ do: "leave", who: "bo" }),
+    "The scene a/meet names bo, who is not in a.",
+  ],
+  "a scene walk with someone from elsewhere behind": [
+    withScene({ do: "walk", who: "al", to: [3, 2], behind: ["bo"] }),
     "The scene a/meet names bo, who is not in a.",
   ],
   "a scene with a battle against someone who isn't a trainer": [

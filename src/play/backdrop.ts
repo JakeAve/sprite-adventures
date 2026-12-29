@@ -1,5 +1,5 @@
 import { TILE, type When } from "../map/draw";
-import { DIRS, keyOf, tileAt, type World } from "../map/rules";
+import { DIRS, groundAt, keyOf, tileAt, type World } from "../map/rules";
 import { drawEmblem, drawRoom, loadRooms, type RoomTiles } from "../map/room-scene";
 import { drawPicture, drawWild, loadPictures, loadWild, type WildTiles } from "../map/wild-scene";
 import { holds, type Facts } from "../map/story";
@@ -51,13 +51,17 @@ export function squareRows(world: World, zone: ZoneId, x: number, y: number): st
   return across.map((dy) => across.map((dx) => tileAt(still, look(zone, x + dx, y + dy))).join(""));
 }
 
-/** The letters of a room, with each lever that has been pulled as a J. */
+/** The letters of a room as its flags have made it, with each lever that has been pulled as a J. */
 export const roomRows = (zone: ZoneId, facts: Facts): string[] =>
   ZONES[zone].rows.map((row, y) =>
-    row.replace(/j/g, (up, x: number) => {
-      const later = signAt({ zone, x, y })?.later;
-      return later && holds(later.if, facts) ? "J" : up;
-    }),
+    row
+      .split("")
+      .map((_, x) => {
+        const tile = groundAt(facts.flags, { zone, x, y });
+        const later = tile === "j" && signAt({ zone, x, y })?.later;
+        return later && holds(later.if, facts) ? "J" : tile;
+      })
+      .join(""),
   );
 
 type Square = {
@@ -275,8 +279,9 @@ export function makeBackdrop(): Backdrop {
   /** Paint a room or a picture. Says whether it had to. */
   function prepareWhole({ at: { zone }, facts }: Game, light: When) {
     const { room, picture, later } = ZONES[zone];
-    // Only a lever changes how a room looks, and only the light and what is in `later` how a picture does.
-    const rows = roomRows(zone, facts);
+    // Only a lever and the tiles in `later` change how a room looks, and only the light and the areas in
+    // `later` how a picture does.
+    const rows = room ? roomRows(zone, facts) : ZONES[zone].rows;
     const set = later.filter(({ after }) => facts.flags.has(after)).map(({ after }) => after);
     const now = [zone, ...(room ? [] : [light, ...set]), ...rows].join();
     if (now === painted) return false;

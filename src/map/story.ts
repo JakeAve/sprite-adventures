@@ -55,6 +55,8 @@ export const FLAGS = [
   "buns-given",
   "buns-paid",
   "badge-3",
+  // The Shushers have been through the market with it.
+  "press-gone",
 ] as const;
 export type Flag = (typeof FLAGS)[number];
 
@@ -87,7 +89,11 @@ export const rides = ({ flags }: Facts, zone: string): boolean =>
 /** One thing that happens in a scene. `who` is a person in the zone, or `"hero"` for the player. */
 export type Step =
   | { do: "say"; says: string[][] }
-  | { do: "walk"; who: string; to: Spot | "hero" }
+  /**
+   * `behind` follow on the tiles just left, the nearest first. They have to start in a line, each beside
+   * the one ahead.
+   */
+  | { do: "walk"; who: string; to: Spot | "hero"; behind?: string[] }
   /** `to` is a `Dir`, or who to face. */
   | { do: "turn"; who: string; to: string }
   | { do: "come"; who: string; at: Spot }

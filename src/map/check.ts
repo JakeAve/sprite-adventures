@@ -49,7 +49,7 @@ const STAGING = ["valley", "room", "cave"];
 const LETTERS = ".,xfpwW=Es_~@YT#BrHc123ov<>CROgDMXmudq%0SbVtLAGPQaelzyhnkjK";
 const WAYS = "DMXmudq%0";
 /** What has to say something when you read it. A table without words is a plain table. */
-const READ: Record<string, string> = { S: "sign", b: "shelf", V: "screen", j: "lever", K: "press" };
+const READ: Record<string, string> = { S: "sign", b: "shelf", V: "screen", j: "lever" };
 /** What a zone may end in: the edge tile is drawn again and again beyond it. */
 const EDGES = "T#~Xm";
 const OPPOSITE: Record<Dir, Dir> = { up: "down", down: "up", left: "right", right: "left" };
@@ -131,8 +131,9 @@ function drawn(zone: Zone): string[] {
   }
 }
 
-function changes({ id, picture, later, rows }: Zone): string[] {
-  if (later.length && !picture) return [`${id} has a \`later\`, so it needs a \`picture\`.`];
+function changes({ id, picture, room, later, rows }: Zone): string[] {
+  if (later.length && !picture && !room)
+    return [`${id} has a \`later\`, so it needs a \`picture\` or a \`room\`.`];
   return later.flatMap(({ after, areas, tiles = [] }) => [
     ...[...areas, ...tiles.map(([, ...area]) => area)].flatMap(([x, y, w, h]) =>
       x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= rows[0].length && y + h <= rows.length
@@ -462,6 +463,7 @@ function scenes(zone: Zone, walked: World, cleared: World): string[] {
     list.flatMap((step): string[] => {
       const names = [
         ...("who" in step ? [step.who] : []),
+        ...(step.do === "walk" ? (step.behind ?? []) : []),
         ...(step.do === "turn" && !Object.hasOwn(DIRS, step.to) ? [step.to] : []),
       ];
       const spot =

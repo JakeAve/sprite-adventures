@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { ahead, canStand, DIRS, floorAt, keyOf, newWorld, type Dir } from "../map/rules";
+import { ahead, canStand, DIRS, floorAt, keyOf, move, newWorld, type Dir } from "../map/rules";
 import type { Flag } from "../map/story";
 import { isLaterAt, signAt, ZONES, type Place } from "../map/zones";
 import { ABILITIES, type Game } from "./game";
@@ -208,11 +208,21 @@ const SAYS = {
   ],
   photo: ["An old photo of the canal lock. Two big", "iron wheels, and a crowd looking proud."],
   photoLinks: ["Those are the lock’s wheels!", "And one looks just like the bike shop’s sign."],
-  june: [
-    "Welcome to the Pressing House.",
-    "Our press used to go THUMP. All day long.",
-    "Then a screw went missing. No thump.",
+  june: ["Welcome to the Pressing House."],
+  junePress: [
+    "It’s gone! The press! The whole thing!",
+    "I stepped out for bread, came back to bare floor.",
+    "I never heard a sound.",
   ],
+  cake: [
+    "Shh! Walk softly. This is only a...",
+    "...a cake.",
+    "A very heavy cake. Please don’t knock.",
+    "You looked at the cake! Nobody looks at the cake.",
+    "Tiptoe! With the cake!",
+    "...WAS THAT LOUD?",
+  ],
+  dents: ["Four dents in the floor."],
   juneAfter: [
     "That was opening day. Nothing was wasted",
     "in Cardstoke back then.",
@@ -615,6 +625,119 @@ test("someone with nobody who can battle walks through the hall and gets nothing
   expect(keyOf(one.at)).toBe(keyOf(town(23, 15)));
 });
 
+// The Shushers in the market.
+
+const TRIO = ["press-cart", "shusher-two", "shusher-one"];
+const CAKE_FLAGS: Flag[] = [...FIXED, "badge-3"];
+const MARKET = town(23, 33);
+const BELOW_HALL: Spot = { at: town(23, 15), dir: "down" };
+const theirs = (one: Game) => TRIO.filter((id) => isHere(one, id));
+const heist = ZONES.cardstoke.scenes["press-heist"];
+/** Plays the scene, and gives its pages. Each of the three goes a tile at a time, and never onto the hero. */
+function playHeist(one: Game): string[] {
+  const said: string[] = [];
+  const last = new Map<string, readonly [number, number]>();
+  play(one, true, () => {
+    const page = one.top?.kind === "say" ? one.top.lines().join(" ") : "";
+    if (page && page !== said.at(-1)) said.push(page);
+    for (const { id, at } of one.world.people.cardstoke) {
+      if (!TRIO.includes(id)) continue;
+      const [x, y] = last.get(id) ?? at;
+      expect(Math.abs(at[0] - x) + Math.abs(at[1] - y), id).toBeLessThanOrEqual(1);
+      expect(at, id).not.toEqual([one.at.x, one.at.y]);
+      last.set(id, [at[0], at[1]]);
+    }
+  });
+  // Still in a line where they leave, the last one first.
+  const [cart, two, first] = TRIO.map((id) => last.get(id)!);
+  const apart = (a: readonly number[], b: readonly number[]) =>
+    Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]);
+  expect([first, apart(first, two), apart(two, cart)]).toEqual([[43, 34], 1, 1]);
+  return said;
+}
+
+test("with badge 3, the walk from the hall into the market meets the Shushers, once", () => {
+  const one = game([...TWO, ...CAKE_FLAGS], BELOW_HALL);
+  expect(theirs(one)).toEqual(TRIO);
+  // One of them stands on the tile itself.
+  walk(one, ahead(MARKET, "up"));
+  one.tick(20);
+  expect(one.cutscene).not.toBeNull();
+  expect(has(one, "press-gone")).toBe(false);
+  expect(playHeist(one)).toEqual(SAYS.cake);
+  expect([has(one, "press-gone"), theirs(one)]).toEqual([true, []]);
+
+  reopen(one);
+  for (const at of [BELOW_HALL.at, MARKET]) {
+    walk(one, at);
+    one.tick(400);
+    expect([keyOf(one.at), one.cutscene, theirs(one)]).toEqual([keyOf(at), null, []]);
+  }
+});
+
+test("without badge 3, the market has no Shushers and nothing starts", () => {
+  const one = game([...TWO, ...FIXED], BELOW_HALL);
+  walk(one, MARKET);
+  one.tick(400);
+  expect([keyOf(one.at), one.cutscene, theirs(one)]).toEqual([keyOf(MARKET), null, []]);
+});
+
+test("from the west bank, the Shushers walk up and off without a jump", () => {
+  const one = game([...TWO, ...CAKE_FLAGS], { at: town(14, 34), dir: "right" });
+  stepOn(one, "right");
+  one.tick(20);
+  expect([keyOf(one.at), one.cutscene === null]).toEqual(["cardstoke,15,34", false]);
+  expect(playHeist(one)).toEqual(SAYS.cake);
+  expect(theirs(one)).toEqual([]);
+});
+
+// The angler stands on the other one.
+test.each(heist.at!.filter(([x, y]) => canStand(newWorld(), town(x, y))))(
+  "the Shushers walk up to %d,%d and off without a jump",
+  (x, y) => {
+    const one = game([...TWO, ...CAKE_FLAGS], { at: town(x, y), dir: "down" });
+    one.tick(20);
+    expect(playHeist(one)).toEqual(SAYS.cake);
+    expect(theirs(one)).toEqual([]);
+  },
+);
+
+test("on foot, there is no way into the market that misses the Shushers", () => {
+  // With nobody in it, so only the ground is in the way.
+  const world = { ...newWorld({ flags: new Set(CAKE_FLAGS), when: "day" }), people: {} };
+  const gets = (shut: Set<string>) => {
+    const reached = new Map([[keyOf(BELOW_HALL.at), BELOW_HALL.at]]);
+    for (const at of reached.values())
+      for (const dir of dirs) {
+        const step = move(world, at, dir, () => false);
+        if (!("to" in step) || step.to.zone !== "cardstoke" || shut.has(keyOf(step.to))) continue;
+        reached.set(keyOf(step.to), step.to);
+      }
+    return reached.has("cardstoke,25,33");
+  };
+  expect(gets(new Set())).toBe(true);
+  expect(gets(new Set(heist.at!.map((spot) => keyOf(town(...spot)))))).toBe(false);
+});
+
+test("June and the empty spot, before the Shushers and after", () => {
+  const press: Spot = { at: place("cardstoke-museum", 5, 5), dir: "up" };
+  const spot = ahead(press.at, press.dir);
+  const label = (one: Game) => {
+    Object.assign(one, press);
+    one.tick(10);
+    return one.a;
+  };
+  const before = start(...CAKE_FLAGS);
+  expect(visit(before, JUNE)).toEqual(SAYS.juneAfter);
+  expect(visit(before, press)).toEqual([]);
+  expect([label(before), canStand(before.world, spot)]).toEqual(["", false]);
+
+  const after = start(...CAKE_FLAGS, "press-gone");
+  expect(visit(after, JUNE)).toEqual(SAYS.junePress);
+  expect(visit(after, press)).toEqual(SAYS.dents);
+  expect([label(after), canStand(after.world, spot)]).toEqual(["Read", true]);
+});
+
 const BOULDER = place("fold4", 48, 7);
 const HOLE = place("fold4", 47, 7);
 const BY_BOULDER: Spot = { at: place("fold4", 49, 7), dir: "left" };
@@ -688,7 +811,10 @@ test(
     expect(has(one, "badge-3", SAM_WON)).toBe(true);
     expect([one.gyms, [...one.abilities].sort()]).toEqual([3, ["cut", "light", "push"]]);
 
+    // Past the market.
+    expect(has(one, "press-gone")).toBe(false);
     get(BY_BOULDER.at);
+    expect(has(one, "press-gone")).toBe(true);
     expect(bouldersIn(one)).toEqual([keyOf(BOULDER)]);
     lean(one);
     expect([keyOf(one.at), bouldersIn(one)]).toEqual([keyOf(BOULDER), []]);

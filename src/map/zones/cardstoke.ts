@@ -4,6 +4,9 @@ import type { ZoneFile } from "../zones";
 /** Tam rides past, once. */
 const ARRIVAL: Cond = { not: ["rival-bike"] };
 
+/** Two Shushers take the museum's press through the market, once. */
+const HEIST: Cond = { has: ["badge-3"], not: ["press-gone"] };
+
 const FIXED: Cond = { has: ["lock-fixed"] };
 /** Has heard Sam and seen the museum's photo, in either order. */
 const KNOWS: Cond = { has: ["heard-sam", "seen-photo"] };
@@ -250,6 +253,10 @@ export default {
         { sets: "heard-sam", says: SAM },
       ],
     },
+    // In a line, so they can walk in one.
+    "press-cart": { at: [25, 33], who: "handcart", dir: "right", if: HEIST, says: [] },
+    "shusher-two": { at: [24, 33], who: "grunt-bunches", dir: "right", if: HEIST, says: [] },
+    "shusher-one": { at: [23, 33], who: "grunt-cap", dir: "right", if: HEIST, says: [] },
     "guard-left": {
       at: [22, 41],
       who: "gate-guard",
@@ -273,6 +280,49 @@ export default {
     },
   },
   scenes: {
+    // It starts wherever you come into the square on foot. No tile outside these leads in.
+    "press-heist": {
+      if: HEIST,
+      at: [
+        [15, 27],
+        [22, 27],
+        [23, 27],
+        [24, 27],
+        [25, 27],
+        [32, 27],
+        [32, 28],
+        [15, 34],
+        [15, 35],
+        [32, 34],
+        [27, 35],
+        [28, 35],
+      ],
+      do: [
+        { do: "walk", who: "press-cart", to: "hero", behind: ["shusher-two", "shusher-one"] },
+        { do: "turn", who: "press-cart", to: "hero" },
+        { do: "turn", who: "shusher-two", to: "hero" },
+        { do: "turn", who: "shusher-one", to: "hero" },
+        { do: "turn", who: "hero", to: "press-cart" },
+        {
+          do: "say",
+          says: [
+            ["Shh! Walk softly.", "This is only a..."],
+            ["...a cake."],
+            ["A very heavy cake.", "Please don’t knock."],
+            ["You looked at the cake!", "Nobody looks at the cake."],
+          ],
+        },
+        { do: "set", flag: "press-gone" },
+        { do: "say", says: [["Tiptoe! With the cake!"]] },
+        // The last one leads, since the hero may have the cart boxed in.
+        { do: "walk", who: "shusher-one", to: [31, 33], behind: ["shusher-two", "press-cart"] },
+        { do: "say", says: [["...WAS THAT LOUD?"]] },
+        { do: "walk", who: "shusher-one", to: [43, 34], behind: ["shusher-two", "press-cart"] },
+        { do: "leave", who: "shusher-one" },
+        { do: "leave", who: "shusher-two" },
+        { do: "leave", who: "press-cart" },
+      ],
+    },
     "hall-shut": {
       if: { not: ["lock-fixed"] },
       at: [[23, 15]],
