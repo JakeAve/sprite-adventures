@@ -1,6 +1,6 @@
 import { expect, test } from "vite-plus/test";
 import { keyOf, type Dir } from "../map/rules";
-import { signAt, ZONES, type Place } from "../map/zones";
+import { isLaterAt, signAt, ZONES, type Place } from "../map/zones";
 import type { Game } from "./game";
 import { read, toSave } from "./save";
 import { ALL_TRAINERS, edging, game, place, play, SLOW, stepOn, walk, WON } from "./walkthrough";
@@ -13,7 +13,15 @@ edging([
   {
     zone: "cardstoke",
     side: "up",
-    to: ["cardstoke-healing", "cardstoke-shop", "cardstoke-wall", "fold4"],
+    to: [
+      "cardstoke-bakery",
+      "cardstoke-bikes",
+      "cardstoke-healing",
+      "cardstoke-museum",
+      "cardstoke-shop",
+      "cardstoke-wall",
+      "fold4",
+    ],
     hows: ["biking", "surfing", "walking"],
   },
 ]);
@@ -100,9 +108,6 @@ test(
 
 test.each([
   ["the wrestling hall", 23, 14],
-  ["the Pressing House", 9, 13],
-  ["the bike shop", 23, 39],
-  ["the bakery", 35, 33],
   ["the north gate", 23, 3],
   ["the north gate", 24, 3],
   ["the house above another", 41, 38],
@@ -111,6 +116,17 @@ test.each([
   walk(one, town(x, y + 1));
   expect(ask(one, "up")).toEqual(signAt(town(x, y))!.says.map((page) => page.join(" ")));
   expect(keyOf(one.at)).toBe(keyOf(town(x, y + 1)));
+});
+
+test("the ground changes only where the picture does", () => {
+  for (const { after, tiles = [] } of ZONES.cardstoke.later) {
+    const isLater = isLaterAt(ZONES.cardstoke, new Set([after]));
+    for (const [, x, y, w, h] of tiles)
+      for (let i = 0; i < w * h; i++) {
+        const at = [x + (i % w), y + Math.floor(i / w)] as const;
+        expect(isLater(...at), at.join()).toBe(true);
+      }
+  }
 });
 
 test("with the rod, the canal can be fished", () => {

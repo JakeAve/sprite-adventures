@@ -1,4 +1,13 @@
+import type { Talk } from "../story";
 import type { ZoneFile } from "../zones";
+import town from "./cardstoke";
+
+/** Any guard up here takes the baker's buns. */
+const BUNS: Talk = {
+  if: { has: ["bike-lent"], not: ["buns-given"] },
+  sets: "buns-given",
+  says: [["Buns! Still warm.", "Tell the baker thanks."]],
+};
 
 /**
  * The top of Cardstoke's wall, a walk all the way round the city. Two flights of steps lead down into it.
@@ -10,6 +19,8 @@ export default {
   name: "City wall",
   kind: "outside",
   picture: "cardstoke-wall",
+  // The town below changes as it does down there. All of it is solid from up here.
+  later: town.later.map(({ after, areas }) => ({ after, areas })),
   grid: `
 ################################################
 #..............................................#
@@ -71,6 +82,7 @@ export default {
       who: "gate-guard",
       dir: "right",
       rides: true,
+      talks: [BUNS],
       says: [["Twelve laps today. The view", "hasn’t changed."]],
       moves: { path: [[17, 1]] },
     },
@@ -79,6 +91,7 @@ export default {
       who: "gate-guard",
       dir: "left",
       rides: true,
+      talks: [BUNS],
       says: [["Keep to one side. We don’t", "have bells."]],
       moves: { path: [[24, 2]] },
     },
@@ -87,6 +100,13 @@ export default {
       who: "gate-guard",
       dir: "down",
       rides: true,
+      talks: [
+        BUNS,
+        {
+          if: { has: ["lock-fixed"] },
+          says: [["I saw you fix the lock from", "up here. Nice turning."]],
+        },
+      ],
       says: [["You can see the lock from", "here. It doesn’t help."]],
       moves: { path: [[1, 40]] },
     },
@@ -95,6 +115,13 @@ export default {
       who: "gate-guard",
       dir: "up",
       rides: true,
+      talks: [
+        BUNS,
+        {
+          if: { has: ["buns-given"] },
+          says: [["Buns at noon again. You’ve", "made a guard very happy."]],
+        },
+      ],
       says: [["Buns used to come up at", "noon. I still look."]],
       moves: { path: [[46, 6]] },
     },
@@ -103,6 +130,7 @@ export default {
       who: "gate-guard",
       dir: "left",
       rides: true,
+      talks: [BUNS],
       says: [["No running on the wall. Oh,", "go on. A little."]],
       moves: { path: [[5, 45]] },
     },
@@ -111,6 +139,7 @@ export default {
       who: "gate-guard",
       dir: "right",
       rides: true,
+      talks: [BUNS],
       says: [["Nobody has ever attacked us.", "We’re very proud."]],
       moves: { path: [[43, 46]] },
     },

@@ -45,6 +45,15 @@ export const FLAGS = [
   // On loan, in Cardstoke only, until it goes back.
   "bike-lent",
   "bike-back",
+  // Chapter 5's canal: both of the first two, then both wheels, then the lock.
+  "heard-sam",
+  "seen-photo",
+  "wheel-shop",
+  "wheel-bakery",
+  "lock-fixed",
+  "met-jerry",
+  "buns-given",
+  "buns-paid",
 ] as const;
 export type Flag = (typeof FLAGS)[number];
 
