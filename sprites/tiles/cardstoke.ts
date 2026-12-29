@@ -6,8 +6,9 @@ import { SHEETS as OUTDOOR, ROOF as REDS, TREE, WATER, WOOD } from "./outdoor.ts
  * column and row are the tile's x and y in the zone. What is solid is in the zone's grid, so when you
  * move something here, move it there too.
  *
- * People and the town's lamps are the game's. The wall's picture has the town below in it, so the
- * lamps there are painted in. The night sheets are day colors too: only what is lit differs.
+ * People and the town's lamps are the game's, but the lamplight is painted in. The wall's picture has
+ * the town below in it, so the lamps there are painted in too. The night sheets are in night
+ * colors already, so the game does not darken them.
  */
 const TILE = 16;
 const W = 48;
@@ -119,7 +120,7 @@ const HOUSES: House[] = [
   house(13, 43, 7, 5, "cream", "teal", { sign: "cross" }),
   house(29, 43, 7, 6, "sun", "blue", { awning: "#3470c4", sign: "bag" }),
   house(37, 43, 3, 4, "sky", "red", { gable: true }),
-  house(41, 43, 3, 5, "sun", "brown"),
+  house(42, 43, 3, 5, "sun", "brown"),
 ];
 for (const b of HOUSES) lay("H", b.x, b.door - b.h + 1, b.w, b.h);
 lay("n", 44, 4, 1, 4);
@@ -193,7 +194,7 @@ const LAMPS: [number, number][] = [
 
 /* ---- the art ---- */
 const LIT = "#ffdc78";
-/** Lamplight. The game keeps this and `LIT` bright at night, so nothing here may tint them. */
+/** The glass of a lamp. This and `LIT` stay bright at night, so nothing here may tint them. */
 const GLOW = "#fff0b0";
 const STONE = ["#5c5c70", "#8c8c9c", "#bcbcc8"];
 
@@ -211,7 +212,17 @@ function blend(a: string, b: string, t: number) {
   return c;
 }
 const bright = (c: string) => night && (c === LIT || c === GLOW);
-const tone = (c: string) => (!far || bright(c) ? c : blend(c, night ? "#060a09" : "#dce8ff", 0.3));
+/** Night colors, as `grade` in `src/map/draw.ts` makes them. */
+const dusk = (c: string) =>
+  `#${rgb(c)
+    .map((v, i) => Math.round(v * [0.34, 0.4, 0.66][i] + [14, 16, 42][i]))
+    .map((v) => v.toString(16).padStart(2, "0"))
+    .join("")}`;
+const tone = (c: string) => {
+  if (bright(c)) return c;
+  const lit = night ? dusk(c) : c;
+  return far ? blend(lit, night ? "#101430" : "#dce8ff", 0.3) : lit;
+};
 const box = (x: number, y: number, w: number, h: number, c: string) =>
   rect(pen, x, y, w, h, tone(c));
 /** Changes the pixels that are there. */
@@ -440,7 +451,7 @@ function building(b: House) {
 
 /** The bicycle shop’s sign: an old lock wheel, whole, with ivy on it. */
 function signWheel(cx: number, cy: number) {
-  if (night) disc(cx, cy, 30, (x, y, w) => dither(x, y, w, 2));
+  if (night) disc(cx, cy, 30, lamplight(0.45));
   ironWheel(cx, cy, 24, false);
   for (const [i, j] of [
     [-24, -6],
@@ -770,24 +781,11 @@ function lamp(tx: number, ty: number) {
   for (const row of [0, 1]) stamp(art, night ? 1 : 0, row, x, y - TILE + row * TILE);
 }
 
-/** Every other pixel in every other row, or fewer. Only solid `LIT` stays bright at night, so light is dots. */
-function dither(x: number, y: number, w: number, step: number) {
-  for (let i = x; i < x + w; i++)
-    if ([0, step / 2].some((n) => i % step === n && y % step === n)) set(pen, i, y, LIT);
-}
-
-/**
- * Lamplight at `alpha`, laid over the night. The game darkens this sheet later, so this mixes with the
- * color that comes out as lamplight once darkened, which is brighter than white.
- */
-const LAMPLIGHT = [498, 360, 85];
+/** Lamplight at `alpha`, laid over the night. */
 const lamplight = (alpha: number) => (x: number, y: number, w: number) =>
-  tint(x, y, w, 1, (c) => {
-    const lit = rgb(c).map((v, i) => Math.min(255, Math.round(v + (LAMPLIGHT[i] - v) * alpha)));
-    return `#${lit.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
-  });
+  tint(x, y, w, 1, (c) => blend(c, LIT, alpha));
 
-/** `lamps` paints the lamps and their light in. */
+/** `lamps` paints the lamps in. Their light is in the picture either way, so it stays off the roofs. */
 function town(lamps: boolean) {
   pen = buf(W * TILE, H * TILE);
   const [grass, water] = [OUTDOOR.grass(), OUTDOOR.water()];
@@ -814,13 +812,10 @@ function town(lamps: boolean) {
     }
   // Light lies on the ground, so it goes down before anything that stands.
   if (night) {
-    if (lamps)
-      for (const r of [30, 17])
-        for (const [x, y] of LAMPS) disc(x * TILE + 8, y * TILE + 10, r, lamplight(0.14));
+    for (const r of [30, 17])
+      for (const [x, y] of LAMPS) disc(x * TILE + 8, y * TILE + 10, r, lamplight(0.14));
     for (const b of HOUSES)
-      disc((b.x + Math.floor(b.w / 2)) * TILE + 8, (b.door + 1) * TILE, 12, (x, y, w) =>
-        dither(x, y, w, 4),
-      );
+      disc((b.x + Math.floor(b.w / 2)) * TILE + 8, (b.door + 1) * TILE, 12, lamplight(0.14));
   }
 
   walls();

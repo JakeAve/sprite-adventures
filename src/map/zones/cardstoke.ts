@@ -63,11 +63,11 @@ export default {
 #HH.....~~~.....HHHHHHHHHHH..HHHH......HHHHH.HH#
 #HH.....~~~.....HHH.HHHHHHH..HHH.......HHHHH.HH#
 #HH.HHH.~H~.........HHHHHHH..HHHHHHH...HHSHH.HH#
-#HH.HHH.~H~..HHHHHHHHHHSHHH..HHHHHHH.....HHH.HH#
-#HH.HHH.~H~L.HHHHHHHH.....H..HHHHHHHLHHH.HHH.HH#
-#HH.HHH.~H~..HHHHHHH.L....L..HHHHHHH.HHH.HHH.HH#
-#HH.HSH.~~~..HHHHHHH.........HHHHHHH.HHH.HHH.HH#
-#HH.....~~~..HHHDHHH.HH..HH..HHHDHHH.HSH.HSH.HH#
+#HH.HHH.~H~..HHHHHHHHHHSHHH..HHHHHHH......HHHHH#
+#HH.HHH.~H~L.HHHHHHHH.....H..HHHHHHHLHHH..HHHHH#
+#HH.HHH.~H~..HHHHHHH.L....L..HHHHHHH.HHH..HHHHH#
+#HH.HSH.~~~..HHHHHHH.........HHHHHHH.HHH..HHHHH#
+#HH.....~~~..HHHDHHH.HH..HH..HHHDHHH.HSH..HSHHH#
 #HH.....~~~..........HH..HH..................HH#
 #HHHHHHHHHHHHHHHHHHHHHHXXHHuuHHHHHHHHHHHHHHHHHH#
 #HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH#
@@ -134,7 +134,7 @@ export default {
       says: [["Guards get bikes. I get a", "helmet. I’m saving up."]],
     },
     girl: {
-      at: [26, 42],
+      at: [28, 42],
       who: "girl",
       dir: "left",
       says: [["Straight up from the gate is", "the bike shop. Big red roof."]],
@@ -210,7 +210,7 @@ export default {
     { at: [5, 33], says: [["“Fishing. Back when it", "bites.”"]] },
     { at: [5, 42], says: [["The wall keeps this house in", "the shade. It’s asleep."]] },
     { at: [38, 43], says: [["Too narrow for visitors,", "says the note."]] },
-    { at: [42, 43], says: [["“Beware of the aunt.”"]] },
+    { at: [43, 43], says: [["“Beware of the aunt.”"]] },
   ],
   wild: {
     rod: [

@@ -44,6 +44,7 @@ test("Tam rides up once, as you first come in from Fold 4", () => {
   one.tick(20);
   expect([keyOf(one.at), one.cutscene === null]).toEqual(["cardstoke,23,44", false]);
   const said = new Set<string>();
+  const from = one.clock;
   play(one, true, () => {
     if (one.top?.kind === "say") said.add(one.top.lines().join(" "));
   });
@@ -52,6 +53,8 @@ test("Tam rides up once, as you first come in from Fold 4", () => {
     "You’re walking? Aw. That’s cute.",
   ]);
   expect([one.world.flags.has("rival-bike"), isHere(one, "rival")]).toEqual([true, false]);
+  // Nobody stands in the way, or Tam goes all round the shop.
+  expect(one.clock - from).toBeLessThan(12_000);
 
   walk(one, GATEHOUSE);
   walk(one, town(23, 44));
@@ -102,6 +105,7 @@ test.each([
   ["the bakery", 35, 33],
   ["the north gate", 23, 3],
   ["the north gate", 24, 3],
+  ["the house above another", 41, 38],
 ])("%s is shut, and says so, at %d,%d", (_, x, y) => {
   const one = game([...TWO, "rival-bike"], { at: town(23, 44), dir: "up" });
   walk(one, town(x, y + 1));

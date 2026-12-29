@@ -41,8 +41,9 @@ files to use. `src/map/outdoors.ts` picks the cells.
 
 `tiles/cardstoke.ts` draws whole maps, not pieces: Cardstoke and the top of its wall, 48 by 48 cells
 each. A cell's column and row are the tile's x and y in the zone, so the picture and the zone's grid
-must agree. The `-night` sheets are day colors too, with the lights on, and are used only at night.
-The game draws the people and the town's lamps. The lamps you see from the wall are in its picture.
+must agree. The game draws the people and the town's lamps. The lamps you see from the wall are in its
+picture. The `-night` sheets are in night colors already, with the lamplight and lit windows, so the
+game does not shift them.
 
 ## Colors
 

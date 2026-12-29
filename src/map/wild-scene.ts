@@ -102,7 +102,7 @@ export function drawWild(
   paint(ctx, tiles, placeWild(rows, lit, land, from, landAt), rows, lit, from);
 }
 
-/** Draws a map that is a picture, with its lamps and their light. */
+/** Draws a map that is a picture, with its lamps standing on it. */
 export function drawPicture(
   ctx: CanvasRenderingContext2D,
   tiles: WildTiles,
@@ -110,7 +110,10 @@ export function drawPicture(
   when: When,
   picture: Picture,
 ): void {
-  paint(ctx, tiles, placePicture(rows, when, picture), rows, when);
+  const { ground, pools, standing } = placePicture(rows, when, picture);
+  // The night sheet is in night colors already.
+  paint(ctx, tiles, { ground, pools, standing: [] }, rows, when === "night" ? "day" : when);
+  paint(ctx, tiles, { ground: [], pools: [], standing }, rows, when);
 }
 
 /**

@@ -299,7 +299,8 @@ test("a picture is a cell a tile, with only its lamps standing on it", () => {
         (cell) => `${sheet} ${cell}`,
       ),
     );
-    expect(pools).toHaveLength(when === "night" ? 1 : 0);
+    // The night sheet has the lamplight in it.
+    expect(pools).toEqual([]);
     const col = when === "night" ? 1 : 0;
     expect(standing.map((stamp) => `${stamp.sheet} ${show(stamp)}`)).toEqual([
       `lamp 1,0: ${col},0`,
