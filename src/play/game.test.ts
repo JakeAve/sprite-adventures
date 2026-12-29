@@ -653,7 +653,7 @@ test("jumping onto water over the edge keeps its raft and its splash", () => {
   });
 });
 
-test("crossing an edge is leaving: a cut bush is back", () => {
+test("a bush stays cut over a join, where it is still in sight", () => {
   withPair(() => {
     put("west", 2, 1, "left");
     game.pressA();
@@ -661,7 +661,7 @@ test("crossing an edge is leaving: a cut bush is back", () => {
     expect(tileAt(game.world, bush)).toBe(".");
     game.dir = "right";
     glide("right", "east,0,0");
-    expect(tileAt(game.world, bush)).toBe("C");
+    expect(tileAt(game.world, bush)).toBe(".");
   });
 });
 

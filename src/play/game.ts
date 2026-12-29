@@ -37,6 +37,7 @@ import {
   around,
   HOME,
   isLampPlace,
+  landAt,
   isUnlit,
   personAt,
   signAt,
@@ -276,7 +277,8 @@ export class Game {
   get scene(): MusicScene {
     const { kind, surfing, when } = this;
     const { music } = this.screens.findLast((screen) => screen.music !== undefined) ?? {};
-    return { zone: this.at.zone, kind, surfing, when, music };
+    const murk = landAt(this.at) === "murk" || undefined;
+    return { zone: this.at.zone, kind, surfing, when, murk, music };
   }
   /** Turning and walking on the spot can be interrupted; a real step cannot. */
   private get busy() {
@@ -919,7 +921,9 @@ export class Game {
   private arrive(to: Place, how: "way" | "edge" | "join" = "way") {
     if (how !== "join") this.entries++;
     if (how === "edge" || to.zone !== this.at.zone) {
-      reset(this.world, this.at.zone);
+      // Over a join the zone left is still in sight, so its bushes stay cut until a door.
+      reset(this.world, this.at.zone, how === "join");
+      if (how !== "join") this.world.cleared.clear();
       this.effects = [];
     }
     this.at = to;

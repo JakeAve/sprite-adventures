@@ -7,7 +7,7 @@ import type { Spot } from "./zones";
 /* Draws caves, forests and open country from the finished tile sheets. */
 export type WildTiles = Record<WildStamp["sheet"], Sheet>;
 
-const NAMES: WildSheet[] = [
+const NAMES: Exclude<WildSheet, "murk-floor" | "murk-path" | "murk-tree">[] = [
   "forest-floor",
   "cave-floor",
   "sand",
@@ -34,12 +34,30 @@ const NAMES: WildSheet[] = [
   "hushboard",
 ];
 
+/** A sheet with its red, green and blue turned down. */
+const shade = (
+  sheet: Sheet,
+  by: number[],
+  where: (rgb: Uint8ClampedArray) => boolean = () => true,
+): Sheet => ({
+  ...sheet,
+  data: sheet.data.map((v, i) => {
+    const pixel = sheet.data.subarray(i - (i % 4), i - (i % 4) + 3);
+    return where(pixel) ? v * (by[i % 4] ?? 1) : v;
+  }),
+});
+
 export async function loadWild(): Promise<WildTiles> {
   const [tiles, ...sheets] = await Promise.all([
     loadTiles(),
     ...NAMES.map(async (name) => [name, await loadSheet("tiles", name)] as const),
   ]);
-  return { ...tiles, ...Object.fromEntries(sheets) } as WildTiles;
+  const all = { ...tiles, ...Object.fromEntries(sheets) } as WildTiles;
+  all["murk-floor"] = shade(all["forest-floor"], [0.55, 0.62, 0.72]);
+  all["murk-path"] = shade(all.path, [0.72, 0.68, 0.7]);
+  // Only the leaves, which are the green pixels, so the trunks stay pale.
+  all["murk-tree"] = shade(all["pale-tree"], [0.5, 0.6, 0.72], ([r, g]) => g > r);
+  return all;
 }
 
 /** Caves have their own light, so the time of day never shows in one. */

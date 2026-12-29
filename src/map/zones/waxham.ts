@@ -41,7 +41,8 @@ TT...HoDoHS....ppSkSHoHDHHoHQQTT
 TT.f.pppppppppppppppppppp...~~TT
 TT...pppppppppppppppppppp...~~TT
 TTTTTTTTTTTTTTTppTTTTTTTTTTTTTTT
-TTTTTTTTTTTTTTTXXTTTTTTTTTTTTTTT`,
+TTTTTTTTTTTTTTTppTTTTTTTTTTTTTTT`,
+  joins: [{ side: "down", to: "pulpwood", by: -1 }],
   ways: {
     pinhole: { at: [4, 6], to: "pinhole/waxham" },
     healing: { at: [10, 15], to: "waxham-healing/out", emblem: "healing" },
@@ -49,8 +50,6 @@ TTTTTTTTTTTTTTTXXTTTTTTTTTTTTTTT`,
     gym: { at: [23, 8], to: "waxham-gym/out", emblem: "gym" },
     mill: { at: [23, 23], to: "waxham-mill/out" },
     inventor: { at: [7, 23], to: "waxham-inventor/out" },
-    pulpwood: { at: [15, 27], to: "pulpwood/waxham", front: [15, 26] },
-    pulpwood2: { at: [16, 27], to: "pulpwood/waxham2", front: [16, 26] },
   },
   // Whoever is here always is, so nobody can shut you in. Only what they say and do changes.
   people: {

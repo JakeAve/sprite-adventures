@@ -13,6 +13,8 @@ export type Scene = {
   zone: string;
   kind: "outside" | "inside" | "cave";
   surfing: boolean;
+  /** In the murky woods, which have their own tune. */
+  murk?: boolean;
   when: When;
   /** A screen's own tune, in place of the zone's. `null` is silence. */
   music?: TuneName | null;
@@ -46,7 +48,6 @@ const PLACES: Record<string, TuneName | undefined> = {
   waxham: "Dew Morning",
   "waxham-gym": "Held Breath",
   "waxham-mill": "Held Breath",
-  pulpwood: "Under Leaves",
   fold4: "Open Road",
   cardstoke: "Market Stalls",
   palimpsest: "Old Stones",
@@ -95,12 +96,14 @@ const VARIED: TuneName[] = [
   "Open Road",
   "Little Boat",
   "Under Leaves",
+  "Pale Trees",
   "Bottled Lightning",
 ];
 
-function tuneFor({ zone, kind, surfing, music }: Scene) {
+function tuneFor({ zone, kind, surfing, murk, music }: Scene) {
   if (music !== undefined) return music;
   if (surfing && kind === "outside" && zone !== "fold14") return "Little Boat";
+  if (murk) return "Pale Trees";
   return PLACES[zone] ?? KINDS[kind];
 }
 
