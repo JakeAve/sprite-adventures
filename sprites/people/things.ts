@@ -1,6 +1,8 @@
 import { CELLS } from "../contract.ts";
-import { flip, fromRows, sheet, type Sprite } from "../lib.ts";
+import { flip, fromRows, INK, sheet, type Sprite } from "../lib.ts";
 import { item } from "../tiles/obstacle.ts";
+import { WOOD } from "../tiles/outdoor.ts";
+import { FELT, LIME, PLUM } from "../tiles/story.ts";
 
 /* What is on the map but is nobody. Most lie there until taken, and look the same from every side. */
 
@@ -90,7 +92,41 @@ const minnarch = fromRows(
   },
 );
 
+/** Hushboard slabs in the villains' straps and label, tied round something tall, on two wheels. */
+const handcart = fromRows(
+  [
+    "...tPttPt...",
+    "..ttPttPtt..",
+    ".tttPttPttt.",
+    ".fffPffPFFF.",
+    ".dddPddPddd.",
+    "ffffPffPFFF.",
+    "ffffPffPFFF.",
+    "ddLLLLLLLLd.",
+    ".fLPPPPPPLFF",
+    ".fLLLLLLLLFF",
+    ".dLPPPPLLLdd",
+    "fffLLLLLLFF.",
+    "dddkPddPkdd.",
+    "wkkkwwwwkkkw",
+    ".kwk....kwk.",
+    ".kkk....kkk.",
+    "..k......k..",
+  ],
+  {
+    t: FELT[3],
+    f: FELT[2],
+    F: FELT[1],
+    d: FELT[0],
+    P: PLUM[1],
+    L: LIME,
+    k: INK,
+    w: WOOD[2],
+  },
+);
+
 export const SHEETS = {
+  handcart: () => still(handcart),
   minnarch: () =>
     sheet(
       "people",
