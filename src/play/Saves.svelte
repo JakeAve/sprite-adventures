@@ -66,7 +66,9 @@
   /** Moves the cursor, wrapping at either end. */
   export function step(by: number) {
     const all = controls();
-    all[(at + by + all.length) % all.length].focus();
+    // Set here too: a page that isn't focused may not report the focus.
+    at = (at + by + all.length) % all.length;
+    all[at].focus();
   }
   /** Picks the row under the cursor. Sharing and the file picker need it called from a tap. */
   export const pick = () => controls()[at].click();
