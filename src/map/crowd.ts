@@ -26,7 +26,7 @@ import {
 } from "./zones";
 
 /** Milliseconds a tile. */
-const STEP = 267;
+export const STEP = 220;
 /** Milliseconds between things to do, plus up to `MORE`. */
 const PAUSE = 800;
 const MORE = 1200;
