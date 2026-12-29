@@ -34,7 +34,7 @@ test("only the dark tiles of a cave are covered, on the map and past it", () => 
   expect(covered(ZONES.pinhole.rows[0].length * 16 + 5, top * 16)).toBe(true);
 });
 
-test("a rider is on a red bike, long from the side, and nobody else is", () => {
+test("a rider is on a red bike no wider than its tile, and nobody else is", () => {
   const drawn = (one: Parameters<typeof drawRide>[1], light: "day" | "night" = "day") => {
     const boxes: { left: number; right: number; w: number; h: number; colour: unknown }[] = [];
     const ctx = {
@@ -46,14 +46,14 @@ test("a rider is on a red bike, long from the side, and nobody else is", () => {
     drawRide(ctx as unknown as CanvasRenderingContext2D, one, 160, 160, light);
     return boxes;
   };
-  // The handlebar grip, 5 by 2, leads the way.
+  // The handlebar grip, 3 by 1, leads the way.
   const grip = (dir: "left" | "right") =>
-    drawn({ rides: true, dir }).find(({ w, h }) => w === 5 && h === 2)!;
+    drawn({ rides: true, dir }).find(({ w, h }) => w === 3 && h === 1)!;
   expect(grip("left").right).toBeLessThan(168);
   expect(grip("right").left).toBeGreaterThan(168);
   const side = drawn({ rides: true, dir: "left" });
   expect(side.some(({ colour }) => colour === "#cc4030")).toBe(true);
-  expect(Math.min(...side.map(({ left }) => left))).toBeLessThan(160);
+  expect(side.every(({ left, right }) => left >= 160 && right <= 176)).toBe(true);
   const front = drawn({ rides: true, dir: "down" });
   expect(front.some(({ colour }) => colour === "#cc4030")).toBe(true);
   expect(front.every(({ left, right }) => left >= 160 && right <= 176)).toBe(true);
