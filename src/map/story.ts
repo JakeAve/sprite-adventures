@@ -56,7 +56,7 @@ export const FLAGS = [
   "buns-given",
   "buns-paid",
   "badge-3",
-  // The Shushers have been through the market with it.
+  // The Shushers have wheeled it past the wrestling hall and away.
   "press-gone",
   // The guards on Cardstoke's wall who have had their buns. The fourth also sets `buns-given`.
   "buns-north-west",
