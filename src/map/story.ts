@@ -40,6 +40,11 @@ export const FLAGS = [
   "night-band",
   "home-map",
   "rival-bike",
+  // Yours for good.
+  "bike",
+  // On loan, in Cardstoke only, until it goes back.
+  "bike-lent",
+  "bike-back",
 ] as const;
 export type Flag = (typeof FLAGS)[number];
 
@@ -64,6 +69,11 @@ export const holds = ({ has, any, not, time }: Cond = {}, { flags, when }: Facts
   !not?.some((flag) => flags.has(flag)) &&
   (!time || time.includes(when));
 
+/** Whether the hero has a bike to ride in this zone: their own, or the one on loan in Cardstoke. */
+export const rides = ({ flags }: Facts, zone: string): boolean =>
+  flags.has("bike") ||
+  (flags.has("bike-lent") && !flags.has("bike-back") && zone.startsWith("cardstoke"));
+
 /** One thing that happens in a scene. `who` is a person in the zone, or `"hero"` for the player. */
 export type Step =
   | { do: "say"; says: string[][] }
@@ -74,7 +84,7 @@ export type Step =
   | { do: "leave"; who: string }
   | { do: "set"; flag: Flag }
   /** Does nothing if the flag is already set, so nothing is given twice. */
-  | { do: "give"; item: ItemId; flag: Flag }
+  | { do: "give"; item: ItemId; count?: number; flag: Flag }
   /** An egg for the team, or for a box if the team is full. As with `give`, only once. */
   | { do: "egg"; species: SpeciesId; flag: Flag }
   /** Makes the team whole. Losing puts you `at` from then on. */

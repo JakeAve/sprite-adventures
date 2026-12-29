@@ -6,7 +6,7 @@ import { SPECIES } from "../creatures/species";
 import type { Random } from "../creatures/types";
 import { BAG, withMore, without, type Bag } from "../items/bag";
 import type { ItemId } from "../items/items";
-import { Crowd } from "../map/crowd";
+import { Crowd, STEP } from "../map/crowd";
 import type { When } from "../map/draw";
 import { groundAt, meet } from "../map/encounters";
 import {
@@ -31,7 +31,7 @@ import {
   type Dir,
 } from "../map/rules";
 import { SPOTS } from "../map/staging";
-import { BADGES, type Badge, type Facts, type Scene, type Step } from "../map/story";
+import { BADGES, rides, type Badge, type Facts, type Scene, type Step } from "../map/story";
 import { prizeOf, titleOf, TRAINER_KINDS } from "../map/trainers";
 import {
   around,
@@ -82,7 +82,7 @@ export const NAME = "Robin";
 export const QUICK = ["Bike", "Lamp"] as const;
 
 /** Milliseconds a tile. Starting guesses, to tune by feel. */
-const WALK = 267;
+const WALK = STEP;
 const RUN = 133;
 const BIKE = 67;
 const SLIDE = 67;
@@ -236,6 +236,10 @@ export class Game {
   get facts(): Facts {
     return { flags: this.world.flags, when: this.when };
   }
+  /** Whether there is a bike to ride here. Indoors and on the water it still has to wait. */
+  get rides(): boolean {
+    return rides(this.facts, this.at.zone);
+  }
   private get badges() {
     return (Object.keys(BADGES) as Badge[]).filter((id) => this.world.flags.has(id));
   }
@@ -370,7 +374,8 @@ export class Game {
   pressQuick(slot: number) {
     if (!this.free) return;
     if (QUICK[slot] === "Bike") {
-      if (this.kind === "inside") this.say([["No bikes indoors."]]);
+      if (!this.rides) this.say([["You have no bike of", "your own yet."]]);
+      else if (this.kind === "inside") this.say([["No bikes indoors."]]);
       else if (this.surfing) this.say([["Not on the water."]]);
       else {
         this.biking = !this.biking;
@@ -935,7 +940,7 @@ export class Game {
     gather(this.world, this.when, to, far);
     gatherUnseen(this.world, this.when, to, near);
     this.changes++;
-    if (this.kind === "inside") this.biking = false;
+    if (this.kind === "inside" || !this.rides) this.biking = false;
     if (!isLampPlace(this.at)) this.lamp = false;
   }
 

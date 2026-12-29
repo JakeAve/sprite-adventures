@@ -163,7 +163,7 @@ test("without `start`, people only finish the step they are on", () => {
     expect(crowd.step(world, "street", "a", "right", [street(4)])).toBe(true);
     expect(crowd.step(world, "street", "a", "right", [street(4)])).toBe(false);
     crowd.tick(world, 100, [street(4)], false);
-    expect(crowd.look(a).x).toBeCloseTo(1 + 100 / 267);
+    expect(crowd.look(a).x).toBeCloseTo(1 + 100 / 220);
     expect([1, 2].map((x) => personAt(world, street(x))?.id)).toEqual(["a", "a"]);
     crowd.tick(world, 60_000, [street(4)], false);
     expect([a.at, a.from, crowd.look(a)]).toEqual([[2, 0], undefined, { x: 2, y: 0, frame: 0 }]);

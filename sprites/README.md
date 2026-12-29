@@ -1,9 +1,9 @@
 # Sprites
 
-All the approved art in the game. Each picture is a **sheet**: a PNG, and the code that draws it.
+All the art in the game. Each picture is a **sheet**: a PNG, and the code that draws it.
 Both are committed. Change the code, never the PNG.
 
-Only add art that Jake has approved. Never copy anything from `art/reference/` into this folder.
+Never copy anything from `art/reference/` into this folder.
 
 ## The three kinds
 

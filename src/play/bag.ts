@@ -153,7 +153,7 @@ export function openBag(game: Game): void {
           () => openItems(kind, from, row),
         );
       };
-      const { teaches } = GOODS[item];
+      const { name, teaches, shared } = GOODS[item];
       // The list stays open, or half the menu would show under the moves.
       if (teaches)
         return askLearner(game, teaches, () => {
@@ -161,6 +161,14 @@ export function openBag(game: Game): void {
           openItems(kind, from, row);
         });
       if (kind === "held") return askHolder(game, item, done);
+      if (shared) {
+        const fed = game.party.map((creature) => useOn(item, creature));
+        if (!fed.some(Boolean)) return tell({ game }, "It would do nothing for your team.");
+        const bag = withMore(game.bag, item, -1);
+        game.party = game.party.map((creature, at) => fed[at] ?? creature);
+        game.bag = bag;
+        return done(`Your team shared the ${name}.`);
+      }
       const team = () => game.party;
       if (kind === "change") {
         const works = (_: ItemId, { species }: Creature) => becomes(species, item);
@@ -187,7 +195,7 @@ export function openBag(game: Game): void {
 export function openBattleBag(fight: Fight): void {
   const { game } = fight;
   const bag = without(game.bag, fight.state.spent);
-  const ids = inBag(bag, ["capsule", "healing"]);
+  const ids = inBag(bag, ["capsule", "healing"]).filter((id) => !GOODS[id].shared);
   if (!ids.length) return sayEmpty(game);
   const back = () => game.close(screen);
   const rows = rowsOf(bag, ids, (item) => {

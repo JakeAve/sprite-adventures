@@ -112,6 +112,41 @@ const openFromMenuAgain = () => {
   openFromMenu();
 };
 
+test("bread is shared at once by all it can help, and costs one", () => {
+  const well = create("oakub", 20, () => 0.5);
+  const full = statsOf(well).hp;
+  const hurt = { ...well, hp: full - 30 };
+  const nearly = { ...well, hp: full - 5 };
+  const fainted = { ...well, hp: 0 };
+  const ill: Creature = { ...well, status: { kind: "burn" } };
+  const egg: Creature = { ...fainted, egg: 100 };
+  game.party = [hurt, nearly, well, fainted, ill, egg];
+  game.kept = [hurt];
+  give({ bread: 2 });
+  openFromMenu();
+  pick("Healing", "Loaf of Bread");
+  expect(said()).toBe("Your team shared the Loaf of Bread.");
+  expect([game.party, game.kept, counts()]).toEqual([
+    [{ ...well, hp: full - 10 }, well, well, fainted, ill, egg],
+    [hurt],
+    { bread: 1 },
+  ]);
+  game.pressA();
+  expect([picked(), top().rows[0].value!()]).toEqual(["Loaf of Bread", "× 1"]);
+});
+
+test.each([["nobody to help"], ["an empty team"]])("bread is kept with %s", (team) => {
+  const [, bo] = game.party;
+  game.party = team === "an empty team" ? [] : [bo, { ...bo, hp: 0 }];
+  give({ bread: 1 });
+  const before = toSave(game);
+  openFromMenu();
+  pick("Healing", "Loaf of Bread");
+  expect(said()).toBe("It would do nothing for your team.");
+  game.pressA();
+  expect([picked(), toSave(game)]).toEqual(["Loaf of Bread", before]);
+});
+
 test("the last of everything leaves the menu", () => {
   give({ bandage: 1 });
   openFromMenu();
@@ -439,7 +474,7 @@ test("clearing the screens at any step of either leaves the party and bag", () =
 });
 
 test("in a battle, only capsules and healing are listed", () => {
-  give({ whetstone: 1, bandage: 1, "moss-lump": 1, ...DISCS });
+  give({ whetstone: 1, bandage: 1, bread: 1, "moss-lump": 1, ...DISCS });
   const state = newBattle(game.party, [create("nibbin", 3, () => 0.5)]);
   openBattleBag({ game, state } as Fight);
   expect(labels()).toEqual(["Bandage"]);
@@ -498,6 +533,7 @@ test("everything in GOODS works or is refused, and fits, on the map and in battl
       pick(label);
       if (said()) {
         saidFits();
+        game.party = team;
         continue;
       }
       const { kind, teaches } = GOODS[id];

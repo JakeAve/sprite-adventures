@@ -151,6 +151,15 @@ test("a deal is done before the words, and the list opens again on its row", () 
   leaves();
 });
 
+test("bread is bought at 300 and sold at 150", () => {
+  pick("Buy", "Loaf of Bread", "× 1");
+  expect(has()).toEqual([2700, { capsule: 5, bread: 1 }]);
+  a();
+  b();
+  pick("Sell", "Loaf of Bread", "× 1");
+  expect(has()).toEqual([2850, { capsule: 5 }]);
+});
+
 test("the shop sells everything with a price, and buys only that", () => {
   pick("Buy");
   expect(labels()).toEqual(priced().map((id) => GOODS[id].name));

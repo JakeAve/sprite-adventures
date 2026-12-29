@@ -28,6 +28,7 @@ test.each<[ItemId, Partial<Record<"hurt" | "ill" | "fainted", Partial<Creature>>
   ["night-band", {}],
   ["map", {}],
   ["bandage", { hurt: { hp: full - 10 } }],
+  ["bread", { hurt: { hp: full - 10 } }],
   ["big-bandage", { hurt: { hp: full } }],
   ["tea-bag", { ill: { status: null } }],
   ["wake-up-bell", { fainted: { hp: Math.ceil(full / 2) } }],
