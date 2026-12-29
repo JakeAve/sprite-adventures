@@ -12,6 +12,8 @@ import { SHEETS as OUTDOOR, ROOF as REDS, TREE, WATER, WOOD } from "./outdoor.ts
  *
  * The `-later` sheets have every change of chapter 5 made: both old wheels taken, the lock mended and the
  * barges moved on.
+ *
+ * `cardstoke-ground` is the mask for walking behind roofs, and `city-wall` is the same wall seen from Fold 4.
  */
 const TILE = 16;
 const W = 48;
@@ -42,14 +44,17 @@ const STEPS: [x: number, y: number, h: number][] = [
 ];
 for (const [x, y, h] of STEPS) lay("E", x, y, 2, h);
 const TOWERS: [x: number, y: number, w: number, h: number][] = [
-  [0, 0, 3, 4],
-  [45, 0, 3, 4],
-  [0, 44, 3, 4],
-  [45, 44, 3, 4],
   [21, 0, 2, 4],
   [25, 0, 2, 4],
-  [21, 43, 2, 5],
-  [25, 43, 2, 5],
+  [21, 44, 2, 4],
+  [25, 44, 2, 4],
+];
+/** One in each outer corner, narrower than the wall, so the walk goes round it. */
+const CORNERS: typeof TOWERS = [
+  [0, 0, 2, 4],
+  [46, 0, 2, 4],
+  [0, 44, 2, 4],
+  [46, 44, 2, 4],
 ];
 
 const BRIDGES: [x: number, y: number, w: number, h: number, across: boolean][] = [
@@ -139,7 +144,6 @@ const STALLS: [x: number, y: number, stripe: string, goods?: string][] = [
   [16, 33, "#3470c4"],
   [27, 30, "#2c7c54", "#e07838"],
   [16, 36, "#e07838"],
-  [29, 36, "#cc4030"],
 ];
 
 const BARGES: [x: number, y: number, long: number, up: boolean, load: string][] = [
@@ -165,19 +169,12 @@ const PLANTERS: [number, number][] = [
   [31, 16],
   [14, 29],
   [31, 29],
-  [19, 36],
-  [32, 36],
 ];
 
 /** The lock's two drain wheels, both broken until later, two tiles by two. */
 const WHEELS: [number, number][] = [
   [32, 16],
   [39, 17],
-];
-/** Parked bikes by the road to the shop. */
-const RACKS: [number, number][] = [
-  [20, 40],
-  [26, 40],
 ];
 
 /** Lamps, by the tile they stand on. They are two tall. */
@@ -195,8 +192,8 @@ const LAMPS: [number, number][] = [
   [44, 29],
   [11, 40],
   [36, 40],
-  [21, 41],
-  [26, 41],
+  [20, 40],
+  [26, 40],
   [15, 7],
   [33, 9],
   [40, 16],
@@ -363,6 +360,7 @@ function emblem(sign: NonNullable<House["sign"]>, x: number, y: number) {
   }
 }
 
+/** The roof starts low in the top row: people walk behind it there, and their heads must show. */
 function building(b: House) {
   const [x, w] = [b.x * TILE, b.w * TILE];
   const base = (b.door + 1) * TILE;
@@ -377,15 +375,16 @@ function building(b: House) {
   box(x + 1, base - 3, w - 2, 3, wall[0]);
 
   if (b.gable) {
-    const rise = eave - top;
+    const peak = top + 4;
+    const rise = eave - peak;
     for (let i = 0; i < rise; i++) {
       const half = Math.round(((i + 1) / rise) * (w / 2));
-      box(x + w / 2 - half, top + i, half * 2, 1, i % 8 === 7 ? roof[0] : roof[1]);
-      box(x + w / 2 - half, top + i, 3, 1, roof[2]);
-      box(x + w / 2 + half - 4, top + i, 4, 1, roof[0]);
+      box(x + w / 2 - half, peak + i, half * 2, 1, i % 8 === 7 ? roof[0] : roof[1]);
+      box(x + w / 2 - half, peak + i, 3, 1, roof[2]);
+      box(x + w / 2 + half - 4, peak + i, 4, 1, roof[0]);
     }
     box(x - 1, eave - 2, w + 2, 3, roof[0]);
-  } else roofRows(x - 1, top + 2, w + 2, eave - top - 2, roof);
+  } else roofRows(x - 1, top + 8, w + 2, eave - top - 8, roof);
   shade(x + 1, eave + (b.gable ? 1 : 0), w - 2, 3);
 
   const door = x + Math.floor(b.w / 2) * TILE;
@@ -570,31 +569,31 @@ const WALLSTONE = ["#fff0d4", "#d8ccbc", "#b8a498", "#8c7880"];
 const [CAP, WALK, FACE, DEEP] = WALLSTONE;
 
 /** Flags underfoot, between two parapets. */
-function walkway(x: number, y: number, w: number, h: number) {
+function walkway(x: number, y: number, w: number, h: number, step = 12, across = w > h) {
   box(x, y, w, h, WALK);
-  const across = w > h;
-  for (let i = 0; i < (across ? w : h); i += 12)
+  for (let i = 0; i < (across ? w : h); i += step)
     if (across) box(x + i, y, 1, h, FACE);
     else box(x, y + i, w, 1, FACE);
 }
 /** A parapet's teeth, running across or down. */
-function merlons(x: number, y: number, len: number, across: boolean) {
+function merlons(x: number, y: number, len: number, across: boolean, step = 10, tooth = 6) {
   if (across) box(x, y + 3, len, 3, FACE);
   else box(x + 2, y, 3, len, FACE);
-  for (let i = 0; i < len; i += 10)
+  for (let i = 0; i < len; i += step)
     if (across) {
-      box(x + i, y, 6, 5, CAP);
-      box(x + i, y + 5, 6, 3, DEEP);
+      box(x + i, y, tooth, 5, CAP);
+      box(x + i, y + 5, tooth, 3, DEEP);
     } else {
-      box(x, y + i, 7, 6, CAP);
-      box(x, y + i + 6, 7, 2, DEEP);
+      box(x, y + i, 7, tooth, CAP);
+      box(x, y + i + tooth, 7, 2, DEEP);
     }
 }
 function masonry(x: number, y: number, w: number, h: number) {
   box(x, y, w, h, FACE);
   for (let row = 0; row < h; row += 8) {
-    box(x, y + row + 7, w, 1, DEEP);
-    for (let i = (row / 8) % 2 ? 4 : 12; i < w; i += 16) box(x + i, y + row, 1, 7, DEEP);
+    const tall = Math.min(7, h - row);
+    if (tall === 7) box(x, y + row + 7, w, 1, DEEP);
+    for (let i = (row / 8) % 2 ? 4 : 12; i < w; i += 16) box(x + i, y + row, 1, tall, DEEP);
   }
   box(x, y, w, 3, DEEP);
 }
@@ -677,13 +676,20 @@ function steps([tx, ty, th]: (typeof STEPS)[number]) {
   }
 }
 
-function tower([tx, ty, tw, th]: (typeof TOWERS)[number]) {
+/** `face` is how much of it is stone, and the rest is roof. `door` is the x of a doorway, from its left. */
+function tower(
+  [tx, ty, tw, th]: (typeof TOWERS)[number],
+  { face = 34, door, lit = false }: { face?: number; door?: number; lit?: boolean } = {},
+) {
   const [x, y, w, h] = [tx * TILE, ty * TILE, tw * TILE, th * TILE];
-  const cap = h - 34;
-  shade(x + 4, y + cap + 6, w, h - cap - 6);
-  masonry(x, y + cap, w, 34);
-  glass(x + w / 2 - 3, y + cap + 9, 6, 10, INK);
-  box(x + w / 2 - 4, y + cap + 19, 8, 2, CAP);
+  const cap = h - face;
+  shade(x + 4, y + cap + 6, w, face - 6);
+  masonry(x, y + cap, w, face);
+  if (door !== undefined) arch(x + door, y + cap + 7, 12, face - 7, "#22304c");
+  // The window is in the middle, or in the middle of what the doorway leaves.
+  const mid = door === undefined ? w / 2 : door < w / 2 ? w - 7 : 7;
+  glass(x + mid - 3, y + cap + 9, 6, 10, lit ? LIT : INK);
+  box(x + mid - 4, y + cap + 19, 8, 2, CAP);
   roofRows(x - 2, y + 2, w + 4, cap - 2, ROOF.red);
   box(x - 2, y + cap, w + 4, 3, ROOF.red[0]);
 }
@@ -753,8 +759,9 @@ function bike(x: number, y: number) {
 function tube() {
   const [x, y] = [44 * TILE, 4 * TILE];
   shade(x + 7, y + 6, 10, 64);
-  box(x + 3, y + 2, 10, 64, "#d07840");
-  box(x + 3, y + 2, 4, 64, "#f0a060");
+  // Down to the post office's roof, which starts 8 into the next tile.
+  box(x + 3, y + 2, 10, 70, "#d07840");
+  box(x + 3, y + 2, 4, 70, "#f0a060");
   for (let i = 0; i < 64; i += 20) box(x + 1, y + i, 14, 4, "#f0b430");
 }
 
@@ -832,14 +839,14 @@ function town(far: boolean) {
 
   walls();
   STEPS.forEach(steps);
-  // From the wall there are none at the corners: they would fill the walk.
-  for (const t of TOWERS) if (!far || t[2] === 2) tower(t);
+  for (const t of TOWERS) tower(t);
+  // The wall's own picture draws these itself, nearer.
+  if (!far) for (const t of CORNERS) tower(t);
   BRIDGES.forEach(bridge);
   gates();
   (later ? BARGES_LATER : BARGES).forEach(barge);
   tube();
   WHEELS.forEach(lockWheel);
-  for (const [x, y] of RACKS) bike(x * TILE - 4, y * TILE + 5);
   // From the back, so what is nearer covers what is behind.
   const things: [number, () => void][] = [
     ...HOUSES.map((b): [number, () => void] => [b.door, () => building(b)]),
@@ -884,6 +891,53 @@ function wallTop() {
   // The roofs of the gatehouses you ride past, clear of where you walk.
   for (const x of [21, 25])
     for (const y of [0, bottom - TILE]) roofRows(x * TILE - 2, y, 36, TILE, ROOF.red);
+  // A guard stands in each corner tower's doorway, his bicycle parked beside it.
+  for (const [x, y] of CORNERS) {
+    const west = x === 0;
+    tower([x, y, 2, 3], { face: 26, door: west ? 18 : 2 });
+    bike(west ? 7 : right - 32, (y ? 43 : 3) * TILE + 6);
+  }
+}
+
+/**
+ * What the game cuts out of the finished picture to get what goes in front of people: clear where a house
+ * or the fountain covers its top row, which people walk behind, and solid everywhere else.
+ */
+function ground() {
+  // `shade` skips clear pixels, so on an empty picture these leave only their own shapes.
+  pen = buf(W * TILE, H * TILE);
+  HOUSES.forEach(building);
+  fountain();
+  const tops = [...HOUSES.map((b) => [b.x, b.door - b.h + 1, b.w]), [22, 29, 4]];
+  const open = new Set(
+    tops.flatMap(([x, y, w]) => Array.from({ length: w }, (_, i) => y * W + x + i)),
+  );
+  pen.p = pen.p.map((c, i) => {
+    const [x, y] = [i % pen.w, Math.floor(i / pen.w)];
+    return c && open.has((y >> 4) * W + (x >> 4)) ? null : INK;
+  });
+}
+
+/**
+ * The wall from outside, for Fold 4, in cells it can repeat: teeth, walk, then three rows of face. Its columns
+ * are the wall, a tower's two halves, the gate's two halves, and the tower again with its window lit.
+ */
+function cityWall() {
+  pen = buf(7 * TILE, 5 * TILE);
+  // Towers first: the wall then covers their eaves, which would spill into the cells beside them.
+  tower([1, 0, 2, 5], { face: 46 });
+  tower([5, 0, 2, 5], { face: 46, lit: true });
+  for (const [x, w] of [
+    [0, TILE],
+    [3 * TILE, 2 * TILE],
+  ]) {
+    walkway(x, 0, w, 32, TILE, true);
+    merlons(x, 0, w, true, 8, 5);
+    masonry(x, 32, w, 48);
+    box(x, 30, w, 3, CAP);
+  }
+  // Two narrower than the town’s, so its stones stay in the gate’s own cells.
+  arch(3 * TILE + 3, 46, 26, 34, "#22304c");
 }
 
 const light =
@@ -904,4 +958,6 @@ export const SHEETS = {
   "cardstoke-later-night": light(true, () => town(false), true),
   "cardstoke-wall-later": light(false, wallTop, true),
   "cardstoke-wall-later-night": light(true, wallTop, true),
+  "cardstoke-ground": light(false, ground),
+  "city-wall": light(false, cityWall),
 };

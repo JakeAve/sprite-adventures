@@ -3,7 +3,7 @@ import { read } from "../play/save";
 import { problems } from "./check";
 import { explore } from "./roam";
 import { act, DIRS, keyOf, newWorld, type Dir } from "./rules";
-import { ZONES, type Way } from "./zones";
+import { ZONES } from "./zones";
 
 /** The rooms of this story. */
 const INSIDES = [
@@ -19,31 +19,6 @@ const INSIDES = [
   "cardstoke-museum-upstairs",
   "cardstoke-narrow",
 ];
-
-/** Doors that Cardstoke does not have yet, by the words on the shut one. Goes once the real ones are in. */
-const DOORS: Record<string, string> = {
-  knockers: "You knock. Somebody inside",
-  bargeman: "Locked. The doormat says",
-  "lock-watcher": "“Gone to look at the lock.",
-  lemons: "It smells of somebody else’s",
-  angler: "“Fishing. Back when it",
-  lamplighter: "The wall keeps this house in",
-  narrow: "Too narrow for visitors,",
-  aunt: "“Beware of the aunt.”",
-};
-const { signs, rows, ways } = ZONES.cardstoke;
-const grid = rows.map((row) => row.split(""));
-const doors: Record<string, Way> = {};
-for (const [name, words] of Object.entries(DOORS)) {
-  const { at } = signs.find(({ says }) => says[0]?.[0] === words)!;
-  grid[at[1]][at[0]] = "D";
-  doors[name] = { at, to: `cardstoke-${name}/out` };
-}
-ZONES.cardstoke = {
-  ...ZONES.cardstoke,
-  rows: grid.map((row) => row.join("")),
-  ways: { ...ways, ...doors },
-};
 
 test("the rooms keep the map's rules", () => {
   expect(problems([...INSIDES, "cardstoke"])).toEqual([]);

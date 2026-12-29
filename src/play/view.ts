@@ -556,11 +556,11 @@ function cover(ctx: CanvasRenderingContext2D, game: Game, front: Front, px: numb
   treesInFront(ctx, game, front, px, py);
 }
 
-/** Put the treetops, lamps and stacks from the rows below back over something drawn at these pixels. */
+/** Put roofs, and the treetops, lamps and stacks from the rows below, back over something drawn at these pixels. */
 function treesInFront(
   ctx: CanvasRenderingContext2D,
   game: Game,
-  { light, sheets }: Front,
+  { backdrop, light, sheets }: Front,
   px: number,
   py: number,
 ) {
@@ -568,8 +568,10 @@ function treesInFront(
   // Only that patch: a whole tree put back would show its trunk over the tree below it.
   ctx.save();
   ctx.beginPath();
-  ctx.rect(px - 1, py - 6, TILE + 3, TILE + 6);
+  const patch: Area = [px - 1, py - 6, TILE + 3, TILE + 6];
+  ctx.rect(...patch);
   ctx.clip();
+  backdrop.front(ctx, game, patch);
   for (const y of [ty + 1, ty + 2])
     for (const x of [tx - 1, tx, tx + 1, tx + 2]) {
       if (y * TILE <= py) continue;

@@ -25,6 +25,7 @@ import type { Land, Picture } from "./wild";
  * Solid    T tree  # cliff or wall  B fence  r rock  H house  c counter  L lamp
  *          A lantern  G bug jar, four together  Q waterwheel, six together
  *          1 2 3 roof  o window
+ *          I city wall  U a tower of it, two wide, on both sides of a gate of two D
  *          h beehive  n paper roll  k hushboard stack  K hand press
  *          F photo of the lock  + printed panel  * bicycle wheel, in a `room` only
  *          P picture  a emblem  e bed  l plant  z stove  y pennant, in a `room` only

@@ -9,7 +9,8 @@ import type { Spot } from "./zones";
  * Ground   , sand  = bridge, left to right only  E steps  s slope  _ ice
  * Water    @ whirlpool  Y waterfall
  * Solid    # cliff, or cave wall  r rock, in water unless it is in a cave
- * Standing c counter  h beehive  n paper roll  k hushboard stack  K hand press, the stacks and press two tiles tall
+ * Standing I city wall and U one of its towers, five tall. Two D between towers are its gate
+ *          c counter  h beehive  n paper roll  k hushboard stack  K hand press, the stacks and press two tiles tall
  *          & bike rack  Z display case, two tiles tall too, but meant for rooms
  * Ledges   v < > hop over in that direction
  * Cleared  C bush  R cracked rock  O boulder  g hole a boulder fills
@@ -22,14 +23,16 @@ import type { Spot } from "./zones";
 export type Land = "grass" | "forest" | "murk" | "cave";
 /**
  * A whole map drawn as one sheet, a cell a tile. Its night sheet has the lit windows, and its later
- * sheets everything that a zone's `later` changes.
+ * sheets everything that a zone's `later` changes. Its ground sheet is clear where the picture goes in
+ * front of people.
  */
 export type Picture = "cardstoke" | "cardstoke-wall";
-export type PictureSheet = `${Picture}${"" | "-later"}${"" | "-night"}`;
+export type PictureSheet = `${Picture}${"" | "-later"}${"" | "-night"}` | "cardstoke-ground";
 export type WildSheet =
   | Stack
   | PictureSheet
   | "counter"
+  | "city-wall"
   | "forest-floor"
   /* The forest floor, path and tree leaves, darkened as they load. */
   | "murk-floor"
@@ -88,10 +91,22 @@ export function placeWild(
   const cave = land === "cave";
   const isWater = (letter: string) => "~@Y".includes(letter) || (letter === "r" && !cave);
 
+  const at = (x: number, y: number) => rows[y]?.[x];
+  /** City wall, a tower of it, or its gate. */
+  const isCity = (x: number, y: number) => {
+    const tile = at(x, y);
+    return (
+      tile === "I" ||
+      tile === "U" ||
+      (tile === "D" && (at(x - 1, y) === "U" || at(x + 1, y) === "U"))
+    );
+  };
+
   /** The letter `place` is given, so that its path and water join ours. */
   const swap = (letter: string, x: number, y: number) => {
     if (cave && "fwW".includes(letter))
       throw new Error(`No tile for "${letter}" at column ${x}, row ${y}`);
+    if (isCity(x, y)) return letter === "D" ? "p" : ".";
     if ("=EsM".includes(letter)) return "p";
     if (isWater(letter)) return "~";
     return `,#v<>CROg%i_q0rchnkK&Z${cave ? "mu" : ""}`.includes(letter) ? "." : letter;
@@ -107,7 +122,6 @@ export function placeWild(
     from,
   );
 
-  const at = (x: number, y: number) => rows[y]?.[x];
   const beside = (x: number, y: number, is: (x: number, y: number) => boolean) =>
     is(x - 1, y) || is(x + 1, y) || is(x, y - 1) || is(x, y + 1);
   /** Sand, or something standing on it. */
@@ -135,6 +149,19 @@ export function placeWild(
 
   /** Water, a bridge over it, or past the edge of the map. */
   const wet = (x: number, y: number) => among("=Q")(x, y) || isWater(at(x, y));
+
+  /**
+   * The cell of a tile of city wall. A part of a map has a margin of 3, so this looks no further than 3
+   * down, 2 across and 1 up, where its shadow comes from.
+   */
+  const city = (x: number, y: number) => {
+    const below = [1, 2, 3].findIndex((n) => !isCity(x, y + n));
+    const row = below >= 0 ? 4 - below : isCity(x, y - 1) ? 1 : 0;
+    const tower = (dx: number) => at(x + dx, y) === "U";
+    if (tower(0)) return { col: (tower(-1) ? 2 : 1) + (when === "night" ? 4 : 0), row };
+    // The gate is the two tiles between towers.
+    return { col: tower(-1) && tower(2) ? 3 : tower(1) && tower(-2) ? 4 : 0, row };
+  };
 
   const floor: WildStamp[] = [];
   const sand: WildStamp[] = [];
@@ -172,7 +199,8 @@ export function placeWild(
     const spot = { x: tx * TILE, y: ty * TILE };
     if (sandy(tx, ty)) sand.push({ sheet: "sand", ...edges(tx, ty, sandy), ...spot });
 
-    if (letter === "#") {
+    if (isCity(tx, ty)) standing.push({ sheet: "city-wall", ...city(tx, ty), ...spot });
+    else if (letter === "#") {
       const sheet = cave ? "cave-wall" : "cliff";
       standing.push({ sheet, ...edges(tx, ty, among("#MEY")), ...spot });
     } else if (letter === "r") {
