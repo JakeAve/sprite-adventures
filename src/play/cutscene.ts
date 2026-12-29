@@ -54,9 +54,11 @@ export const sceneAt = (
   );
 
 /** What is said on getting an item, as in "You got a Bandage." */
-export function gained(how: "got" | "found", item: ItemId): string[][] {
+export function gained(how: "got" | "found", item: ItemId, count = 1): string[][] {
   const name = itemName(item);
-  return [wrap(`You ${how} ${/^([AEIOU]|Herb)/.test(name) ? "an" : "a"} ${name}.`, 139)];
+  const article = /^([AEIOU]|Herb)/.test(name) ? "an" : "a";
+  const what = count > 1 ? `${name} × ${count}` : `${article} ${name}`;
+  return [wrap(`You ${how} ${what}.`, 139)];
 }
 
 /** Which way to look from one tile to another, or undefined if they are the same. */
@@ -132,8 +134,11 @@ export class Cutscene {
     else if (step.do === "come") this.put(step.who, this.free(step.who, this.placeOf(step.at)));
     else if (step.do === "leave")
       game.world.people[this.zone] = this.people.filter(({ id }) => id !== step.who);
-    else if (step.do === "set") flags.add(step.flag);
-    else if (step.do === "wait") this.wait = step.ms;
+    else if (step.do === "set") {
+      flags.add(step.flag);
+      // The bike may have just gone back.
+      if (!game.rides) game.biking = false;
+    } else if (step.do === "wait") this.wait = step.ms;
     else if (step.do === "battle") yield* this.battle(step.who);
     else if (step.do === "choose") openStarters(game);
     else if (step.do === "heal") game.rest(this.placeOf(step.at));
@@ -156,9 +161,9 @@ export class Cutscene {
     } else if (step.do === "dayCare") openDayCare(game);
     else if (!flags.has(step.flag)) {
       flags.add(step.flag);
-      game.bag = withMore(game.bag, step.item, 1);
+      game.bag = withMore(game.bag, step.item, step.count ?? 1);
       game.jingle("found");
-      game.say(gained("got", step.item));
+      game.say(gained("got", step.item, step.count));
     }
     yield;
   }

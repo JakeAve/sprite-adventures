@@ -5,6 +5,7 @@ export type ItemId =
   | CapsuleId
   | "bandage"
   | "big-bandage"
+  | "bread"
   | "tea-bag"
   | "honey"
   | "wake-up-bell"
@@ -29,6 +30,8 @@ export type Item = {
   price: number;
   /** How much health it gives. */
   heals?: number;
+  /** Used from the bag on the whole team at once, and not in battle. */
+  shared?: true;
   /** Raises speed by a stage, if used in battle on the creature that is out. */
   rush?: true;
   /** Ends any status. */
@@ -62,6 +65,14 @@ export const GOODS: Record<ItemId, Item> = {
     kind: "healing",
     price: 400,
     heals: 60,
+  },
+  bread: {
+    name: "Loaf of Bread",
+    text: "Heals 20 health for everyone in your team.",
+    kind: "healing",
+    price: 300,
+    heals: 20,
+    shared: true,
   },
   "tea-bag": {
     name: "Herbal Tea Bag",

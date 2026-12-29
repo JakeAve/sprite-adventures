@@ -508,6 +508,7 @@ export function edging(edges: Edge[]) {
           const one = game([...WON, ...ALL_TRAINERS.map(({ id }) => id)], { at, dir: side });
           one.abilities = new Set(ABILITIES);
           one.biking = how === "biking";
+          one.world.flags.add("bike");
           expect(one.surfing).toBe(onWater);
           one.hold(side);
           for (let t = 0; t < 3000; t += 20) {
@@ -570,6 +571,7 @@ export function comeTo(below: Place, flags: Flag[], how: string, from: Dir) {
   const one = game(flags, { at, dir: from });
   one.abilities = new Set(ABILITIES);
   one.biking = how === "biking";
+  one.world.flags.add("bike");
   stepOn(one, from);
   expect(keyOf(one.at)).toBe(keyOf(below));
   one.hold("up");
