@@ -184,8 +184,8 @@ test("with the rod, the canal can be fished", () => {
 // The stuck canal.
 
 const LOCK_SAM: Spot = { at: town(32, 20), dir: "right" };
-const PHOTO: Spot = { at: place("cardstoke-museum", 7, 3), dir: "up" };
-const JUNE: Spot = { at: place("cardstoke-museum", 8, 4), dir: "right" };
+const PHOTO: Spot = { at: place("cardstoke-museum", 7, 2), dir: "up" };
+const JUNE: Spot = { at: place("cardstoke-museum", 8, 9), dir: "right" };
 const JERRY: Spot = { at: place("cardstoke-bikes", 8, 5), dir: "up" };
 const BILL: Spot = { at: place("cardstoke-bakery", 3, 5), dir: "up" };
 const SIGN: Spot = { at: town(22, 40), dir: "up" };
@@ -208,7 +208,11 @@ const SAYS = {
   ],
   photo: ["An old photo of the canal lock. Two big", "iron wheels, and a crowd looking proud."],
   photoLinks: ["Those are the lock’s wheels!", "And one looks just like the bike shop’s sign."],
-  june: ["Welcome to the Pressing House."],
+  june: [
+    "Welcome to the Pressing House.",
+    "Do read the history, and look at the photos.",
+    "They’re on the back wall. There’s more upstairs.",
+  ],
   junePress: [
     "It’s gone! The press! The whole thing!",
     "I stepped out for bread, came back to bare floor.",
@@ -229,6 +233,8 @@ const SAYS = {
     "When the lock got new wheels, folk found",
     "jobs for the old ones. Waste good iron? Never!",
     "There’s nothing as good as iron.",
+    "Do read the history, and look at the photos.",
+    "They’re on the back wall. There’s more upstairs.",
   ],
   sign: ["A big old iron wheel, swallowed by ivy."],
   signTaken: [

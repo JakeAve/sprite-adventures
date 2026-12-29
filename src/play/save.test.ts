@@ -591,6 +591,7 @@ test("every zone that has shipped is still there", () => {
     "cardstoke-gym",
     "cardstoke-healing",
     "cardstoke-museum",
+    "cardstoke-museum-upstairs",
     "cardstoke-shop",
     "cardstoke-wall",
     "cave",
