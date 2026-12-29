@@ -88,10 +88,9 @@ export default {
     {
       at: [5, 1],
       says: [
-        ["“When the lock got new", "wheels, the city sold the"],
-        ["old ones, each to somebody", "different.”"],
-        ["“They were put to work, and", "passed down for decades.”"],
-        ["“By then the owners had no", "idea what they owned.”"],
+        ["“When the lock was", "renovated, the city sold"],
+        ["the old iron parts. One", "engineer worried the new"],
+        ["cheaper parts would not", "last long.”"],
       ],
     },
     { at: [9, 1], says: [["The wall, half built. A man", "naps on the finished half."]] },

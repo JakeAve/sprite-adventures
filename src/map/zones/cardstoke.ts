@@ -15,7 +15,7 @@ const KNOWS: Cond = { has: ["heard-sam", "seen-photo"] };
 const SAM = [
   ["Oh! Hello. Sorry.", "I can’t shake hands."],
   ["The wheels broke. If", "I let go, whoosh."],
-  ["New ones take weeks.", "I can’t. Sorry."],
+  ["It’ll take weeks for", "the new ones."],
 ];
 
 /** The bike shop's sign is a wheel of the lock. It can be read on both sides of the door. */
@@ -247,7 +247,10 @@ export default {
         },
         {
           if: { any: ["wheel-shop", "wheel-bakery"] },
-          says: [["Oh, that fits!", "Just one more. Please."]],
+          says: [
+            ["Oh, that fits!", "Where did you find it?"],
+            ["Could there be another", "one around here?"],
+          ],
         },
         {
           if: { has: ["seen-photo"] },

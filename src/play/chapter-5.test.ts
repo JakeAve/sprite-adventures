@@ -231,10 +231,10 @@ const SAYS = {
   sam: [
     "Oh! Hello. Sorry. I can’t shake hands.",
     "The wheels broke. If I let go, whoosh.",
-    "New ones take weeks. I can’t. Sorry.",
+    "It’ll take weeks for the new ones.",
   ],
   samLinks: ["Wait... the photo! The bike shop’s sign!"],
-  oneWheel: ["Oh, that fits! Just one more. Please."],
+  oneWheel: ["Oh, that fits! Where did you find it?", "Could there be another one around here?"],
   bothWheels: [
     "Turn... turn... there!",
     "I can let go! I can’t feel my arms.",
