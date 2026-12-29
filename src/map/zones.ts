@@ -25,13 +25,13 @@ import type { Land, Picture } from "./wild";
  * Solid    T tree  # cliff or wall  B fence  r rock  H house  c counter  L lamp
  *          A lantern  G bug jar, four together  Q waterwheel, six together
  *          1 2 3 roof  o window
- *          h beehive  n paper roll  k hushboard stack
+ *          h beehive  n paper roll  k hushboard stack  K hand press
  *          P picture  a emblem  e bed  l plant  z stove  y pennant, in a `room` only
  * Ledges   v < > hop over in that direction
  * Cleared  C bush  R cracked rock  O boulder  g hole a boulder fills
  * Ways     D door  M cave mouth  X map edge  m exit mat  u stairs  d stairs down  q ladder  % hole
  *          0 warp panel
- * Answers  S sign  b shelf  V screen  t table  j lever, in a `room` only
+ * Answers  S sign  b shelf  V screen  t table  j lever, in a `room` only  K hand press
  */
 export type ZoneId = string;
 export type Place = { zone: ZoneId; x: number; y: number };
@@ -77,10 +77,12 @@ export type Person = {
  * `moved` is set once they have left their first tile.
  */
 export type Stander = { id: string; at: Spot; from?: Spot; dir: Dir; moved?: true };
-/** What an `S`, `b`, `V`, `t` or `j` says. */
+/** What an `S`, `b`, `V`, `t`, `j` or `K` says. */
 export type Sign = {
   at: Spot;
   says: string[][];
+  /** Played like a person's, so it can set a flag. `says` is then for when none holds. */
+  talks?: Talk[];
   /** What a screen opens once it is read. */
   opens?: "boxes";
   /** What it says instead, once this holds. A lever is then drawn pulled. */

@@ -766,8 +766,10 @@ export class Game {
       this.play(talkTo(who, this.facts, id), id, offer.at.zone);
     } else if (offer.does === "read") {
       this.sound("select");
-      const opens = signAt(offer.at)?.opens;
-      this.say(wordsAt(offer.at, this.facts), opens && (() => openBoxes(this)));
+      const sign = signAt(offer.at);
+      // Nobody turns: a sign has no one to.
+      if (sign?.talks) this.play(talkTo(sign, this.facts, ""), undefined, offer.at.zone);
+      else this.say(wordsAt(offer.at, this.facts), sign?.opens && (() => openBoxes(this)));
     } else if (offer.does === "fish") this.cast(offer.at);
     else if (offer.does === "surf" && offer.fish) this.askWater(offer.to);
     else if (offer.does === "surf" && !this.calm) {

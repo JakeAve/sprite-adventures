@@ -324,6 +324,18 @@ const BROKEN: Record<string, [files: Record<string, ZoneFile>, problem: string]>
     { a: inside("###\n#b#\n#.#\n###") },
     "The shelf at a,1,1 has no words.",
   ],
+  "a press without words": [
+    { a: inside("###\n#.#\n#K#\n#.#\n###") },
+    "The press at a,1,2 has no words.",
+  ],
+  "a sign’s talk with someone from elsewhere": [
+    {
+      a: inside("###\n#b#\n#.#\n###", {
+        signs: [{ at: [1, 1], says: [["Hi."]], talks: [{ do: [{ do: "leave", who: "bo" }] }] }],
+      }),
+    },
+    "A talk with the sign at a,1,1 names bo, who is not in a.",
+  ],
   "a screen with no words": [
     { a: inside("###\n#V#\n#.#\n###", { signs: [{ at: [1, 1], says: [[" "]] }] }) },
     "The screen at a,1,1 has no words.",

@@ -19,8 +19,12 @@ import { wrap } from "./lettering";
 import { addCaught } from "./party";
 import { openShop } from "./shop";
 
-/** What someone says or does when you talk to them. `id` is their key in the zone's `people`. */
-export function talkTo({ talks = [], says, trainer }: Person, facts: Facts, id: string): Step[] {
+/** What someone says or does when you talk to them, or a sign when read. `id` is their key in `people`. */
+export function talkTo(
+  { talks = [], says, trainer }: Pick<Person, "talks" | "says" | "trainer">,
+  facts: Facts,
+  id: string,
+): Step[] {
   if (trainer && !facts.flags.has(trainer.id))
     return [
       { do: "say", says: trainer.says },

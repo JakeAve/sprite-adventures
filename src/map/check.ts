@@ -46,10 +46,10 @@ import {
 /** Made for trying obstacles, so their ledges and boulders may trap you until you leave. */
 const STAGING = ["valley", "room", "cave"];
 
-const LETTERS = ".,xfpwW=Es_~@YT#BrHc123ov<>CROgDMXmudq%0SbVtLAGPQaelzyhnkj";
+const LETTERS = ".,xfpwW=Es_~@YT#BrHc123ov<>CROgDMXmudq%0SbVtLAGPQaelzyhnkjK";
 const WAYS = "DMXmudq%0";
 /** What has to say something when you read it. A table without words is a plain table. */
-const READ: Record<string, string> = { S: "sign", b: "shelf", V: "screen", j: "lever" };
+const READ: Record<string, string> = { S: "sign", b: "shelf", V: "screen", j: "lever", K: "press" };
 /** What a zone may end in: the edge tile is drawn again and again beyond it. */
 const EDGES = "T#~Xm";
 const OPPOSITE: Record<Dir, Dir> = { up: "down", down: "up", left: "right", right: "left" };
@@ -503,6 +503,11 @@ function scenes(zone: Zone, walked: World, cleared: World): string[] {
       ...inSteps(`A win over ${zone.id}/${name}`, trainer?.wins ?? []),
       ...inSteps(`A loss to ${zone.id}/${name}`, trainer?.loses ?? []),
     ]),
+    ...zone.signs.flatMap(({ at: [x, y], talks = [] }) =>
+      talks.flatMap((talk) =>
+        "do" in talk ? inSteps(`A talk with the sign at ${zone.id},${x},${y}`, talk.do) : [],
+      ),
+    ),
     ...Object.entries(zone.scenes).flatMap(([name, scene]) => {
       const says = `The scene ${zone.id}/${name}`;
       const sets = scene.do.flatMap((step) => ("flag" in step ? [step.flag] : []));

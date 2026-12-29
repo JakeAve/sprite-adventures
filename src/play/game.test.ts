@@ -235,7 +235,7 @@ test("every line can be written and fits its panel", () => {
       ...Object.values(people).flatMap(({ trainer: one }) =>
         one ? [one.says, ...inSteps(one.wins ?? []), ...inSteps(one.loses ?? [])] : [],
       ),
-      ...Object.values(people).flatMap(({ talks = [] }) =>
+      ...[...Object.values(people), ...signs].flatMap(({ talks = [] }) =>
         talks.flatMap((talk) => ("do" in talk ? inSteps(talk.do) : [talk.says])),
       ),
       ...Object.values(scenes).flatMap((scene) => inSteps(scene.do)),
@@ -253,10 +253,21 @@ test("every line can be written and fits its panel", () => {
       kind: "inside",
       grid: ".",
       people: { one: { ...one, talks, trainer: { ...trainer, wins, loses } } },
+      signs: [{ at: [0, 0], says: [["f"]], talks: [{ says: [["g"]] }] }],
       scenes,
     },
   });
-  expect(inZones(made).flat(2)).toEqual(["a", "Stop.", "d", "e", "b", "c", "You got a Bandage."]);
+  expect(inZones(made).flat(2)).toEqual([
+    "a",
+    "f",
+    "Stop.",
+    "d",
+    "e",
+    "b",
+    "c",
+    "g",
+    "You got a Bandage.",
+  ]);
   const words = [...inZones(ZONES), ...Object.values(BADGES).map(({ says }) => says)];
   words.push(wordsAt({ zone: "room", x: 2, y: 3 }));
   const widest = "MMMMMMMMa";

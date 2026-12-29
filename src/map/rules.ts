@@ -350,7 +350,7 @@ export function act(world: World, from: Place, dir: Dir, can: Can): Act | null {
     return tile === "N" ? talk(at) : null;
   }
   if (tile === "N") return talk(at);
-  if ("SbVtj".includes(tile)) return { does: "read", at };
+  if ("SbVtjK".includes(tile)) return { does: "read", at };
   if (tile === "i") return { does: "take", at };
   if (tile === "C" && can("cut")) return { does: "cut", at };
   if (tile === "R" && can("smash")) return { does: "smash", at };
