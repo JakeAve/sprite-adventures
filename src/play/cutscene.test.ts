@@ -336,6 +336,16 @@ test.each(Object.keys(GOODS) as ItemId[])("%s fits when it is found or given", (
   }
 });
 
+test("a give with a count gives that many, once", () => {
+  const game = start({ grid: ".." }, [0, 0]);
+  const give: Step = { do: "give", item: "bread", count: 3, flag: "gentleman-parcel" };
+  game.play([give]);
+  expect(finish(game)).toEqual(["You got Loaf of Bread × 3."]);
+  game.play([give]);
+  expect(finish(game)).toEqual([]);
+  expect(game.bag.get("bread")).toBe(3);
+});
+
 test("a walk with no way through ends all the same", () => {
   const people = { a: person(0, 0), b: person(2, 0) };
   const scene = (steps: Step[], hero: [number, number] = [4, 0]): Record<string, unknown> => {

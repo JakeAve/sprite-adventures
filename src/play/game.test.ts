@@ -226,7 +226,7 @@ test("every line can be written and fits its panel", () => {
     steps.flatMap((step) => {
       if (step.do === "say") return [step.says];
       if (step.do === "badge") return [BADGES[step.flag].says];
-      return step.do === "give" ? [gained("got", step.item)] : [];
+      return step.do === "give" ? [gained("got", step.item, step.count)] : [];
     });
   const inZones = (zones: typeof ZONES) =>
     Object.values(zones).flatMap(({ people, signs, scenes }) => [

@@ -83,7 +83,7 @@ export type Step =
   | { do: "leave"; who: string }
   | { do: "set"; flag: Flag }
   /** Does nothing if the flag is already set, so nothing is given twice. */
-  | { do: "give"; item: ItemId; flag: Flag }
+  | { do: "give"; item: ItemId; count?: number; flag: Flag }
   /** An egg for the team, or for a box if the team is full. As with `give`, only once. */
   | { do: "egg"; species: SpeciesId; flag: Flag }
   /** Makes the team whole. Losing puts you `at` from then on. */
