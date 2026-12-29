@@ -12,6 +12,7 @@ import {
   STAGES,
   allowed,
   isPastDark,
+  isPastBushes,
   ALL_TRAINERS,
   WON,
   LOST,
@@ -66,7 +67,11 @@ test.each(GAMES.flatMap((game) => STAGES.map((stage) => ({ game, stage, name: ga
       for (const rod of [[], ["rod"]]) {
         const can = [...game.can, ...allowed(stage.flags)];
         const all = reach([...game.flags, ...stage.flags, ...rod], when, can);
-        const heals = HEALS.filter((at) => can.includes("light") || !isPastDark(at));
+        const heals = HEALS.filter(
+          (at) =>
+            (can.includes("light") || !isPastDark(at)) &&
+            (can.includes("cut") || !isPastBushes(at)),
+        );
         expect(noWayOn(all, [...heals, ...game.from], [stage.goal, ANGLER.at]), when).toEqual([]);
       }
   },

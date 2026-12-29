@@ -242,6 +242,9 @@ test("each place, screen and battle has its tune", () => {
   expect(tune({ zone: "flyleaf" })).toEqual({ tune: "Sunny Porch", when: "night" });
   expect(tune({ zone: "gusset" })).toEqual({ tune: "Bottled Lightning", when: "night" });
   expect(tune({ zone: "gusset", when: "day" })).toEqual({ tune: "Bottled Lightning", when: "day" });
+  for (const zone of ["cardstoke", "cardstoke-wall"])
+    for (const when of ["day", "night"] as const)
+      expect(tune({ zone, when }), zone).toEqual({ tune: "Market Stalls", when });
   expect(tune({ zone: "fold1" })?.tune).toBe("First Steps");
   expect(tune({ zone: "fold14", surfing: true })?.tune).toBe("Ridge Climb");
   expect(tune({ zone: "fold1", surfing: true })?.tune).toBe("Little Boat");

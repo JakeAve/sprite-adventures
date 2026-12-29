@@ -39,6 +39,7 @@ export const FLAGS = [
   "rival-2-won",
   "night-band",
   "home-map",
+  "rival-bike",
 ] as const;
 export type Flag = (typeof FLAGS)[number];
 

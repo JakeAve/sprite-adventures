@@ -101,6 +101,8 @@ export const allowed = (flags: Iterable<string>): Ability[] =>
   [...flags].flatMap((flag) => BADGES[flag as Badge]?.ability ?? []);
 /** Places that need Light to get to. */
 export const isPastDark = ({ zone }: Place) => zone.startsWith("waxham");
+/** Places that need Cut to get to. */
+export const isPastBushes = ({ zone }: Place) => zone.startsWith("cardstoke");
 
 /**
  * Every trainer on the way. `to` is the next place past them. `roundWith` is an

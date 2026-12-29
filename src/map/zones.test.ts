@@ -39,9 +39,13 @@ test.each(SETS.map((set) => ({ set, name: set.join(", ") || "nothing" })))(
       expect(stuck).toEqual([]);
       for (const place of places) reached.add(place.split(",")[0]);
     }
-    // Past the dark in Pinhole Cave.
-    const behind = set.includes("light") ? /^kitestring[23]/ : /^(kitestring[23]|waxham)/;
-    const open = Object.keys(ZONES).filter((id) => !behind.test(id));
+    // Past the dark in Pinhole Cave, and past the bushes on Fold 4.
+    const behind = [
+      /^kitestring[23]/,
+      ...(set.includes("light") ? [] : [/^waxham/]),
+      ...(set.includes("cut") ? [] : [/^cardstoke/]),
+    ];
+    const open = Object.keys(ZONES).filter((id) => !behind.some((one) => one.test(id)));
     expect([...reached].sort()).toEqual(open.sort());
   },
   300_000,

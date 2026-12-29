@@ -1,16 +1,29 @@
 import { expect, test } from "vite-plus/test";
 import { corner, ZONES } from "../map/zones";
 import { Game } from "./game";
-import { BOUNDS, CLOSEST, held, landscape, PLACED, placeOn, spokenMap, wholeMap } from "./region";
+import {
+  BOUNDS,
+  CLOSEST,
+  held,
+  landscape,
+  PLACED,
+  placeOn,
+  routes,
+  spokenMap,
+  wholeMap,
+} from "./region";
 
 const STAGING = ["valley", "room", "cave"];
+/** Outdoors, but reached only by steps, so its pin is its town’s. */
+const ABOVE = ["cardstoke-wall"];
 const OFF = { caption: "This place isn’t on the map." };
 
 test("every zone but the staging ones is on the map, outdoors and caves by themselves", () => {
   for (const { id, kind } of Object.values(ZONES)) {
     const { place, spot } = placeOn(id);
     if (STAGING.includes(id)) expect(spot, id).toBeUndefined();
-    else if (kind === "inside") expect(ZONES[place ?? ""]?.kind, id).toBe("outside");
+    else if (kind === "inside" || ABOVE.includes(id))
+      expect(ZONES[place ?? ""]?.kind, id).toBe("outside");
     else expect(place, id).toBe(id);
   }
 });
@@ -25,7 +38,7 @@ test("the pin is on a town or route, a building is in its town and a cave at its
 test("every outdoor zone is on the drawing, and every join agrees with where they are put", () => {
   for (const zone of Object.values(ZONES)) {
     const { id, kind, joins } = zone;
-    if (kind !== "outside" || STAGING.includes(id)) continue;
+    if (kind !== "outside" || [...STAGING, ...ABOVE].includes(id)) continue;
     expect(PLACED.has(id), `${id}: join it to the map`).toBe(true);
     const [x, y] = PLACED.get(id)!;
     for (const join of joins) {
@@ -33,6 +46,22 @@ test("every outdoor zone is on the drawing, and every join agrees with where the
       if (c) expect(PLACED.get(join.to), `${id} to ${join.to}`).toEqual([x + c[0], y + c[1]]);
     }
   }
+});
+
+test("Cardstoke is straight north of Fold 4, over no other zone, and their roads meet", () => {
+  const [x, y] = PLACED.get("fold4")!;
+  const [left, top] = PLACED.get("cardstoke")!;
+  expect([left, top]).toEqual([x + 31, y - 48]);
+  for (const [id, [l, t]] of PLACED) {
+    if (id === "cardstoke") continue;
+    const { rows } = ZONES[id];
+    expect(
+      l + rows[0].length <= left || l >= left + 48 || t + rows.length <= top || t >= top + 48,
+      id,
+    ).toBe(true);
+  }
+  const ends = routes().map(({ points }) => points.at(-1)!);
+  expect(ends.filter(([a, b]) => a === left + 24 && b === top + 45.5)).toHaveLength(2);
 });
 
 test("an edge that is mostly water, with nothing beyond, is marked as sea", () => {
@@ -83,6 +112,8 @@ test("the caption names the place, and the town around a building", () => {
   expect(placeOn("gusset-loft").caption).toBe("Jar house, Gusset");
   expect(placeOn("flyleaf-bedroom").caption).toBe("Your room, Flyleaf");
   expect(placeOn("waxham-gym").caption).toBe("Hive hall, Waxham");
+  expect(placeOn("cardstoke-wall").caption).toBe("City wall, Cardstoke");
+  expect(placeOn("cardstoke-wall").spot).toEqual(placeOn("cardstoke").spot);
   expect(spokenMap("gusset-healing")).toBe("Map. You are at Healing house, Gusset.");
 });
 
