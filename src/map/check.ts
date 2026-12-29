@@ -183,7 +183,7 @@ function joined(zone: Zone, join: Join, world: World): string[] {
 
   for (const { tile, at: thing } of cells(zone))
     if (
-      "CROg@".includes(tile) &&
+      "ROg@".includes(tile) &&
       thing.x >= left &&
       thing.x <= right &&
       thing.y >= top &&

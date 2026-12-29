@@ -4,7 +4,7 @@ import { LAMPS, SHADE, STACKS } from "../map/outdoors";
 import { drawPerson } from "../map/people";
 import { floorAt, isGrassLetter } from "../map/rules";
 import { BADGES, type Badge } from "../map/story";
-import { around, look, onGrid, ZONES, type Zone } from "../map/zones";
+import { around, landAt, look, onGrid, ZONES, type Zone } from "../map/zones";
 import { drawFrame, loadSheet, picture, type Sheet } from "../sheets";
 import { makeBackdrop, type Area } from "./backdrop";
 import { drawBackdrop } from "./backdrops";
@@ -564,8 +564,9 @@ function treesInFront(
     for (const x of [tx - 1, tx, tx + 1, tx + 2]) {
       if (y * TILE <= py) continue;
       const tall = letter(game, x, y);
-      const forest = tall === "T" && ZONES[look(game.at.zone, x, y).zone].land === "forest";
-      const tree = sheets?.[forest ? "pale-tree" : "tree"];
+      const land = landAt(look(game.at.zone, x, y));
+      const tree =
+        sheets?.[land === "murk" ? "murk-tree" : land === "forest" ? "pale-tree" : "tree"];
       if (tall === "T" && tree)
         ctx.drawImage(picture(tree, light), x * TILE - TILE / 2, (y - 1) * TILE);
       const sheet = sheets?.[LAMPS[tall] ?? STACKS[tall]];
