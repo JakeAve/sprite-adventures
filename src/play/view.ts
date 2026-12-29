@@ -1,8 +1,8 @@
 import { CELLS, FACING, type Kind } from "../../sprites/contract";
-import { INK, TILE, type When } from "../map/draw";
+import { grade, INK, TILE, type When } from "../map/draw";
 import { LAMPS, SHADE, STACKS } from "../map/outdoors";
 import { drawPerson } from "../map/people";
-import { floorAt, isGrassLetter } from "../map/rules";
+import { floorAt, isGrassLetter, type Dir } from "../map/rules";
 import { BADGES, type Badge } from "../map/story";
 import { around, landAt, look, onGrid, ZONES, type Zone } from "../map/zones";
 import { drawFrame, loadSheet, picture, type Sheet } from "../sheets";
@@ -31,6 +31,7 @@ export const VIEW_W = 160;
 export const VIEW_H = 144;
 
 const VOID = "#141d30";
+const BIKE = "#cc4030";
 
 /**
  * Keep the hero in the middle, stop at the edges, and centre a map smaller than the screen.
@@ -145,10 +146,19 @@ export function makeView(
       // Asked for before they come into view.
       const sheet = figures(one.who);
       const [px, py] = [Math.round(one.x * TILE), Math.round(one.y * TILE)];
-      const seen = px < cx + width && px + TILE > cx && py - TILE < cy + height && py + TILE > cy;
+      // A bike sticks out past its tile.
+      const wide = one.rides ? 8 : 0;
+      const seen =
+        px - wide < cx + width &&
+        px + TILE + wide > cx &&
+        py - TILE < cy + height &&
+        py + TILE > cy;
       if (!sheet || !seen) continue;
       const draw = () => {
-        drawPerson(ctx, sheet, one.dir, one.frame, px, py, light);
+        // A rider sits higher, and takes no steps.
+        if (one.rides) drawPerson(ctx, sheet, one.dir, 0, px, py - 2, light);
+        else drawPerson(ctx, sheet, one.dir, one.frame, px, py, light);
+        drawRide(ctx, one, px, py, light);
         cover(ctx, game, front, px, py);
       };
       inView.push({ y: py, draw });
@@ -574,6 +584,39 @@ function treesInFront(
       if (sheet) drawFrame(ctx, sheet, col, 0, x * TILE, (y - 1) * TILE, light);
     }
   ctx.restore();
+}
+
+/** The bike under someone who `rides`, on the tile at these pixels. */
+export function drawRide(
+  ctx: CanvasRenderingContext2D,
+  { rides, dir }: { rides?: true; dir: Dir },
+  px: number,
+  py: number,
+  light: When,
+) {
+  if (!rides) return;
+  const box = (x: number, y: number, w: number, h: number, colour: string) => {
+    ctx.fillStyle = grade(colour, light);
+    ctx.fillRect(x, y, w, h);
+  };
+  if (dir === "up" || dir === "down") {
+    box(px + 7, py + 9, 2, 7, INK);
+    box(px + 3, py + 8, 10, 1, BIKE);
+    return;
+  }
+  // From the side, facing right, then turned about the middle of the tile.
+  const part = (x: number, y: number, w: number, h: number, colour: string) =>
+    box(dir === "right" ? px - 2 + x : px + 18 - x - w, py + 6 + y, w, h, colour);
+  for (const wheel of [0, 15]) {
+    for (let a = 0; a < 6.28; a += 0.3)
+      part(wheel + 4 + Math.round(Math.cos(a) * 4), 4 + Math.round(Math.sin(a) * 4), 2, 2, INK);
+    part(wheel + 4, 4, 2, 2, "#bcbcc8");
+  }
+  part(5, 3, 15, 2, BIKE);
+  part(8, -2, 2, 6, BIKE);
+  part(6, -3, 6, 2, INK);
+  part(18, -4, 2, 8, BIKE);
+  part(17, -5, 5, 2, INK);
 }
 
 /** What the picked row does, in the middle of its own panel. */

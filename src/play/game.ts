@@ -1063,12 +1063,19 @@ export class Game {
     };
   }
   /** Everyone who may be in sight, in tiles of `at.zone`. `who` is a people sheet. */
-  get people(): { who: string; dir: Dir; frame: number; x: number; y: number }[] {
+  get people(): {
+    who: string;
+    dir: Dir;
+    frame: number;
+    x: number;
+    y: number;
+    rides?: true;
+  }[] {
     return around(this.at.zone).flatMap((near) =>
       (this.world.people[near.zone] ?? []).map((one) => {
         const { x, y, frame } = this.crowd.look(one);
-        const { who } = ZONES[near.zone].people[one.id];
-        return { who, dir: one.dir, frame, x: near.x + x, y: near.y + y };
+        const { who, rides } = ZONES[near.zone].people[one.id];
+        return { who, dir: one.dir, frame, x: near.x + x, y: near.y + y, ...(rides && { rides }) };
       }),
     );
   }
