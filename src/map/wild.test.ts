@@ -309,6 +309,17 @@ test("a picture is a cell a tile, with only its lamps standing on it", () => {
   }
 });
 
+test("the changed cells of a picture come from its later sheet", () => {
+  const sheets = (when: When) =>
+    placePicture(["HH", "HH"], when, "cardstoke", (x, y) => x === 1 && y === 0).ground.map(
+      ({ sheet }) => sheet,
+    );
+  for (const when of ["morning", "day"] as When[])
+    expect(sheets(when)).toEqual(["cardstoke", "cardstoke-later", "cardstoke", "cardstoke"]);
+  const night = "cardstoke-night";
+  expect(sheets("night")).toEqual([night, "cardstoke-later-night", night, night]);
+});
+
 test("a waterwheel turns, two tiles wide and three tall", () => {
   const rows = ["QQ", "QQ", "QQ"];
   const still = flowing(rows, 0).map(({ col, row }) => `${col},${row}`);

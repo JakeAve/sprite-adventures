@@ -7,7 +7,16 @@ import { explore, roam, steps, wayOut } from "./roam";
 import { keyOf, newWorld, type Ability, type Can, type World } from "./rules";
 import type { Scene, Step } from "./story";
 import { isTrainerId, prizeOf, titleOf, TRAINER_KINDS, type Trainer } from "./trainers";
-import { build, START, ZONES, type Person, type Place, type ZoneFile, landAt } from "./zones";
+import {
+  build,
+  START,
+  ZONES,
+  type Later,
+  type Person,
+  type Place,
+  type ZoneFile,
+  landAt,
+} from "./zones";
 
 const all: Can = () => true;
 const none: Can = () => false;
@@ -286,6 +295,12 @@ test("sound trainers have no problems, and are known by title, prize and id", ()
 const door = (to: string): Partial<ZoneFile> => ({
   ways: { door: { at: [2, 0], to } },
 });
+/** A picture that changes after a flag. */
+const changed = (more: Partial<Later>) =>
+  outside("TTT\nT.T\nTTT", {
+    picture: "cardstoke",
+    later: [{ after: "bike", areas: [], ...more }],
+  });
 const BROKEN: Record<string, [files: Record<string, ZoneFile>, problem: string]> = {
   "a ragged grid": [{ a: outside("TTTT\nT.T\nTTTT") }, "a,0,1 starts a row of 3 tiles, not 4."],
   "an unknown letter": [{ a: outside("TTT\nT?T\nTTT") }, 'a,1,1 has an unknown letter, "?".'],
@@ -364,6 +379,22 @@ const BROKEN: Record<string, [files: Record<string, ZoneFile>, problem: string]>
       }),
     },
     "The item pebble at a,1,1 is in a picture, where items are not drawn yet.",
+  ],
+  "a change to a zone with no picture": [
+    { a: outside("TTT\nT.T\nTTT", { later: [{ after: "bike", areas: [[1, 1, 1, 1]] }] }) },
+    "a has a `later`, so it needs a `picture`.",
+  ],
+  "a changed area that is off the grid": [
+    { a: changed({ areas: [[1, 1, 3, 1]] }) },
+    "a changes 3 by 1 tiles at 1,1 after bike, which are not all on the grid.",
+  ],
+  "a changed tile that is off the grid": [
+    { a: changed({ tiles: [["~", 1, -1, 1, 1]] }) },
+    "a changes 1 by 1 tiles at 1,-1 after bike, which are not all on the grid.",
+  ],
+  "a changed tile with an unknown letter": [
+    { a: changed({ tiles: [["?", 1, 1, 1, 1]] }) },
+    'a has an unknown letter after bike, "?".',
   ],
   "a join to nowhere": [
     { west: outside(WEST, toEast) },

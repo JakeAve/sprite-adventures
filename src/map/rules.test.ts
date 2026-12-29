@@ -209,6 +209,29 @@ test("joined zones line up, two joins away, and notice a zone being replaced", (
   });
 });
 
+test("a flag changes the ground, and the last change to a tile wins", () => {
+  const later: ZoneFile["later"] = [
+    {
+      after: "home-map",
+      areas: [],
+      tiles: [
+        ["~", 1, 0, 2, 1],
+        ["H", 2, 0, 1, 1],
+      ],
+    },
+    { after: "bike", areas: [], tiles: [[".", 0, 0, 1, 1]] },
+  ];
+  withZones({ canal: outside("HHH.", { picture: "cardstoke", later }) }, () => {
+    const w = newWorld();
+    const ground = () => [0, 1, 2, 3].map((x) => tileAt(w, spot("canal", x, 0))).join("");
+    expect(ground()).toBe("HHH.");
+    w.flags.add("home-map");
+    expect(ground()).toBe("H~H.");
+    w.flags.add("bike");
+    expect(ground()).toBe(".~H.");
+  });
+});
+
 test("boulders do not cross an edge, and a push into the dark leaves them alone", () => {
   const files = {
     left: outside("..O\n.O.", { joins: [{ side: "right", to: "right", by: 0 }] }),

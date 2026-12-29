@@ -19,9 +19,12 @@ import type { Spot } from "./zones";
  * f, w or W.
  */
 export type Land = "grass" | "forest" | "murk" | "cave";
-/** A whole map drawn as one sheet, a cell a tile. Its night sheet has the lit windows. */
+/**
+ * A whole map drawn as one sheet, a cell a tile. Its night sheet has the lit windows, and its later
+ * sheets everything that a zone's `later` changes.
+ */
 export type Picture = "cardstoke" | "cardstoke-wall";
-export type PictureSheet = Picture | `${Picture}-night`;
+export type PictureSheet = `${Picture}${"" | "-later"}${"" | "-night"}`;
 export type WildSheet =
   | Stack
   | PictureSheet
@@ -215,12 +218,20 @@ export function placePicture(
   rows: string[],
   when: When,
   picture: Picture,
+  isLater: (x: number, y: number) => boolean = () => false,
 ): ReturnType<typeof placeWild> {
   const lamps = rows.map((row) => row.replace(/[^L]/g, "."));
   const { standing } = placeWild(lamps, when, "grass");
-  const sheet: PictureSheet = when === "night" ? `${picture}-night` : picture;
+  const sheetAt = (x: number, y: number): PictureSheet =>
+    `${picture}${isLater(x, y) ? "-later" : ""}${when === "night" ? "-night" : ""}`;
   const ground = rows.flatMap((row, y) =>
-    row.split("").map((_, x): WildStamp => ({ sheet, col: x, row: y, x: x * TILE, y: y * TILE })),
+    row.split("").map((_, x): WildStamp => ({
+      sheet: sheetAt(x, y),
+      col: x,
+      row: y,
+      x: x * TILE,
+      y: y * TILE,
+    })),
   );
   return { ground, pools: [], standing };
 }

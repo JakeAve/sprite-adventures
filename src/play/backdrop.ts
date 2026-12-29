@@ -3,7 +3,16 @@ import { DIRS, keyOf, tileAt, type World } from "../map/rules";
 import { drawEmblem, drawRoom, loadRooms, type RoomTiles } from "../map/room-scene";
 import { drawPicture, drawWild, loadPictures, loadWild, type WildTiles } from "../map/wild-scene";
 import { holds, type Facts } from "../map/story";
-import { around, landAt, look, signAt, ZONES, type Spot, type ZoneId } from "../map/zones";
+import {
+  around,
+  isLaterAt,
+  landAt,
+  look,
+  signAt,
+  ZONES,
+  type Spot,
+  type ZoneId,
+} from "../map/zones";
 import type { Game } from "./game";
 
 /** In pixels of the hero's zone. */
@@ -265,14 +274,18 @@ export function makeBackdrop(): Backdrop {
 
   /** Paint a room or a picture. Says whether it had to. */
   function prepareWhole({ at: { zone }, facts }: Game, light: When) {
-    const { room, picture } = ZONES[zone];
-    // Only a lever changes how a room looks, and only the light how a picture does.
+    const { room, picture, later } = ZONES[zone];
+    // Only a lever changes how a room looks, and only the light and what is in `later` how a picture does.
     const rows = roomRows(zone, facts);
-    const now = [zone, room ? "" : light, ...rows].join();
+    const set = later.filter(({ after }) => facts.flags.has(after)).map(({ after }) => after);
+    const now = [zone, ...(room ? [] : [light, ...set]), ...rows].join();
     if (now === painted) return false;
     const pen = blank(rows[0].length * TILE, rows.length * TILE);
     if (room) drawRoom(pen, tiles!, rows, room);
-    else if (picture) drawPicture(pen, { ...tiles!, ...pictures! }, rows, light, picture);
+    else if (picture) {
+      const isLater = isLaterAt(ZONES[zone], facts.flags);
+      drawPicture(pen, { ...tiles!, ...pictures! }, rows, light, picture, isLater);
+    }
     whole = pen.canvas;
     painted = now;
     return true;

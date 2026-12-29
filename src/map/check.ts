@@ -74,6 +74,7 @@ export function problems(ids: ZoneId[]): string[] {
     return [
       ...shape(zone),
       ...drawn(zone),
+      ...changes(zone),
       ...zone.joins.flatMap((join) => joined(zone, join, cleared)),
       ...edges(zone),
       ...ways(zone),
@@ -128,6 +129,24 @@ function drawn(zone: Zone): string[] {
   } catch (error) {
     return [`${id} cannot be drawn: ${(error as Error).message}.`];
   }
+}
+
+function changes({ id, picture, later, rows }: Zone): string[] {
+  if (later.length && !picture) return [`${id} has a \`later\`, so it needs a \`picture\`.`];
+  return later.flatMap(({ after, areas, tiles = [] }) => [
+    ...[...areas, ...tiles.map(([, ...area]) => area)].flatMap(([x, y, w, h]) =>
+      x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= rows[0].length && y + h <= rows.length
+        ? []
+        : [
+            `${id} changes ${w} by ${h} tiles at ${x},${y} after ${after}, which are not all on the grid.`,
+          ],
+    ),
+    ...tiles.flatMap(([letter]) =>
+      letter.length === 1 && LETTERS.includes(letter)
+        ? []
+        : [`${id} has an unknown letter after ${after}, "${letter}".`],
+    ),
+  ]);
 }
 
 function joined(zone: Zone, join: Join, world: World): string[] {

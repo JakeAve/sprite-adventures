@@ -2,7 +2,15 @@ import type { ItemId } from "../items/items";
 import type { Ground, Wild } from "./encounters";
 import type { Emblem, RoomKind } from "./rooms";
 import type { Dir } from "./rules";
-import { holds, type Cond, type Facts, type Moves, type Scene, type Talk } from "./story";
+import {
+  holds,
+  type Cond,
+  type Facts,
+  type Flag,
+  type Moves,
+  type Scene,
+  type Talk,
+} from "./story";
 import type { Trainer } from "./trainers";
 import type { Land, Picture } from "./wild";
 
@@ -78,6 +86,15 @@ export type Sign = {
   /** What it says instead, once this holds. A lever is then drawn pulled. */
   later?: { if: Cond; says: string[][] };
 };
+export type Area = [x: number, y: number, w: number, h: number];
+/** What a map that is a picture changes once a flag is set. */
+export type Later = {
+  after: Flag;
+  /** Parts drawn from the picture's `-later` sheet, which has every change in it. */
+  areas: Area[];
+  /** What the ground becomes. Where two overlap, the last wins. */
+  tiles?: [letter: string, ...area: Area][];
+};
 export type BattlePlace = "field" | "forest" | "water" | "cave" | "indoors";
 
 export type ZoneFile = {
@@ -87,6 +104,8 @@ export type ZoneFile = {
   room?: RoomKind;
   /** Drawn from this picture of the whole map. The grid then only says what each tile does. */
   picture?: Picture;
+  /** Changes to the picture and its grid, each after a flag. */
+  later?: Later[];
   /** The floor under everything. By default a cave has its own, and the rest is grass. */
   land?: Land;
   grid: string;
@@ -127,6 +146,7 @@ export const build = (files: Record<ZoneId, ZoneFile>): Record<ZoneId, Zone> =>
     Object.entries(files).map(([id, { grid, ...file }]) => [
       id,
       {
+        later: [],
         joins: [],
         sea: [],
         ways: {},
@@ -269,8 +289,13 @@ export function wordsAt(at: Place, facts?: Facts): string[][] {
   return (later && holds(later.if, facts) ? later : sign)?.says ?? [["A plain table."]];
 }
 
-const isIn = (parts: Zone["dark"], { x, y }: Place) =>
+export const isIn = (parts: Area[], { x, y }: Pick<Place, "x" | "y">) =>
   parts.some(([l, t, w, h]) => x >= l && x < l + w && y >= t && y < t + h);
+/** Which tiles of a picture are drawn from its later sheet. */
+export const isLaterAt = ({ later }: Zone, flags: ReadonlySet<string>) => {
+  const areas = later.flatMap((one) => (flags.has(one.after) ? one.areas : []));
+  return (x: number, y: number): boolean => isIn(areas, { x, y });
+};
 /** The floor and trees of one tile. Past an edge of its zone, those of the nearest tile. */
 export function landAt({ zone, x, y }: Place): Land {
   const { land, murk, rows } = ZONES[zone];
