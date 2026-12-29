@@ -337,3 +337,39 @@ test("across a join, each tile and its tree take their own land", () => {
   const each = ["pale-tree 24", "pale-tree 8", "tree -8", "tree 8"];
   expect(trees).toEqual(each.flatMap((tree) => [tree, tree]));
 });
+
+test("a city wall has its towers and gate, by day and at night, also in a part of a map", () => {
+  const wall = "TTTIIUUIIUUIIIITTT";
+  const rows = [
+    ...Array(4).fill("T".repeat(18)),
+    ...Array(4).fill(wall),
+    "TTTIIUUDDUUIIIITTT",
+    ...Array(4).fill(".......pp........."),
+  ];
+  const cellsAt = (when: When) =>
+    placeWild(rows, when, "forest").standing.filter(({ sheet }) => sheet === "city-wall");
+  for (const when of ["morning", "day", "night"] as When[]) {
+    const [left, right] = when === "night" ? [5, 6] : [1, 2];
+    const cols = [0, 0, left, right, 3, 4, left, right, 0, 0, 0, 0];
+    expect(cellsAt(when).map(show)).toEqual(
+      [0, 1, 2, 3, 4].flatMap((row) => cols.map((col, i) => `${3 + i},${4 + row}: ${col},${row}`)),
+    );
+  }
+  // The road runs on into the gate, and there is no house door.
+  const { ground, standing } = placeWild(rows, "day", "forest");
+  const road = ground
+    .filter(({ sheet }) => sheet === "path")
+    .map(({ x, y }) => `${x / 16},${y / 16}`);
+  expect(road).toEqual(expect.arrayContaining(["7,8", "8,8"]));
+  expect(standing.filter(({ sheet }) => sheet === "wall")).toEqual([]);
+
+  const whole = placeWild(rows, "night", "grass");
+  for (let top = 3; top <= 6; top++)
+    for (let left = 3; left <= 11; left++) {
+      const { cut, ...part } = inside(rows, left, top, 4);
+      const { cut: _, ...same } = cut(whole);
+      const city = ({ standing }: typeof part) =>
+        standing.filter(({ sheet }) => sheet === "city-wall");
+      expect(city(part), `${left},${top}`).toEqual(city(same));
+    }
+});

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { newWorld, type Dir } from "../map/rules";
 import { drawEmblem, drawRoom } from "../map/room-scene";
-import { drawPicture, drawWild, loadPictures } from "../map/wild-scene";
+import { cutGround, drawPicture, drawWild, loadPictures } from "../map/wild-scene";
 import { build, SIGHT, ZONES } from "../map/zones";
 import { makeBackdrop, roomRows, squareRows } from "./backdrop";
 import { Game } from "./game";
@@ -13,6 +13,7 @@ vi.mock("../map/wild-scene", () => ({
   loadPictures: vi.fn(async () => ({})),
   drawWild: vi.fn(),
   drawPicture: vi.fn(),
+  cutGround: vi.fn(),
 }));
 vi.mock("../map/room-scene", () => ({
   loadRooms: async () => ({}),
@@ -25,7 +26,8 @@ const loaded = () => new Promise((done) => setTimeout(done));
 let made: { width: number; height: number }[];
 beforeEach(() => {
   made = [];
-  for (const drawn of [drawWild, drawPicture, drawRoom, drawEmblem]) vi.mocked(drawn).mockReset();
+  for (const drawn of [drawWild, drawPicture, cutGround, drawRoom, drawEmblem])
+    vi.mocked(drawn).mockReset();
   vi.stubGlobal("document", {
     createElement: () => {
       const canvas = {
@@ -230,6 +232,53 @@ test("a picture is painted again once when a flag changes it, and not for any ot
   expect(draw()).toBe(false);
   expect(changed()).toEqual([false, true, true]);
   expect(drawPicture).toHaveBeenCalledTimes(2);
+});
+
+test("what goes in front is cut anew with each painting, and only a picture with a ground sheet has it", async () => {
+  const file = { name: "Town", kind: "outside" as const, picture: "cardstoke" as const };
+  const later = [
+    { after: "bike" as const, areas: [[1, 0, 2, 1] as [number, number, number, number]] },
+  ];
+  Object.assign(ZONES, build({ town: { ...file, later, grid: "HHH\n...\n..." } }));
+  const ground = {};
+  vi.mocked(loadPictures).mockImplementationOnce(
+    async () => ({ "cardstoke-ground": ground }) as Awaited<ReturnType<typeof loadPictures>>,
+  );
+  const game = new Game();
+  const backdrop = makeBackdrop();
+  await loaded();
+  const still = { drawImage() {} } as unknown as CanvasRenderingContext2D;
+  /** Draws the map, and gives what was then drawn in front in the area. */
+  const front = (light: "day" | "night", area: [number, number, number, number]) => {
+    backdrop.draw(still, game, light, [0, 0, 48, 48]);
+    const drawImage = vi.fn();
+    backdrop.front({ drawImage } as unknown as CanvasRenderingContext2D, game, area);
+    return drawImage.mock.calls;
+  };
+  const cuts = vi.mocked(cutGround).mock.calls;
+  /** The last canvas that was cut. */
+  const last = () => cuts.at(-1)![0].canvas;
+
+  game.at = { zone: "town", x: 0, y: 1 };
+  // Only the patch, and only what of it is on the map.
+  expect(front("day", [-1, 10, 19, 22])).toEqual([[last(), 0, 10, 18, 22, 0, 10, 18, 22]]);
+  expect(cuts[0][1]).toBe(ground);
+  front("day", [0, 0, 16, 16]);
+  expect(cuts).toHaveLength(1);
+  expect(front("night", [0, 0, 16, 16])[0][0]).toBe(last());
+  expect(cuts).toHaveLength(2);
+  game.world.flags.add("bike");
+  expect(front("night", [0, 0, 16, 16])[0][0]).toBe(last());
+  expect(cuts).toHaveLength(3);
+  expect(new Set(cuts.map(([pen]) => pen.canvas)).size).toBe(3);
+
+  // Open country, a room, and a picture with no ground sheet.
+  for (const zone of ["fold4", "flyleaf-home", "cardstoke-wall"]) {
+    game.at = { zone, x: 2, y: 2 };
+    expect(front("night", [0, 0, 48, 48]), zone).toEqual([]);
+    game.at = { zone: "town", x: 0, y: 1 };
+    expect(front("night", [0, 0, 16, 16]), zone).toHaveLength(1);
+  }
 });
 
 test("the next light is painted a band at a time, and then there is nothing left", async () => {

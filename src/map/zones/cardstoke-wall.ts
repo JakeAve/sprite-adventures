@@ -1,19 +1,38 @@
-import type { Talk } from "../story";
+import type { Flag, Step, Talk } from "../story";
 import type { ZoneFile } from "../zones";
 import town from "./cardstoke";
 
-/** Any guard up here takes the baker's buns. */
-const BUNS: Talk = {
-  if: { has: ["bike-lent"], not: ["buns-given"] },
-  sets: "buns-given",
-  says: [["Buns! Still warm.", "Tell the baker thanks."]],
-};
+/** One for each guard up here, set once they have their buns. */
+export const BUNS = [
+  "buns-north-west",
+  "buns-north-east",
+  "buns-south-west",
+  "buns-south-east",
+] as const satisfies Flag[];
+
+/** A guard takes the baker's buns once. Conditions can't count, so the last of the four has a talk of its own. */
+function takes(own: (typeof BUNS)[number]): Talk[] {
+  const thanks: Step = { do: "say", says: [["Buns! Still warm.", "Tell the baker thanks."]] };
+  const others = BUNS.filter((flag) => flag !== own);
+  const not: Flag[] = ["buns-given", own];
+  return [
+    {
+      if: { has: ["bike-lent", ...others], not },
+      sets: own,
+      do: [{ do: "set", flag: "buns-given" }, thanks],
+    },
+    { if: { has: ["bike-lent"], not }, sets: own, do: [thanks] },
+  ];
+}
 
 /**
  * The top of Cardstoke's wall, a walk all the way round the city. Two flights of steps lead down into it.
  *
  * Drawn from a picture, `sprites/tiles/cardstoke.ts`, with the city below in the middle. Nothing is joined to
  * it, and on the in-game map it is in Cardstoke.
+ *
+ * A guard stands in the doorway of each corner tower, a bike parked beside it. The walk goes past them, one
+ * wide there and two wide along the sides, so nobody is ever in the way.
  */
 export default {
   name: "City wall",
@@ -23,8 +42,9 @@ export default {
   later: town.later.map(({ after, areas }) => ({ after, areas })),
   grid: `
 ################################################
-#..............................................#
+#H............................................H#
 #..................dd..........................#
+#H.HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH.H#
 #..HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH..#
 #..HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH..#
 #..HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH..#
@@ -64,10 +84,9 @@ export default {
 #..HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH..#
 #..HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH..#
 #..HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH..#
-#..HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH..#
-#..HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH..#
-#..HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH..#
-#..........................dd..................#
+#H.HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH.H#
+#H.HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH.H#
+#H.........................dd.................H#
 #..............................................#
 ################################################`,
   ways: {
@@ -78,70 +97,44 @@ export default {
   },
   people: {
     "guard-north-west": {
-      at: [5, 1],
+      at: [1, 2],
       who: "gate-guard",
       dir: "right",
-      rides: true,
-      talks: [BUNS],
-      says: [["Twelve laps today. The view", "hasn’t changed."]],
-      moves: { path: [[17, 1]] },
+      talks: takes("buns-north-west"),
+      says: [["Nobody has ever attacked us.", "We’re very proud."]],
     },
     "guard-north-east": {
-      at: [43, 2],
+      at: [46, 2],
       who: "gate-guard",
       dir: "left",
-      rides: true,
-      talks: [BUNS],
-      says: [["Keep to one side. We don’t", "have bells."]],
-      moves: { path: [[24, 2]] },
-    },
-    "guard-west": {
-      at: [1, 6],
-      who: "gate-guard",
-      dir: "down",
-      rides: true,
       talks: [
-        BUNS,
+        ...takes("buns-north-east"),
         {
           if: { has: ["lock-fixed"] },
           says: [["I saw you fix the lock from", "up here. Nice turning."]],
         },
       ],
       says: [["You can see the lock from", "here. It doesn’t help."]],
-      moves: { path: [[1, 40]] },
     },
-    "guard-east": {
-      at: [46, 40],
+    "guard-south-west": {
+      at: [1, 46],
       who: "gate-guard",
-      dir: "up",
-      rides: true,
+      dir: "right",
+      talks: takes("buns-south-west"),
+      says: [["No running on the wall. Oh,", "go on. A little."]],
+    },
+    "guard-south-east": {
+      at: [46, 46],
+      who: "gate-guard",
+      dir: "left",
       talks: [
-        BUNS,
+        ...takes("buns-south-east"),
         {
-          if: { has: ["buns-given"] },
+          if: { any: ["buns-south-east", "buns-given"] },
           says: [["Buns at noon again. You’ve", "made a guard very happy."]],
         },
       ],
       says: [["Buns used to come up at", "noon. I still look."]],
-      moves: { path: [[46, 6]] },
-    },
-    "guard-south-west": {
-      at: [24, 45],
-      who: "gate-guard",
-      dir: "left",
-      rides: true,
-      talks: [BUNS],
-      says: [["No running on the wall. Oh,", "go on. A little."]],
-      moves: { path: [[5, 45]] },
-    },
-    "guard-south-east": {
-      at: [31, 46],
-      who: "gate-guard",
-      dir: "right",
-      rides: true,
-      talks: [BUNS],
-      says: [["Nobody has ever attacked us.", "We’re very proud."]],
-      moves: { path: [[43, 46]] },
     },
   },
 } satisfies ZoneFile;

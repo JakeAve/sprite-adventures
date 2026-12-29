@@ -8,7 +8,7 @@ import type { ZoneFile } from "../zones";
  * Tall grass covers the road on both sides of the day care, but not between it and the lake.
  *
  * The bushes in row 12 need Cut. They fill the only gap. Past them is a pocket with something to find,
- * the gatehouse, whose door leads into Cardstoke, and a boulder that needs Push. It goes left into the hole
+ * the city wall, whose gate leads into Cardstoke, and a boulder that needs Push. It goes left into the hole
  * beside it, with something to find behind that. The fence below them is low: a tree there would hide
  * the boulder and the hole. Trees close the rest.
  */
@@ -24,11 +24,11 @@ export default {
   ],
   grid: `
 TTTTTTTT.pp.TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
-TTTTTTTT.pp.TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT2222222222TTTTTTT
-TTTTTTTT.pp.TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT2222222222TTTTTTT
-TTTTTT...pp..fTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT2222222222TTTTTTT
-TTTTTwww.pp..ww.TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTHoHHHHHHoHTTTTTTT
-TTTTTwww.pp..ww.TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT.HoHDHHHHoH.TTTTTT
+TTTTTTTT.pp.TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTIIUUIIUUIIIITTTTTT
+TTTTTTTT.pp.TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTIIUUIIUUIIIITTTTTT
+TTTTTT...pp..fTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTIIUUIIUUIIIITTTTTT
+TTTTTwww.pp..ww.TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTIIUUIIUUIIIITTTTTT
+TTTTTwww.pp..ww.TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTIIUUDDUUIIIITTTTTT
 TTTTTf...pp..ww.TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT.....pp.S.....TTTTT
 TTTTT....pp.....TTTTTTTTTTTTTTTTTTTTTTTTTTTTT..gO.....pp.....f.TTTTT
 TTTTwww..pp.f....TTTTTTTTTTTTTTTTTTTTTTTTTTTTBBBB.f...pp.......TTTTT
@@ -70,6 +70,7 @@ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTppTTTTTTTTTTTTTTTTTTTTTT`,
   ways: {
     daycare: { at: [25, 20], to: "fold4-daycare/out" },
     cardstoke: { at: [54, 5], to: "cardstoke/south" },
+    cardstoke2: { at: [55, 5], to: "cardstoke/south2" },
   },
   people: {
     maud: {
@@ -158,7 +159,7 @@ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTppTTTTTTTTTTTTTTTTTTTTTT`,
       who: "gate-guard",
       dir: "down",
       says: [
-        ["This gatehouse leads into", "Cardstoke. It’s a real door."],
+        ["This gatehouse leads into", "Cardstoke. It’s a real gate."],
         ["They forgot it at first. We", "don’t talk about that."],
       ],
     },
