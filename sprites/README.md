@@ -44,6 +44,8 @@ each. A cell's column and row are the tile's x and y in the zone, so the picture
 must agree. The game draws the people and the town's lamps. The lamps you see from the wall are in its
 picture. The `-night` sheets are in night colors already, with the lamplight and lit windows, so the
 game does not shift them. The `-later` sheets are the same maps with every change of the story made.
+`cardstoke-ground` is a mask, not a picture: it is clear only where a roof or the fountain goes in front of
+someone behind it. `city-wall` is the same wall from outside, in cells that repeat, for the zone next door.
 
 ## Colors
 
