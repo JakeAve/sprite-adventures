@@ -502,10 +502,12 @@
       else act(id);
       lit = id;
     }}
-    onpointerup={() => {
+    onpointerup={(e) => {
       if (picking && id === "a") {
         picking = false;
-        act(id);
+        // Slid off, or the panel closed under the finger: nothing is picked.
+        const under = document.elementFromPoint(e.clientX, e.clientY);
+        if (e.currentTarget.contains(under)) saves?.pick();
       }
       lit = null;
     }}
