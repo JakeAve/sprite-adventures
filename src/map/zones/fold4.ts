@@ -9,7 +9,8 @@ import type { ZoneFile } from "../zones";
  *
  * The bushes in row 12 need Cut. They fill the only gap. Past them is a pocket with something to find,
  * the gatehouse, whose door leads into Cardstoke, and a boulder that needs Push. It goes left into the hole
- * beside it, with something to find behind that. Trees close the rest.
+ * beside it, with something to find behind that. The fence below them is low: a tree there would hide
+ * the boulder and the hole. Trees close the rest.
  */
 export default {
   name: "Fold 4",
@@ -30,7 +31,7 @@ TTTTTwww.pp..ww.TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTHoHHHHHHoHTTTTTTT
 TTTTTwww.pp..ww.TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT.HoHDHHHHoH.TTTTTT
 TTTTTf...pp..ww.TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT.....pp.S.....TTTTT
 TTTTT....pp.....TTTTTTTTTTTTTTTTTTTTTTTTTTTTT..gO.....pp.....f.TTTTT
-TTTTwww..pp.f....TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT.f...pp.......TTTTT
+TTTTwww..pp.f....TTTTTTTTTTTTTTTTTTTTTTTTTTTTBBBB.f...pp.......TTTTT
 TTTTwwwf.pp..www.TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT....pp......TTTTTT
 TTTTwww..pp..www.TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTpp.TTTTTTTTTTT
 TTTTwww..pp..www.TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTpp.TTTTTTTTTTT
