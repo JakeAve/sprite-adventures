@@ -69,6 +69,13 @@ export const ROUTE: Stop[] = [
     gives: { badges: 1 },
     level: { oakub: 14.2, wickling: 14, stillet: 14.1 },
   },
+  { id: "cardstoke-gym-marta", rest: true, level: { oakub: 15, wickling: 15, stillet: 15 } },
+  {
+    id: "cardstoke-sam",
+    rest: true,
+    gives: { badges: 1 },
+    level: { oakub: 15.5, wickling: 15.5, stillet: 15.5 },
+  },
 ];
 
 const SEEDS = 100;

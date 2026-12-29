@@ -19,6 +19,14 @@ import {
   walk,
   WON,
   type Spot,
+  losing,
+  forcing,
+  saving,
+  SAM as LEADER,
+  comeTo,
+  staysOut,
+  COMING,
+  HALL_DOOR,
 } from "./walkthrough";
 
 /*
@@ -32,6 +40,7 @@ edging([
     to: [
       "cardstoke-bakery",
       "cardstoke-bikes",
+      "cardstoke-gym",
       "cardstoke-healing",
       "cardstoke-museum",
       "cardstoke-shop",
@@ -42,7 +51,12 @@ edging([
   },
 ]);
 
-const TWO = [...WON, "badge-1", "badge-2", ...ALL_TRAINERS.map(({ id }) => id)];
+const TWO = [
+  ...WON,
+  "badge-1",
+  "badge-2",
+  ...ALL_TRAINERS.map(({ id }) => id).filter((id) => !id.startsWith("cardstoke")),
+];
 const GATEHOUSE = place("fold4", 54, 7);
 const town = (x: number, y: number) => place("cardstoke", x, y);
 const wall = (x: number, y: number) => place("cardstoke-wall", x, y);
@@ -128,7 +142,6 @@ test(
 );
 
 test.each([
-  ["the wrestling hall", 23, 14],
   ["the north gate", 23, 3],
   ["the north gate", 24, 3],
   ["the house above another", 41, 38],
@@ -164,7 +177,7 @@ test("with the rod, the canal can be fished", () => {
 
 // The stuck canal.
 
-const SAM: Spot = { at: town(32, 20), dir: "right" };
+const LOCK_SAM: Spot = { at: town(32, 20), dir: "right" };
 const PHOTO: Spot = { at: place("cardstoke-museum", 7, 3), dir: "up" };
 const JUNE: Spot = { at: place("cardstoke-museum", 8, 4), dir: "right" };
 const JERRY: Spot = { at: place("cardstoke-bikes", 8, 5), dir: "up" };
@@ -280,10 +293,10 @@ function visitGuard(one: Game, id: string): string[] {
 /** Gives Sam both wheels, so the lock is mended and Sam can go. */
 function fix(one: Game) {
   expect(isHere(one, "sam")).toBe(true);
-  expect(visit(one, SAM)).toEqual(SAYS.bothWheels);
+  expect(visit(one, LOCK_SAM)).toEqual(SAYS.bothWheels);
   expect([has(one, "lock-fixed"), isHere(one, "sam")]).toEqual([true, false]);
   // Nobody is there to say it twice.
-  expect(visit(one, SAM)).toEqual([]);
+  expect(visit(one, LOCK_SAM)).toEqual([]);
 }
 function getBike(one: Game) {
   expect(has(one, "bike")).toBe(false);
@@ -334,7 +347,7 @@ test.each(ORDERS)("$name, with the bun run $run: the canal is mended", ({ order,
   press();
   for (const who of order) {
     if (who === "Sam")
-      expect(visit(one, SAM)).toEqual(
+      expect(visit(one, LOCK_SAM)).toEqual(
         has(one, "seen-photo") ? [...SAYS.sam, ...SAYS.samLinks] : SAYS.sam,
       );
     else if (who === "photo") {
@@ -367,7 +380,7 @@ test("with only the sign’s wheel, Sam and Jerry ask for one more", () => {
   expect(visit(one, { ...SIGN, at: town(24, 40) })).toEqual(SAYS.signTaken);
   expect([has(one, "wheel-shop"), has(one, "wheel-bakery")]).toEqual([true, false]);
   expect(visit(one, SIGN)).toEqual(SAYS.signGone);
-  expect(visit(one, SAM)).toEqual(SAYS.oneWheel);
+  expect(visit(one, LOCK_SAM)).toEqual(SAYS.oneWheel);
   expect(has(one, "lock-fixed")).toBe(false);
   expect(visit(one, JERRY)).toEqual([...SAYS.jerryAfter, ...SAYS.jerryTwo]);
   expect(visit(one, BILL)).toEqual(SAYS.bill);
@@ -381,7 +394,7 @@ test("with only the hoist’s wheel, Sam asks for one more, and Jerry doesn’t 
   const one = start("heard-sam", "seen-photo");
   expect(visit(one, HOIST)).toEqual(SAYS.hoistTaken);
   expect([has(one, "wheel-shop"), has(one, "wheel-bakery")]).toEqual([false, true]);
-  expect(visit(one, SAM)).toEqual(SAYS.oneWheel);
+  expect(visit(one, LOCK_SAM)).toEqual(SAYS.oneWheel);
   expect(has(one, "lock-fixed")).toBe(false);
   expect(visit(one, JERRY)).toEqual(SAYS.jerry);
   expect(visit(one, JERRY)).toEqual(SAYS.jerryAgain);
@@ -449,7 +462,7 @@ test.each([
 ])(
   "with the canal $name, nobody is shut in or out, with the badges or with everything",
   ({ flags }) => {
-    const goals = [PHOTO.at, JERRY.at, BILL.at, SAM.at, GATEHOUSE];
+    const goals = [PHOTO.at, JERRY.at, BILL.at, LOCK_SAM.at, GATEHOUSE];
     for (const can of [allowed(TWO), ABILITIES])
       expect(noWayOn(reach([...TWO, ...flags], "day", can), goals, goals)).toEqual([]);
   },
@@ -499,17 +512,107 @@ test(
       return ask(one, dir);
     };
     expect(go(JERRY)).toEqual(SAYS.jerry);
-    expect(go(SAM)).toEqual(SAYS.sam);
+    expect(go(LOCK_SAM)).toEqual(SAYS.sam);
     expect(go(PHOTO)).toEqual(SAYS.photoLinks);
     expect(go(SIGN)).toEqual(SAYS.signTaken);
     expect(go(HOIST)).toEqual(SAYS.hoistTaken);
-    expect(go(SAM)).toEqual(SAYS.bothWheels);
+    expect(go(LOCK_SAM)).toEqual(SAYS.bothWheels);
     expect(isHere(one, "sam")).toBe(false);
     expect(go(JERRY)).toEqual(SAYS.jerryGives);
     walk(one, town(23, 40));
     one.tick(400);
     one.pressQuick(0);
     expect(one.biking).toBe(true);
+    expect(read(toSave(one)).repairs).toEqual([]);
+  },
+  SLOW,
+);
+
+losing(5, place("cardstoke-healing", 4, 5));
+forcing(5);
+saving([
+  {
+    name: "beating Sam",
+    flags: [...WON, "badge-1", "badge-2", "rival-bike", "lock-fixed"],
+    from: LEADER,
+    done: ["badge-3"],
+  },
+  {
+    name: "a beaten Sam",
+    flags: [
+      ...WON,
+      "badge-1",
+      "badge-2",
+      "rival-bike",
+      "lock-fixed",
+      "cardstoke-sam" as string as Flag,
+    ],
+    from: LEADER,
+    done: ["badge-3"],
+  },
+]);
+test.each(COMING.filter(({ from }) => from !== "up" || true))(
+  "hall shut $how $from",
+  ({ how, from }) => {
+    staysOut(comeTo(town(23, 15), [...WON, "badge-1", "badge-2", "rival-bike"], how, from));
+    const one = comeTo(
+      town(23, 15),
+      [...WON, "badge-1", "badge-2", "rival-bike", "lock-fixed"],
+      how,
+      from,
+    );
+    for (let t = 0; t < 2000 && one.at.zone === "cardstoke"; t += 10) one.tick(10);
+    expect(keyOf(one.at)).toBe(keyOf(HALL_DOOR));
+  },
+  SLOW,
+);
+test(
+  "whole",
+  () => {
+    const one = game(TWO, { at: place("fold4", 54, 13), dir: "up" });
+    one.pressA();
+    one.tick(1000);
+    // Plays whatever stops it on the way.
+    const get = (at: Spot["at"]) => {
+      for (let i = 0; i < 9; i++) {
+        walk(one, at);
+        if (one.cutscene) play(one, true);
+        one.tick(400);
+        if (keyOf(one.at) === keyOf(at)) break;
+      }
+      expect(keyOf(one.at)).toBe(keyOf(at));
+    };
+    const go = ({ at, dir }: Spot) => {
+      get(at);
+      return ask(one, dir);
+    };
+    one.tick(400);
+    go(LOCK_SAM);
+    go(PHOTO);
+    go(SIGN);
+    go(HOIST);
+    go(LOCK_SAM);
+    expect(has(one, "lock-fixed")).toBe(true);
+    go(LEADER);
+    console.log(
+      "R",
+      [...one.world.flags].filter((f) => /cardstoke|badge/.test(f)).join(),
+      [...one.abilities].join(),
+    );
+    get(place("fold4", 49, 7));
+    one.hold("left");
+    one.tick(600);
+    one.hold(null);
+    one.tick(1500);
+    console.log("R", keyOf(one.at), one.world.boulders.filter((b) => b.zone === "fold4").length);
+    walk(one, place("fold4", 46, 7));
+    one.tick(400);
+    one.dir = "left";
+    one.tick(20);
+    expect(one.a).toBe("Take");
+    one.pressA();
+    play(one, true);
+    expect(one.bag.get("whetstone")).toBe(1);
     expect(read(toSave(one)).repairs).toEqual([]);
   },
   SLOW,

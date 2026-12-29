@@ -311,14 +311,17 @@ test("the Player screen shows name, money and badges, and every line fits", () =
     ["Money", "¤999,999", undefined],
   ];
   expect(open()).toEqual([...first, ["No badges yet", undefined, undefined]]);
-  const [jarlight, beeswax] = [
+  const [jarlight, beeswax, lock] = [
     ["Jarlight Badge", "Light", "badge-1"],
     ["Beeswax Badge", "Cut", "badge-2"],
+    ["Lockwheel Badge", "Push", "badge-3"],
   ];
   game.world.flags.add("badge-2");
   expect(open()).toEqual([...first, beeswax]);
   game.world.flags.add("badge-1");
   expect(open()).toEqual([...first, jarlight, beeswax]);
+  game.world.flags.add("badge-3");
+  expect(open()).toEqual([...first, jarlight, beeswax, lock]);
 });
 
 test("a new game starts with no abilities", () => {
@@ -2037,8 +2040,8 @@ const reload = () => {
   game.load(state);
 };
 
-/** Taken in `chapter-2.test.ts`. */
-const BEHIND_BUSHES = ["fold1-behind-bush", "fold2-behind-bush"];
+/** Behind a bush or a boulder. Taken in `chapter-2.test.ts` and `chapter-5.test.ts`. */
+const TAKEN_ELSEWHERE = ["fold1-behind-bush", "fold2-behind-bush", "fold4-behind-boulder"];
 const ON_THE_GROUND: [ZoneId, string, ItemId][] = [
   ["valley", "valley-above-waterfall", "grand-capsule"],
   ["valley", "valley-lake", "fine-capsule"],
@@ -2096,7 +2099,7 @@ test.each(ON_THE_GROUND)("in the %s, %s gives one %s, once", (zone, id, item) =>
 
 test("those are all the items on the ground", () => {
   const ids = Object.values(ZONES).flatMap(({ items }) => Object.keys(items));
-  expect(ids.sort()).toEqual([...ON_THE_GROUND.map(([, id]) => id), ...BEHIND_BUSHES].sort());
+  expect(ids.sort()).toEqual([...ON_THE_GROUND.map(([, id]) => id), ...TAKEN_ELSEWHERE].sort());
 });
 
 test.each([

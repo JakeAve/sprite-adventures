@@ -48,7 +48,6 @@ const SIGN_WHEEL: { says: string[][]; talks: Talk[] } = {
  * [24,39], and the bakery's hoist, [37,33]. `later` is what each changes.
  *
  * Every door that is an `S` says why it is shut:
- * - The wrestling hall [23,14] opens with the gym's story.
  * - The north gate, [23,3] and [24,3], stays shut until the road past it is built.
  * - The houses have no insides.
  *
@@ -100,7 +99,7 @@ export default {
 #HH..HHHHHHHHH...HHHHHHHHHHHHH.....====.HHHHHHH#
 #HH..HHHHHHHHH...HHHHHHHHHHHHH.....~H~~.HHSHHHH#
 #HH..HHHHDHHHH.L.HHHHHHHHHHHHH.....~H~~......HH#
-#HH..............HHHHHHSHHHHHH.L...~H~~......HH#
+#HH..............HHHHHHDHHHHHH.L...~H~~......HH#
 #HH............................H...~H~~......HH#
 #HH.....HHH....H..HHH..........HHH.HHHHHL....HH#
 #HH.HHH.HHH....H..HHH...........HH.~~~~HH....HH#
@@ -141,6 +140,7 @@ export default {
     shop: { at: [32, 43], to: "cardstoke-shop/out", emblem: "shop" },
     bikes: { at: [23, 39], to: "cardstoke-bikes/out" },
     bakery: { at: [35, 33], to: "cardstoke-bakery/out" },
+    gym: { at: [23, 14], to: "cardstoke-gym/out" },
     museum: { at: [9, 13], to: "cardstoke-museum/out" },
     "north-steps": { at: [19, 3], to: "cardstoke-wall/north", front: [19, 4] },
     "north-steps2": { at: [20, 3], to: "cardstoke-wall/north2", front: [20, 4] },
@@ -273,6 +273,12 @@ export default {
     },
   },
   scenes: {
+    "hall-shut": {
+      if: { not: ["lock-fixed"] },
+      at: [[23, 15]],
+      push: "up",
+      do: [{ do: "say", says: [["The wrestling hall is shut.", "“Holding the lock. Sorry.”"]] }],
+    },
     "rival-bike": {
       if: ARRIVAL,
       at: [
@@ -297,11 +303,6 @@ export default {
     },
   },
   signs: [
-    {
-      at: [23, 14],
-      says: [["The wrestling hall is shut.", "“Holding the lock. Sorry.”"]],
-      later: { if: FIXED, says: [["The hall’s shut. “Resting my", "arms. Come back soon.”"]] },
-    },
     { at: [22, 39], ...SIGN_WHEEL },
     { at: [24, 39], ...SIGN_WHEEL },
     {

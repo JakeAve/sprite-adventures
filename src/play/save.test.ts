@@ -588,6 +588,7 @@ test("every zone that has shipped is still there", () => {
     "cardstoke",
     "cardstoke-bakery",
     "cardstoke-bikes",
+    "cardstoke-gym",
     "cardstoke-healing",
     "cardstoke-museum",
     "cardstoke-shop",
@@ -911,11 +912,30 @@ test("a save by Cardstoke's gatehouse opens where it was, now that it has a door
       if (!canStand(newWorld(), at)) continue;
       const flags = ["badge-1", "badge-2"];
       const { state, repairs } = read({ ...fresh(), at, flags, abilities: ["light", "cut"] });
-      expect([keyOf(state.at), repairs]).toEqual([keyOf(at), []]);
+      expect([keyOf(state.at), repairs]).toEqual([keyOf(at), ["fold4 put back as it started"]]);
       tried++;
     }
   expect(tried).toBeGreaterThan(40);
 });
+
+test.each([54, 55, 56])(
+  "a save in Fold 4's cut bushes, from before its boulder, moves up from %i,12",
+  (x) => {
+    const { state, repairs } = read({
+      ...fresh(),
+      at: { zone: "fold4", x, y: 12 },
+      flags: ["badge-1", "badge-2"],
+      abilities: ["light", "cut"],
+      cleared: [54, 55, 56].map((bush) => [bush, 12]),
+      boulders: [],
+    });
+    const up = `fold4,${x},11`;
+    expect([keyOf(state.at), repairs]).toEqual([
+      up,
+      ["fold4 put back as it started", `moved to ${up}`],
+    ]);
+  },
+);
 
 /** Zones as they were before they were redrawn. A save can be on any tile of these. */
 const REDRAWN: Record<string, string> = {
