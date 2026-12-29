@@ -1,7 +1,14 @@
 import { TILE, type When } from "../map/draw";
 import { DIRS, groundAt, keyOf, tileAt, type World } from "../map/rules";
 import { drawEmblem, drawRoom, loadRooms, type RoomTiles } from "../map/room-scene";
-import { drawPicture, drawWild, loadPictures, loadWild, type WildTiles } from "../map/wild-scene";
+import {
+  cutGround,
+  drawPicture,
+  drawWild,
+  loadPictures,
+  loadWild,
+  type WildTiles,
+} from "../map/wild-scene";
 import { holds, type Facts } from "../map/story";
 import {
   around,
@@ -96,6 +103,11 @@ type Backdrop = {
    * `ring`, a band of one square around that. Says whether there was anything to paint.
    */
   draw(ctx: CanvasRenderingContext2D, game: Game, light: When, area: Area, ring?: boolean): boolean;
+  /**
+   * Copy what goes in front of people inside an area: roofs, in a zone that is a picture with a ground
+   * sheet. In the light last drawn.
+   */
+  front(ctx: CanvasRenderingContext2D, game: Game, area: Area): void;
   /** Paint at most a band of one square, those in view first. Says whether there was none left to paint. */
   ready(game: Game, light: When, area: Area): boolean;
   /** The sheets it draws from, once they are here. */
@@ -113,6 +125,19 @@ function inside({ at }: Game, [left, top, w, h]: Area): Area {
     Math.min(left + w, rows[0].length * TILE) - l,
     Math.min(top + h, rows.length * TILE) - t,
   ];
+}
+
+/** Copy the part of a picture that is in the area. Its corner goes at `x`, `y`. */
+function copy(
+  ctx: CanvasRenderingContext2D,
+  from: HTMLCanvasElement,
+  [left, top, w, h]: Area,
+  x: number,
+  y: number,
+) {
+  const [l, t] = [Math.max(left, x), Math.max(top, y)];
+  const [r, b] = [Math.min(left + w, x + from.width), Math.min(top + h, y + from.height)];
+  if (r > l && b > t) ctx.drawImage(from, l - x, t - y, r - l, b - t, l, t, r - l, b - t);
 }
 
 /** The still map in one light. Keeps its pictures, and repaints only what has changed. */
@@ -134,6 +159,8 @@ export function makeBackdrop(): Backdrop {
 
   let whole: HTMLCanvasElement;
   let painted = "";
+  /** What of `whole` goes in front of people. */
+  let cut: { zone: ZoneId; canvas: HTMLCanvasElement } | undefined;
   const squares: Square[] = [];
   /** Where a part of a square is painted, before it is copied in. */
   const part = blank(1, 1);
@@ -292,31 +319,37 @@ export function makeBackdrop(): Backdrop {
       drawPicture(pen, { ...tiles!, ...pictures! }, rows, light, picture, isLater);
     }
     whole = pen.canvas;
+    cut = undefined;
+    const ground = picture === "cardstoke" && pictures?.["cardstoke-ground"];
+    if (ground) {
+      const over = blank(whole.width, whole.height);
+      over.drawImage(whole, 0, 0);
+      cutGround(over, ground);
+      cut = { zone, canvas: over.canvas };
+    }
     painted = now;
     return true;
   }
 
   function draw(...[ctx, game, light, area, ring = true]: Parameters<Backdrop["draw"]>) {
     follow(game);
-    const [left, top, w, h] = inside(game, area);
-    /** Copy the part of a picture that is in the area. Its corner goes at `x`, `y`. */
-    const copy = (from: HTMLCanvasElement, x: number, y: number) => {
-      const [l, t] = [Math.max(left, x), Math.max(top, y)];
-      const [r, b] = [Math.min(left + w, x + from.width), Math.min(top + h, y + from.height)];
-      if (r > l && b > t) ctx.drawImage(from, l - x, t - y, r - l, b - t, l, t, r - l, b - t);
-    };
-
+    const shown = inside(game, area);
     if (!isHere(game)) return false;
     if (isWhole(game)) {
       const busy = prepareWhole(game, light);
-      copy(whole, 0, 0);
+      copy(ctx, whole, shown, 0, 0);
       return busy;
     }
     const [ox, oy] = [origin[0] * TILE, origin[1] * TILE];
     // The strip over someone's feet is part of a view that is ready.
-    const busy = w > TILE && prepare(game, light, inside(game, area), ring ? "all" : "view");
-    for (const { pen, x, y } of squares) copy(pen.canvas, x * SIZE - ox, y * SIZE - oy);
+    const busy = shown[2] > TILE && prepare(game, light, shown, ring ? "all" : "view");
+    for (const { pen, x, y } of squares) copy(ctx, pen.canvas, shown, x * SIZE - ox, y * SIZE - oy);
     return busy;
+  }
+
+  function front(...[ctx, { at }, area]: Parameters<Backdrop["front"]>) {
+    // Squares leave the last picture as it was, so it may be of another zone.
+    if (cut?.zone === at.zone) copy(ctx, cut.canvas, area, 0, 0);
   }
 
   function ready(game: Game, light: When, area: Area) {
@@ -326,5 +359,5 @@ export function makeBackdrop(): Backdrop {
     return !prepare(game, light, inside(game, area), "one");
   }
 
-  return { follow, draw, ready, sheets: () => tiles };
+  return { follow, draw, front, ready, sheets: () => tiles };
 }

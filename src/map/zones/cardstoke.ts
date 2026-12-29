@@ -138,7 +138,7 @@ export default {
 ################################################`,
   ways: {
     south: { at: [23, 45], to: "fold4/cardstoke", front: [23, 44] },
-    south2: { at: [24, 45], to: "fold4/cardstoke", front: [24, 44] },
+    south2: { at: [24, 45], to: "fold4/cardstoke2", front: [24, 44] },
     healing: { at: [16, 43], to: "cardstoke-healing/out", emblem: "healing" },
     shop: { at: [32, 43], to: "cardstoke-shop/out", emblem: "shop" },
     bikes: { at: [23, 39], to: "cardstoke-bikes/out" },

@@ -1,4 +1,4 @@
-import { drawFrame, loadSheet, type Sheet } from "../sheets";
+import { drawFrame, loadSheet, picture as pictureOf, type Sheet } from "../sheets";
 import type { When } from "./draw";
 import { loadTiles, paint } from "./scene";
 import {
@@ -39,6 +39,7 @@ const NAMES: Exclude<WildSheet, "murk-floor" | "murk-path" | "murk-tree" | Pictu
   "whirlpool",
   "ripple",
   "counter",
+  "city-wall",
   "beehive",
   "paper-roll",
   "hushboard",
@@ -80,6 +81,7 @@ const PICTURES: PictureSheet[] = [
   "cardstoke-wall-night",
   "cardstoke-wall-later",
   "cardstoke-wall-later-night",
+  "cardstoke-ground",
 ];
 
 /** These are big, and only their own maps need them, so no other map waits for them. */
@@ -120,6 +122,14 @@ export function drawPicture(
   // The night sheet is in night colors already.
   paint(ctx, tiles, { ground, pools, standing: [] }, rows, when === "night" ? "day" : when);
   paint(ctx, tiles, { ground: [], pools: [], standing }, rows, when);
+}
+
+/** Leaves of a drawn picture only what goes in front of people: where its ground sheet is clear. */
+export function cutGround(ctx: CanvasRenderingContext2D, ground: Sheet): void {
+  ctx.globalCompositeOperation = "destination-out";
+  // Only its shape counts, so any light will do.
+  ctx.drawImage(pictureOf(ground, "day"), 0, 0);
+  ctx.globalCompositeOperation = "source-over";
 }
 
 /**
