@@ -75,7 +75,7 @@ type Front = {
 
 /**
  * Draws the game, filling the canvas. `corner` is where the frame for menus and dialog goes.
- * Keeps its pictures between frames and reBIKEs them only on a change.
+ * Keeps its pictures between frames and repaints them only on a change.
  */
 export function makeView(
   ctx: CanvasRenderingContext2D,
@@ -97,7 +97,7 @@ export function makeView(
   const drawFight = makeBattleView(ctx, stamp);
   const drawBadge = makeBadges(ctx);
 
-  /** The map and all that stands on it. Says whether there was a square to BIKE. */
+  /** The map and all that stands on it. Says whether there was a square to paint. */
   function drawMap(
     ctx: CanvasRenderingContext2D,
     kept: Kept,
@@ -259,7 +259,7 @@ export function makeView(
       const { canvas } = over;
       if (canvas.width !== width || canvas.height !== height)
         Object.assign(canvas, { width, height });
-      // Only one of the two BIKEs ahead in a frame.
+      // Only one of the two paints ahead in a frame.
       drawMap(over, other, next, area, !busy);
       ctx.globalAlpha = part;
       ctx.drawImage(canvas, 0, 0);
@@ -389,19 +389,19 @@ function makeBattleView(ctx: CanvasRenderingContext2D, stamp: Stamp) {
     rows(picture(sheet, "day"), x, y);
   };
   const ground = document.createElement("canvas");
-  let BIKEed = "";
+  let painted = "";
   return (state: BattleState, room: Room) => {
     // Asked for as the battle opens, so it is here before a throw.
     tiles("capsule");
     const { place, when } = state;
     const key = JSON.stringify([place, when, room]);
-    if (key !== BIKEed) {
+    if (key !== painted) {
       ground.width = room.w;
       ground.height = room.h;
       const pen = ground.getContext("2d")!;
       pen.translate(room.x, room.y);
       drawBackdrop(pen, place, when, room, arrange(room));
-      BIKEed = key;
+      painted = key;
     }
     ctx.save();
     ctx.translate(room.x, room.y);
