@@ -39,6 +39,12 @@ files to use. `src/map/outdoors.ts` picks the cells.
 - **Bug jar** is two tiles wide and two tall. Its columns are left and right unlit, then left and right
   lit. Its rows are top and bottom.
 
+`tiles/cardstoke.ts` draws whole maps, not pieces: Cardstoke and the top of its wall, 48 by 48 cells
+each. A cell's column and row are the tile's x and y in the zone, so the picture and the zone's grid
+must agree. The game draws the people and the town's lamps. The lamps you see from the wall are in its
+picture. The `-night` sheets are in night colors already, with the lamplight and lit windows, so the
+game does not shift them.
+
 ## Colors
 
 - Write every color as lowercase `#rrggbb`. A pixel is either solid or clear.

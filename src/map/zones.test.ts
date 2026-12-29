@@ -39,9 +39,13 @@ test.each(SETS.map((set) => ({ set, name: set.join(", ") || "nothing" })))(
       expect(stuck).toEqual([]);
       for (const place of places) reached.add(place.split(",")[0]);
     }
-    // Past the dark in Pinhole Cave.
-    const behind = set.includes("light") ? /^kitestring[23]/ : /^(kitestring[23]|waxham)/;
-    const open = Object.keys(ZONES).filter((id) => !behind.test(id));
+    // Past the dark in Pinhole Cave, and past the bushes on Fold 4.
+    const behind = [
+      /^kitestring[23]/,
+      ...(set.includes("light") ? [] : [/^waxham/]),
+      ...(set.includes("cut") ? [] : [/^cardstoke/]),
+    ];
+    const open = Object.keys(ZONES).filter((id) => !behind.some((one) => one.test(id)));
     expect([...reached].sort()).toEqual(open.sort());
   },
   300_000,
@@ -351,6 +355,15 @@ const BROKEN: Record<string, [files: Record<string, ZoneFile>, problem: string]>
   "an item in a room": [
     { a: inside("###\n###\n#.#\n###", { items: { pebble: [1, 2, "bandage"] } }) },
     "The item pebble at a,1,2 is in a room, where items are not drawn yet.",
+  ],
+  "an item in a picture": [
+    {
+      a: outside("TTT\nT.T\nTTT", {
+        picture: "cardstoke",
+        items: { pebble: [1, 1, "bandage"] },
+      }),
+    },
+    "The item pebble at a,1,1 is in a picture, where items are not drawn yet.",
   ],
   "a join to nowhere": [
     { west: outside(WEST, toEast) },

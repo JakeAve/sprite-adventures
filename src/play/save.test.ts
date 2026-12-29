@@ -585,6 +585,10 @@ test("a status is saved, and a save from before it needs no repair", () => {
 test("every zone that has shipped is still there", () => {
   // Saves name these. Add each new zone, and never remove one.
   expect(Object.keys(ZONES).sort()).toEqual([
+    "cardstoke",
+    "cardstoke-healing",
+    "cardstoke-shop",
+    "cardstoke-wall",
     "cave",
     "flyleaf",
     "flyleaf-bedroom",
@@ -893,6 +897,21 @@ test("you can save anywhere a door, stair, hole or panel puts you", () => {
     const { state, repairs } = read({ version: 1, at });
     expect([keyOf(state.at), repairs]).toEqual([keyOf(at), []]);
   }
+});
+
+test("a save by Cardstoke's gatehouse opens where it was, now that it has a door", () => {
+  let tried = 0;
+  for (let y = 6; y <= 11; y++)
+    for (let x = 49; x <= 62; x++) {
+      const at = { zone: "fold4", x, y };
+      // Not the guard's tile or the item's.
+      if (!canStand(newWorld(), at)) continue;
+      const flags = ["badge-1", "badge-2"];
+      const { state, repairs } = read({ ...fresh(), at, flags, abilities: ["light", "cut"] });
+      expect([keyOf(state.at), repairs]).toEqual([keyOf(at), []]);
+      tried++;
+    }
+  expect(tried).toBeGreaterThan(40);
 });
 
 /** Zones as they were before they were redrawn. A save can be on any tile of these. */

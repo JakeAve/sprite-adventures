@@ -1,14 +1,19 @@
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { newWorld, type Dir } from "../map/rules";
 import { drawEmblem, drawRoom } from "../map/room-scene";
-import { drawWild } from "../map/wild-scene";
-import { SIGHT, ZONES } from "../map/zones";
+import { drawPicture, drawWild, loadPictures } from "../map/wild-scene";
+import { build, SIGHT, ZONES } from "../map/zones";
 import { makeBackdrop, roomRows, squareRows } from "./backdrop";
 import { Game } from "./game";
 import { read, toSave } from "./save";
 import { camera } from "./view";
 
-vi.mock("../map/wild-scene", () => ({ loadWild: async () => ({}), drawWild: vi.fn() }));
+vi.mock("../map/wild-scene", () => ({
+  loadWild: async () => ({}),
+  loadPictures: vi.fn(async () => ({})),
+  drawWild: vi.fn(),
+  drawPicture: vi.fn(),
+}));
 vi.mock("../map/room-scene", () => ({
   loadRooms: async () => ({}),
   drawRoom: vi.fn(),
@@ -20,7 +25,7 @@ const loaded = () => new Promise((done) => setTimeout(done));
 let made: { width: number; height: number }[];
 beforeEach(() => {
   made = [];
-  for (const drawn of [drawWild, drawRoom, drawEmblem]) vi.mocked(drawn).mockReset();
+  for (const drawn of [drawWild, drawPicture, drawRoom, drawEmblem]) vi.mocked(drawn).mockReset();
   vi.stubGlobal("document", {
     createElement: () => {
       const canvas = {
@@ -33,7 +38,10 @@ beforeEach(() => {
     },
   });
 });
-afterEach(() => void vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  delete ZONES.town;
+});
 
 test("both sides of the edge see the same letters, as far as the player can see", () => {
   const world = newWorld();
@@ -157,6 +165,46 @@ test("a room is painted once, however the time and the world change", async () =
     ZONES["flyleaf-home"].rows,
     ZONES.room.rows,
   ]);
+});
+
+test("a picture waits for its sheets, and is painted again only when the light changes", async () => {
+  const ways = { door: { at: [1, 0] as [number, number], emblem: "shop" as const } };
+  const file = { name: "Town", kind: "outside" as const, picture: "cardstoke" as const, ways };
+  Object.assign(ZONES, build({ town: { ...file, grid: "HDH\n.L.\n..." } }));
+  let arrive = () => {};
+  vi.mocked(loadPictures).mockImplementationOnce(
+    () =>
+      new Promise((done) => (arrive = () => done({} as Awaited<ReturnType<typeof loadPictures>>))),
+  );
+  const game = new Game();
+  const backdrop = makeBackdrop();
+  await loaded();
+  const drawImage = vi.fn();
+  const ctx = { drawImage } as unknown as CanvasRenderingContext2D;
+  const draw = (light: "day" | "night") => backdrop.draw(ctx, game, light, [0, 0, 48, 48]);
+  // Other maps don't wait for it.
+  game.at = { zone: "flyleaf-home", x: 4, y: 7 };
+  expect(draw("day")).toBe(true);
+
+  game.at = { zone: "town", x: 0, y: 2 };
+  drawImage.mockClear();
+  expect(draw("day")).toBe(false);
+  expect(backdrop.ready(game, "day", [0, 0, 48, 48])).toBe(false);
+  expect(drawImage).not.toHaveBeenCalled();
+  arrive();
+  await loaded();
+  expect(draw("day")).toBe(true);
+  expect(drawImage).toHaveBeenCalledTimes(1);
+  game.changes++;
+  expect(draw("day")).toBe(false);
+  expect(backdrop.ready(game, "day", [0, 0, 48, 48])).toBe(true);
+  expect(draw("night")).toBe(true);
+  expect(draw("night")).toBe(false);
+  expect(vi.mocked(drawPicture).mock.calls.map((call) => call.slice(2))).toEqual([
+    [ZONES.town.rows, "day", "cardstoke"],
+    [ZONES.town.rows, "night", "cardstoke"],
+  ]);
+  expect(drawEmblem).not.toHaveBeenCalled();
 });
 
 test("the next light is painted a band at a time, and then there is nothing left", async () => {

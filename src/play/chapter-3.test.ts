@@ -36,7 +36,6 @@ import {
   trainerOf,
   losing,
   saving,
-  edging,
   forcing,
   COMING,
   comeTo,
@@ -73,14 +72,6 @@ saving([
     from: GLIM,
     done: ["gym-1-disc" as Flag],
   })),
-]);
-edging([
-  {
-    zone: "fold4",
-    side: "up",
-    to: ["fold4-daycare", "lake", "pulpwood"],
-    hows: ["biking", "walking"],
-  },
 ]);
 
 // The first gym.

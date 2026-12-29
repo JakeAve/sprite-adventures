@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "vite-plus/test";
 import type { When } from "./draw";
 import { place, STACKS, type Pool } from "./outdoors";
 import { act, clear, DIRS, move, newWorld, type Dir } from "./rules";
-import { flowing, placeWild, type Land, type WildStamp } from "./wild";
+import { flowing, placePicture, placeWild, type Land, type WildStamp } from "./wild";
 import { WILDS } from "./wild-maps";
 import { build, ZONES, type Place, type Spot } from "./zones";
 
@@ -285,6 +285,27 @@ test("a stall is a counter, and a stack is two tiles tall, sorted by its foot", 
     expect(cells([letter], "grass")).toHaveLength(1);
     const { standing } = placeWild(["B", letter], "day", "grass");
     expect(standing.map((stamp) => stamp.sheet)).toEqual(["fence", sheet, sheet]);
+  }
+});
+
+test("a picture is a cell a tile, with only its lamps standing on it", () => {
+  // Outdoors, `placeWild` has no tile for the steps.
+  const rows = ["Hu~", ".L."];
+  for (const when of ["morning", "day", "night"] as When[]) {
+    const { ground, pools, standing } = placePicture(rows, when, "cardstoke");
+    const sheet = when === "night" ? "cardstoke-night" : "cardstoke";
+    expect(ground.map((stamp) => `${stamp.sheet} ${show(stamp)}`)).toEqual(
+      ["0,0: 0,0", "1,0: 1,0", "2,0: 2,0", "0,1: 0,1", "1,1: 1,1", "2,1: 2,1"].map(
+        (cell) => `${sheet} ${cell}`,
+      ),
+    );
+    // The night sheet has the lamplight in it.
+    expect(pools).toEqual([]);
+    const col = when === "night" ? 1 : 0;
+    expect(standing.map((stamp) => `${stamp.sheet} ${show(stamp)}`)).toEqual([
+      `lamp 1,0: ${col},0`,
+      `lamp 1,1: ${col},1`,
+    ]);
   }
 });
 

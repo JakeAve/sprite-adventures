@@ -39,6 +39,7 @@ export const FLAGS = [
   "rival-2-won",
   "night-band",
   "home-map",
+  "rival-bike",
   // Yours for good.
   "bike",
   // On loan, in Cardstoke only, until it goes back.

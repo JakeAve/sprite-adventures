@@ -2,12 +2,12 @@ import { corner, START, ZONES, type Spot, type ZoneId } from "../map/zones";
 
 /*
  * The region map, worked out from the zones themselves, so it is never behind the world. Outdoor zones
- * are placed by their joins and by the ways off the edge of a map. `RegionMap.svelte` draws it.
- * Spots are in tiles, counted from the start zone's corner.
+ * are placed by their joins, by the ways off the edge of a map and by doors that lead outside.
+ * `RegionMap.svelte` draws it. Spots are in tiles, counted from the start zone's corner.
  *
- * Adding a place takes nothing here. It is on the map once a join or a way off the edge of a map
- * leads to it from the start, and a healing house makes it a town. A zone on the coast says which
- * edges are `sea`. `region.test.ts` fails if a place is left off.
+ * Adding a place takes nothing here. It is on the map once a join, a way off the edge of a map
+ * or a door leads to it from the start, and a healing house makes it a town. A zone on the coast
+ * says which edges are `sea`. `region.test.ts` fails if a place is left off.
  */
 
 /** The top left corner of each outdoor zone you can walk to from the start. */
@@ -25,10 +25,16 @@ export function layout() {
     }
     for (const way of Object.values(zone.ways)) {
       const [wx, wy] = way.at;
-      if (zone.rows[wy][wx] !== "X" || !way.to) continue;
+      const tile = zone.rows[wy][wx];
+      if (!"XD".includes(tile) || !way.to) continue;
       const [to, name] = way.to.split("/");
       const there = ZONES[to]?.ways[name];
       if (ZONES[to]?.kind !== "outside" || !there) continue;
+      // You go up through a door, so what is past it is north of this whole zone.
+      if (tile === "D") {
+        add(to, wx - there.at[0], -ZONES[to].rows.length);
+        continue;
+      }
       // One step further on, off whichever edge this way is on.
       const sx = wx === 0 ? -1 : wx === zone.rows[0].length - 1 ? 1 : 0;
       const sy = wy === 0 ? -1 : wy === zone.rows.length - 1 ? 1 : 0;
@@ -63,7 +69,9 @@ function share(tiles: string, reach: number) {
   for (const [id, [x, y]] of PLACED)
     ZONES[id].rows.forEach((row, j) => {
       for (let i = 0; i < row.length; i++)
-        if (tiles.includes(row[i])) hits[(y + j - TOP) * WIDE + x + i - LEFT] = 1;
+        // A picture's edge is a wall or whatever it shows, not rock.
+        if (tiles.includes(row[i]) && !(row[i] === "#" && ZONES[id].picture))
+          hits[(y + j - TOP) * WIDE + x + i - LEFT] = 1;
     });
   return (col: number, line: number) => {
     let n = 0;
@@ -137,6 +145,14 @@ const mean = (spots: Spot[]): Spot => [
 const WET = "~@Y";
 const DRY = "p=EX";
 
+const middle = ([left, top]: Spot, [x, y]: Spot): Spot => [left + x + 0.5, top + y + 0.5];
+
+/** The way out of one zone to another. A door's road runs on to it, as a door is not on the edge. */
+const gate = (from: ZoneId, to: ZoneId) =>
+  Object.values(ZONES[from].ways)
+    .filter((way) => way.to?.split("/")[0] === to)
+    .map((way) => middle(PLACED.get(from)!, way.at));
+
 /** Where each outdoor zone leads, by the map it leads to, as spots in tiles. */
 function exits(id: ZoneId) {
   const zone = ZONES[id];
@@ -173,8 +189,11 @@ function exits(id: ZoneId) {
   for (const { at, to } of Object.values(zone.ways)) {
     const next = to?.split("/")[0] ?? "";
     const kind = ZONES[next]?.kind;
-    if (kind !== "cave" && !(kind === "outside" && zone.rows[at[1]][at[0]] === "X")) continue;
-    doors.set(next, [...(doors.get(next) ?? []), [left + at[0] + 0.5, top + at[1] + 0.5]]);
+    const tile = zone.rows[at[1]][at[0]];
+    if (kind !== "cave" && !(kind === "outside" && "XD".includes(tile))) continue;
+    const beyond = kind === "outside" && tile === "D" ? gate(next, id) : [];
+    const spots = beyond.length ? beyond : [middle([left, top], at)];
+    doors.set(next, [...(doors.get(next) ?? []), ...spots]);
   }
   for (const [next, spots] of doors)
     found.set(next, { at: mean(spots), upright: true, water: false });

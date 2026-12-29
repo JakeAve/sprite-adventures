@@ -4,7 +4,14 @@
   import { drawEmblem, drawRoom, loadRooms, type RoomTiles } from "./room-scene";
   import { newWorld } from "./rules";
   import { SPOTS } from "./staging";
-  import { drawFlowing, drawWild, loadWild, type WildTiles } from "./wild-scene";
+  import {
+    drawFlowing,
+    drawPicture,
+    drawWild,
+    loadPictures,
+    loadWild,
+    type WildTiles,
+  } from "./wild-scene";
   import Wild from "./Wild.svelte";
   import { withItems, ZONES, type ZoneId } from "./zones";
 
@@ -37,6 +44,11 @@
     ([land, rooms]) => (tiles = { ...land, ...rooms }),
     () => (failed = true),
   );
+  let pictures = $state.raw<Awaited<ReturnType<typeof loadPictures>>>();
+  loadPictures().then(
+    (sheets) => (pictures = sheets),
+    () => (failed = true),
+  );
 
   // The water moves here as it does in the game.
   const STEP = 60;
@@ -50,7 +62,7 @@
   const draw = (zone: ZoneId) => (canvas: HTMLCanvasElement) => {
     const x = canvas.getContext("2d")!;
     x.reset();
-    const { rows, ways, room, land } = ZONES[zone];
+    const { rows, ways, room, picture, land } = ZONES[zone];
     if (kinds) {
       drawKinds(x, world, zone, TILE * SCALE);
     } else {
@@ -58,13 +70,18 @@
       x.imageSmoothingEnabled = false;
       x.scale(SCALE, SCALE);
       if (room) drawRoom(x, tiles, rows, room);
-      else {
+      else if (picture) {
+        // Drawn again once they are here.
+        if (!pictures) return;
+        drawPicture(x, { ...tiles, ...pictures }, rows, when, picture);
+      } else {
         drawWild(x, tiles, withItems(ZONES[zone]), when, land);
       }
       for (const { at, emblem } of Object.values(ways))
-        if (emblem) drawEmblem(x, tiles, emblem, ...at, when);
+        // A picture has its emblems painted in.
+        if (emblem && !picture) drawEmblem(x, tiles, emblem, ...at, when);
       drawPeople(x, world, zone, when, cast);
-      if (room || !/[@Y]/.test(rows.join())) return;
+      if (room || picture || !/[@Y]/.test(rows.join())) return;
       const still = document.createElement("canvas");
       still.width = canvas.width;
       still.height = canvas.height;

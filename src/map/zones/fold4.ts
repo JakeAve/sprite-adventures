@@ -8,8 +8,7 @@ import type { ZoneFile } from "../zones";
  * Tall grass covers the road on both sides of the day care, but not between it and the lake.
  *
  * The bushes in row 12 need Cut. They fill the only gap. Past them is a pocket with something to find,
- * and the back of Cardstoke's gatehouse. It has no door, and trees close the rest, so no ability leads
- * on until Cardstoke is built.
+ * and the gatehouse, whose door leads into Cardstoke. Trees close the rest.
  */
 export default {
   name: "Fold 4",
@@ -27,7 +26,7 @@ TTTTTTTT.pp.TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT2222222222TTTTTTT
 TTTTTTTT.pp.TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT2222222222TTTTTTT
 TTTTTT...pp..fTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT2222222222TTTTTTT
 TTTTTwww.pp..ww.TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTHoHHHHHHoHTTTTTTT
-TTTTTwww.pp..ww.TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT.HoHHHHHHoH.TTTTTT
+TTTTTwww.pp..ww.TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT.HoHDHHHHoH.TTTTTT
 TTTTTf...pp..ww.TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT.....pp.S.....TTTTT
 TTTTT....pp.....TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT.....pp.....f.TTTTT
 TTTTwww..pp.f....TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT.f...pp.......TTTTT
@@ -68,6 +67,7 @@ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTppTTTTTTTTTTTTTTTTTTTTTT`,
   ],
   ways: {
     daycare: { at: [25, 20], to: "fold4-daycare/out" },
+    cardstoke: { at: [54, 5], to: "cardstoke/south" },
   },
   people: {
     maud: {
@@ -156,8 +156,8 @@ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTppTTTTTTTTTTTTTTTTTTTTTT`,
       who: "gate-guard",
       dir: "down",
       says: [
-        ["This is the back of", "Cardstoke. It’s all wall."],
-        ["They forgot the door. The", "city is closed until it’s in."],
+        ["This gatehouse leads into", "Cardstoke. It’s a real door."],
+        ["They forgot it at first. We", "don’t talk about that."],
       ],
     },
   },
@@ -172,7 +172,7 @@ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTppTTTTTTTTTTTTTTTTTTTTTT`,
     { at: [44, 26], says: [["South: Lake Watermark"]] },
     { at: [22, 30], says: [["Please don’t mow the words."]] },
     { at: [57, 14], says: [["North: Cardstoke", "Bushes! You’ll need Cut."]] },
-    { at: [57, 6], says: [["Cardstoke gatehouse", "Closed for now."]] },
+    { at: [57, 6], says: [["Cardstoke gatehouse", "Straight through."]] },
   ],
   wild: {
     grass: [

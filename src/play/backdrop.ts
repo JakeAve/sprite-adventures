@@ -1,8 +1,7 @@
 import { TILE, type When } from "../map/draw";
 import { DIRS, keyOf, tileAt, type World } from "../map/rules";
 import { drawEmblem, drawRoom, loadRooms, type RoomTiles } from "../map/room-scene";
-import type { RoomKind } from "../map/rooms";
-import { drawWild, loadWild, type WildTiles } from "../map/wild-scene";
+import { drawPicture, drawWild, loadPictures, loadWild, type WildTiles } from "../map/wild-scene";
 import { holds, type Facts } from "../map/story";
 import { around, landAt, look, signAt, ZONES, type Spot, type ZoneId } from "../map/zones";
 import type { Game } from "./game";
@@ -106,16 +105,19 @@ function inside({ at }: Game, [left, top, w, h]: Area): Area {
 /** The still map in one light. Keeps its pictures, and repaints only what has changed. */
 export function makeBackdrop(): Backdrop {
   let tiles: Sheets | undefined;
-  const ask = () => {
-    Promise.all([loadWild(), loadRooms()]).then(
-      ([land, rooms]) => (tiles = { ...land, ...rooms }),
-      (error: unknown) => {
-        console.error(error);
-        setTimeout(ask, 5000);
-      },
-    );
+  let pictures: Awaited<ReturnType<typeof loadPictures>> | undefined;
+  /** Load something, trying again until it is here. */
+  const ask = (load: () => Promise<void>) => {
+    load().catch((error: unknown) => {
+      console.error(error);
+      setTimeout(ask, 5000, load);
+    });
   };
-  ask();
+  ask(async () => {
+    const [land, rooms] = await Promise.all([loadWild(), loadRooms()]);
+    tiles = { ...land, ...rooms };
+  });
+  ask(async () => void (pictures = await loadPictures()));
 
   let whole: HTMLCanvasElement;
   let painted = "";
@@ -256,14 +258,21 @@ export function makeBackdrop(): Backdrop {
     return !!square;
   }
 
-  /** Paint a room, all in one go. Says whether it had to. */
-  function prepareWhole({ at: { zone }, facts }: Game, room: RoomKind) {
-    // Only a lever changes how a room looks.
+  /** A zone that is painted all in one go: a room or a picture. */
+  const isWhole = ({ at }: Game) => !!(ZONES[at.zone].room || ZONES[at.zone].picture);
+  /** Whether the sheets for where the hero is are here. */
+  const isHere = ({ at }: Game) => !!tiles && (!ZONES[at.zone].picture || !!pictures);
+
+  /** Paint a room or a picture. Says whether it had to. */
+  function prepareWhole({ at: { zone }, facts }: Game, light: When) {
+    const { room, picture } = ZONES[zone];
+    // Only a lever changes how a room looks, and only the light how a picture does.
     const rows = roomRows(zone, facts);
-    const now = [zone, ...rows].join();
+    const now = [zone, room ? "" : light, ...rows].join();
     if (now === painted) return false;
     const pen = blank(rows[0].length * TILE, rows.length * TILE);
-    drawRoom(pen, tiles!, rows, room);
+    if (room) drawRoom(pen, tiles!, rows, room);
+    else if (picture) drawPicture(pen, { ...tiles!, ...pictures! }, rows, light, picture);
     whole = pen.canvas;
     painted = now;
     return true;
@@ -279,10 +288,9 @@ export function makeBackdrop(): Backdrop {
       if (r > l && b > t) ctx.drawImage(from, l - x, t - y, r - l, b - t, l, t, r - l, b - t);
     };
 
-    const { room } = ZONES[game.at.zone];
-    if (!tiles) return false;
-    if (room) {
-      const busy = prepareWhole(game, room);
+    if (!isHere(game)) return false;
+    if (isWhole(game)) {
+      const busy = prepareWhole(game, light);
       copy(whole, 0, 0);
       return busy;
     }
@@ -295,9 +303,8 @@ export function makeBackdrop(): Backdrop {
 
   function ready(game: Game, light: When, area: Area) {
     follow(game);
-    const { room } = ZONES[game.at.zone];
-    if (!tiles) return false;
-    if (room) return !prepareWhole(game, room);
+    if (!isHere(game)) return false;
+    if (isWhole(game)) return !prepareWhole(game, light);
     return !prepare(game, light, inside(game, area), "one");
   }
 

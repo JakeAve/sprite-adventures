@@ -18,6 +18,8 @@ const CHAPTERS = [
   [/^jotterby-healing$/, [2, 3, 4]], // where most of their walks start
   [/^jotterby/, [2, 3]],
   [/^fold[12]/, [2, 3]],
+  [/^cardstoke/, [5]],
+  [/^fold4$/, [3, 5]],
   [/^(gusset|kitestring|lake|fold4)/, [3]],
   [/^(pulpwood|waxham)$/, [3, 4]],
   [/^(fold3|pinhole|waxham)/, [4]],
@@ -44,6 +46,7 @@ const SLOW = {
   "src/play/chapter-2.test.ts": [inChapter(2)],
   "src/play/chapter-3.test.ts": [inChapter(3)],
   "src/play/chapter-4.test.ts": [inChapter(4)],
+  "src/play/chapter-5.test.ts": [inChapter(5)],
   "src/play/save.test.ts": [MAPS, /^saves\/|^src\/play\/save\.ts/],
   "src/play/stands-out.test.ts": [
     /^sprites\/|^src\/creatures\/species|^src\/play\/(backdrops?|battle|battle-view|stands-out)\.ts/,
