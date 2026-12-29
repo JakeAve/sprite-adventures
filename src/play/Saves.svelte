@@ -43,7 +43,8 @@
     return autosave.stopped ? SAVE_TEXT.stopped : SAVE_TEXT.replace;
   }
 
-  const show = (el: HTMLDialogElement) => el.showModal();
+  // Not modal: that would leave the game's own A, B and pad dead under a finger.
+  const show = (el: HTMLDialogElement) => el.show();
   function draw(canvas: HTMLCanvasElement) {
     const pen = canvas.getContext("2d")!;
     drawList(pen, frame, rows, at);
@@ -61,6 +62,16 @@
     return `left: ${x}; top: ${y}; width: ${w}; height: ${h}`;
   }
 
+  const controls = () => dialog.querySelectorAll<HTMLElement>("button, input");
+  /** Moves the cursor, wrapping at either end. */
+  export function step(by: number) {
+    const all = controls();
+    all[(at + by + all.length) % all.length].focus();
+  }
+  /** Picks the row under the cursor. Sharing and the file picker need it called from a tap. */
+  export const pick = () => controls()[at].click();
+  export const back = () => dialog.close();
+
   const STEPS: Record<string, number> = { ArrowUp: -1, w: -1, ArrowDown: 1, s: 1 };
   function keydown(e: KeyboardEvent) {
     if (e.metaKey || e.ctrlKey || e.altKey || e.key === "Tab") return;
@@ -70,12 +81,11 @@
     const enter = key === "Enter" || key === " ";
     // A button does this itself, and doing both would save twice.
     if (enter && document.activeElement?.matches("button")) return;
-    const controls = dialog.querySelectorAll<HTMLElement>("button, input");
     const by = STEPS[key];
-    if (by) controls[(at + by + controls.length) % controls.length].focus();
-    else if (enter || key === "z") controls[at].click();
+    if (by) step(by);
+    else if (enter || key === "z") pick();
     // Not `close()`: that would let this same key press reach the game.
-    else if (key === "x" || key === "Backspace") dialog.close();
+    else if (key === "x" || key === "Backspace" || key === "Escape") back();
     else return;
     e.preventDefault();
   }

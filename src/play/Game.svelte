@@ -81,6 +81,8 @@
   let spoken = $state("");
   /** The zone the open region map shows, if it is open. */
   let mapped = $state<string | null>(null);
+  /** The open Save or Load panel. The buttons and pad work it instead of the game. */
+  let saves = $state<ReturnType<typeof Saves> | null>(null);
   let eye = $state.raw(wholeMap());
   let frame: HTMLElement;
   let round: HTMLElement;
@@ -170,8 +172,18 @@
     s1: () => game.pressQuick(0),
     s2: () => game.pressQuick(1),
   };
+  function act(id: Press) {
+    if (!saves) PRESS[id]();
+    else if (id === "a") saves.pick();
+    else if (id === "b" || id === "menu") saves.back();
+  }
+  /**
+   * True while A is down on the panel. It picks as the finger lifts, because a browser only shares
+   * or opens a file picker then. The press that opened the panel never set this, so picks nothing.
+   */
+  let picking = false;
   function press(id: Press) {
-    PRESS[id]();
+    act(id);
     lit = id;
     setTimeout(() => (lit = null), 90);
   }
@@ -179,8 +191,9 @@
   // The newest direction wins; letting go falls back to the one before.
   let held: Dir[] = [];
   function aim(dir: Dir | null) {
+    if (!saves) game.hold(dir);
+    else if (dir !== pushed && (dir === "up" || dir === "down")) saves.step(dir === "up" ? -1 : 1);
     pushed = dir;
-    game.hold(dir);
   }
   function letGo() {
     held = [];
@@ -388,9 +401,10 @@
   function touchScreen(e: PointerEvent & { currentTarget: HTMLElement }) {
     if (finger || e.button) return;
     const [x, y] = point(e);
-    const holds = game.drag(x, y, true);
+    // Under the Save panel a finger on the picture only slides, to move the cursor.
+    const holds = !saves && game.drag(x, y, true);
     if (!holds && mode !== "full") {
-      game.tap(x, y);
+      if (!saves) game.tap(x, y);
       return;
     }
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -416,7 +430,7 @@
       return;
     }
     if (slide.dir) aim(null);
-    else if (e.type === "pointerup" && e.timeStamp - at < TAP) {
+    else if (!saves && e.type === "pointerup" && e.timeStamp - at < TAP) {
       // A tap on nothing in particular is A, but it must not pick from an open menu.
       const picking = game.top && game.top.kind !== "say";
       if (!game.tap(...point(e)) && !picking) game.pressA();
@@ -484,11 +498,21 @@
       if (e.button) return;
       e.preventDefault();
       e.currentTarget.setPointerCapture(e.pointerId);
-      PRESS[id]();
+      if (saves && id === "a") picking = true;
+      else act(id);
       lit = id;
     }}
-    onpointerup={() => (lit = null)}
-    onpointercancel={() => (lit = null)}
+    onpointerup={() => {
+      if (picking && id === "a") {
+        picking = false;
+        act(id);
+      }
+      lit = null;
+    }}
+    onpointercancel={() => {
+      picking = false;
+      lit = null;
+    }}
     onclick={(e) => {
       // Only clicks from a keyboard or screen reader; pointers were handled above.
       if (!e.detail) press(id);
@@ -615,6 +639,7 @@
   />
 {:else if panel && view}
   <Saves
+    bind:this={saves}
     {game}
     {autosave}
     {view}
