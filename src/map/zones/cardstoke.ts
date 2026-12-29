@@ -9,7 +9,7 @@ const ARRIVAL: Cond = { not: ["rival-bike"] };
  * to the top of the wall.
  *
  * It is drawn from a picture, `sprites/tiles/cardstoke.ts`. A tile here says only what it does, so change both.
- * `H` is anything solid. `#` is only for the outer edge, as more of it would be hills on the in-game map.
+ * `H` is anything solid. `#` is only for the outer edge, which the map checker asks for.
  *
  * Only the healing house and the shop are open. Every other door is an `S` that says why it is shut:
  * - The bike shop [23,39], the bakery [35,33] and the museum [9,13] open with Chapter 5's wheels story.

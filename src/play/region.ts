@@ -69,7 +69,9 @@ function share(tiles: string, reach: number) {
   for (const [id, [x, y]] of PLACED)
     ZONES[id].rows.forEach((row, j) => {
       for (let i = 0; i < row.length; i++)
-        if (tiles.includes(row[i])) hits[(y + j - TOP) * WIDE + x + i - LEFT] = 1;
+        // A picture's edge is a wall or whatever it shows, not rock.
+        if (tiles.includes(row[i]) && !(row[i] === "#" && ZONES[id].picture))
+          hits[(y + j - TOP) * WIDE + x + i - LEFT] = 1;
     });
   return (col: number, line: number) => {
     let n = 0;
