@@ -374,3 +374,16 @@ test("someone can walk to everything they watch", () => {
     );
   expect(count).toBeGreaterThan(1000);
 });
+
+test("a scene’s walk goes behind things only when there is no way in full view", () => {
+  const walk = (grid: string, to: Place) => {
+    let way: Dir[] | undefined;
+    inStreet({ grid }, (world) => {
+      way = new Crowd().wayTo(world, street(0), [], (at) => same(at, to))?.way;
+    });
+    return way;
+  };
+  expect(walk("...\n.^.\n.H.", street(2, 1))).toEqual(["right", "right", "down"]);
+  expect(walk(".#.\n.^.\n...", street(2, 1))).toHaveLength(5);
+  expect(walk(".L.", street(2))).toEqual(["right", "right"]);
+});

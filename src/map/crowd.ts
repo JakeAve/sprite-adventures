@@ -154,13 +154,16 @@ export class Crowd {
 
   /**
    * The way to the closest tile that is `ok` in a scene. It may cross places where nobody can stop,
-   * like the front of a door, and water for a hero who is on it.
+   * like the front of a door, and water for a hero who is on it. It goes behind things only when there
+   * is no way in full view.
    */
   wayTo(world: World, from: Place, taken: Place[], ok: (at: Place) => boolean) {
-    return this.search(world, from, taken, ok, (at) => {
-      const tile = tileAt(world, at);
-      return tile !== "_" && `${WALK}~`.includes(tile);
-    });
+    const over = (ground: string) =>
+      this.search(world, from, taken, ok, (at) => {
+        const tile = tileAt(world, at);
+        return tile !== "_" && `${ground}~`.includes(tile);
+      });
+    return over(OPEN) ?? over(WALK);
   }
 
   /** Where to draw someone, in tiles of their zone, and which frame of their sheet. */
