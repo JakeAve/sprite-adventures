@@ -9,6 +9,9 @@ import { SHEETS as OUTDOOR, ROOF as REDS, TREE, WATER, WOOD } from "./outdoor.ts
  * People and the town's lamps are the game's, but the lamplight is painted in. The wall's picture has
  * the town below in it, so the lamps there are painted in too. The night sheets are in night
  * colors already, so the game does not darken them.
+ *
+ * The `-later` sheets have every change of chapter 5 made: both old wheels taken, the lock mended and the
+ * barges moved on.
  */
 const TILE = 16;
 const W = 48;
@@ -147,6 +150,15 @@ const BARGES: [x: number, y: number, long: number, up: boolean, load: string][] 
   [30, 25, 5, false, "#4c90dc"],
   [9, 38, 4, true, "#d09c70"],
 ];
+/** Where they lie once the lock works. */
+const BARGES_LATER: typeof BARGES = [
+  [37, 5, 5, true, "#ecc090"],
+  [12, 26, 5, false, "#ecc090"],
+  [28, 26, 5, false, "#4c90dc"],
+  [29, 23, 5, false, "#cc4030"],
+  [10, 38, 4, true, "#d09c70"],
+  [10, 29, 4, true, "#48a460"],
+];
 
 const PLANTERS: [number, number][] = [
   [15, 17],
@@ -157,7 +169,7 @@ const PLANTERS: [number, number][] = [
   [32, 36],
 ];
 
-/** The lock's two drain wheels, both broken, two tiles by two. */
+/** The lock's two drain wheels, both broken until later, two tiles by two. */
 const WHEELS: [number, number][] = [
   [32, 16],
   [39, 17],
@@ -200,6 +212,7 @@ const STONE = ["#5c5c70", "#8c8c9c", "#bcbcc8"];
 
 let pen: Sprite;
 let night = false;
+let later = false;
 
 const blends = new Map<string, string>();
 /** `mix`, remembered, as it runs for every pixel in a shadow. */
@@ -419,7 +432,7 @@ function building(b: House) {
       box(x + i, base - 40, 8, 5, c);
       box(x + i + 1, base - 35, 6, 2, c);
     }
-    signWheel(door + 8, base - 58);
+    if (!later) signWheel(door + 8, base - 58);
   } else {
     // Windows on the tile grid, every other column, clear of the door and the sign.
     for (let ty = Math.ceil((eave + 6) / TILE); ty <= b.door - (b.awning ? 2 : 1); ty++)
@@ -469,7 +482,7 @@ function hoistWheel() {
   box(596, 484, 20, 4, WOOD[0]);
   box(612, 488, 2, 22, INK);
   box(607, 508, 12, 12, PAPER);
-  ironWheel(596, 496, 9, false);
+  if (!later) ironWheel(596, 496, 9, false);
 }
 
 function stall([tx, ty, stripe, goods]: (typeof STALLS)[number]) {
@@ -547,6 +560,7 @@ function gates() {
   // Held high on the upper side, drained low below: water squirts where the gate leaks.
   const [x, y] = [35 * TILE, 16 * TILE];
   box(x, y + 13, 64, 3 * TILE + 3, "#2858a8");
+  if (later) return;
   for (const c of [30, 33, 27]) box(x + c, y + 13 + (c % 5), 2, 12, "#a8d4f4");
   box(x + 24, y + 28, 16, 2, PAPER);
 }
@@ -700,7 +714,8 @@ function lockWheel([tx, ty]: [number, number]) {
   shade(x + 6, y + 26, 26, 6);
   box(x + 13, y + 16, 6, 14, STONE[0]);
   box(x + 8, y + 28, 16, 4, STONE[0]);
-  ironWheel(x + 16, y + 13, 15, true);
+  ironWheel(x + 16, y + 13, 15, !later);
+  if (later) return;
   // The piece that came off.
   for (const [i, j, w, h] of [
     [24, 27, 9, 5],
@@ -821,7 +836,7 @@ function town(far: boolean) {
   for (const t of TOWERS) if (!far || t[2] === 2) tower(t);
   BRIDGES.forEach(bridge);
   gates();
-  BARGES.forEach(barge);
+  (later ? BARGES_LATER : BARGES).forEach(barge);
   tube();
   WHEELS.forEach(lockWheel);
   for (const [x, y] of RACKS) bike(x * TILE - 4, y * TILE + 5);
@@ -871,15 +886,22 @@ function wallTop() {
     for (const y of [0, bottom - TILE]) roofRows(x * TILE - 2, y, 36, TILE, ROOF.red);
 }
 
-const light = (dark: boolean, draw: () => void) => () => {
-  night = dark;
-  draw();
-  return pen;
-};
+const light =
+  (dark: boolean, draw: () => void, after = false) =>
+  () => {
+    night = dark;
+    later = after;
+    draw();
+    return pen;
+  };
 
 export const SHEETS = {
   cardstoke: light(false, () => town(false)),
   "cardstoke-night": light(true, () => town(false)),
   "cardstoke-wall": light(false, wallTop),
   "cardstoke-wall-night": light(true, wallTop),
+  "cardstoke-later": light(false, () => town(false), true),
+  "cardstoke-later-night": light(true, () => town(false), true),
+  "cardstoke-wall-later": light(false, wallTop, true),
+  "cardstoke-wall-later-night": light(true, wallTop, true),
 };
