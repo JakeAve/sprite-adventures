@@ -9,7 +9,7 @@ import type { Spot } from "./zones";
  * Ground   , sand  = bridge, left to right only  E steps  s slope  _ ice
  * Water    @ whirlpool  Y waterfall
  * Solid    # cliff, or cave wall  r rock, in water unless it is in a cave
- * Standing c counter  h beehive  n paper roll  k hushboard stack, the last three two tiles tall
+ * Standing c counter  h beehive  n paper roll  k hushboard stack  K hand press, the stacks and press two tiles tall
  * Ledges   v < > hop over in that direction
  * Cleared  C bush  R cracked rock  O boulder  g hole a boulder fills
  * Ways     M cave mouth  q ladder  % hole  0 warp panel  and in a cave only: m exit  u stairs
@@ -93,7 +93,7 @@ export function placeWild(
       throw new Error(`No tile for "${letter}" at column ${x}, row ${y}`);
     if ("=EsM".includes(letter)) return "p";
     if (isWater(letter)) return "~";
-    return `,#v<>CROg%i_q0rchnk${cave ? "mu" : ""}`.includes(letter) ? "." : letter;
+    return `,#v<>CROg%i_q0rchnkK${cave ? "mu" : ""}`.includes(letter) ? "." : letter;
   };
   const placed = place(
     rows.map((row, y) =>
