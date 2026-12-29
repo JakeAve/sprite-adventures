@@ -146,13 +146,7 @@ export function makeView(
       // Asked for before they come into view.
       const sheet = figures(one.who);
       const [px, py] = [Math.round(one.x * TILE), Math.round(one.y * TILE)];
-      // A bike sticks out past its tile.
-      const wide = one.rides ? 8 : 0;
-      const seen =
-        px - wide < cx + width &&
-        px + TILE + wide > cx &&
-        py - TILE < cy + height &&
-        py + TILE > cy;
+      const seen = px < cx + width && px + TILE > cx && py - TILE < cy + height && py + TILE > cy;
       if (!sheet || !seen) continue;
       const draw = () => {
         // A rider sits higher, and takes no steps.
@@ -494,15 +488,8 @@ function drawHero(
   } else if (sheet && !surfing) drawFrame(ctx, sheet, pose, facing, left + 2, top + 1, light, true);
   ctx.globalAlpha = 1;
   if (sheet) drawFrame(ctx, sheet, pose, facing, left, top, light);
-  const side = dir === "left" || dir === "right";
   if (surfing) raft(ctx, hx, hy, dir);
-  else if (biking && side) sideBike(ctx, hx, hy - lift, dir === "right");
-  else if (biking) {
-    ctx.fillStyle = INK;
-    ctx.fillRect(hx + 7, hy + 9 - lift, 2, 7);
-    ctx.fillStyle = PICK;
-    ctx.fillRect(hx + 3, hy + 8 - lift, 10, 1);
-  }
+  else if (biking) drawRide(ctx, { rides: true, dir }, hx, hy - lift, light);
 }
 
 /** Stand-in for the creature that carries you. */
@@ -516,20 +503,6 @@ function raft(ctx: CanvasRenderingContext2D, x: number, y: number, dir: string) 
   ctx.fillStyle = INK;
   if (dir !== "right") ctx.fillRect(x + 3, y + 10, 1, 2);
   if (dir !== "left") ctx.fillRect(x + 12, y + 10, 1, 2);
-}
-
-/** Stand-in for the bike. */
-function sideBike(ctx: CanvasRenderingContext2D, x: number, y: number, right: boolean) {
-  ctx.fillStyle = INK;
-  for (const wheel of [x, x + 10]) {
-    ctx.fillRect(wheel + 1, y + 10, 4, 1);
-    ctx.fillRect(wheel + 1, y + 15, 4, 1);
-    ctx.fillRect(wheel, y + 11, 1, 4);
-    ctx.fillRect(wheel + 5, y + 11, 1, 4);
-  }
-  ctx.fillStyle = PICK;
-  ctx.fillRect(x + 3, y + 12, 10, 1);
-  ctx.fillRect(right ? x + 13 : x + 2, y + 7, 1, 6);
 }
 
 /** The letter of a tile, also across a join. Nothing beyond a zone that has no joins. */
@@ -588,7 +561,7 @@ function treesInFront(
   ctx.restore();
 }
 
-/** The bike under someone who `rides`, on the tile at these pixels. */
+/** The bike under someone who `rides`, or under the hero, on the tile at these pixels. */
 export function drawRide(
   ctx: CanvasRenderingContext2D,
   { rides, dir }: { rides?: true; dir: Dir },
@@ -599,26 +572,34 @@ export function drawRide(
   if (!rides) return;
   const box = (x: number, y: number, w: number, h: number, colour: string) => {
     ctx.fillStyle = grade(colour, light);
-    ctx.fillRect(x, y, w, h);
+    ctx.fillRect(px + x, py + y, w, h);
   };
   if (dir === "up" || dir === "down") {
-    box(px + 7, py + 9, 2, 7, INK);
-    box(px + 3, py + 8, 10, 1, BIKE);
+    // A pedal out under each foot, then the wheel seen edge on, between the legs.
+    for (const x of [3, 11]) box(x, 12, 2, 1, INK);
+    box(6, 12, 4, 3, INK);
+    box(7, 11, 2, 5, INK);
+    if (dir === "down") {
+      for (const x of [5, 10]) box(x, 10, 1, 4, BIKE);
+      box(6, 10, 4, 1, BIKE);
+      box(3, 9, 10, 1, "#bcbcc8");
+      box(7, 8, 2, 2, "#fff0d4");
+    } else {
+      box(6, 9, 4, 3, BIKE);
+      box(7, 11, 2, 1, "#f05040");
+    }
+    for (const x of [1, 13]) box(x, 8, 2, 2, INK);
     return;
   }
-  // From the side, facing right, then turned about the middle of the tile.
-  const part = (x: number, y: number, w: number, h: number, colour: string) =>
-    box(dir === "right" ? px - 2 + x : px + 18 - x - w, py + 6 + y, w, h, colour);
-  for (const wheel of [0, 15]) {
-    for (let a = 0; a < 6.28; a += 0.3)
-      part(wheel + 4 + Math.round(Math.cos(a) * 4), 4 + Math.round(Math.sin(a) * 4), 2, 2, INK);
-    part(wheel + 4, 4, 2, 2, "#bcbcc8");
+  for (const wheel of [0, 10]) {
+    box(wheel + 1, 10, 4, 1, INK);
+    box(wheel + 1, 15, 4, 1, INK);
+    box(wheel, 11, 1, 4, INK);
+    box(wheel + 5, 11, 1, 4, INK);
   }
-  part(5, 3, 15, 2, BIKE);
-  part(8, -2, 2, 6, BIKE);
-  part(6, -3, 6, 2, INK);
-  part(18, -4, 2, 8, BIKE);
-  part(17, -5, 5, 2, INK);
+  box(3, 12, 10, 1, BIKE);
+  box(dir === "right" ? 13 : 2, 7, 1, 6, BIKE);
+  box(dir === "right" ? 12 : 1, 7, 3, 1, INK);
 }
 
 /** What the picked row does, in the middle of its own panel. */
