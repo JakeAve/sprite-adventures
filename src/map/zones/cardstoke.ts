@@ -54,7 +54,7 @@ const SIGN_WHEEL: { says: string[][]; talks: Talk[] } = {
  *
  * Every door that is an `S` says why it is shut:
  * - The north gate, [23,3] and [24,3], stays shut until the road past it is built.
- * - The houses have no insides.
+ * - Three houses, at [9,20], [19,20] and [41,38], have no insides yet.
  *
  * To open a door, make it a `D`, take its words out of `signs` and add a way.
  */
@@ -110,8 +110,8 @@ export default {
 #HH.....HHH....H..HHH...........HH.~~~~HH....HH#
 #HH.HHH.HHH.......HHH..............~~~~HH....HH#
 #HH.HHH.HHH.HHHHH.HHH........HHH...~~~~......HH#
-#HH.HSH.HSH.HHHHH.HSH........HHH..HHHHH......HH#
-#HH.........HHSHH............HSH...~~~~......HH#
+#HH.HDH.HSH.HHHHH.HSH........HHH..HHHHH......HH#
+#HH.........HHDHH............HDH...~~~~......HH#
 #HHL......L......L.........L.....L.~~~~L.....HH#
 #HH~~ppp~~~~~~~~~~~~~~pppp~~~~~~~~~~~~~~~ppp~HH#
 #HH~~ppp~~~~HHHHH~~~~~pppp~~~~~~~~~~~~~~~ppp~HH#
@@ -123,7 +123,7 @@ export default {
 #HH.....~~~.....HHH...HHHH.HHH...HHHHH.......HH#
 #HH.HHH.~~~.HHH.HHH...HHHH.HHH...HHHHH.HHHHH.HH#
 #HH.HHH.~~~.HHH..................HHHHH.HHHHH.HH#
-#HH.HSH.~~~.HSH.HHH..............HHDHS.HHSHH.HH#
+#HH.HDH.~~~.HSH.HHH..............HHDHS.HHDHH.HH#
 #HH.....===.....HHH..........................HH#
 #HH.....===.........HHHHHHH..................HH#
 #HH.....~~~.....HHH.HHHHHHH............HHHHH.HH#
@@ -132,8 +132,8 @@ export default {
 #HH.HHH.~H~.........HHSDSHH..HHHHHHH.........HH#
 #HH.HHH.~H~L.HHHHHHHL.....L..HHHHHHHL.....HHHHH#
 #HH.HHH.~H~..HHHHHHH.........HHHHHHH.HHH..HHHHH#
-#HH.HSH.~~~..HHHHHHH.........HHHHHHH.HHH..HHHHH#
-#HH.....~~~..HHHDHHH.........HHHDHHH.HSH..HSHHH#
+#HH.HDH.~~~..HHHHHHH.........HHHHHHH.HHH..HHHHH#
+#HH.....~~~..HHHDHHH.........HHHDHHH.HDH..HDHHH#
 #HH.....~~~..........HH..HH..................HH#
 #HHHHHHHHHHHHHHHHHHHHHHXXHHuuHHHHHHHHHHHHHHHHHH#
 #HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH#
@@ -147,6 +147,14 @@ export default {
     bakery: { at: [35, 33], to: "cardstoke-bakery/out" },
     gym: { at: [23, 14], to: "cardstoke-gym/out" },
     museum: { at: [9, 13], to: "cardstoke-museum/out" },
+    knockers: { at: [5, 20], to: "cardstoke-knockers/out" },
+    bargeman: { at: [14, 21], to: "cardstoke-bargeman/out" },
+    "lock-watcher": { at: [30, 21], to: "cardstoke-lock-watcher/out" },
+    lemons: { at: [41, 33], to: "cardstoke-lemons/out" },
+    angler: { at: [5, 33], to: "cardstoke-angler/out" },
+    lamplighter: { at: [5, 42], to: "cardstoke-lamplighter/out" },
+    narrow: { at: [38, 43], to: "cardstoke-narrow/out" },
+    aunt: { at: [43, 43], to: "cardstoke-aunt/out" },
     "north-steps": { at: [19, 3], to: "cardstoke-wall/north", front: [19, 4] },
     "north-steps2": { at: [20, 3], to: "cardstoke-wall/north2", front: [20, 4] },
     "south-steps": { at: [27, 45], to: "cardstoke-wall/south", front: [27, 44] },
@@ -351,25 +359,13 @@ export default {
     { at: [24, 3], says: [["The north gate is shut. The", "bar is thicker than you."]] },
     { at: [42, 12], says: [["A brass tube runs from the", "roof into the wall. It hums."]] },
     { at: [13, 33], says: [["There’s a capsule on the", "sign, and nobody in."]] },
-    { at: [5, 20], says: [["You knock. Somebody inside", "knocks back."]] },
     {
       at: [9, 20],
       says: [["“No barges, no post, no", "comment.”"]],
       later: { if: FIXED, says: [["“Post is back. So are the", "bills. No comment.”"]] },
     },
-    { at: [14, 21], says: [["Locked. The doormat says", "“Mind the canal.”"]] },
     { at: [19, 20], says: [["A curtain moves. The door", "doesn’t."]] },
-    {
-      at: [30, 21],
-      says: [["“Gone to look at the lock.", "Everyone has.”"]],
-      later: { if: FIXED, says: [["“Back from the lock. Still", "talking about it.”"]] },
-    },
-    { at: [41, 33], says: [["It smells of somebody else’s", "lunch."]] },
     { at: [41, 38], says: [["“Please don’t lean bikes on", "the door.”"]] },
-    { at: [5, 33], says: [["“Fishing. Back when it", "bites.”"]] },
-    { at: [5, 42], says: [["The wall keeps this house in", "the shade. It’s asleep."]] },
-    { at: [38, 43], says: [["Too narrow for visitors,", "says the note."]] },
-    { at: [43, 43], says: [["“Beware of the aunt.”"]] },
   ],
   wild: {
     rod: [

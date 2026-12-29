@@ -351,8 +351,8 @@ export function act(world: World, from: Place, dir: Dir, can: Can): Act | null {
     return tile === "N" ? talk(at) : null;
   }
   if (tile === "N") return talk(at);
-  // Bare floor can have words too, where something used to be.
-  if ("SbVtj".includes(tile) || (tile === "." && signAt(at))) return { does: "read", at };
+  // Bare floor can have words too, where something used to be, and so can a wall with something on it.
+  if ("SbVtj".includes(tile) || (".#P&Z".includes(tile) && signAt(at))) return { does: "read", at };
   if (tile === "i") return { does: "take", at };
   if (tile === "C" && can("cut")) return { does: "cut", at };
   if (tile === "R" && can("smash")) return { does: "smash", at };

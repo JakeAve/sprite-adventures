@@ -3,7 +3,7 @@
  *
  * - floor 5x2: house planks, healing, shop, gym, lab. Rows: two versions, for x + y even and odd.
  * - room-wall 5x3: the same columns. Rows: cut top, upper face, lower face with skirting.
- * - wall-piece 2x1: window, picture. Both go over an upper face.
+ * - wall-piece 5x1: window, picture, photo, panel, bicycle wheel. All go over an upper face.
  * - rug 3x9: left, middle, right. Rows: top, middle, bottom for house, then healing, then gym.
  * - mat 1x1: exit mat. Two go side by side.
  * - stairs 2x1: up, down.
@@ -163,6 +163,67 @@ function picture() {
   rect(b, 10, 6, 2, 2, WHITE);
   return b;
 }
+
+/** The lock on opening day: two spoked wheels, and the crowd in front. */
+function photo() {
+  const b = tile();
+  rect(b, 0, 2, 16, 13, WOOD[0]);
+  rect(b, 1, 3, 14, 11, WALL[3]);
+  const scene = fromRows(
+    [
+      "ssssssssssss",
+      "sdddsssdddss",
+      "dsmsdsdsmsds",
+      "dmmmdsdmmmds",
+      "dsmsdsdsmsds",
+      "sdddsssdddss",
+      "msmmsmmsmmsm",
+      "dmddmddmddmd",
+      "dddddddddddd",
+    ],
+    { s: "#ecd8b0", m: "#a07c54", d: "#6c4c34" },
+  );
+  scene.p.forEach((c, i) => set(b, 2 + (i % 12), 4 + Math.floor(i / 12), c));
+  return b;
+}
+
+/** A page of history: a heading, and a lot of small print. */
+function panel() {
+  const b = tile();
+  rect(b, 2, 2, 12, 13, IRON[1]);
+  rect(b, 3, 3, 10, 11, WALL[3]);
+  rect(b, 4, 4, 8, 2, ROOF[0]);
+  for (const [y, w] of [
+    [7, 8],
+    [9, 7],
+    [11, 8],
+  ])
+    rect(b, 4, y, w, 1, IRON[2]);
+  return b;
+}
+
+const bicycleWheel = () =>
+  fromRows(
+    [
+      "................",
+      ".....kkkkkk.....",
+      "...kkk.ss.kkk...",
+      "..kks..ss..skk..",
+      "..k.s..ss..s.k..",
+      ".kk..s.ss.s..kk.",
+      ".k....ssss....k.",
+      ".kssssshhsssssk.",
+      ".kssssshhsssssk.",
+      ".k....ssss....k.",
+      ".kk..s.ss.s..kk.",
+      "..k.s..ss..s.k..",
+      "..kks..ss..skk..",
+      "...kkk.ss.kkk...",
+      ".....kkkkkk.....",
+      "................",
+    ],
+    { k: INK, s: IRON[2], h: GOLD[1] },
+  );
 
 /** Shade, base for house, healing, gym. */
 const RUGS = [
@@ -594,7 +655,7 @@ export const SHEETS = {
       "tiles",
       [0, 1, 2].map((row) => STYLES.map((style, kind) => roomWall(style, kind, row))),
     ),
-  "wall-piece": () => sheet("tiles", [[window(), picture()]]),
+  "wall-piece": () => sheet("tiles", [[window(), picture(), photo(), panel(), bicycleWheel()]]),
   rug: rugs,
   mat,
   stairs: () => sheet("tiles", [[stairs(false), stairs(true)]]),

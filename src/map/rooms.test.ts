@@ -27,6 +27,16 @@ test("a wall is cut top, upper face and lower face, and a cut top at the foot of
     "2,0: 2,1",
   ]);
   expect(cells(["oPa", "###", "..."], "wall-piece", "shop")).toEqual(["0,0: 0,0", "1,0: 1,0"]);
+  expect(cells(["F+*", "###", "..."], "wall-piece", "lab")).toEqual([
+    "0,0: 2,0",
+    "1,0: 3,0",
+    "2,0: 4,0",
+  ]);
+  expect(cells(["F+*", "###", "..."], "room-wall", "lab").slice(0, 3)).toEqual([
+    "0,0: 4,1",
+    "1,0: 4,1",
+    "2,0: 4,1",
+  ]);
   expect(cells(["oPa", "###", "..."], "emblem", "shop")).toEqual(["2,0: 1,0"]);
 });
 

@@ -1,4 +1,4 @@
-import { KEEPER, ROOMS } from "../room-plans";
+import { KEEPER } from "../room-plans";
 import type { ZoneFile } from "../zones";
 
 /** What Jerry says once the sign's wheel is gone. */
@@ -11,10 +11,21 @@ export default {
   name: "Bike shop",
   kind: "inside",
   room: "shop",
-  grid: ROOMS.shop.join("\n"),
+  grid: `
+#o#*a*#*#*#o##
+##############
+#bbbl.....bbl#
+#............#
+#.....ccccccc#
+#............#
+#.&&.....&&&.#
+#............#
+#........ttt.#
+#............#
+#####mm#######`,
   ways: {
-    out: { at: [3, 8], to: "cardstoke/bikes" },
-    out2: { at: [4, 8], to: "cardstoke/bikes" },
+    out: { at: [5, 10], to: "cardstoke/bikes" },
+    out2: { at: [6, 10], to: "cardstoke/bikes" },
   },
   people: {
     jerry: {
@@ -66,14 +77,23 @@ export default {
     { at: [2, 2], says: [["Tins of oil. Jerry’s apron", "had most of it."]] },
     { at: [3, 2], says: [["A box of spokes, sorted by", "squeak."]] },
     {
-      at: [7, 2],
+      at: [10, 2],
       says: [["An empty rack. The label", "says “Bikes go here”."]],
       later: {
         if: { has: ["lock-fixed"] },
         says: [["A bike frame, still in its", "crate. The barges came."]],
       },
     },
-    // Jerry stands in front of this one.
-    { at: [8, 2], says: [["Saddles, soft to hard. The", "hard ones are cheaper."]] },
+    { at: [11, 2], says: [["Saddles, soft to hard. The", "hard ones are cheaper."]] },
+    { at: [7, 1], says: [["A bike wheel, on the wall.", "Give it a spin. Tick, tick."]] },
+    { at: [5, 1], says: [["A bike wheel with a bend in", "it. The label says “canal”."]] },
+    { at: [2, 6], says: [["Bikes in for mending. The", "tags all say “squeak”."]] },
+    { at: [3, 6], says: [["Bikes in for mending. The", "tags all say “squeak”."]] },
+    { at: [9, 6], says: [["These belong to the guards.", "They’re only in for a wash."]] },
+    { at: [10, 6], says: [["These belong to the guards.", "They’re only in for a wash."]] },
+    { at: [11, 6], says: [["These belong to the guards.", "They’re only in for a wash."]] },
+    { at: [9, 8], says: [["Jerry’s bench. Every tool is", "where he dropped it."]] },
+    { at: [10, 8], says: [["Jerry’s bench. Every tool is", "where he dropped it."]] },
+    { at: [11, 8], says: [["Jerry’s bench. Every tool is", "where he dropped it."]] },
   ],
 } satisfies ZoneFile;

@@ -5,6 +5,8 @@
  * paper-roll 1x2  a mill's roll of paper, on a pallet
  * hushboard  1x2  a stack of thick, soft slabs, tied up
  * press      1x2  a hand press for printing
+ * bike-rack  1x2  a rack with a bike in it, seen from behind
+ * case       1x2  a glass display case with an old pot in it
  * lever      2x1  a mill’s big lever: up, pulled
  * badge      3x1  Jarlight, Beeswax, Lockwheel: the order of `BADGES` in src/map/story.ts
  */
@@ -126,6 +128,60 @@ function press() {
   return b;
 }
 
+function bikeRack() {
+  const b = buf(16, 32);
+  // The rack: a rail on two posts.
+  for (const x of [0, 14]) {
+    rect(b, x, 15, 2, 17, IRON[1]);
+    rect(b, x, 15, 1, 17, IRON[2]);
+  }
+  rect(b, 0, 14, 16, 2, IRON[2]);
+  rect(b, 0, 16, 16, 1, IRON[0]);
+  // Handlebars, with a grip at each end.
+  rect(b, 3, 5, 10, 2, IRON[2]);
+  rect(b, 2, 5, 2, 4, INK);
+  rect(b, 12, 5, 2, 4, INK);
+  // The frame, up to the saddle.
+  rect(b, 7, 6, 2, 14, ROOF[1]);
+  rect(b, 8, 6, 1, 14, ROOF[0]);
+  rect(b, 5, 9, 6, 3, WOOD[1]);
+  rect(b, 5, 9, 6, 1, WOOD[2]);
+  // The back wheel, its mudguard and light, and a pedal on each side.
+  rect(b, 6, 17, 4, 15, INK);
+  rect(b, 7, 21, 1, 10, IRON[1]);
+  rect(b, 6, 16, 4, 5, ROOF[1]);
+  rect(b, 9, 16, 1, 5, ROOF[0]);
+  rect(b, 7, 18, 2, 2, GOLD[2]);
+  for (const x of [3, 10]) rect(b, x, 25, 3, 2, IRON[0]);
+  return b;
+}
+
+function displayCase() {
+  const b = buf(16, 32);
+  // The glass, in a brass frame.
+  rect(b, 0, 5, 16, 15, GOLD[1]);
+  rect(b, 0, 5, 16, 1, GOLD[2]);
+  rect(b, 1, 7, 14, 12, WATER[3]);
+  // An old pot on a cushion.
+  rect(b, 3, 16, 10, 3, PLUM[1]);
+  rect(b, 3, 16, 10, 1, FELT[1]);
+  rect(b, 6, 9, 4, 1, WOOD[3]);
+  rect(b, 7, 10, 2, 1, WOOD[1]);
+  rect(b, 5, 11, 6, 4, WOOD[2]);
+  rect(b, 9, 11, 2, 4, WOOD[1]);
+  rect(b, 6, 15, 4, 1, WOOD[1]);
+  // Light on the glass.
+  for (let i = 0; i < 3; i++) rect(b, 4 - i, 8 + i, 1, 2, WALL[3]);
+  // The stand, with a label.
+  rect(b, 0, 20, 16, 2, WOOD[3]);
+  rect(b, 1, 22, 14, 8, WOOD[2]);
+  rect(b, 12, 22, 3, 8, WOOD[1]);
+  rect(b, 4, 24, 7, 3, WALL[3]);
+  rect(b, 5, 25, 5, 1, IRON[1]);
+  rect(b, 0, 30, 16, 2, WOOD[1]);
+  return b;
+}
+
 /** Three lightning bugs in a jar. */
 const jarlight = () =>
   fromRows(
@@ -234,6 +290,8 @@ export const SHEETS = {
   "paper-roll": paperRoll,
   hushboard,
   press,
+  "bike-rack": bikeRack,
+  case: displayCase,
   lever: () => sheet("tiles", [[lever([4, 1], GOLD[2]), lever([11, 7], IRON[0])]]),
   badge: () => sheet("tiles", [[jarlight(), beeswax(), lockwheel()]]),
 };

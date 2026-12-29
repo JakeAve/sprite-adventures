@@ -6,13 +6,15 @@ import { STACKS, type Stack } from "./outdoors";
  * the wall color, the rug and what is on the shelves.
  *
  * Ground    . floor  x rug  m exit mat  u stairs up  d stairs down
- * Wall      # wall  o window  P picture  a this kind's emblem
+ * Wall      # wall  o window  P picture  F photo of the lock  + printed panel  * bicycle wheel
+ *           a this kind's emblem
  * Standing  c counter  t table  e bed
  * Stacks    h beehive  n paper roll  k hushboard  K hand press, two tiles tall like these, but away from a wall too
+ *           & bike rack  Z display case, the same
  * Lever     j up  J pulled. Zones write only j: `roomRows` in src/play/backdrop.ts makes it J
  * Tall      b shelf  V screen  l plant  z stove  y pennant, or a machine in a lab
  *
- * A back wall is two rows, with o, P and a on the upper one. A tall piece stands against a wall.
+ * A back wall is two rows, with everything but # on the upper one. A tall piece stands against a wall.
  * A bed is two e, one above the other. A rug is at least 2 by 2. A shop and a lab have no rug, and
  * a house and a lab have no emblem.
  */
@@ -39,7 +41,9 @@ const KINDS: RoomKind[] = ["house", "healing", "shop", "gym", "lab"];
 const EMBLEMS: Emblem[] = ["healing", "shop", "gym"];
 const RUGS: RoomKind[] = ["house", "healing", "gym"];
 const SHELF: Record<RoomKind, number> = { house: 0, shop: 1, healing: 2, gym: 3, lab: 0 };
-const WALLS = "#oPa";
+const WALLS = "#oPF+*a";
+/** In the order of the columns of `wall-piece`. */
+const PIECES = "oPF+*";
 /** Columns 4 to 7 of the furniture sheet. A lab's machine is column 8. */
 const TALL = "Vlzy";
 
@@ -65,8 +69,7 @@ export function placeRoom(
     if (WALLS.includes(letter)) {
       const face = !near(0, 1, WALLS, true) ? 2 : !near(0, 2, WALLS, true) ? 1 : 0;
       stand("room-wall", KINDS.indexOf(kind), face);
-      if (letter === "o") stand("wall-piece", 0, 0);
-      else if (letter === "P") stand("wall-piece", 1, 0);
+      if (PIECES.includes(letter)) stand("wall-piece", PIECES.indexOf(letter), 0);
       else if (letter === "a") {
         if (kind === "house" || kind === "lab") throw fail(`No emblem for a ${kind}`);
         stand("emblem", EMBLEMS.indexOf(kind), 0);

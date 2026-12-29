@@ -376,3 +376,17 @@ test("the rod works from land and bridges, into open water with something to cat
     });
   });
 });
+
+test("a wall, a rack and a case are read only where they have a sign, and a press never is", () => {
+  const grid = "##PP&&ZZK\n.........";
+  const signs = [0, 2, 4, 6, 8].map((x) => ({
+    at: [x, 0] as [number, number],
+    says: [["Words."]],
+  }));
+  withZones({ hall: { name: "", kind: "inside", room: "lab", grid, signs } }, () => {
+    const read = [0, 1, 2, 3, 4, 5, 6, 7, 8].filter(
+      (x) => act(newWorld(), spot("hall", x, 1), "up", all)?.does === "read",
+    );
+    expect(read).toEqual([0, 2, 4, 6]);
+  });
+});

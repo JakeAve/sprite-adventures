@@ -11,6 +11,7 @@ import type { Spot } from "./zones";
  * Solid    # cliff, or cave wall  r rock, in water unless it is in a cave
  * Standing I city wall and U one of its towers, five tall. Two D between towers are its gate
  *          c counter  h beehive  n paper roll  k hushboard stack  K hand press, the stacks and press two tiles tall
+ *          & bike rack  Z display case, two tiles tall too, but meant for rooms
  * Ledges   v < > hop over in that direction
  * Cleared  C bush  R cracked rock  O boulder  g hole a boulder fills
  * Ways     M cave mouth  q ladder  % hole  0 warp panel  and in a cave only: m exit  u stairs
@@ -108,7 +109,7 @@ export function placeWild(
     if (isCity(x, y)) return letter === "D" ? "p" : ".";
     if ("=EsM".includes(letter)) return "p";
     if (isWater(letter)) return "~";
-    return `,#v<>CROg%i_q0rchnkK${cave ? "mu" : ""}`.includes(letter) ? "." : letter;
+    return `,#v<>CROg%i_q0rchnkK&Z${cave ? "mu" : ""}`.includes(letter) ? "." : letter;
   };
   const placed = place(
     rows.map((row, y) =>

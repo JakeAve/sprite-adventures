@@ -42,11 +42,19 @@ edging([
     zone: "cardstoke",
     side: "up",
     to: [
+      "cardstoke-angler",
+      "cardstoke-aunt",
       "cardstoke-bakery",
+      "cardstoke-bargeman",
       "cardstoke-bikes",
       "cardstoke-gym",
       "cardstoke-healing",
+      "cardstoke-knockers",
+      "cardstoke-lamplighter",
+      "cardstoke-lemons",
+      "cardstoke-lock-watcher",
       "cardstoke-museum",
+      "cardstoke-narrow",
       "cardstoke-shop",
       "cardstoke-wall",
       "fold4",
@@ -84,6 +92,25 @@ function ask(one: Game, dir: Dir): string[] {
   });
   return said;
 }
+
+test.each([
+  "knockers",
+  "bargeman",
+  "lock-watcher",
+  "lemons",
+  "angler",
+  "lamplighter",
+  "narrow",
+  "aunt",
+])("the %s door goes in, and comes out below itself", (door) => {
+  const [x, y] = ZONES.cardstoke.ways[door].at;
+  const one = game([...TWO, "rival-bike", "lock-fixed"], { at: town(x, y + 1), dir: "up" });
+  stepOn(one, "up");
+  expect(one.at.zone).toBe(`cardstoke-${door}`);
+  one.tick(400);
+  stepOn(one, "down");
+  expect(keyOf(one.at)).toBe(keyOf(town(x, y + 1)));
+});
 
 test("Tam rides up once, as you first come in from Fold 4", () => {
   const one = game(TWO, { at: GATEHOUSE, dir: "up" });
@@ -183,8 +210,8 @@ test("with the rod, you can fish in the canal", () => {
 // The stuck canal.
 
 const LOCK_SAM: Spot = { at: town(32, 20), dir: "right" };
-const PHOTO: Spot = { at: place("cardstoke-museum", 7, 3), dir: "up" };
-const JUNE: Spot = { at: place("cardstoke-museum", 8, 4), dir: "right" };
+const PHOTO: Spot = { at: place("cardstoke-museum", 7, 2), dir: "up" };
+const JUNE: Spot = { at: place("cardstoke-museum", 8, 9), dir: "right" };
 const JERRY: Spot = { at: place("cardstoke-bikes", 8, 5), dir: "up" };
 const BILL: Spot = { at: place("cardstoke-bakery", 3, 5), dir: "up" };
 const SIGN: Spot = { at: town(22, 40), dir: "up" };
@@ -215,7 +242,11 @@ const SAYS = {
   ],
   photo: ["An old photo of the canal lock. Two big", "iron wheels, and a crowd looking proud."],
   photoLinks: ["Those are the lock’s wheels!", "And one looks just like the bike shop’s sign."],
-  june: ["Welcome to the Pressing House."],
+  june: [
+    "Welcome to the Pressing House.",
+    "Do read the history, and look at the photos.",
+    "They’re on the back wall. There’s more upstairs.",
+  ],
   junePress: [
     "It’s gone! The press! The whole thing!",
     "I stepped out for bread, came back to bare floor.",
@@ -236,6 +267,8 @@ const SAYS = {
     "When the lock got new wheels, folk found",
     "jobs for the old ones. Waste good iron? Never!",
     "There’s nothing as good as iron.",
+    "Do read the history, and look at the photos.",
+    "They’re on the back wall. There’s more upstairs.",
   ],
   sign: ["A big old iron wheel, swallowed by ivy."],
   signTaken: [
