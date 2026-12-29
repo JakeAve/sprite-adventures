@@ -43,6 +43,8 @@ const NAMES: Exclude<WildSheet, "murk-floor" | "murk-path" | "murk-tree" | Pictu
   "paper-roll",
   "hushboard",
   "press",
+  "bike-rack",
+  "case",
 ];
 
 /** A sheet with its red, green and blue turned down. */

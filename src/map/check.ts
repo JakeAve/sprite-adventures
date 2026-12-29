@@ -46,10 +46,17 @@ import {
 /** Made for trying obstacles, so their ledges and boulders may trap you until you leave. */
 const STAGING = ["valley", "room", "cave"];
 
-const LETTERS = ".,xfpwW=Es_~@YT#BrHc123ov<>CROgDMXmudq%0SbVtLAGPQaelzyhnkjK";
+const LETTERS = ".,xfpwW=Es_~@YT#BrHc123ov<>CROgDMXmudq%0SbVtLAGPQaelzyhnkjKF+*&Z";
 const WAYS = "DMXmudq%0";
 /** What has to say something when you read it. A table without words is a plain table. */
-const READ: Record<string, string> = { S: "sign", b: "shelf", V: "screen", j: "lever" };
+const READ: Record<string, string> = {
+  S: "sign",
+  b: "shelf",
+  V: "screen",
+  j: "lever",
+  "&": "bike rack",
+  Z: "case",
+};
 /** What a zone may end in: the edge tile is drawn again and again beyond it. */
 const EDGES = "T#~Xm";
 const OPPOSITE: Record<Dir, Dir> = { up: "down", down: "up", left: "right", right: "left" };
@@ -225,7 +232,7 @@ function seen(zone: ZoneId, x: number, y: number): string {
 const edges = (zone: Zone) =>
   cells(zone).flatMap(({ tile, at }) => {
     const open = dirs.filter((dir) => !onGrid(ahead(at, dir)));
-    return open.length && !`${EDGES}${zone.room ? "oPa" : ""}`.includes(tile)
+    return open.length && !`${EDGES}${zone.room ? "oPaF+*" : ""}`.includes(tile)
       ? [`${keyOf(at)} is "${tile}" on an edge with no join (${open.join(", ")}).`]
       : [];
   });
