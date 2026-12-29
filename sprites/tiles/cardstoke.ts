@@ -200,8 +200,6 @@ const STONE = ["#5c5c70", "#8c8c9c", "#bcbcc8"];
 
 let pen: Sprite;
 let night = false;
-/** Drawing the town as the wall's top sees it: paler by day, darker by night. */
-let far = false;
 
 const blends = new Map<string, string>();
 /** `mix`, remembered, as it runs for every pixel in a shadow. */
@@ -218,11 +216,7 @@ const dusk = (c: string) =>
     .map((v, i) => Math.round(v * [0.34, 0.4, 0.66][i] + [14, 16, 42][i]))
     .map((v) => v.toString(16).padStart(2, "0"))
     .join("")}`;
-const tone = (c: string) => {
-  if (bright(c)) return c;
-  const lit = night ? dusk(c) : c;
-  return far ? blend(lit, night ? "#101430" : "#dce8ff", 0.3) : lit;
-};
+const tone = (c: string) => (night && !bright(c) ? dusk(c) : c);
 const box = (x: number, y: number, w: number, h: number, c: string) =>
   rect(pen, x, y, w, h, tone(c));
 /** Changes the pixels that are there. */
@@ -785,8 +779,11 @@ function lamp(tx: number, ty: number) {
 const lamplight = (alpha: number) => (x: number, y: number, w: number) =>
   tint(x, y, w, 1, (c) => blend(c, LIT, alpha));
 
-/** `lamps` paints the lamps in. Their light is in the picture either way, so it stays off the roofs. */
-function town(lamps: boolean) {
+/**
+ * Lamplight is in the picture, so it stays off the roofs. `far` is the town as the wall's top sees it:
+ * with its lamps painted in, and paler by day, darker by night.
+ */
+function town(far: boolean) {
   pen = buf(W * TILE, H * TILE);
   const [grass, water] = [OUTDOOR.grass(), OUTDOOR.water()];
   grid.forEach((row, ty) =>
@@ -837,14 +834,14 @@ function town(lamps: boolean) {
   ];
   for (const [, thing] of things.sort((a, b) => a[0] - b[0])) thing();
   hoistWheel();
-  if (lamps) for (const [x, y] of LAMPS) lamp(x, y);
+  if (!far) return;
+  for (const [x, y] of LAMPS) lamp(x, y);
+  pen.p = pen.p.map((c) => c && blend(c, night ? "#101430" : "#dce8ff", 0.3));
 }
 
 /** Up the steps, on the wall, with the town below. */
 function wallTop() {
-  far = true;
   town(true);
-  far = false;
   const [right, bottom] = [W * TILE, H * TILE];
   // The drop: the north wall's face, and the shadow under every side.
   masonry(48, 48, right - 96, 20);

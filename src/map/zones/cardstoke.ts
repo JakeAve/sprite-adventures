@@ -128,7 +128,7 @@ export default {
       says: [["Nothing sails. The canal has", "backed up to the wall."]],
     },
     cyclist: {
-      at: [43, 34],
+      at: [38, 35],
       who: "cyclist",
       dir: "left",
       says: [["Guards get bikes. I get a", "helmet. I’m saving up."]],
