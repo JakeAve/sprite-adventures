@@ -4,7 +4,7 @@ import type { ZoneFile } from "../zones";
 /** Tam rides past, once. */
 const ARRIVAL: Cond = { not: ["rival-bike"] };
 
-/** Two Shushers take the museum's press through the market, once. */
+/** Two Shushers wheel the museum's press past the wrestling hall, once. */
 const HEIST: Cond = { has: ["badge-3"], not: ["press-gone"] };
 
 const FIXED: Cond = { has: ["lock-fixed"] };
@@ -45,7 +45,9 @@ const SIGN_WHEEL: { says: string[][]; talks: Talk[] } = {
  * to the top of the wall.
  *
  * It is drawn from a picture, `sprites/tiles/cardstoke.ts`. A tile here says only what it does, so change both.
- * `H` is anything solid. `#` is only for the outer edge, which the map checker asks for.
+ * `H` is anything solid. `#` is only for the outer edge, which the map checker asks for. The top row of a
+ * house, and of the fountain, is open: people walk behind it, and the `cardstoke-ground` sheet says what
+ * goes in front of them.
  *
  * The canal is stuck until Sam has both of the lock's old wheels: the bike shop's sign, [22,39] and
  * [24,39], and the bakery's hoist, [37,33]. `later` is what each changes.
@@ -95,8 +97,8 @@ export default {
 #HH................................~H~~.....HHH#
 #HH................................~HH~.....HHH#
 #HH................................~HH~.....HHH#
-#HH..HHHHHHHHH.L.HHHHHHHHHHHHH.....~HH~.....HHH#
-#HH..HHHHHHHHH...HHHHHHHHHHHHH.....~HH~.HHHHHHH#
+#HH............L...................~HH~.....HHH#
+#HH..HHHHHHHHH...HHHHHHHHHHHHH.....~HH~......HH#
 #HH..HHHHHHHHH...HHHHHHHHHHHHH...L.~~H~.HHHHHHH#
 #HH..HHHHHHHHH...HHHHHHHHHHHHH.....====.HHHHHHH#
 #HH..HHHHHHHHH...HHHHHHHHHHHHH.....====.HHHHHHH#
@@ -104,9 +106,9 @@ export default {
 #HH..HHHHDHHHH.L.HHHHHHHHHHHHH.....~H~~......HH#
 #HH..............HHHHHHDHHHHHH.L...~H~~......HH#
 #HH............................H...~H~~......HH#
-#HH.....HHH....H..HHH..........HHH.HHHHHL....HH#
-#HH.HHH.HHH....H..HHH...........HH.~~~~HH....HH#
-#HH.HHH.HHH.HHHHH.HHH........HHH...~~~~HH....HH#
+#HH............H...............HHH.HHHHHL....HH#
+#HH.....HHH....H..HHH...........HH.~~~~HH....HH#
+#HH.HHH.HHH.......HHH..............~~~~HH....HH#
 #HH.HHH.HHH.HHHHH.HHH........HHH...~~~~......HH#
 #HH.HSH.HSH.HHHHH.HSH........HHH..HHHHH......HH#
 #HH.........HHSHH............HSH...~~~~......HH#
@@ -117,21 +119,21 @@ export default {
 #HH~~ppp~~~~~~~~~~~~~~pppp~~~~~~~~~~~~~~~ppp~HH#
 #HH.....~~~..................................HH#
 #HH.....~~~...H.....L......L...H.....L.......HH#
-#HH.L...~~~...H.......HHHH.....H.HHHHH......LHH#
-#HH.HHH.~~~.HHH.HHH...HHHH.HHH...HHHHH.HHHHH.HH#
+#HH.L...~~~...H................H............LHH#
+#HH.....~~~.....HHH...HHHH.HHH...HHHHH.......HH#
 #HH.HHH.~~~.HHH.HHH...HHHH.HHH...HHHHH.HHHHH.HH#
 #HH.HHH.~~~.HHH..................HHHHH.HHHHH.HH#
 #HH.HSH.~~~.HSH.HHH..............HHDHS.HHSHH.HH#
-#HH.....===.....HHH.HHHHHHH..................HH#
-#HH.....===........HHHHHHHH.....H......HHHHH.HH#
-#HH.....~~~.....HHHHHHHHHHH..HHHH......HHHHH.HH#
-#HH.....~~~.....HHH.HHHHHHH..HHH.......HHHHH.HH#
-#HH.HHH.~H~.........HHHHHHH..HHHHHHH...HHSHH.HH#
-#HH.HHH.~H~..HHHHHHHHHSDSHH..HHHHHHH......HHHHH#
-#HH.HHH.~H~L.HHHHHHHH.....H..HHHHHHHLHHH..HHHHH#
-#HH.HHH.~H~..HHHHHHH.L....L..HHHHHHH.HHH..HHHHH#
+#HH.....===.....HHH..........................HH#
+#HH.....===.........HHHHHHH..................HH#
+#HH.....~~~.....HHH.HHHHHHH............HHHHH.HH#
+#HH.....~~~.....HHH.HHHHHHH............HHHHH.HH#
+#HH.....~H~.........HHHHHHH............HHSHH.HH#
+#HH.HHH.~H~.........HHSDSHH..HHHHHHH.........HH#
+#HH.HHH.~H~L.HHHHHHHL.....L..HHHHHHHL.....HHHHH#
+#HH.HHH.~H~..HHHHHHH.........HHHHHHH.HHH..HHHHH#
 #HH.HSH.~~~..HHHHHHH.........HHHHHHH.HHH..HHHHH#
-#HH.....~~~..HHHDHHH.HH..HH..HHHDHHH.HSH..HSHHH#
+#HH.....~~~..HHHDHHH.........HHHDHHH.HSH..HSHHH#
 #HH.....~~~..........HH..HH..................HH#
 #HHHHHHHHHHHHHHHHHHHHHHXXHHuuHHHHHHHHHHHHHHHHHH#
 #HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH#
@@ -173,9 +175,9 @@ export default {
       says: [["I came for a carrot. I’ve", "been choosing since nine."]],
     },
     child: {
-      at: [28, 34],
+      at: [21, 31],
       who: "child",
-      dir: "left",
+      dir: "right",
       says: [["The fountain’s for looking,", "not for feet. I asked."]],
     },
     elder: {
@@ -203,12 +205,6 @@ export default {
       who: "cyclist",
       dir: "left",
       says: [["Guards get bikes. I get a", "helmet. I’m saving up."]],
-    },
-    girl: {
-      at: [28, 42],
-      who: "girl",
-      dir: "left",
-      says: [["Straight up from the gate is", "the bike shop. Big red roof."]],
     },
     sailor: {
       at: [33, 13],
@@ -253,21 +249,14 @@ export default {
         { sets: "heard-sam", says: SAM },
       ],
     },
-    // In a line, so they can walk in one.
-    "press-cart": { at: [25, 33], who: "handcart", dir: "right", if: HEIST, says: [] },
-    "shusher-two": { at: [24, 33], who: "grunt-bunches", dir: "right", if: HEIST, says: [] },
-    "shusher-one": { at: [23, 33], who: "grunt-cap", dir: "right", if: HEIST, says: [] },
-    "guard-left": {
-      at: [22, 41],
-      who: "gate-guard",
-      dir: "right",
-      rides: true,
-      says: [["Welcome to Cardstoke. Mind", "the bikes. Ours, mostly."]],
-    },
+    // In a line, so they can walk in one. The row above stays free, so they shut nobody in.
+    "press-cart": { at: [14, 15], who: "handcart", dir: "right", if: HEIST, says: [] },
+    "shusher-two": { at: [13, 15], who: "grunt-bunches", dir: "right", if: HEIST, says: [] },
+    "shusher-one": { at: [12, 15], who: "grunt-cap", dir: "right", if: HEIST, says: [] },
     "guard-right": {
-      at: [25, 41],
+      at: [26, 43],
       who: "gate-guard",
-      dir: "left",
+      dir: "down",
       rides: true,
       says: [["The steps go up to the wall.", "Anyone can walk it."]],
     },
@@ -280,25 +269,12 @@ export default {
     },
   },
   scenes: {
-    // It starts wherever you come into the square on foot. No tile outside these leads in.
+    // Where the hall's door puts you, so it starts as you come out.
     "press-heist": {
       if: HEIST,
-      at: [
-        [15, 27],
-        [22, 27],
-        [23, 27],
-        [24, 27],
-        [25, 27],
-        [32, 27],
-        [32, 28],
-        [15, 34],
-        [15, 35],
-        [32, 34],
-        [27, 35],
-        [28, 35],
-      ],
+      at: [[23, 15]],
       do: [
-        { do: "walk", who: "press-cart", to: "hero", behind: ["shusher-two", "shusher-one"] },
+        { do: "walk", who: "press-cart", to: [23, 16], behind: ["shusher-two", "shusher-one"] },
         { do: "turn", who: "press-cart", to: "hero" },
         { do: "turn", who: "shusher-two", to: "hero" },
         { do: "turn", who: "shusher-one", to: "hero" },
@@ -314,9 +290,8 @@ export default {
         },
         { do: "set", flag: "press-gone" },
         { do: "say", says: [["Tiptoe! With the cake!"], ["...WAS THAT LOUD?"]] },
-        // The last one leads, since the hero may have the cart boxed in.
-        { do: "walk", who: "shusher-one", to: [31, 33], behind: ["shusher-two", "press-cart"] },
-        { do: "walk", who: "shusher-one", to: [43, 34], behind: ["shusher-two", "press-cart"] },
+        // Over the bridge and behind the fountain. The last one ends just out of the hero's sight.
+        { do: "walk", who: "press-cart", to: [26, 32], behind: ["shusher-two", "shusher-one"] },
         { do: "leave", who: "shusher-one" },
         { do: "leave", who: "shusher-two" },
         { do: "leave", who: "press-cart" },
