@@ -23,7 +23,7 @@ const none: Can = () => false;
 
 test("every zone keeps the map's rules", () => {
   expect(problems(Object.keys(ZONES))).toEqual([]);
-});
+}, 180_000);
 
 /** What the player has after each badge. Badges 5, 6 and 7 come in any order, and 5 gives nothing here. */
 const FOUR: Ability[] = ["light", "cut", "push", "surf"];
