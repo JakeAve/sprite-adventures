@@ -18,11 +18,15 @@ import type { Spot } from "./zones";
  * The land is the floor under everything, so . is grass, forest floor or cave floor. A cave has no
  * f, w or W.
  */
-export type Land = "grass" | "forest" | "cave";
+export type Land = "grass" | "forest" | "murk" | "cave";
 export type WildSheet =
   | Stack
   | "counter"
   | "forest-floor"
+  /* The forest floor, path and tree leaves, darkened as they load. */
+  | "murk-floor"
+  | "murk-path"
+  | "murk-tree"
   | "cave-floor"
   | "sand"
   | "surf"
@@ -44,7 +48,12 @@ export type WildSheet =
   | "ripple";
 export type WildStamp = Omit<Stamp, "sheet"> & { sheet: Stamp["sheet"] | WildSheet };
 
-const FLOOR = { grass: "grass", forest: "forest-floor", cave: "cave-floor" } as const;
+const FLOOR = {
+  grass: "grass",
+  forest: "forest-floor",
+  murk: "murk-floor",
+  cave: "cave-floor",
+} as const;
 const LEDGES = "v<>";
 /** In the order of the columns of `passage`, and of `pit`. */
 const PASSAGES = "EsMmuq0";
@@ -128,7 +137,9 @@ export function placeWild(
     if (stamp.sheet !== "tree") return stamp;
     const x = (stamp.x + TILE / 2) / TILE - stamp.col;
     const y = stamp.y / TILE + 1 - stamp.row;
-    return landAt(x, y) === "forest" ? { ...stamp, sheet: "pale-tree" } : stamp;
+    const land = landAt(x, y);
+    if (land === "murk") return { ...stamp, sheet: "murk-tree" };
+    return land === "forest" ? { ...stamp, sheet: "pale-tree" } : stamp;
   });
 
   for (const stamp of placed.ground) {
@@ -141,6 +152,8 @@ export function placeWild(
         sheet: "surf",
         ...edges(x, y, (i, j) => at(i, j) === "=" || !beach(i, j)),
       });
+    else if (stamp.sheet === "path" && landAt(x, y) === "murk" && !"=EsM".includes(rows[y][x]))
+      laid.push({ ...stamp, sheet: "murk-path" });
     // Water runs on under a bridge.
     else if (stamp.sheet === "water") laid.push({ ...stamp, ...edges(x, y, wet) });
     // The path under these was only there for its neighbours to join.
@@ -185,7 +198,8 @@ export function placeWild(
 
   // The top half of anything two tiles tall belongs to the row its foot is on.
   const foot = ({ sheet, row, y }: WildStamp) =>
-    ["tree", "pale-tree", ...Object.values({ ...LAMPS, ...STACKS })].includes(sheet) && row === 0
+    ["tree", "pale-tree", "murk-tree", ...Object.values({ ...LAMPS, ...STACKS })].includes(sheet) &&
+    row === 0
       ? y + TILE
       : y;
   standing.sort((a, b) => foot(a) - foot(b));

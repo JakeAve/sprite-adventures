@@ -164,8 +164,11 @@ export function landings(zone: ZoneId): Set<string> {
 }
 
 /** Put a zone back as it was. Call it when the player leaves; items stay taken. */
-export function reset(world: World, zone: ZoneId) {
-  for (const key of world.cleared) if (key.startsWith(`${zone},`)) world.cleared.delete(key);
+export function reset(world: World, zone: ZoneId, keepBushes = false) {
+  for (const key of world.cleared) {
+    const [id, x, y] = key.split(",");
+    if (id === zone && !(keepBushes && ZONES[zone].rows[+y][+x] === "C")) world.cleared.delete(key);
+  }
   world.boulders = [...world.boulders.filter((b) => b.zone !== zone), ...bouldersIn(zone)];
 }
 

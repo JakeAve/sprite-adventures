@@ -16,6 +16,11 @@ export default {
   kind: "outside",
   land: "forest",
   battle: "forest",
+  // Still Pulpwood's woods up to the day care's clearing. The second keeps out of the letters' clearing.
+  murk: [
+    [0, 0, 19, 29],
+    [0, 29, 16, 11],
+  ],
   grid: `
 TTTTTTTT.pp.TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
 TTTTTTTT.pp.TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT2222222222TTTTTTT

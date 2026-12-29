@@ -7,7 +7,7 @@ import { explore, roam, steps, wayOut } from "./roam";
 import { keyOf, newWorld, type Ability, type Can, type World } from "./rules";
 import type { Scene, Step } from "./story";
 import { isTrainerId, prizeOf, titleOf, TRAINER_KINDS, type Trainer } from "./trainers";
-import { build, START, ZONES, type Person, type Place, type ZoneFile } from "./zones";
+import { build, START, ZONES, type Person, type Place, type ZoneFile, landAt } from "./zones";
 
 const all: Can = () => true;
 const none: Can = () => false;
@@ -372,9 +372,9 @@ const BROKEN: Record<string, [files: Record<string, ZoneFile>, problem: string]>
     pair(`${WEST.slice(0, -6)}T.....\nT.....`, "TTTTTT\n.....T\n.....T"),
     'west,13,3 is "." on an edge with no join (down).',
   ],
-  "a bush 3 tiles from a join": [
-    pair("TTTTTT\nT.C...\nTTTTTT"),
-    'west,14,1 has "C" within 14 tiles of the edge with east.',
+  "a rock 3 tiles from a join": [
+    pair("TTTTTT\nT.R...\nTTTTTT"),
+    'west,14,1 has "R" within 14 tiles of the edge with east.',
   ],
   "a door with no way": [
     { a: outside("TTDT\nT..T\nTTTT") },
@@ -717,4 +717,14 @@ test("a way out is a real route to another zone", () => {
     wayOut(world, { zone: "corner", x: 0, y: 1 }, all);
     expect(world).toEqual(newWorld());
   });
+});
+
+test("the murky woods run into Fold 4, as far as the day care", () => {
+  const at = (x: number, y: number) => landAt({ zone: "fold4", x, y });
+  expect([at(18, 23), at(-5, 0), at(19, 19), at(16, 32)]).toEqual([
+    "murk",
+    "murk",
+    "forest",
+    "forest",
+  ]);
 });

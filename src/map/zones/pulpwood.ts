@@ -9,16 +9,14 @@ import type { ZoneFile } from "../zones";
  *
  * The bushes in row 3 need Cut, which is Waxham's badge. The lake road gets you here with no badge, and
  * they keep you from the second gym before the first.
- *
- * Waxham is on grass and this is on forest floor, so the two meet at a map edge, not a join.
  */
 export default {
   name: "Pulpwood",
   kind: "outside",
-  land: "forest",
+  land: "murk",
   battle: "forest",
   grid: `
-TTTTTTTTTTTTTTTTXXTTTTTTTTTTTTTTTTTTTTTT
+TTTTTTTTTTTTTTTTppTTTTTTTTTTTTTTTTTTTTTT
 TTTTTTTTTTTTTTT.pp.TTTTTTTTTTTTTTTTTTTTT
 TTTTTTTTTTTTTTT.pp.TTTTTTTTTTTTTTTTTTTTT
 TTTTTTTTTTTTTTTCCCCTTTTTTTTTTT......TTTT
@@ -62,11 +60,10 @@ TTTTTTTTTTTTTTTTTT...pp...TTTTTTTTTTTTTT
 TTTTTTTTTTTTTTTTTTTT.pp.TTTTTTTTTTTTTTTT
 TTTTTTTTTTTTTTTTTTTT.pp.TTTTTTTTTTTTTTTT
 TTTTTTTTTTTTTTTTTTTT.pp.TTTTTTTTTTTTTTTT`,
-  joins: [{ side: "down", to: "fold4", by: 12 }],
-  ways: {
-    waxham: { at: [16, 0], to: "waxham/pulpwood", front: [16, 1] },
-    waxham2: { at: [17, 0], to: "waxham/pulpwood2", front: [17, 1] },
-  },
+  joins: [
+    { side: "up", to: "waxham", by: 1 },
+    { side: "down", to: "fold4", by: 12 },
+  ],
   people: {
     nell: {
       at: [10, 21],

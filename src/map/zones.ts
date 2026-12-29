@@ -106,6 +106,8 @@ export type ZoneFile = {
   dark?: [x: number, y: number, w: number, h: number][];
   /** As dark to look at, but nobody is turned back without Light. */
   gloom?: [x: number, y: number, w: number, h: number][];
+  /** Parts drawn and heard as the murky woods, whatever the zone's `land` is. */
+  murk?: [x: number, y: number, w: number, h: number][];
   /** What a battle here looks like. By default it follows `kind`. */
   battle?: BattlePlace;
   /** The creatures that live here, by the ground they are met on. */
@@ -132,6 +134,7 @@ export const build = (files: Record<ZoneId, ZoneFile>): Record<ZoneId, Zone> =>
         strings: [],
         dark: [],
         gloom: [],
+        murk: [],
         battle: BATTLE[file.kind],
         land: file.kind === "cave" ? "cave" : "grass",
         wild: {},
@@ -264,6 +267,13 @@ export function wordsAt(at: Place, facts?: Facts): string[][] {
 
 const isIn = (parts: Zone["dark"], { x, y }: Place) =>
   parts.some(([l, t, w, h]) => x >= l && x < l + w && y >= t && y < t + h);
+/** The floor and trees of one tile. Past an edge of its zone, those of the nearest tile. */
+export function landAt({ zone, x, y }: Place): Land {
+  const { land, murk, rows } = ZONES[zone];
+  const clamp = (n: number, size: number) => Math.min(size - 1, Math.max(0, n));
+  const on = { zone, x: clamp(x, rows[0].length), y: clamp(y, rows.length) };
+  return isIn(murk, on) ? "murk" : land;
+}
 /** Where Light is needed to go on. */
 export const isDark = (at: Place): boolean => isIn(ZONES[at.zone].dark, at);
 /** Where you see only what is around you until you light it. */

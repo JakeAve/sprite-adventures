@@ -99,6 +99,16 @@ export const TUNES = {
     spark: "echo",
     mel: "D5 . . F5 . . A5 . | G5 . F5 . D5 - . . | A#4 . . D5 . . G5 . | F5 . D5 . A4 - . . | F5 . . A#5 . . A5 . | G5 . . D5 . . A#4 . | C#5 . E5 . G5 . A5 . | D5 - - - . . . .",
   },
+  "Pale Trees": {
+    bpm: 66,
+    lead: "bell",
+    chords: "Dm Dm Bb A7 Dm Gm Eb A7",
+    bass: "sparse",
+    comp: "pad",
+    drums: "....h...",
+    spark: "echo",
+    mel: "A4 - . . D5 . . . | F5 - E5 - . . . . | D5 . . . A#4 - . . | C#5 - - . . . . . | A4 - . . F5 . . . | G5 - . D5 . . . . | D#5 . . . A#4 . . . | A4 - - - . . . .",
+  },
   "Drip Hollow": {
     bpm: 66,
     lead: "bell",
