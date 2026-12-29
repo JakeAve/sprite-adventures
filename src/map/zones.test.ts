@@ -352,6 +352,15 @@ const BROKEN: Record<string, [files: Record<string, ZoneFile>, problem: string]>
     { a: inside("###\n###\n#.#\n###", { items: { pebble: [1, 2, "bandage"] } }) },
     "The item pebble at a,1,2 is in a room, where items are not drawn yet.",
   ],
+  "an item in a picture": [
+    {
+      a: outside("TTT\nT.T\nTTT", {
+        picture: "cardstoke",
+        items: { pebble: [1, 1, "bandage"] },
+      }),
+    },
+    "The item pebble at a,1,1 is in a picture, where items are not drawn yet.",
+  ],
   "a join to nowhere": [
     { west: outside(WEST, toEast) },
     "west joins east (right, by 0), which does not exist.",

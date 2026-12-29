@@ -1,13 +1,23 @@
 import { drawFrame, loadSheet, type Sheet } from "../sheets";
 import type { When } from "./draw";
 import { loadTiles, paint } from "./scene";
-import { flowing, placeWild, type Land, type WildSheet, type WildStamp } from "./wild";
+import {
+  flowing,
+  placePicture,
+  placeWild,
+  type Land,
+  type Picture,
+  type PictureSheet,
+  type WildSheet,
+  type WildStamp,
+} from "./wild";
 import type { Spot } from "./zones";
 
 /* Draws caves, forests and open country from the finished tile sheets. */
+/** `loadWild` leaves out the pictures: add those from `loadPictures` before `drawPicture`. */
 export type WildTiles = Record<WildStamp["sheet"], Sheet>;
 
-const NAMES: Exclude<WildSheet, "murk-floor" | "murk-path" | "murk-tree">[] = [
+const NAMES: Exclude<WildSheet, "murk-floor" | "murk-path" | "murk-tree" | PictureSheet>[] = [
   "forest-floor",
   "cave-floor",
   "sand",
@@ -60,6 +70,21 @@ export async function loadWild(): Promise<WildTiles> {
   return all;
 }
 
+const PICTURES: PictureSheet[] = [
+  "cardstoke",
+  "cardstoke-night",
+  "cardstoke-wall",
+  "cardstoke-wall-night",
+];
+
+/** These are big, and only their own maps need them, so no other map waits for them. */
+export async function loadPictures(): Promise<Pick<WildTiles, PictureSheet>> {
+  const sheets = await Promise.all(
+    PICTURES.map(async (name) => [name, await loadSheet("tiles", name)] as const),
+  );
+  return Object.fromEntries(sheets) as Pick<WildTiles, PictureSheet>;
+}
+
 /** Caves have their own light, so the time of day never shows in one. */
 const light = (land: Land, when: When) => (land === "cave" ? "day" : when);
 
@@ -75,6 +100,17 @@ export function drawWild(
 ): void {
   const lit = light(land, when);
   paint(ctx, tiles, placeWild(rows, lit, land, from, landAt), rows, lit, from);
+}
+
+/** Draws a map that is a picture, with its lamps and their light. */
+export function drawPicture(
+  ctx: CanvasRenderingContext2D,
+  tiles: WildTiles,
+  rows: string[],
+  when: When,
+  picture: Picture,
+): void {
+  paint(ctx, tiles, placePicture(rows, when, picture), rows, when);
 }
 
 /**

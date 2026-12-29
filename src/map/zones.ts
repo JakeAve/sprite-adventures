@@ -4,7 +4,7 @@ import type { Emblem, RoomKind } from "./rooms";
 import type { Dir } from "./rules";
 import { holds, type Cond, type Facts, type Moves, type Scene, type Talk } from "./story";
 import type { Trainer } from "./trainers";
-import type { Land } from "./wild";
+import type { Land, Picture } from "./wild";
 
 /*
  * The maps. Each file in `zones/` is one zone, and its file name is the zone's lasting id: saves use
@@ -85,6 +85,8 @@ export type ZoneFile = {
   kind: "outside" | "inside" | "cave";
   /** Every zone that is inside needs this. It picks the floor, the walls and the rug. */
   room?: RoomKind;
+  /** Drawn from this picture of the whole map. The grid then only says what each tile does. */
+  picture?: Picture;
   /** The floor under everything. By default a cave has its own, and the rest is grass. */
   land?: Land;
   grid: string;
@@ -115,8 +117,8 @@ export type ZoneFile = {
   /** The creatures that live here, by the ground they are met on. */
   wild?: Partial<Record<Ground, Wild[]>>;
 };
-export type Zone = Omit<Required<ZoneFile>, "grid" | "room"> &
-  Pick<ZoneFile, "room"> & { id: ZoneId; rows: string[] };
+export type Zone = Omit<Required<ZoneFile>, "grid" | "room" | "picture"> &
+  Pick<ZoneFile, "room" | "picture"> & { id: ZoneId; rows: string[] };
 
 const BATTLE = { outside: "field", inside: "indoors", cave: "cave" } as const;
 

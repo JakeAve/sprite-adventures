@@ -23,7 +23,7 @@ import {
 import { holds, type Cond, type Facts, type Step } from "./story";
 import { trainerProblems } from "./trainers";
 import { LAMPS, STACKS } from "./outdoors";
-import { placeWild } from "./wild";
+import { placePicture, placeWild } from "./wild";
 import {
   around,
   corner,
@@ -118,10 +118,11 @@ function shape(zone: Zone): string[] {
 }
 
 function drawn(zone: Zone): string[] {
-  const { id, kind, rows, room, land } = zone;
+  const { id, kind, rows, room, picture, land } = zone;
   if (kind === "inside" && !room) return [`${id} is inside and finished, so it needs a \`room\`.`];
   try {
     if (room) placeRoom(rows, room);
+    else if (picture) placePicture(rows, "night", picture);
     else placeWild(withItems(zone), "night", land);
     return [];
   } catch (error) {
@@ -290,6 +291,7 @@ function things(zone: Zone, world: World): string[] {
       const at = placeIn(zone, [x, y]);
       const says = `The item ${item} at ${keyOf(at)}`;
       if (zone.room) return [`${says} is in a room, where items are not drawn yet.`];
+      if (zone.picture) return [`${says} is in a picture, where items are not drawn yet.`];
       const tile = zone.rows[at.y]?.[at.x] ?? "";
       return tile && ".,".includes(tile)
         ? []

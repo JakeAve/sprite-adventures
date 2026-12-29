@@ -19,8 +19,12 @@ import type { Spot } from "./zones";
  * f, w or W.
  */
 export type Land = "grass" | "forest" | "murk" | "cave";
+/** A whole map drawn as one sheet, a cell a tile. Its night sheet has the lit windows. */
+export type Picture = "cardstoke" | "cardstoke-wall";
+export type PictureSheet = Picture | `${Picture}-night`;
 export type WildSheet =
   | Stack
+  | PictureSheet
   | "counter"
   | "forest-floor"
   /* The forest floor, path and tree leaves, darkened as they load. */
@@ -204,6 +208,21 @@ export function placeWild(
       : y;
   standing.sort((a, b) => foot(a) - foot(b));
   return { ground: [...floor, ...sand, ...laid, ...flat], pools: placed.pools, standing };
+}
+
+/** The same for a map that is a picture. Of its letters, only the lamps are drawn. */
+export function placePicture(
+  rows: string[],
+  when: When,
+  picture: Picture,
+): ReturnType<typeof placeWild> {
+  const lamps = rows.map((row) => row.replace(/[^L]/g, "."));
+  const { pools, standing } = placeWild(lamps, when, "grass");
+  const sheet: PictureSheet = when === "night" ? `${picture}-night` : picture;
+  const ground = rows.flatMap((row, y) =>
+    row.split("").map((_, x): WildStamp => ({ sheet, col: x, row: y, x: x * TILE, y: y * TILE })),
+  );
+  return { ground, pools, standing };
 }
 
 /** Waterfalls, their flecks, whirlpools and waterwheels at this many milliseconds. 0 is the still picture. */
