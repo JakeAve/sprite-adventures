@@ -569,9 +569,8 @@ const WALLSTONE = ["#fff0d4", "#d8ccbc", "#b8a498", "#8c7880"];
 const [CAP, WALK, FACE, DEEP] = WALLSTONE;
 
 /** Flags underfoot, between two parapets. */
-function walkway(x: number, y: number, w: number, h: number, step = 12) {
+function walkway(x: number, y: number, w: number, h: number, step = 12, across = w > h) {
   box(x, y, w, h, WALK);
-  const across = w > h;
   for (let i = 0; i < (across ? w : h); i += step)
     if (across) box(x + i, y, 1, h, FACE);
     else box(x, y + i, w, 1, FACE);
@@ -932,7 +931,7 @@ function cityWall() {
     [0, TILE],
     [3 * TILE, 2 * TILE],
   ]) {
-    walkway(x, 0, w, 32, TILE);
+    walkway(x, 0, w, 32, TILE, true);
     merlons(x, 0, w, true, 8, 5);
     masonry(x, 32, w, 48);
     box(x, 30, w, 3, CAP);
