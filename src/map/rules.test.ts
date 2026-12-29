@@ -40,7 +40,7 @@ test("with every ability you can reach everything and never get stuck", () => {
     // Only old saves start there.
     .filter((key) => !/^kitestring[23]/.test(key));
   // Behind the shop counter, and the bakery's corner behind Bill.
-  expect(missed).toEqual(["room,8,1", "room,7,2", "room,8,2", "cardstoke-bakery,3,2"]);
+  expect(missed).toEqual(["cardstoke-bakery,3,2", "room,8,1", "room,7,2", "room,8,2"]);
 });
 
 test("with no abilities you can still never get stuck, and stay off gated ground", () => {
