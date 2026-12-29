@@ -1,6 +1,7 @@
 import type { When } from "./draw";
 import { holds, type Facts } from "./story";
 import {
+  BEHIND,
   corner,
   isDark,
   isIn,
@@ -82,10 +83,10 @@ export function gather(world: World, when: When, hero?: Place, zones = Object.ke
   const facts: Facts = { flags: world.flags, when };
   for (const zone of zones) {
     const placeOf = ({ at: [x, y] }: Stander): Place => ({ zone, x, y });
-    const isFree = (at: Place, ground = WALK) =>
+    const isFree = (at: Place, ground = OPEN) =>
       !(hero && same(at, hero)) && ground.includes(floorAt(world, at));
     const isHome = (who: Stander) =>
-      isFree(placeOf(who), ZONES[zone].people[who.id].swims ? "~" : WALK);
+      isFree(placeOf(who), ZONES[zone].people[who.id].swims ? "~" : OPEN);
     const here = Object.entries(ZONES[zone].people)
       .filter(([, person]) => holds(person.if, facts))
       .map(([id, { at, dir }]): Stander => ({ id, at, dir }));
@@ -210,8 +211,12 @@ export function floorAt(world: World, place: Place): string {
   return tile;
 }
 
-/** What you can walk on. A lamp (L, A) hides whoever is on or behind it, but stops nobody. */
-export const WALK = ".,xfpwWEs=_LA";
+/** Ground in full view. People other than the hero stop nowhere else, and nothing puts the hero elsewhere. */
+export const OPEN = ".,xfpwWEs=_";
+/** Lamps and signs: thin enough to walk behind. */
+export const POSTS = "LAS";
+/** What you can walk on. A post or a roof hides whoever is behind it, but stops nobody. */
+export const WALK = `${OPEN}${POSTS}${BEHIND}`;
 const WATER = "~@Y";
 const LEDGE: Record<string, Dir> = { v: "down", "<": "left", ">": "right" };
 const isWater = (tile: string) => WATER.includes(tile);
@@ -224,7 +229,7 @@ export const isSlope = (world: World, at: Place) => tileAt(world, at) === "s";
 export const canStand = (world: World, at: Place) => `${WALK}~m0`.includes(tileAt(world, at));
 /**
  * The closest tile to stand on in the same zone that is also `ok`, if there is one. Not ice or a warp
- * panel, and dry land before water. `ok` can be slow: it is asked closest first, until it says yes.
+ * panel, nor behind anything, and dry land before water. `ok` can be slow: it is asked closest first, until it says yes.
  */
 export function nearest(
   world: World,
@@ -236,7 +241,7 @@ export function nearest(
       const place = { zone, x: i, y: j };
       const tile = tileAt(world, place);
       const far = Math.hypot(i - x, j - y) + (tile === "~" ? 1.5 : 0);
-      return canStand(world, place) && !"_0".includes(tile) ? [{ place, far }] : [];
+      return `${OPEN}~m`.includes(tile) && tile !== "_" ? [{ place, far }] : [];
     }),
   );
   return places.sort((a, b) => a.far - b.far).find(({ place }) => ok(place))?.place;
@@ -352,7 +357,8 @@ export function act(world: World, from: Place, dir: Dir, can: Can): Act | null {
   }
   if (tile === "N") return talk(at);
   // Bare floor can have words too, where something used to be, and so can a wall with something on it.
-  if ("SbVtj".includes(tile) || (".#P&Z".includes(tile) && signAt(at))) return { does: "read", at };
+  if ("S$bVtj".includes(tile) || (".#P&Z".includes(tile) && signAt(at)))
+    return { does: "read", at };
   if (tile === "i") return { does: "take", at };
   if (tile === "C" && can("cut")) return { does: "cut", at };
   if (tile === "R" && can("smash")) return { does: "smash", at };
@@ -368,6 +374,8 @@ export function act(world: World, from: Place, dir: Dir, can: Can): Act | null {
     const to = pastWaterfall(world, at, dir);
     return canStand(world, to) && !tooDark(from, to, can) ? { does: "climb", to } : null;
   }
+  // Whoever walked onto a sign can read it from there.
+  if (here === "S") return { does: "read", at: from };
   return null;
 }
 
@@ -379,14 +387,14 @@ export function clear(world: World, act: Act) {
 }
 
 const lit: Can = (ability) => ability === "light";
-/** Tiles a trainer watches: up to four ahead in their zone, as far as they could walk. */
+/** Tiles a trainer watches: up to four ahead in their zone, as far as they could walk in full view. */
 export function watched(world: World, trainer: Place, dir: Dir): Place[] {
   const seen: Place[] = [];
   while (seen.length < 4) {
     // Never a push, which would move the boulder.
     const step = move(world, seen.at(-1) ?? trainer, dir, lit);
     if (step.how !== "walk" || step.to.zone !== trainer.zone) break;
-    if (!WALK.includes(tileAt(world, step.to))) break;
+    if (!`${OPEN}${POSTS}`.includes(tileAt(world, step.to))) break;
     seen.push(step.to);
   }
   return seen;

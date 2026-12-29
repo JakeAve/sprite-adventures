@@ -10,6 +10,21 @@ runs only the tests of what changed: see `scripts/push-tests.mjs`.
 
 To add or change art, read [`sprites/README.md`](sprites/README.md).
 
+## Walking behind things
+
+People walk behind buildings in every town. What is out of sight is still open ground, so a street is
+never shut by a roof, an awning, a lamp or a sign. A new town follows this rule from the start:
+
+- **A town made of tiles** needs nothing. Write a roof as `1`, `2` or `3`, and the map opens all its
+  rows but the last, at most two. A lamp or a sign post never blocks anyone.
+- **A town drawn as a picture** has `THINGS` in its art file, such as `sprites/tiles/cardstoke.ts`.
+  Each says which of its tiles people walk behind. Mark the same tiles `^` in the zone's grid, and
+  draw a `-ground` sheet from them, which says what goes in front. A sign on a wall or a shut door is
+  `$`, which stays solid.
+
+`npm test` fails when the picture and the grid differ, when a person, a door or a sign is used from
+out of sight, and when the only way somewhere goes behind something.
+
 ## Saves
 
 A save is a JSON file. Save and open your own from the game's menu, or open one from the title

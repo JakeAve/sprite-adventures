@@ -24,16 +24,17 @@ import type { Land, Picture } from "./wild";
  * Water    ~ water  @ whirlpool  Y waterfall
  * Solid    T tree  # cliff or wall  B fence  r rock  H house  c counter  L lamp
  *          A lantern  G bug jar, four together  Q waterwheel, six together
- *          1 2 3 roof  o window
+ *          1 2 3 roof  o window. All but a roof's last row can be walked behind, at most two: see `openRoofs`
  *          I city wall  U a tower of it, two wide, on both sides of a gate of two D
  *          h beehive  n paper roll  k hushboard stack  K hand press
  *          F photo of the lock  + printed panel  * bicycle wheel, in a `room` only
  *          P picture  a emblem  e bed  l plant  z stove  y pennant, in a `room` only
+ * Behind   ^ open, but the picture goes in front of whoever is there. In a `picture` only
  * Ledges   v < > hop over in that direction
  * Cleared  C bush  R cracked rock  O boulder  g hole a boulder fills
  * Ways     D door  M cave mouth  X map edge  m exit mat  u stairs  d stairs down  q ladder  % hole
  *          0 warp panel
- * Answers  S sign  b shelf  V screen  t table  j lever, in a `room` only
+ * Answers  S sign post, which you can walk behind like a lamp  $ sign or shut door on a wall, in a `picture` only  b shelf  V screen  t table  j lever, in a `room` only
  *          & bike rack  Z display case, in a `room` only  . plain, # wall or P, where it has a sign
  */
 export type ZoneId = string;
@@ -81,7 +82,7 @@ export type Person = {
  */
 export type Stander = { id: string; at: Spot; from?: Spot; dir: Dir; moved?: true };
 /**
- * What an `S`, `b`, `V`, `t`, `j`, `&` or `Z` says, a wall (`#` or `P`) with something on it, or a `.`
+ * What an `S`, `$`, `b`, `V`, `t`, `j`, `&` or `Z` says, a wall (`#` or `P`) with something on it, or a `.`
  * where something used to be.
  */
 export type Sign = {
@@ -149,6 +150,23 @@ export type Zone = Omit<Required<ZoneFile>, "grid" | "room" | "picture"> &
 
 const BATTLE = { outside: "field", inside: "indoors", cave: "cave" } as const;
 
+/** Tiles that hide whoever is on them: `^` in a picture, and the open rows of roofs 1, 2 and 3. */
+export const BEHIND = "^456";
+/** A roof's letter, whether or not that row of it is open. */
+export const roofOf = (tile: string) => (/^[456]$/.test(tile) ? String(+tile - 3) : tile);
+
+/**
+ * Opens every roof for walking behind: all its rows but the last, at most two, turn from 1, 2 or 3 into
+ * 4, 5 or 6. Nobody writes those in a grid.
+ */
+export const openRoofs = (rows: string[]): string[] =>
+  rows.map((row, y) =>
+    row.replace(/[123]/g, (roof, x: number) => {
+      const isRoof = (by: number) => rows[y + by]?.[x] === roof;
+      return isRoof(1) && !(isRoof(-1) && isRoof(-2)) ? String(+roof + 3) : roof;
+    }),
+  );
+
 export const build = (files: Record<ZoneId, ZoneFile>): Record<ZoneId, Zone> =>
   Object.fromEntries(
     Object.entries(files).map(([id, { grid, ...file }]) => [
@@ -172,7 +190,7 @@ export const build = (files: Record<ZoneId, ZoneFile>): Record<ZoneId, Zone> =>
         wild: {},
         ...file,
         id,
-        rows: grid.trim().split("\n"),
+        rows: openRoofs(grid.trim().split("\n")),
       },
     ]),
   );

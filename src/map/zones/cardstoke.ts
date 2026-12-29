@@ -45,14 +45,14 @@ const SIGN_WHEEL: { says: string[][]; talks: Talk[] } = {
  * to the top of the wall.
  *
  * It is drawn from a picture, `sprites/tiles/cardstoke.ts`. A tile here says only what it does, so change both.
- * `H` is anything solid. `#` is only for the outer edge, which the map checker asks for. Roofs, stall
- * awnings, planters' leaves and the top row of the fountain are open: people walk behind them, and the `cardstoke-ground`
- * sheet says what goes in front of them.
+ * `H` is anything solid. `#` is only for the outer edge, which the map checker asks for. `^` is behind a
+ * roof, an awning, a planter or the fountain: open, but the `cardstoke-ground` sheet hides who is there. Each
+ * thing in the picture says which of its tiles those are, and a test keeps the two the same.
  *
  * The canal is stuck until Sam has both of the lock's old wheels: the bike shop's sign, [22,39] and
  * [24,39], and the bakery's hoist, [37,33]. `later` is what each changes.
  *
- * Every door that is an `S` says why it is shut:
+ * Every door that is a `$` says why it is shut:
  * - The north gate, [23,3] and [24,3], stays shut until the road past it is built.
  * - Three houses, at [9,20], [19,20] and [41,38], have no insides yet.
  *
@@ -93,24 +93,24 @@ export default {
 ################################################
 #HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH#
 #HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH#
-#HHHHHHHHHHHHHHHHHHuuHHSSHHHHHHHHHHHHHHHHHHHHHH#
+#HHHHHHHHHHHHHHHHHHuuHH$$HHHHHHHHHHHHHHHHHHHHHH#
 #HH................................~H~~.....HHH#
 #HH................................~HH~.....HHH#
 #HH................................~HH~.....HHH#
-#HH............L...................~HH~.....HHH#
-#HH................................~HH~......HH#
-#HH..HHHHHHHHH...HHHHHHHHHHHHH...L.~~H~......HH#
+#HH..^^^^^^^^^.L.^^^^^^^^^^^^^.....~HH~.....HHH#
+#HH..^^^^^^^^^...^^^^^^^^^^^^^.....~HH~.^^^^^HH#
+#HH..HHHHHHHHH...HHHHHHHHHHHHH...L.~~H~.^^^^^HH#
 #HH..HHHHHHHHH...HHHHHHHHHHHHH.....====.HHHHHHH#
 #HH..HHHHHHHHH...HHHHHHHHHHHHH.....====.HHHHHHH#
-#HH..HHHHHHHHH...HHHHHHHHHHHHH.....~H~~.HHSHHHH#
+#HH..HHHHHHHHH...HHHHHHHHHHHHH.....~H~~.HH$HHHH#
 #HH..HHHHDHHHH.L.HHHHHHHHHHHHH.....~H~~......HH#
 #HH..............HHHHHHDHHHHHH.L...~H~~......HH#
-#HH................................~H~~......HH#
-#HH............................HHH.HHHHHL....HH#
-#HH.....HHH....H..HHH...........HH.~~~~HH....HH#
-#HH.HHH.HHH.......HHH..............~~~~HH....HH#
+#HH............................^...~H~~......HH#
+#HH.....^^^....^..^^^..........HHH.HHHHHL....HH#
+#HH.^^^.HHH....H..HHH...........HH.~~~~HH....HH#
+#HH.HHH.HHH.^^^^^.HHH........^^^...~~~~HH....HH#
 #HH.HHH.HHH.HHHHH.HHH........HHH...~~~~......HH#
-#HH.HDH.HSH.HHHHH.HSH........HHH..HHHHH......HH#
+#HH.HDH.H$H.HHHHH.H$H........HHH..HHHHH......HH#
 #HH.........HHDHH............HDH...~~~~......HH#
 #HHL......L......L.........L.....L.~~~~L.....HH#
 #HH~~ppp~~~~~~~~~~~~~~pppp~~~~~~~~~~~~~~~ppp~HH#
@@ -118,19 +118,19 @@ export default {
 #HH~~ppp~~~~~~~~~~~~~~pppp~~~~HHHHH~~~~~~ppp~HH#
 #HH~~ppp~~~~~~~~~~~~~~pppp~~~~~~~~~~~~~~~ppp~HH#
 #HH.....~~~..................................HH#
-#HH.....~~~.........L......L.........L.......HH#
-#HH.L...~~~...H................H............LHH#
-#HH.....~~~...........HHHH...................HH#
+#HH.....~~~...^.....L......L...^.....L.......HH#
+#HH.L...~~~...H........^^......H.^^^^^......LHH#
+#HH.^^^.~~~.^^^.^^^...HHHH.^^^...^^^^^.^^^^^.HH#
 #HH.HHH.~~~.HHH.HHH...HHHH.HHH...HHHHH.HHHHH.HH#
 #HH.HHH.~~~.HHH..................HHHHH.HHHHH.HH#
-#HH.HDH.~~~.HSH..................HHDHS.HHDHH.HH#
-#HH.....===.....HHH..........................HH#
-#HH.....===..................................HH#
-#HH.....~~~.........HHHHHHH............HHHHH.HH#
+#HH.HDH.~~~.H$H.^^^..............HHDH$.HHDHH.HH#
+#HH.....===.....HHH.^^^^^^^..................HH#
+#HH.....===.........^^^^^^^.............^^^..HH#
+#HH.....~~~.....^^^.HHHHHHH............HHHHH.HH#
 #HH.....~~~.....HHH.HHHHHHH............HHHHH.HH#
-#HH.....~H~.........HHHHHHH............HHSHH.HH#
-#HH.....~H~.........HHSDSHH..................HH#
-#HH.HHH.~H~L........L.....L..HHHHHHHL........HH#
+#HH.^^^.~H~.........HHHHHHH..^^^^^^^...HH$HH.HH#
+#HH.^^^.~H~..^^^^^^^HH$D$HH..^^^^^^^......^^^HH#
+#HH.HHH.~H~L.^^^^^^^L.....L..HHHHHHHL^^^..^^^HH#
 #HH.HHH.~H~..HHHHHHH.........HHHHHHH.HHH..HHHHH#
 #HH.HDH.~~~..HHHHHHH.........HHHHHHH.HHH..HHHHH#
 #HH.....~~~..HHHDHHH.........HHHDHHH.HDH..HDHHH#

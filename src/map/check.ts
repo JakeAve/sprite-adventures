@@ -15,6 +15,8 @@ import {
   landings,
   move,
   newWorld,
+  OPEN,
+  POSTS,
   WALK,
   type Can,
   type Dir,
@@ -26,9 +28,12 @@ import { LAMPS, STACKS } from "./outdoors";
 import { placePicture, placeWild } from "./wild";
 import {
   around,
+  BEHIND,
   corner,
   look,
   onGrid,
+  openRoofs,
+  roofOf,
   SIGHT,
   START,
   wayFrom,
@@ -46,11 +51,12 @@ import {
 /** Made for trying obstacles, so their ledges and boulders may trap you until you leave. */
 const STAGING = ["valley", "room", "cave"];
 
-const LETTERS = ".,xfpwW=Es_~@YT#BrHc123ov<>CROgDMXmudq%0SbVtLAGPQaelzyhnkjKF+*&ZIU";
+const LETTERS = ".,xfpwW=Es_~@YT#BrHc123ov<>CROgDMXmudq%0SbVtLAGPQaelzyhnkjKF+*&ZIU^456$";
 const WAYS = "DMXmudq%0";
 /** What has to say something when you read it. A table without words is a plain table. */
 const READ: Record<string, string> = {
   S: "sign",
+  $: "sign on a wall",
   b: "shelf",
   V: "screen",
   j: "lever",
@@ -81,6 +87,7 @@ export function problems(ids: ZoneId[]): string[] {
     return [
       ...shape(zone),
       ...drawn(zone),
+      ...behind(zone, walked),
       ...changes(zone),
       ...zone.joins.flatMap((join) => joined(zone, join, cleared)),
       ...edges(zone),
@@ -123,6 +130,80 @@ function shape(zone: Zone): string[] {
       LETTERS.includes(tile) ? [] : [`${keyOf(at)} has an unknown letter, "${tile}".`],
     ),
   ];
+}
+
+/**
+ * What is wrong with where people walk behind things. Whoever is there cannot be seen, so nothing may
+ * happen there, and it may never be the only way to somewhere.
+ */
+function behind(zone: Zone, world: World): string[] {
+  const at = (x: number, y: number) => zone.rows[y]?.[x] ?? "";
+  const hides = (tile: string) => tile !== "" && BEHIND.includes(tile);
+  if (
+    openRoofs(zone.rows.map((row) => row.split("").map(roofOf).join(""))).join() !==
+    zone.rows.join()
+  )
+    return [`${zone.id} has a 4, 5 or 6 in its grid. Write roofs as 1, 2 or 3.`];
+  if (zone.rows.join("").includes("^") && !NAMES.tiles.includes(`${zone.picture}-ground`))
+    return [`${zone.id} has a "^", but no picture with a ground sheet to hide anyone.`];
+
+  const found = [...landings(zone.id)].flatMap((key) => {
+    const [, x, y] = key.split(",");
+    return hides(at(+x, +y))
+      ? [`${key} is behind something, but a way or a ledge puts you there.`]
+      : [];
+  });
+  const isUsed = (tile: string) => Object.hasOwn(READ, tile) || "DMc".includes(tile);
+  for (const { tile, at: used } of cells(zone))
+    if (isUsed(tile) && hides(at(used.x, used.y + 1)))
+      found.push(
+        `${keyOf(used)} is used from ${zone.id},${used.x},${used.y + 1}, behind something.`,
+      );
+
+  // A post looks as if it shuts a gap, so it may not be the only way either.
+  const passes = (tile: string) => hides(tile) || POSTS.includes(tile);
+  // Someone who never moves can shut a street, and going round them out of sight must not be the way.
+  const still = new Set(
+    Object.values(zone.people).flatMap((one) =>
+      one.moves && !("turn" in one.moves) ? [] : [keyOf(placeIn(zone, one.at))],
+    ),
+  );
+  for (const ground of [OPEN, `${OPEN}~`]) {
+    /** Which piece of open ground each tile is in, as its first tile. */
+    const pieces = new Map<string, string>();
+    const flood = (from: Place, ok: (tile: string, key: string) => boolean) => {
+      const reached = new Map([[keyOf(from), from]]);
+      for (const { x, y } of reached.values())
+        for (const [dx, dy] of Object.values(DIRS)) {
+          const to = placeIn(zone, [x + dx, y + dy]);
+          const tile = at(to.x, to.y);
+          if (tile && !reached.has(keyOf(to)) && ok(tile, keyOf(to))) reached.set(keyOf(to), to);
+        }
+      return reached;
+    };
+    const isOpen = (tile: string, key: string) => ground.includes(tile) && !still.has(key);
+    const spots = cells(zone).map(({ at: spot }) => ({ spot, tile: floorAt(world, spot) }));
+    for (const { spot, tile } of spots)
+      if (isOpen(tile, keyOf(spot)) && !pieces.has(keyOf(spot)))
+        for (const key of flood(spot, isOpen).keys()) pieces.set(key, keyOf(spot));
+    const seen = new Set<string>();
+    for (const { spot, tile } of spots) {
+      if (!passes(tile) || seen.has(keyOf(spot))) continue;
+      const sides = new Set<string>();
+      for (const [key, { x, y }] of flood(spot, passes)) {
+        seen.add(key);
+        for (const [dx, dy] of Object.values(DIRS)) {
+          const piece = pieces.get(keyOf(placeIn(zone, [x + dx, y + dy])));
+          if (piece) sides.add(piece);
+        }
+      }
+      if (sides.size > 1)
+        found.push(
+          `Walking behind ${keyOf(spot)} is the only way between ${[...sides].join(" and ")}.`,
+        );
+    }
+  }
+  return [...new Set(found)];
 }
 
 function drawn(zone: Zone): string[] {
@@ -272,7 +353,7 @@ function ways(zone: Zone): string[] {
 function emblem(zone: Zone, name: string, { at: [x, y], emblem: kind }: Way): string[] {
   if (!kind) return [];
   const says = `The ${kind} emblem of ${zone.id}/${name}`;
-  const up = (by: number) => zone.rows[y - by]?.[x] ?? "";
+  const up = (by: number) => roofOf(zone.rows[y - by]?.[x] ?? "");
   if (up(0) !== "D") return [`${says} is on "${up(0)}", not on a door.`];
   const isRoof = (tile: string) => tile !== "" && "123".includes(tile);
   if (up(2) !== "H" && !(isRoof(up(2)) && up(1) !== up(2)))
@@ -291,10 +372,10 @@ function things(zone: Zone, world: World): string[] {
         ...(NAMES.people.includes(who)
           ? []
           : [`${name} at ${keyOf(at)} has no people sheet called ${who}.`]),
-        ...((swims ? "~" : WALK).includes(floorAt(world, at))
+        ...((swims ? "~" : OPEN).includes(floorAt(world, at))
           ? []
           : [
-              `${name} stands on ${keyOf(at)}, which ${swims ? "is not water" : "nobody can walk on"}.`,
+              `${name} stands on ${keyOf(at)}, which ${swims ? "is not water" : BEHIND.includes(floorAt(world, at)) ? "hides them behind something" : "nobody can walk on"}.`,
             ]),
         ...inTheWay(at, `${name} stands on`),
       ];
@@ -440,7 +521,7 @@ function movers(zone: Zone, walked: World): string[] {
         const step = move(world, at, dir, none);
         if (step.how !== "walk" || step.to.zone !== zone.id || kept.has(keyOf(step.to))) continue;
         const tile = floorAt(world, step.to);
-        if (WALK.includes(tile) && tile !== "_") reached.set(keyOf(step.to), step.to);
+        if (OPEN.includes(tile) && tile !== "_") reached.set(keyOf(step.to), step.to);
       }
     return reached;
   };

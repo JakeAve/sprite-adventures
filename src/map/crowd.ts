@@ -8,6 +8,7 @@ import {
   nearest,
   same,
   tileAt,
+  OPEN,
   WALK,
   type Can,
   type Dir,
@@ -230,14 +231,14 @@ export class Crowd {
   }
 
   /**
-   * Ground people may stop on: not ice, nor where a way, a ledge or a waterfall puts the hero. Nor
+   * Ground people may stop on: not ice, nor behind anything, nor where a way, a ledge or a waterfall puts the hero. Nor
    * where something was cleared or a boulder began, since it comes back when the hero leaves the zone.
    */
   canStop(world: World, at: Place) {
     const zone = ZONES[at.zone];
     let kept = this.kept.get(zone);
     if (!kept) this.kept.set(zone, (kept = landings(at.zone)));
-    const isGround = (tile: string) => tile !== "_" && WALK.includes(tile);
+    const isGround = (tile: string) => tile !== "_" && OPEN.includes(tile);
     return isGround(floorAt(world, at)) && isGround(zone.rows[at.y][at.x]) && !kept.has(keyOf(at));
   }
 
