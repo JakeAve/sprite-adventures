@@ -45,9 +45,9 @@ const SIGN_WHEEL: { says: string[][]; talks: Talk[] } = {
  * to the top of the wall.
  *
  * It is drawn from a picture, `sprites/tiles/cardstoke.ts`. A tile here says only what it does, so change both.
- * `H` is anything solid. `#` is only for the outer edge, which the map checker asks for. The top row of a
- * house, and of the fountain, is open: people walk behind it, and the `cardstoke-ground` sheet says what
- * goes in front of them.
+ * `H` is anything solid. `#` is only for the outer edge, which the map checker asks for. Roofs, stall
+ * awnings and the top row of the fountain are open: people walk behind them, and the `cardstoke-ground`
+ * sheet says what goes in front of them.
  *
  * The canal is stuck until Sam has both of the lock's old wheels: the bike shop's sign, [22,39] and
  * [24,39], and the bakery's hoist, [37,33]. `later` is what each changes.
@@ -98,8 +98,8 @@ export default {
 #HH................................~HH~.....HHH#
 #HH................................~HH~.....HHH#
 #HH............L...................~HH~.....HHH#
-#HH..HHHHHHHHH...HHHHHHHHHHHHH.....~HH~......HH#
-#HH..HHHHHHHHH...HHHHHHHHHHHHH...L.~~H~.HHHHHHH#
+#HH................................~HH~......HH#
+#HH..HHHHHHHHH...HHHHHHHHHHHHH...L.~~H~......HH#
 #HH..HHHHHHHHH...HHHHHHHHHHHHH.....====.HHHHHHH#
 #HH..HHHHHHHHH...HHHHHHHHHHHHH.....====.HHHHHHH#
 #HH..HHHHHHHHH...HHHHHHHHHHHHH.....~H~~.HHSHHHH#
@@ -120,17 +120,17 @@ export default {
 #HH.....~~~..................................HH#
 #HH.....~~~...H.....L......L...H.....L.......HH#
 #HH.L...~~~...H................H............LHH#
-#HH.....~~~.....HHH...HHHH.HHH...HHHHH.......HH#
+#HH.....~~~...........HHHH...................HH#
 #HH.HHH.~~~.HHH.HHH...HHHH.HHH...HHHHH.HHHHH.HH#
 #HH.HHH.~~~.HHH..................HHHHH.HHHHH.HH#
-#HH.HDH.~~~.HSH.HHH..............HHDHS.HHDHH.HH#
+#HH.HDH.~~~.HSH..................HHDHS.HHDHH.HH#
 #HH.....===.....HHH..........................HH#
-#HH.....===.........HHHHHHH..................HH#
-#HH.....~~~.....HHH.HHHHHHH............HHHHH.HH#
+#HH.....===..................................HH#
+#HH.....~~~.........HHHHHHH............HHHHH.HH#
 #HH.....~~~.....HHH.HHHHHHH............HHHHH.HH#
 #HH.....~H~.........HHHHHHH............HHSHH.HH#
-#HH.HHH.~H~.........HHSDSHH..HHHHHHH.........HH#
-#HH.HHH.~H~L.HHHHHHHL.....L..HHHHHHHL.....HHHHH#
+#HH.....~H~.........HHSDSHH..................HH#
+#HH.HHH.~H~L........L.....L..HHHHHHHL........HH#
 #HH.HHH.~H~..HHHHHHH.........HHHHHHH.HHH..HHHHH#
 #HH.HDH.~~~..HHHHHHH.........HHHHHHH.HHH..HHHHH#
 #HH.....~~~..HHHDHHH.........HHHDHHH.HDH..HDHHH#

@@ -360,7 +360,7 @@ function emblem(sign: NonNullable<House["sign"]>, x: number, y: number) {
   }
 }
 
-/** The roof starts low in the top row: people walk behind it there, and their heads must show. */
+/** The roof starts low in the top row, so that the heads of people behind it show there. */
 function building(b: House) {
   const [x, w] = [b.x * TILE, b.w * TILE];
   const base = (b.door + 1) * TILE;
@@ -901,17 +901,25 @@ function wallTop() {
 }
 
 /**
- * What the game cuts out of the finished picture to get what goes in front of people: clear where a house
- * or the fountain covers its top row, which people walk behind, and solid everywhere else.
+ * What the game cuts out of the finished picture to get what goes in front of people: clear where a roof,
+ * a stall's awning or the fountain covers a row that people walk behind, and solid everywhere else.
  */
 function ground() {
   // `shade` skips clear pixels, so on an empty picture these leave only their own shapes.
   pen = buf(W * TILE, H * TILE);
   HOUSES.forEach(building);
+  STALLS.forEach(stall);
   fountain();
-  const tops = [...HOUSES.map((b) => [b.x, b.door - b.h + 1, b.w]), [22, 29, 4]];
+  const tops = [
+    // A tall flat roof is two rows of tiles, and hides whoever is on the second.
+    ...HOUSES.map((b) => [b.x, b.door - b.h + 1, b.w, b.h > 4 && !b.gable ? 2 : 1]),
+    ...STALLS.map(([x, y]) => [x, y, 3, 1]),
+    [22, 29, 4, 1],
+  ];
   const open = new Set(
-    tops.flatMap(([x, y, w]) => Array.from({ length: w }, (_, i) => y * W + x + i)),
+    tops.flatMap(([x, y, w, h]) =>
+      Array.from({ length: w * h }, (_, i) => (y + Math.floor(i / w)) * W + x + (i % w)),
+    ),
   );
   pen.p = pen.p.map((c, i) => {
     const [x, y] = [i % pen.w, Math.floor(i / pen.w)];

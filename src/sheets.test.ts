@@ -59,7 +59,7 @@ test("a picture’s night sheet is in the game’s night colors", async () => {
   expect(await strip("cardstoke-night")).toEqual(day.map((colour) => grade(colour, "night")));
 });
 
-test("people walk behind every roof in Cardstoke, and enough of them shows", async () => {
+test("people walk behind every roof and stall in Cardstoke", async () => {
   const { rows } = ZONES.cardstoke;
   const { w, h, data } = await pixels("cardstoke-ground");
   expect([w, h]).toEqual([rows[0].length * 16, rows.length * 16]);
@@ -71,12 +71,8 @@ test("people walk behind every roof in Cardstoke, and enough of them shows", asy
     for (let x = 0; x < w; x++) if (isClear(x, y)) covered.add(`${x >> 4},${y >> 4}`);
   for (const tile of covered) {
     const [x, y] = tile.split(",").map(Number);
+    // Being hidden is fine, being solid where the picture says you can go behind is not.
     expect(isOpen(x, y), tile).toBe(true);
-    // Where a person is drawn: 12 by 17, from 2 right and 3 up.
-    let shown = 0;
-    for (let i = 0; i < 12 * 17; i++)
-      if (!isClear(x * 16 + 2 + (i % 12), y * 16 - 3 + Math.floor(i / 12))) shown++;
-    expect(shown / (12 * 17), tile).toBeGreaterThanOrEqual(0.4);
   }
 
   // Straight up from each door or shop sign, past the front of the house. The north gate is no house.
@@ -91,4 +87,5 @@ test("people walk behind every roof in Cardstoke, and enough of them shows", asy
     expect(covered, `the house at ${x},${door}`).toContain(`${x},${y}`);
   }
   expect(covered).toContain("23,29");
+  for (const stall of ["16,30", "16,33", "27,30", "16,36"]) expect(covered).toContain(stall);
 });

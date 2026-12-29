@@ -210,8 +210,8 @@ export function floorAt(world: World, place: Place): string {
   return tile;
 }
 
-/** What you can walk on. */
-export const WALK = ".,xfpwWEs=_";
+/** What you can walk on. A lamp (L, A) hides whoever is on or behind it, but stops nobody. */
+export const WALK = ".,xfpwWEs=_LA";
 const WATER = "~@Y";
 const LEDGE: Record<string, Dir> = { v: "down", "<": "left", ">": "right" };
 const isWater = (tile: string) => WATER.includes(tile);
