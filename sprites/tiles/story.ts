@@ -6,7 +6,7 @@
  * hushboard  1x2  a stack of thick, soft slabs, tied up
  * press      1x2  a hand press for printing, with a screw missing
  * lever      2x1  a mill’s big lever: up, pulled
- * badge      2x1  Jarlight, Beeswax: the order of `BADGES` in src/map/story.ts
+ * badge      3x1  Jarlight, Beeswax, Lockwheel: the order of `BADGES` in src/map/story.ts
  */
 import { buf, fromRows, INK, rect, set, sheet, type Pt } from "../lib.ts";
 import { ROOF, WALL, WATER, WOOD } from "./outdoor.ts";
@@ -182,6 +182,30 @@ const beeswax = () =>
     { g: GOLD[2], s: GOLD[1], k: GOLD[0], w: WALL[1], c: WALL[0] },
   );
 
+/** An iron wheel off the lock: a rim, eight spokes, and a gold hub. */
+const lockwheel = () =>
+  fromRows(
+    [
+      ".....kkkkkk.....",
+      "...kkccccccbk...",
+      "..kccbbbbbbbbk..",
+      ".kcbb..cb..bbak.",
+      ".kcbcb.cb.cbbak.",
+      "kcb..cbcbcb..bak",
+      "kcb...gggG...bak",
+      "kcbccbgkkGccbbak",
+      "kcbbbbgGGGbbbbak",
+      "kcb..cbcbcb..bak",
+      ".kcbcb.cb.cbbak.",
+      ".kbbb..cb..bbak.",
+      "..kbbbbbbbbaak..",
+      "...kkaaaaaakk...",
+      ".....kkkkkk.....",
+      "................",
+    ],
+    { k: INK, a: IRON[0], b: IRON[1], c: IRON[2], g: GOLD[2], G: GOLD[1] },
+  );
+
 /** The knob’s corner is `kx`, `ky`. The light is on while the machine runs. */
 function lever([kx, ky]: Pt, light: string) {
   const b = buf(16, 16);
@@ -211,5 +235,5 @@ export const SHEETS = {
   hushboard,
   press,
   lever: () => sheet("tiles", [[lever([4, 1], GOLD[2]), lever([11, 7], IRON[0])]]),
-  badge: () => sheet("tiles", [[jarlight(), beeswax()]]),
+  badge: () => sheet("tiles", [[jarlight(), beeswax(), lockwheel()]]),
 };

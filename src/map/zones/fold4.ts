@@ -8,7 +8,9 @@ import type { ZoneFile } from "../zones";
  * Tall grass covers the road on both sides of the day care, but not between it and the lake.
  *
  * The bushes in row 12 need Cut. They fill the only gap. Past them is a pocket with something to find,
- * and the gatehouse, whose door leads into Cardstoke. Trees close the rest.
+ * the gatehouse, whose door leads into Cardstoke, and a boulder that needs Push. It goes left into the hole
+ * beside it, with something to find behind that. The fence below them is low: a tree there would hide
+ * the boulder and the hole. Trees close the rest.
  */
 export default {
   name: "Fold 4",
@@ -28,8 +30,8 @@ TTTTTT...pp..fTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT2222222222TTTTTTT
 TTTTTwww.pp..ww.TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTHoHHHHHHoHTTTTTTT
 TTTTTwww.pp..ww.TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT.HoHDHHHHoH.TTTTTT
 TTTTTf...pp..ww.TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT.....pp.S.....TTTTT
-TTTTT....pp.....TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT.....pp.....f.TTTTT
-TTTTwww..pp.f....TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT.f...pp.......TTTTT
+TTTTT....pp.....TTTTTTTTTTTTTTTTTTTTTTTTTTTTT..gO.....pp.....f.TTTTT
+TTTTwww..pp.f....TTTTTTTTTTTTTTTTTTTTTTTTTTTTBBBB.f...pp.......TTTTT
 TTTTwwwf.pp..www.TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT....pp......TTTTTT
 TTTTwww..pp..www.TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTpp.TTTTTTTTTTT
 TTTTwww..pp..www.TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTpp.TTTTTTTTTTT
@@ -165,6 +167,7 @@ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTppTTTTTTTTTTTTTTTTTTTTTT`,
     "fold4-west-end": [11, 33, "capsule"],
     "fold4-in-the-letter": [24, 32, "fine-capsule"],
     "fold4-east-end": [55, 31, "wake-up-bell"],
+    "fold4-behind-boulder": [45, 7, "whetstone"],
     "fold4-past-bushes": [62, 8, "grand-capsule"],
   },
   signs: [

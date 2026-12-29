@@ -554,13 +554,14 @@ test(
       id,
       at: keyOf(place("fold4", x, y)),
     }));
-    const past = (id: string) => id === "fold4-past-bushes";
+    const past = (id: string) => id === "fold4-past-bushes" || id === "fold4-behind-boulder";
     for (const when of TIMES) {
       const { places, stuck } = reach(flags, when, ["light"]);
       expect([...stuck]).toEqual([]);
       for (const at of [KEEPER.at, BUSHES, FOREST_END]) expect(places).toContain(keyOf(at));
       for (const { id, at } of items) expect(places.has(at), id).toBe(!past(id));
-      for (const { at } of items) expect(reach(flags, when, ["light", "cut"]).places).toContain(at);
+      for (const { at } of items)
+        expect(reach(flags, when, ["light", "cut", "push"]).places).toContain(at);
     }
   },
   SLOW,

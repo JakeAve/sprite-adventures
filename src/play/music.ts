@@ -51,6 +51,7 @@ const PLACES: Record<string, TuneName | undefined> = {
   fold4: "Open Road",
   cardstoke: "Market Stalls",
   "cardstoke-wall": "Market Stalls",
+  "cardstoke-gym": "Held Breath",
   palimpsest: "Old Stones",
   fold5: "Open Road",
   papercut: "Drip Hollow",

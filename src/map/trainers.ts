@@ -57,6 +57,7 @@ export const TRAINER_KINDS: Record<string, { title: string; pay: number; tune?: 
   socialite: { title: "Socialite", pay: 80 },
   "jar-keeper": { title: "Jar Keeper", pay: 100, tune: "leader" },
   beekeeper: { title: "Beekeeper", pay: 100, tune: "leader" },
+  wrestler: { title: "Wrestler", pay: 100, tune: "leader" },
   "grunt-cap": { title: "Shusher", pay: 24, tune: "villain" },
   "grunt-bunches": { title: "Shusher", pay: 24, tune: "villain" },
   "officer-visor": { title: "Officer", pay: 60, tune: "villain" },

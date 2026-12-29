@@ -69,6 +69,9 @@ export const BUSHES = place("fold4", 55, 13);
 export const KEEPER: Spot = { at: place("fold4-daycare", 6, 4), dir: "up" };
 export const SKEP: Spot = { at: place("waxham-gym", 8, 3), dir: "up" };
 
+export const HALL_DOOR = place("cardstoke-gym", 7, 24);
+export const SAM: Spot = { at: place("cardstoke-gym", 7, 3), dir: "up" };
+
 /** In order. What has happened, and where to go next. The last one that holds is where a game is. */
 export const STAGES: { name: string; flags: Flag[]; goal: Place }[] = [
   { name: "before the packet", flags: [], goal: HUT.at },
@@ -109,7 +112,7 @@ export const isPastBushes = ({ zone }: Place) => zone.startsWith("cardstoke");
  * ability, won after them, that leads around them by the lake.
  */
 type Forced = { id: string; forced: boolean; to: Place; roundWith?: Ability };
-const TRAINERS: Record<2 | 3 | 4, Forced[]> = {
+const TRAINERS: Record<2 | 3 | 4 | 5, Forced[]> = {
   2: [
     { id: "fold1-pip", forced: false, to: JOTTERBY },
     { id: "fold1-wren", forced: false, to: JOTTERBY },
@@ -151,6 +154,12 @@ const TRAINERS: Record<2 | 3 | 4, Forced[]> = {
     { id: "waxham-gym-cole", forced: true, to: SKEP.at },
     // As with Glim, only the way back.
     { id: "waxham-skep", forced: false, to: LOBBY },
+  ],
+  5: [
+    { id: "cardstoke-gym-marta", forced: true, to: SAM.at },
+    { id: "cardstoke-gym-nils", forced: false, to: SAM.at },
+    { id: "cardstoke-gym-piet", forced: false, to: SAM.at },
+    { id: "cardstoke-sam", forced: false, to: HALL_DOOR },
   ],
 };
 export const ALL_TRAINERS = Object.values(TRAINERS).flat();
@@ -348,7 +357,7 @@ export function steady(party: Creature[]) {
 }
 
 /** Losing to each trainer of a chapter, then trying again. */
-export function losing(chapter: keyof typeof TRAINERS) {
+export function losing(chapter: keyof typeof TRAINERS, from = JOTTERBY) {
   test.each(
     TRAINERS[chapter].flatMap(({ id }) =>
       EGGS.flatMap(([name, eggs]) =>
@@ -369,12 +378,19 @@ export function losing(chapter: keyof typeof TRAINERS) {
       const others = ids.filter((one) => one !== id);
       // Or the guard stops you on the way to those after Glim.
       const badge = ids.indexOf(id) > ids.indexOf("gusset-twill") ? ["badge-1"] : [];
-      // The mill is empty once it is settled, so only for those behind the hive hall's door.
+      // The mill is empty once it is settled, so only for those behind the hive hall's door. The wrestling hall opens once the lock is mended.
       const { zone } = trainerOf(id).at;
       const open: Flag[] =
-        zone === "waxham-gym" ? OPEN : zone === "waxham-mill" ? ["mill-argument"] : [];
+        zone === "cardstoke-gym"
+          ? ["badge-2", "rival-bike", "lock-fixed"]
+          : zone === "waxham-gym"
+            ? OPEN
+            : zone === "waxham-mill"
+              ? ["mill-argument"]
+              : [];
       const start = () => {
-        const one = game([...GIVEN, ...others, ...badge, ...open], { at: JOTTERBY, dir: "down" });
+        const one = game([...GIVEN, ...others, ...badge, ...open], { at: from, dir: "down" });
+        one.safe = from;
         // Eggs first, so the battle has to skip them.
         one.party = [...eggs, FIGHTER];
         return one;
@@ -403,7 +419,7 @@ export function losing(chapter: keyof typeof TRAINERS) {
       meet(again);
       play(again, false);
       expect(again.world.flags).not.toContain(id);
-      expect([keyOf(again.at), again.money]).toEqual([keyOf(JOTTERBY), 2700]);
+      expect([keyOf(again.at), again.money]).toEqual([keyOf(from), 2700]);
       expect(steady(again.party)).toEqual(steady([...eggs, healed(FIGHTER)]));
       expect(read(toSave(again)).repairs).toEqual([]);
       meet(again);
@@ -543,7 +559,10 @@ export function forcing(chapter: keyof typeof TRAINERS) {
     "$id: forced is $forced",
     ({ id, forced, to, roundWith }) => {
       const { moves, seen } = trainerOf(id);
-      for (const can of [["light"], ABILITIES] satisfies Ability[][])
+      for (const can of [
+        chapter === 5 ? ["light", "cut"] : ["light"],
+        ABILITIES,
+      ] satisfies Ability[][])
         for (const when of TIMES) {
           const all = reach(GIVEN, when, can);
           expect(gets(all, to, [])).toBe(true);

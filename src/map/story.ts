@@ -54,6 +54,7 @@ export const FLAGS = [
   "met-jerry",
   "buns-given",
   "buns-paid",
+  "badge-3",
 ] as const;
 export type Flag = (typeof FLAGS)[number];
 
@@ -110,7 +111,7 @@ export type Step =
   /** Gives the badge and what it allows, and says so. Does nothing if they have it. */
   | { do: "badge"; flag: Badge };
 
-export type Badge = "badge-1" | "badge-2";
+export type Badge = "badge-1" | "badge-2" | "badge-3";
 /** The last page of `says` is also shown on the Player screen. */
 export const BADGES: Record<Badge, { name: string; ability: Ability; says: string[][] }> = {
   "badge-1": {
@@ -125,6 +126,14 @@ export const BADGES: Record<Badge, { name: string; ability: Ability; says: strin
     name: "Beeswax Badge",
     ability: "cut",
     says: [["You got the Beeswax Badge!"], ["You can use Cut now. It", "clears small bushes."]],
+  },
+  "badge-3": {
+    name: "Lockwheel Badge",
+    ability: "push",
+    says: [
+      ["You got the Lockwheel Badge!"],
+      ["You can use Push now. Walk", "into a boulder to move it."],
+    ],
   },
 };
 
