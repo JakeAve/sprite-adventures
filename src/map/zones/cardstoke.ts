@@ -46,7 +46,7 @@ const SIGN_WHEEL: { says: string[][]; talks: Talk[] } = {
  *
  * It is drawn from a picture, `sprites/tiles/cardstoke.ts`. A tile here says only what it does, so change both.
  * `H` is anything solid. `#` is only for the outer edge, which the map checker asks for. Roofs, stall
- * awnings and the top row of the fountain are open: people walk behind them, and the `cardstoke-ground`
+ * awnings, planters' leaves and the top row of the fountain are open: people walk behind them, and the `cardstoke-ground`
  * sheet says what goes in front of them.
  *
  * The canal is stuck until Sam has both of the lock's old wheels: the bike shop's sign, [22,39] and
@@ -105,8 +105,8 @@ export default {
 #HH..HHHHHHHHH...HHHHHHHHHHHHH.....~H~~.HHSHHHH#
 #HH..HHHHDHHHH.L.HHHHHHHHHHHHH.....~H~~......HH#
 #HH..............HHHHHHDHHHHHH.L...~H~~......HH#
-#HH............................H...~H~~......HH#
-#HH............H...............HHH.HHHHHL....HH#
+#HH................................~H~~......HH#
+#HH............................HHH.HHHHHL....HH#
 #HH.....HHH....H..HHH...........HH.~~~~HH....HH#
 #HH.HHH.HHH.......HHH..............~~~~HH....HH#
 #HH.HHH.HHH.HHHHH.HHH........HHH...~~~~......HH#
@@ -118,7 +118,7 @@ export default {
 #HH~~ppp~~~~~~~~~~~~~~pppp~~~~HHHHH~~~~~~ppp~HH#
 #HH~~ppp~~~~~~~~~~~~~~pppp~~~~~~~~~~~~~~~ppp~HH#
 #HH.....~~~..................................HH#
-#HH.....~~~...H.....L......L...H.....L.......HH#
+#HH.....~~~.........L......L.........L.......HH#
 #HH.L...~~~...H................H............LHH#
 #HH.....~~~...........HHHH...................HH#
 #HH.HHH.~~~.HHH.HHH...HHHH.HHH...HHHHH.HHHHH.HH#

@@ -558,7 +558,8 @@ function treesInFront(
       const sheet = sheets?.[LAMPS[tall] ?? STACKS[tall]];
       const col = LAMPS[tall] && light === "night" ? 1 : 0;
       if (sheet)
-        for (const row of [0, 1])
+        // Only a lamp has someone on its own tile, behind its bottom half as well.
+        for (const row of LAMPS[tall] ? [0, 1] : [0])
           drawFrame(ctx, sheet, col, row, x * TILE, (y - 1 + row) * TILE, light);
     }
   ctx.restore();

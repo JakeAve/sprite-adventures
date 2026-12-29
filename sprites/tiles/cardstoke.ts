@@ -902,18 +902,20 @@ function wallTop() {
 
 /**
  * What the game cuts out of the finished picture to get what goes in front of people: clear where a roof,
- * a stall's awning or the fountain covers a row that people walk behind, and solid everywhere else.
+ * a stall's awning, a planter or the fountain covers a row that people walk behind, and solid everywhere else.
  */
 function ground() {
   // `shade` skips clear pixels, so on an empty picture these leave only their own shapes.
   pen = buf(W * TILE, H * TILE);
   HOUSES.forEach(building);
   STALLS.forEach(stall);
+  PLANTERS.forEach(planter);
   fountain();
   const tops = [
     // A tall flat roof is two rows of tiles, and hides whoever is on the second.
     ...HOUSES.map((b) => [b.x, b.door - b.h + 1, b.w, b.h > 4 && !b.gable ? 2 : 1]),
     ...STALLS.map(([x, y]) => [x, y, 3, 1]),
+    ...PLANTERS.map(([x, y]) => [x, y - 1, 1, 1]),
     [22, 29, 4, 1],
   ];
   const open = new Set(

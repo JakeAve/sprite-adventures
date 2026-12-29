@@ -87,5 +87,7 @@ test("people walk behind every roof and stall in Cardstoke", async () => {
     expect(covered, `the house at ${x},${door}`).toContain(`${x},${y}`);
   }
   expect(covered).toContain("23,29");
-  for (const stall of ["16,30", "16,33", "27,30", "16,36"]) expect(covered).toContain(stall);
+  // Stalls, then planters.
+  for (const tile of ["16,30", "16,33", "27,30", "16,36", "15,16", "31,15", "14,28", "31,28"])
+    expect(covered).toContain(tile);
 });
