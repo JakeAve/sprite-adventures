@@ -329,6 +329,14 @@ test("a cut in view repaints only what is near it, and nothing beyond a zone wit
   expect(letters()).toContain("i");
 });
 
+test("the museum's press is drawn until it is gone, and then bare floor is", () => {
+  const game = new Game();
+  const press = () => roomRows("cardstoke-museum", game.facts)[4][5];
+  expect(press()).toBe("K");
+  game.world.flags.add("press-gone");
+  expect(press()).toBe(".");
+});
+
 test("the mill's lever is drawn up until it is pulled, and pulled from then on", async () => {
   const lever = (game: Game) => roomRows("waxham-mill", game.facts)[2][8];
   const game = new Game();

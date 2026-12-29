@@ -393,6 +393,27 @@ test("a walk with no way through ends all the same", () => {
   expect(scene([{ do: "walk", who: "b", to: "hero" }], [3, 0]).b).toEqual([2, 0, "down"]);
 });
 
+test("a walk with two behind ends in a line on the leader's trail, in the leader's time", () => {
+  const people = { a: person(2, 0), b: person(1, 0), c: person(0, 0), d: person(0, 2) };
+  const run = (behind?: string[]) => {
+    const game = start({ grid: ".....\n.....\n.....", people }, [4, 0]);
+    game.play([{ do: "walk", who: "a", to: [3, 2], behind }]);
+    const from = game.clock;
+    finish(game);
+    return { people: spots(game), time: game.clock - from };
+  };
+  const line = run(["b", "c"]);
+  // The leader goes down twice, then right.
+  expect(line.people).toMatchObject({
+    a: [3, 2, "right"],
+    b: [2, 2, "down"],
+    c: [2, 1, "down"],
+  });
+  expect(line.time).toBe(run().time);
+  // Nobody who isn't in the line is pulled along.
+  expect(run(["d"]).people.d).toEqual([0, 2, "down"]);
+});
+
 test("steps for someone who isn't here do nothing, and `come` moves someone who is", () => {
   const people = { a: person(0, 0), owl: person(2, 0, { if: { time: ["night"] } }) };
   const game = start({ grid: "......", people }, [5, 0]);

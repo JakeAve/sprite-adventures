@@ -4,7 +4,7 @@
  * beehive    1x2  a straw hive on a stand
  * paper-roll 1x2  a mill's roll of paper, on a pallet
  * hushboard  1x2  a stack of thick, soft slabs, tied up
- * press      1x2  a hand press for printing, with a screw missing
+ * press      1x2  a hand press for printing
  * lever      2x1  a mill’s big lever: up, pulled
  * badge      3x1  Jarlight, Beeswax, Lockwheel: the order of `BADGES` in src/map/story.ts
  */
@@ -12,9 +12,9 @@ import { buf, fromRows, INK, rect, set, sheet, type Pt } from "../lib.ts";
 import { ROOF, WALL, WATER, WOOD } from "./outdoor.ts";
 
 const GOLD = ["#a0683c", "#c88828", "#f0b430"];
-const FELT = ["#806c90", "#a890b0", "#ccb8d0", "#e8dce8"];
-const PLUM = ["#48204c", "#6c3470"];
-const LIME = "#d0ec48";
+export const FELT = ["#806c90", "#a890b0", "#ccb8d0", "#e8dce8"];
+export const PLUM = ["#48204c", "#6c3470"];
+export const LIME = "#d0ec48";
 const IRON = ["#3c4458", "#5c667c", "#8c98ac"];
 
 function beehive() {
@@ -103,11 +103,11 @@ function press() {
   rect(b, 0, 2, 16, 7, IRON[1]);
   rect(b, 0, 2, 16, 1, IRON[2]);
   rect(b, 0, 8, 16, 1, IRON[0]);
-  // A screw on the left, and only its hole on the right.
-  rect(b, 2, 4, 3, 3, GOLD[2]);
-  rect(b, 2, 5, 3, 1, GOLD[0]);
-  rect(b, 10, 3, 5, 5, IRON[2]);
-  rect(b, 11, 4, 3, 3, INK);
+  // A screw on each side.
+  for (const x of [2, 11]) {
+    rect(b, x, 4, 3, 3, GOLD[2]);
+    rect(b, x, 5, 3, 1, GOLD[0]);
+  }
   // The spindle, and the plate it pushes down.
   rect(b, 7, 9, 2, 9, IRON[2]);
   rect(b, 8, 9, 1, 9, IRON[0]);

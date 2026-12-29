@@ -31,7 +31,7 @@ import type { Land, Picture } from "./wild";
  * Cleared  C bush  R cracked rock  O boulder  g hole a boulder fills
  * Ways     D door  M cave mouth  X map edge  m exit mat  u stairs  d stairs down  q ladder  % hole
  *          0 warp panel
- * Answers  S sign  b shelf  V screen  t table  j lever, in a `room` only  K hand press
+ * Answers  S sign  b shelf  V screen  t table  j lever, in a `room` only  . plain, where it has a sign
  */
 export type ZoneId = string;
 export type Place = { zone: ZoneId; x: number; y: number };
@@ -77,7 +77,7 @@ export type Person = {
  * `moved` is set once they have left their first tile.
  */
 export type Stander = { id: string; at: Spot; from?: Spot; dir: Dir; moved?: true };
-/** What an `S`, `b`, `V`, `t`, `j` or `K` says. */
+/** What an `S`, `b`, `V`, `t` or `j` says, or a `.` where something used to be. */
 export type Sign = {
   at: Spot;
   says: string[][];
@@ -89,10 +89,10 @@ export type Sign = {
   later?: { if: Cond; says: string[][] };
 };
 export type Area = [x: number, y: number, w: number, h: number];
-/** What a map that is a picture changes once a flag is set. */
+/** What a room, or a map that is a picture, changes once a flag is set. */
 export type Later = {
   after: Flag;
-  /** Parts drawn from the picture's `-later` sheet, which has every change in it. */
+  /** Parts drawn from the picture's `-later` sheet, which has every change in it. A room has none. */
   areas: Area[];
   /** What the ground becomes. Where two overlap, the last wins. */
   tiles?: [letter: string, ...area: Area][];
@@ -106,7 +106,7 @@ export type ZoneFile = {
   room?: RoomKind;
   /** Drawn from this picture of the whole map. The grid then only says what each tile does. */
   picture?: Picture;
-  /** Changes to the picture and its grid, each after a flag. */
+  /** Changes to the room or the picture, and its grid, each after a flag. */
   later?: Later[];
   /** The floor under everything. By default a cave has its own, and the rest is grass. */
   land?: Land;

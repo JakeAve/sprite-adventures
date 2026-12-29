@@ -8,6 +8,7 @@ import {
   onGrid,
   personAt,
   SIGHT,
+  signAt,
   wayFrom,
   ZONES,
   type Place,
@@ -188,7 +189,7 @@ export function tileAt(world: World, place: Place): string {
 }
 
 /** The letter in the grid, or what a flag has made of it. */
-function groundAt({ flags }: World, place: Place): string {
+export function groundAt(flags: ReadonlySet<string>, place: Place): string {
   let tile = gridAt(place);
   const { later } = ZONES[place.zone];
   // The searches ask this for every tile they look at.
@@ -202,7 +203,7 @@ function groundAt({ flags }: World, place: Place): string {
 /** The same without people and items. */
 export function floorAt(world: World, place: Place): string {
   if (world.boulders.some((b) => same(b, place))) return "O";
-  const tile = groundAt(world, place);
+  const tile = groundAt(world.flags, place);
   if (tile === "O") return under(place);
   if ("CR@g".includes(tile) && world.cleared.has(keyOf(place)))
     return tile === "@" ? "~" : under(place);
@@ -350,7 +351,8 @@ export function act(world: World, from: Place, dir: Dir, can: Can): Act | null {
     return tile === "N" ? talk(at) : null;
   }
   if (tile === "N") return talk(at);
-  if ("SbVtjK".includes(tile)) return { does: "read", at };
+  // Bare floor can have words too, where something used to be.
+  if ("SbVtj".includes(tile) || (tile === "." && signAt(at))) return { does: "read", at };
   if (tile === "i") return { does: "take", at };
   if (tile === "C" && can("cut")) return { does: "cut", at };
   if (tile === "R" && can("smash")) return { does: "smash", at };
