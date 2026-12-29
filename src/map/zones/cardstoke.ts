@@ -313,10 +313,9 @@ export default {
           ],
         },
         { do: "set", flag: "press-gone" },
-        { do: "say", says: [["Tiptoe! With the cake!"]] },
+        { do: "say", says: [["Tiptoe! With the cake!"], ["...WAS THAT LOUD?"]] },
         // The last one leads, since the hero may have the cart boxed in.
         { do: "walk", who: "shusher-one", to: [31, 33], behind: ["shusher-two", "press-cart"] },
-        { do: "say", says: [["...WAS THAT LOUD?"]] },
         { do: "walk", who: "shusher-one", to: [43, 34], behind: ["shusher-two", "press-cart"] },
         { do: "leave", who: "shusher-one" },
         { do: "leave", who: "shusher-two" },
